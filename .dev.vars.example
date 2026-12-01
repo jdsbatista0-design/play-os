@@ -1,0 +1,7 @@
+# Variáveis locais para desenvolvimento (copie para .dev.vars e nunca commite .dev.vars)
+ADMIN_NOME=Gestao Local
+ADMIN_EMAIL=admin@playbalao.local
+ADMIN_SENHA=dev123456
+# Opcional: apontar Olist para mock local durante testes
+# OLIST_URL=http://127.0.0.1:9999/api2
+# OLIST_TOKEN=

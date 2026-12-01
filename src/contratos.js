@@ -1,0 +1,893 @@
+// Central de Contratos do Play Balão OS:
+// Unifica Comodato de Cilindros de Gás Hélio + Locação de Pegue e Monte, Arcos, Birutas, Torres e Estruturas.
+// Ciclo completo: criar (manual, por orçamento ou por saída de cilindro) → enviar (WhatsApp/Webhook automático)
+// → assinatura eletrônica com desenho (/contrato/:token) → renovar (com aditivo e histórico) → devolver & arquivar.
+
+import { Erro, params } from './util.js';
+import { tokenAleatorio, registrar } from './acesso.js';
+import { hojeBR, somarDias, diasEntre, num, round2 } from './regras.js';
+
+export const TIPOS_CONTRATO = {
+  cilindro: 'Comodato de Cilindro + Regulador',
+  pegue_monte: 'Locação Pegue e Monte',
+  cubo_acrilico: 'Locação Kit Cubos de Acrílico',
+  tubo_biruta: 'Termo Tubo Biruta',
+  caixa_revelacao: 'Termo Caixa de Revelação',
+  equipamento: 'Locação Compressor / Máquina de Fumaça',
+  estrutura: 'Locação de Estrutura (Arco / Torre / Painel)',
+  decoracao: 'Contrato de Decoração / Locação',
+};
+
+export const PRESETS_CONTRATO = {
+  cilindro: {
+    titulo: 'Comodato de Cilindro de Gás Hélio + Regulador',
+    dias: 5,
+    diaria_atraso: 100,
+    valor_locacao: 0,
+    valor_caucao: 0,
+    valor_reposicao: 3000,
+    itens: [
+      { codigo: 'CIL', nome: 'Cilindro de Gás Hélio (informar capacidade m³ e nº de série)', qtd: 1, valor_locacao: 0, valor_reposicao: 2500, obs: 'Perfeito estado de funcionamento' },
+      { codigo: 'REG', nome: 'Regulador de Pressão para Gás Hélio', qtd: 1, valor_locacao: 0, valor_reposicao: 500, obs: 'Perfeito estado de funcionamento' },
+    ],
+  },
+  pegue_monte: {
+    titulo: 'Locação de Materiais para Festas — Pegue e Monte',
+    dias: 3,
+    diaria_atraso: 100,
+    valor_locacao: 530,
+    valor_caucao: 0,
+    valor_reposicao: 0,
+    itens: [
+      { codigo: '', nome: 'Mesa Pocket Table (tampo, laterais, painel e parafusos)', qtd: 1, valor_locacao: 0, valor_reposicao: 0, obs: '' },
+      { codigo: '', nome: 'Arco Romano / Estrutura de Painel + Tecido', qtd: 1, valor_locacao: 0, valor_reposicao: 0, obs: '' },
+      { codigo: '', nome: 'Conjunto de Bandejas e Pedestais', qtd: 1, valor_locacao: 0, valor_reposicao: 0, obs: '' },
+    ],
+  },
+  cubo_acrilico: {
+    titulo: 'Locação do Kit Cubos de Acrílico (40cm / 60cm / 80cm)',
+    dias: 2,
+    diaria_atraso: 125,
+    valor_locacao: 135,
+    valor_caucao: 50,
+    valor_reposicao: 1650,
+    itens: [
+      { codigo: '234037', nome: 'Kit 03 Cubos de Acrílico Transparente (P 40cm, M 60cm, G 80cm)', qtd: 1, valor_locacao: 135, valor_reposicao: 1650, obs: 'Uso exclusivo decorativo' },
+    ],
+  },
+  tubo_biruta: {
+    titulo: 'Locação de Tubo Biruta (Motor Elétrico + Capa de Náilon)',
+    dias: 1,
+    diaria_atraso: 100,
+    valor_locacao: 0,
+    valor_caucao: 0,
+    valor_reposicao: 3180,
+    itens: [
+      { codigo: 'BIRUTA', nome: 'Tubo Biruta completo (motor elétrico + capa de náilon)', qtd: 1, valor_locacao: 0, valor_reposicao: 3180, obs: 'Voltagem: 110V / 220V · Instalação: Cliente / Motorista' },
+    ],
+  },
+  caixa_revelacao: {
+    titulo: 'Locação de Caixa de Revelação Decorada',
+    dias: 2,
+    diaria_atraso: 50,
+    valor_locacao: 65.60,
+    valor_caucao: 50,
+    valor_reposicao: 50,
+    itens: [
+      { codigo: 'CXREV', nome: 'Caixa de Revelação revestida em TNT e decorada', qtd: 1, valor_locacao: 65.60, valor_reposicao: 50, obs: 'Caução de R$ 50,00 devolvido se retornar em perfeito estado' },
+    ],
+  },
+  equipamento: {
+    titulo: 'Locação de Compressor de Ar (3/4 saídas) / Máquina de Fumaça',
+    dias: 3,
+    diaria_atraso: 50,
+    valor_locacao: 0,
+    valor_caucao: 0,
+    valor_reposicao: 1500,
+    itens: [
+      { codigo: 'INFL', nome: 'Compressor de Ar Comprimido 3 ou 4 saídas (ou Máquina de Fumaça 110V)', qtd: 1, valor_locacao: 0, valor_reposicao: 1500, obs: 'Verificar voltagem 110V antes de ligar' },
+    ],
+  },
+  estrutura: {
+    titulo: 'Locação de Estruturas (Arco / Torre de Balão / Painel)',
+    dias: 3,
+    diaria_atraso: 100,
+    valor_locacao: 0,
+    valor_caucao: 0,
+    valor_reposicao: 0,
+    itens: [
+      { codigo: '', nome: 'Estrutura de Arco / Portal / Torre de Balão com Base', qtd: 1, valor_locacao: 0, valor_reposicao: 0, obs: '' },
+    ],
+  },
+  decoracao: {
+    titulo: 'Contrato de Decoração e Locação de Peças',
+    dias: 3,
+    diaria_atraso: 100,
+    valor_locacao: 0,
+    valor_caucao: 0,
+    valor_reposicao: 0,
+    itens: [],
+  },
+};
+
+const dataBR = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—');
+const reais = (v) => 'R$ ' + num(v).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const soDigitos = (s) => String(s || '').replace(/\D+/g, '');
+
+function telWhatsapp(tel) {
+  const d = soDigitos(tel);
+  if (!d) return '';
+  return d.length <= 11 ? `55${d}` : d;
+}
+
+function parseItens(raw) {
+  if (Array.isArray(raw)) return raw;
+  try { const j = JSON.parse(raw || '[]'); return Array.isArray(j) ? j : []; } catch { return []; }
+}
+
+function normalizarItens(lista) {
+  return parseItens(lista)
+    .map((i) => ({
+      codigo: String(i?.codigo || '').trim(),
+      nome: String(i?.nome || '').trim(),
+      qtd: Math.max(1, num(i?.qtd ?? i?.quantidade ?? 1) || 1),
+      valor_locacao: round2(num(i?.valor_locacao ?? i?.valor ?? 0)),
+      valor_reposicao: round2(num(i?.valor_reposicao ?? 0)),
+      estado_saida: String(i?.estado_saida || 'Perfeito').trim(),
+      estado_retorno: String(i?.estado_retorno || '').trim(),
+      obs: String(i?.obs || '').trim(),
+    }))
+    .filter((i) => i.nome);
+}
+
+function formatarListaItens(itens) {
+  if (!itens.length) return 'Conforme descritivo acordado entre as partes.';
+  return itens.map((i) => {
+    const cod = i.codigo ? `[${i.codigo}] ` : '';
+    const parts = [`- ${String(i.qtd).padStart(2, '0')}x ${cod}${i.nome}`];
+    if (i.valor_reposicao > 0) parts.push(`(valor atual/reposição: ${reais(i.valor_reposicao)})`);
+    if (i.obs) parts.push(`— ${i.obs}`);
+    return parts.join(' ');
+  }).join('\n');
+}
+
+export function montarTextoContrato(modelo, dados) {
+  const itensTexto = formatarListaItens(dados.itens || []);
+  const dias = Math.max(1, diasEntre(dados.data_retirada || hojeBR(), dados.data_devolucao || hojeBR()));
+  const mapa = {
+    codigo: dados.codigo || '',
+    cliente: dados.cliente_nome || '',
+    documento: dados.cliente_doc || 'Não informado',
+    telefone: dados.cliente_telefone || 'Não informado',
+    pedido: dados.pedido_olist || '—',
+    titulo: dados.titulo || '',
+    tipo: dados.cilindro_tipo_nome || TIPOS_CONTRATO[dados.tipo] || dados.tipo || '',
+    cilindro: dados.cilindro_codigo || '',
+    itens: itensTexto,
+    endereco: dados.endereco_evento || 'Retirada/devolução na loja Play Balão (Curitiba/PR)',
+    entregue_em: dataBR(dados.data_retirada),
+    data_retirada: dataBR(dados.data_retirada),
+    limite: dataBR(dados.data_devolucao),
+    data_devolucao: dataBR(dados.data_devolucao),
+    dias_livres: String(dias),
+    diaria: num(dados.diaria_atraso).toFixed(2).replace('.', ','),
+    valor_locacao: reais(dados.valor_locacao),
+    valor_caucao: reais(dados.valor_caucao),
+    valor_reposicao: reais(dados.valor_reposicao || 0),
+  };
+  return String(modelo || '').replace(/\{(\w+)\}/g, (_, k) => (k in mapa ? mapa[k] : `{${k}}`));
+}
+
+function enriquecer(c, hoje = hojeBR()) {
+  const itens = parseItens(c.itens_json);
+  const encerrado = c.status === 'arquivado' || c.status === 'cancelado';
+  const fim = c.devolvido_em || hoje;
+  const diasAtraso = encerrado ? Math.max(0, diasEntre(c.data_devolucao, fim)) : Math.max(0, diasEntre(c.data_devolucao, hoje));
+  const diasParaVencer = encerrado ? null : diasEntre(hoje, c.data_devolucao);
+  const vencido = !encerrado && diasAtraso > 0;
+  const vencendo = !encerrado && !vencido && diasParaVencer != null && diasParaVencer <= 2;
+  const multaEstimada = round2(diasAtraso * num(c.diaria_atraso));
+  let situacao = c.status;
+  if (c.status === 'arquivado') situacao = 'arquivado';
+  else if (c.status === 'cancelado') situacao = 'cancelado';
+  else if (vencido) situacao = 'atrasado';
+  else if (!c.assinado_em) situacao = 'aguardando_assinatura';
+  else situacao = 'ativo';
+
+  return {
+    ...c,
+    tipo_nome: TIPOS_CONTRATO[c.tipo] || c.tipo,
+    itens,
+    situacao,
+    dias_atraso: diasAtraso,
+    dias_para_vencer: diasParaVencer,
+    vencido,
+    vencendo,
+    multa_estimada: multaEstimada,
+    link_publico: `/contrato/${c.token}`,
+    whatsapp_destino: telWhatsapp(c.cliente_telefone),
+  };
+}
+
+async function proximoCodigo(env) {
+  const ano = hojeBR().slice(0, 4);
+  const pref = `CTR-${ano}-`;
+  const ult = await env.DB.prepare(`SELECT codigo FROM contratos WHERE codigo LIKE ? ORDER BY length(codigo) DESC, codigo DESC LIMIT 1`)
+    .bind(`${pref}%`).first('codigo');
+  const seq = ult ? (parseInt(ult.split('-').pop(), 10) || 0) + 1 : 1;
+  return `${pref}${String(seq).padStart(4, '0')}`;
+}
+
+async function registrarEvento(env, contratoId, acao, detalhe, usuarioId = null) {
+  await env.DB.prepare(`INSERT INTO contrato_eventos (contrato_id, acao, detalhe, usuario_id) VALUES (?,?,?,?)`)
+    .bind(contratoId, acao, detalhe || null, usuarioId).run();
+}
+
+export async function listar(env, u, q) {
+  const where = [];
+  const bind = [];
+  const tipo = q.get('tipo');
+  const situacao = q.get('situacao');
+  const busca = (q.get('q') || '').trim();
+  if (tipo && tipo !== 'todos') { where.push('ct.tipo = ?'); bind.push(tipo); }
+  if (situacao === 'arquivado') where.push(`ct.status IN ('arquivado','cancelado')`);
+  else if (situacao && situacao !== 'todos' && situacao !== 'atrasado' && situacao !== 'vencendo') {
+    if (situacao === 'aguardando_assinatura') where.push(`ct.status NOT IN ('arquivado','cancelado') AND ct.assinado_em IS NULL`);
+    else if (situacao === 'ativo') where.push(`ct.status NOT IN ('arquivado','cancelado') AND ct.assinado_em IS NOT NULL`);
+  }
+  if (busca) {
+    where.push(`(ct.codigo LIKE ? OR ct.cliente_nome LIKE ? OR ct.cliente_doc LIKE ? OR ct.titulo LIKE ? OR ct.pedido_olist LIKE ? OR ci.codigo LIKE ?)`);
+    const t = `%${busca}%`;
+    bind.push(t, t, t, t, t, t);
+  }
+  const rows = (await env.DB.prepare(`
+    SELECT ct.*, ci.codigo cilindro_codigo, ci.tipo cilindro_tipo, us.nome criado_por_nome
+    FROM contratos ct
+    LEFT JOIN cilindros ci ON ci.id = ct.cilindro_id
+    LEFT JOIN usuarios us ON us.id = ct.criado_por
+    ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
+    ORDER BY
+      CASE WHEN ct.status IN ('arquivado','cancelado') THEN 1 ELSE 0 END,
+      ct.data_devolucao ASC, ct.id DESC
+    LIMIT 250
+  `).bind(...bind).all()).results;
+
+  const hoje = hojeBR();
+  let lista = rows.map((r) => enriquecer(r, hoje));
+  if (situacao === 'atrasado') lista = lista.filter((x) => x.vencido);
+  else if (situacao === 'vencendo') lista = lista.filter((x) => x.vencendo || x.vencido);
+
+  // Resumo rápido para os cards da Central de Contratos
+  const contadores = {
+    aguardando_assinatura: 0,
+    ativos: 0,
+    atrasados: 0,
+    vencendo: 0,
+    arquivados: 0,
+    total_abertos: 0,
+  };
+  for (const x of rows.map((r) => enriquecer(r, hoje))) {
+    if (x.status === 'arquivado' || x.status === 'cancelado') contadores.arquivados++;
+    else {
+      contadores.total_abertos++;
+      if (x.vencido) contadores.atrasados++;
+      else if (x.vencendo) contadores.vencendo++;
+      if (!x.assinado_em) contadores.aguardando_assinatura++;
+      else if (!x.vencido) contadores.ativos++;
+    }
+  }
+  return { contratos: lista, contadores };
+}
+
+export async function detalhe(env, u, id) {
+  const [cRes, evRes, cilRes] = await env.DB.batch([
+    env.DB.prepare(`
+      SELECT ct.*, ci.codigo cilindro_codigo, ci.tipo cilindro_tipo, us.nome criado_por_nome
+      FROM contratos ct
+      LEFT JOIN cilindros ci ON ci.id = ct.cilindro_id
+      LEFT JOIN usuarios us ON us.id = ct.criado_por
+      WHERE ct.id = ?
+    `).bind(id),
+    env.DB.prepare(`
+      SELECT e.*, us.nome usuario_nome
+      FROM contrato_eventos e
+      LEFT JOIN usuarios us ON us.id = e.usuario_id
+      WHERE e.contrato_id = ?
+      ORDER BY e.id DESC LIMIT 60
+    `).bind(id),
+    env.DB.prepare(`
+      SELECT cc.*, c.codigo, c.numero_gravado, c.tipo, t.nome tipo_nome, t.m3, c.localizacao, c.condicao_op,
+        cs.codigo substituido_por_codigo
+      FROM contrato_cilindros cc
+      JOIN cilindros c ON c.id = cc.cilindro_id
+      JOIN cilindro_tipos t ON t.codigo = c.tipo
+      LEFT JOIN cilindros cs ON cs.id = cc.substituido_por
+      WHERE cc.contrato_id = ?
+      ORDER BY cc.id ASC
+    `).bind(id),
+  ]);
+  const c = cRes.results[0];
+  if (!c) throw new Erro(404, 'Contrato não encontrado.');
+  return { contrato: enriquecer(c), eventos: evRes.results, cilindros: cilRes.results };
+}
+
+function modeloPorTipo(p, tipo) {
+  if (tipo === 'cilindro') return p.termo_texto || '';
+  if (tipo === 'pegue_monte') return p.modelo_contrato_pegue_monte || '';
+  if (tipo === 'cubo_acrilico') return p.modelo_contrato_cubo_acrilico || p.modelo_contrato_estrutura || '';
+  if (tipo === 'tubo_biruta') return p.modelo_contrato_tubo_biruta || p.modelo_contrato_estrutura || '';
+  if (tipo === 'caixa_revelacao') return p.modelo_contrato_caixa_revelacao || p.modelo_contrato_estrutura || '';
+  if (tipo === 'equipamento') return p.modelo_contrato_equipamento || p.modelo_contrato_estrutura || '';
+  if (tipo === 'estrutura') return p.modelo_contrato_estrutura || '';
+  return p.modelo_contrato_decoracao || p.modelo_contrato_estrutura || '';
+}
+
+export async function criar(env, u, b, origin = '') {
+  const p = await params(env);
+  const tiposValidos = Object.keys(TIPOS_CONTRATO);
+  const tipo = tiposValidos.includes(b.tipo) ? b.tipo : 'estrutura';
+  const preset = PRESETS_CONTRATO[tipo] || PRESETS_CONTRATO.estrutura;
+  let clienteId = b.cliente_id ? Number(b.cliente_id) : null;
+  let clienteNome = String(b.cliente_nome || '').trim();
+  let clienteDoc = String(b.cliente_doc || '').trim() || null;
+  let clienteTel = String(b.cliente_telefone || '').trim() || null;
+
+  if (clienteId) {
+    const cl = await env.DB.prepare(`SELECT id, nome, documento, telefone FROM clientes WHERE id = ?`).bind(clienteId).first();
+    if (cl) {
+      if (!clienteNome) clienteNome = cl.nome;
+      if (!clienteDoc) clienteDoc = cl.documento;
+      if (!clienteTel) clienteTel = cl.telefone;
+    }
+  }
+  if (!clienteNome) throw new Erro(400, 'Informe o nome do cliente para gerar o contrato.');
+
+  // Se não informou cliente_id, tenta achar ou criar cadastro leve para facilitar busca futura
+  if (!clienteId && b.salvar_cliente !== false) {
+    const existente = await env.DB.prepare(`SELECT id FROM clientes WHERE lower(nome) = lower(?) LIMIT 1`).bind(clienteNome).first('id');
+    if (existente) clienteId = existente;
+    else {
+      const rCl = await env.DB.prepare(`INSERT INTO clientes (nome, documento, telefone) VALUES (?,?,?)`)
+        .bind(clienteNome, clienteDoc, clienteTel).run();
+      clienteId = rCl.meta.last_row_id;
+    }
+  }
+
+  const retirada = String(b.data_retirada || hojeBR()).slice(0, 10);
+  const diasPadrao = tipo === 'cilindro' ? num(p.dias_livres || 5) : (preset.dias || num(p.dias_locacao || 3));
+  const devolucao = String(b.data_devolucao || somarDias(retirada, diasPadrao)).slice(0, 10);
+  if (devolucao < retirada) throw new Erro(400, 'A data de devolução não pode ser anterior à retirada/entrega.');
+
+  const itens = normalizarItens(b.itens);
+  const titulo = String(b.titulo || '').trim() || (itens.length ? `${TIPOS_CONTRATO[tipo]} — ${itens[0].nome}` : preset.titulo);
+  const valorLocacao = round2(num(b.valor_locacao ?? itens.reduce((s, i) => s + i.valor_locacao * i.qtd, 0)));
+  const valorCaucao = round2(num(b.valor_caucao ?? preset.valor_caucao ?? 0));
+  const diariaAtraso = round2(num(b.diaria_atraso ?? (tipo === 'cilindro' ? p.diaria : preset.diaria_atraso ?? p.diaria_locacao) ?? 100));
+  const valorReposicao = round2(num(b.valor_reposicao ?? (itens.reduce((s, i) => s + i.valor_reposicao * i.qtd, 0) || preset.valor_reposicao || 0)));
+  const codigo = await proximoCodigo(env);
+  const token = b.token || tokenAleatorio(16);
+
+  const modDb = await env.DB.prepare(`SELECT texto FROM contrato_modelos WHERE tipo = ? AND ativo = 1 AND validado_juridico = 1 ORDER BY versao DESC LIMIT 1`).bind(tipo).first('texto').catch(() => null);
+  const texto = String(b.texto || '').trim() || montarTextoContrato(modDb || modeloPorTipo(p, tipo), {
+    codigo,
+    tipo,
+    cliente_nome: clienteNome,
+    cliente_doc: clienteDoc,
+    cliente_telefone: clienteTel,
+    pedido_olist: b.pedido_olist || null,
+    titulo,
+    cilindro_codigo: b.cilindro_codigo || '',
+    cilindro_tipo_nome: b.cilindro_tipo_nome || '',
+    itens,
+    endereco_evento: b.endereco_evento || null,
+    data_retirada: retirada,
+    data_devolucao: devolucao,
+    diaria_atraso: diariaAtraso,
+    valor_locacao: valorLocacao,
+    valor_caucao: valorCaucao,
+    valor_reposicao: valorReposicao,
+  });
+
+  const r = await env.DB.prepare(`
+    INSERT INTO contratos (
+      codigo, tipo, status, cliente_id, cliente_nome, cliente_doc, cliente_telefone,
+      cotacao_id, comodato_id, cilindro_id, pedido_olist, titulo, itens_json,
+      endereco_evento, data_retirada, data_devolucao, valor_locacao, valor_caucao,
+      diaria_atraso, valor_reposicao, texto, token, obs, criado_por
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+  `).bind(
+    codigo, tipo, 'aguardando_assinatura', clienteId, clienteNome, clienteDoc, clienteTel,
+    b.cotacao_id || null, b.comodato_id || null, b.cilindro_id || null, b.pedido_olist || null,
+    titulo, JSON.stringify(itens), b.endereco_evento || null, retirada, devolucao,
+    valorLocacao, valorCaucao, diariaAtraso, valorReposicao, texto, token, b.obs || null, u?.id || null
+  ).run();
+
+  const id = r.meta.last_row_id;
+  const cilIds = [...new Set([...(Array.isArray(b.cilindro_ids) ? b.cilindro_ids : []), b.cilindro_id].map((x) => Number(x)).filter((x) => x > 0))];
+  if (cilIds.length) {
+    const opsCil = [];
+    for (const cid of cilIds) {
+      opsCil.push(env.DB.prepare(`INSERT INTO contrato_cilindros (contrato_id, cilindro_id, papel) VALUES (?, ?, 'ativo')`).bind(id, cid));
+      opsCil.push(env.DB.prepare(`UPDATE cilindros SET contrato_ativo_id = ? WHERE id = ?`).bind(id, cid));
+    }
+    await env.DB.batch(opsCil);
+  }
+  await registrarEvento(env, id, 'criado', `${TIPOS_CONTRATO[tipo]} criado (${codigo})${cilIds.length ? ` · ${cilIds.length} cilindro(s)` : ''}`, u?.id || null);
+  await registrar(env, u?.id || null, 'contrato_criado', codigo, `${tipo} · ${clienteNome}`);
+
+  let envioAuto = null;
+  if ((b.enviar_auto === true || p.contrato_envio_auto === 'sim') && p.contrato_webhook_url && clienteTel) {
+    envioAuto = await dispararWebhook(env, id, 'novo_contrato', origin, u?.id || null);
+  }
+
+  const full = await detalhe(env, u, id);
+  return { ...full, envio_auto: envioAuto };
+}
+
+// Vincula automaticamente a entrega de um cilindro à Central de Contratos (chamado por cilindros.js).
+export async function criarDoComodato(env, u, { comodatoId, cilindro, cliente, pedidoOlist, entregueEm, diasLivres, diaria, token, origin = '' }) {
+  const ja = await env.DB.prepare(`SELECT id FROM contratos WHERE comodato_id = ?`).bind(comodatoId).first('id');
+  if (ja) return ja;
+  const devolucao = somarDias(entregueEm, num(diasLivres));
+  const res = await criar(env, u, {
+    tipo: 'cilindro',
+    cliente_id: cliente.id,
+    cliente_nome: cliente.nome,
+    cliente_doc: cliente.documento,
+    cliente_telefone: cliente.telefone,
+    comodato_id: comodatoId,
+    cilindro_id: cilindro.id,
+    cilindro_codigo: cilindro.codigo,
+    cilindro_tipo_nome: cilindro.tipo_nome || cilindro.tipo,
+    pedido_olist: pedidoOlist,
+    titulo: `Comodato Cilindro ${cilindro.codigo} (${cilindro.tipo_nome || cilindro.tipo}) + Regulador`,
+    itens: [
+      { codigo: cilindro.codigo, nome: `Cilindro de Gás Hélio ${cilindro.codigo} — ${cilindro.tipo_nome || cilindro.tipo}${cilindro.numero_gravado ? ` (Nº série ${cilindro.numero_gravado})` : ''}`, qtd: 1, valor_locacao: 0, valor_reposicao: 2500 },
+      { codigo: 'REG', nome: 'Regulador de Pressão para Gás Hélio', qtd: 1, valor_locacao: 0, valor_reposicao: 500 },
+    ],
+    data_retirada: entregueEm,
+    data_devolucao: devolucao,
+    diaria_atraso: diaria,
+    valor_reposicao: 3000,
+    token,
+    salvar_cliente: false,
+  }, origin);
+  return res.contrato.id;
+}
+
+// Cria contrato de locação a partir de um orçamento (cotação) com 1 clique!
+export async function criarDaCotacao(env, u, cotacaoId, b = {}, origin = '') {
+  const c = await env.DB.prepare(`SELECT * FROM cotacoes WHERE id = ? AND ativo = 1`).bind(cotacaoId).first();
+  if (!c) throw new Erro(404, 'Orçamento não encontrado.');
+  const fs = (await env.DB.prepare(`SELECT id, nome, tipo, descricao, valor_final FROM fichas WHERE cotacao_id = ? AND ativo = 1 ORDER BY id`).bind(cotacaoId).all()).results;
+  const p = await params(env);
+
+  let itens = normalizarItens(b.itens);
+  if (!itens.length && c.itens_locacao) {
+    const parsed = parseItens(c.itens_locacao);
+    if (parsed.length) itens = normalizarItens(parsed);
+    else {
+      itens = String(c.itens_locacao).split(/\n+/).map((l) => l.trim()).filter(Boolean).map((nome) => ({ nome, qtd: 1, valor_locacao: 0, valor_reposicao: 0, obs: '' }));
+    }
+  }
+  if (!itens.length) {
+    itens = fs.map((f) => ({
+      nome: f.nome,
+      qtd: 1,
+      valor_locacao: round2(num(f.valor_final || 0)),
+      valor_reposicao: 0,
+      obs: f.descricao || '',
+    }));
+  }
+
+  const temPegueMonte = fs.some((f) => f.tipo === 'pegue_monte') || /pegue\s*e?\s*monte/i.test(`${c.nome} ${c.itens_locacao || ''}`);
+  const temEstrutura = fs.some((f) => ['arco', 'coluna', 'painel'].includes(f.tipo)) || /arco|biruta|torre|painel|estrutura|coluna|portal/i.test(`${c.nome} ${c.itens_locacao || ''}`);
+  const tipo = b.tipo || (temPegueMonte ? 'pegue_monte' : temEstrutura ? 'estrutura' : 'decoracao');
+  const retirada = b.data_retirada || c.data_evento || hojeBR();
+  const devolucao = b.data_devolucao || c.data_devolucao || somarDias(retirada, num(p.dias_locacao || 3));
+
+  return criar(env, u, {
+    tipo,
+    cotacao_id: c.id,
+    cliente_id: b.cliente_id ?? c.cliente_id,
+    cliente_nome: b.cliente_nome || c.cliente_nome || c.aprovado_nome || c.nome,
+    cliente_doc: b.cliente_doc || null,
+    cliente_telefone: b.cliente_telefone || c.cliente_telefone || c.aprovado_tel || null,
+    pedido_olist: b.pedido_olist || c.pedido_olist || null,
+    titulo: b.titulo || `${TIPOS_CONTRATO[tipo]} — ${c.nome}`,
+    itens,
+    endereco_evento: b.endereco_evento || null,
+    data_retirada: retirada,
+    data_devolucao: devolucao,
+    valor_locacao: b.valor_locacao ?? 0,
+    valor_caucao: b.valor_caucao ?? 0,
+    diaria_atraso: b.diaria_atraso ?? num(p.diaria_locacao || 50),
+    valor_reposicao: b.valor_reposicao ?? 0,
+    obs: b.obs || c.observacoes || null,
+    enviar_auto: b.enviar_auto,
+  }, origin);
+}
+
+// Renovar contrato: estende data_devolucao, gera termo aditivo no texto, atualiza comodato se for cilindro,
+// e permite disparar aviso/link atualizado automaticamente ao cliente.
+export async function renovar(env, u, id, b, origin = '') {
+  const c = await env.DB.prepare(`SELECT * FROM contratos WHERE id = ?`).bind(id).first();
+  if (!c) throw new Erro(404, 'Contrato não encontrado.');
+  if (c.status === 'cancelado') throw new Erro(400, 'Contrato cancelado não pode ser renovado.');
+
+  const dias = parseInt(b.dias || 0, 10);
+  let novaData = b.nova_data ? String(b.nova_data).slice(0, 10) : '';
+  if (!novaData && dias > 0) novaData = somarDias(c.data_devolucao, dias);
+  if (!novaData) throw new Erro(400, 'Informe quantos dias renovar ou a nova data de devolução.');
+  if (novaData <= c.data_devolucao) throw new Erro(400, 'A nova data precisa ser posterior à devolução atual.');
+
+  const diasAdd = diasEntre(c.data_devolucao, novaData);
+  const motivo = String(b.motivo || 'Renovação acordada com o cliente').trim();
+  const valorExtra = round2(num(b.valor_adicional || 0));
+  const numRenov = (c.renovacoes || 0) + 1;
+
+  const aditivo = [
+    '',
+    `--- TERMO ADITIVO DE RENOVAÇÃO #${numRenov} (${dataBR(hojeBR())}) ---`,
+    `Prazo anterior: ${dataBR(c.data_devolucao)} → Novo prazo de devolução: ${dataBR(novaData)} (+${diasAdd} dia(s)).`,
+    valorExtra > 0 ? `Valor adicional da renovação: ${reais(valorExtra)}.` : null,
+    `Motivo/Observação: ${motivo}.`,
+    'Permanecem inalteradas todas as demais cláusulas do contrato original.',
+  ].filter(Boolean).join('\n');
+
+  const novoTexto = `${c.texto}\n${aditivo}`;
+  const novoStatus = b.exigir_novo_aceite ? 'aguardando_assinatura' : (c.assinado_em ? 'ativo' : 'aguardando_assinatura');
+
+  const ops = [
+    env.DB.prepare(`
+      UPDATE contratos
+      SET data_devolucao = ?, renovacoes = ?, valor_locacao = valor_locacao + ?, texto = ?,
+          status = ?, assinado_em = CASE WHEN ? = 1 THEN NULL ELSE assinado_em END,
+          arquivado_em = NULL, devolvido_em = NULL, atualizado_em = datetime('now')
+      WHERE id = ?
+    `).bind(novaData, numRenov, valorExtra, novoTexto, novoStatus, b.exigir_novo_aceite ? 1 : 0, id),
+  ];
+
+  // Se for contrato de cilindro com comodato aberto, prorroga automaticamente o comodato também!
+  if (c.comodato_id) {
+    ops.push(
+      env.DB.prepare(`UPDATE comodatos SET prorrogacao_dias = prorrogacao_dias + ? WHERE id = ? AND status = 'aberto'`).bind(diasAdd, c.comodato_id),
+      env.DB.prepare(`INSERT INTO prorrogacoes (comodato_id, dias, motivo, usuario_id) VALUES (?,?,?,?)`).bind(c.comodato_id, diasAdd, motivo, u.id),
+    );
+  }
+  await env.DB.batch(ops);
+
+  await registrarEvento(env, id, 'renovado', `Renovação #${numRenov}: +${diasAdd}d (novo prazo ${dataBR(novaData)}). ${motivo}`, u.id);
+  await registrar(env, u.id, 'contrato_renovado', c.codigo, `+${diasAdd} dias → ${novaData}`);
+
+  const p = await params(env);
+  let envioAuto = null;
+  if ((b.enviar_auto === true || p.contrato_envio_auto === 'sim') && p.contrato_webhook_url && c.cliente_telefone) {
+    envioAuto = await dispararWebhook(env, id, 'renovacao_contrato', origin, u.id);
+  }
+
+  const full = await detalhe(env, u, id);
+  return { ...full, envio_auto: envioAuto };
+}
+
+// Registrar devolução e arquivar o contrato no histórico permanente.
+export async function arquivar(env, u, id, b = {}) {
+  const c = await env.DB.prepare(`SELECT * FROM contratos WHERE id = ?`).bind(id).first();
+  if (!c) throw new Erro(404, 'Contrato não encontrado.');
+  const devolvidoEm = String(b.devolvido_em || hojeBR()).slice(0, 10);
+  const conf = ['ok', 'avaria', 'incompleto'].includes(b.conferencia_devolucao) ? b.conferencia_devolucao : 'ok';
+  const motivo = String(b.motivo || (conf === 'ok' ? 'Devolvido em perfeito estado e arquivado' : `Devolvido com observação (${conf})`)).trim();
+
+  await env.DB.prepare(`
+    UPDATE contratos
+    SET status = 'arquivado', devolvido_em = ?, conferencia_devolucao = ?,
+        arquivado_em = datetime('now'), arquivado_motivo = ?,
+        obs = CASE WHEN ? != '' THEN TRIM(COALESCE(obs,'') || CASE WHEN COALESCE(obs,'') != '' THEN '\n' ELSE '' END || ?) ELSE obs END,
+        atualizado_em = datetime('now')
+    WHERE id = ?
+  `).bind(devolvidoEm, conf, motivo, String(b.obs || '').trim(), String(b.obs || '').trim(), id).run();
+
+  await registrarEvento(env, id, 'arquivado', `Devolução em ${dataBR(devolvidoEm)} · Conferência: ${conf}. ${motivo}`, u?.id || null);
+  await registrar(env, u?.id || null, 'contrato_arquivado', c.codigo, `${conf} · ${devolvidoEm}`);
+  return detalhe(env, u, id);
+}
+
+// Sincronizado quando o cilindro é devolvido lá em Cilindros & Gás.
+export async function arquivarPorComodato(env, u, comodatoId, devolvidoEm, obs = '') {
+  const c = await env.DB.prepare(`SELECT id FROM contratos WHERE comodato_id = ? AND status NOT IN ('arquivado','cancelado')`).bind(comodatoId).first();
+  if (!c) return;
+  await arquivar(env, u, c.id, { devolvido_em: devolvidoEm, conferencia_devolucao: 'ok', motivo: 'Cilindro devolvido na loja', obs });
+}
+
+export async function cancelar(env, u, id, b = {}) {
+  const c = await env.DB.prepare(`SELECT * FROM contratos WHERE id = ?`).bind(id).first();
+  if (!c) throw new Erro(404, 'Contrato não encontrado.');
+  const motivo = String(b.motivo || 'Cancelado pela equipe').trim();
+  await env.DB.prepare(`UPDATE contratos SET status = 'cancelado', arquivado_em = datetime('now'), arquivado_motivo = ?, atualizado_em = datetime('now') WHERE id = ?`)
+    .bind(motivo, id).run();
+  await registrarEvento(env, id, 'cancelado', motivo, u.id);
+  await registrar(env, u.id, 'contrato_cancelado', c.codigo, motivo);
+  return { ok: true };
+}
+
+// Modelos contratuais versionados com validação jurídica + devolução parcial/integral de cilindros
+export async function listarModelos(env) {
+  return (await env.DB.prepare(`
+    SELECT m.*, uv.nome validado_por_nome, uc.nome criado_por_nome
+    FROM contrato_modelos m
+    LEFT JOIN usuarios uv ON uv.id = m.validado_por
+    LEFT JOIN usuarios uc ON uc.id = m.criado_por
+    ORDER BY m.tipo, m.versao DESC
+  `).all()).results;
+}
+
+export async function salvarModelo(env, u, b) {
+  if (!u.gestao) throw new Erro(403, 'Somente Gestor/Admin cria novas versões de modelo contratual.');
+  const tipo = String(b.tipo || '').trim();
+  const titulo = String(b.titulo || '').trim();
+  const texto = String(b.texto || '').trim();
+  if (!tipo || !titulo || texto.length < 20) throw new Erro(400, 'Informe tipo, título e texto do modelo contratual.');
+  const ult = await env.DB.prepare(`SELECT COALESCE(max(versao), 0) v FROM contrato_modelos WHERE tipo = ?`).bind(tipo).first('v');
+  const novaVersao = Number(ult || 0) + 1;
+  const r = await env.DB.prepare(`INSERT INTO contrato_modelos (tipo, versao, titulo, texto, validado_juridico, ativo, criado_por) VALUES (?,?,?,?,0,1,?)`)
+    .bind(tipo, novaVersao, titulo, texto, u.id).run();
+  await registrar(env, u.id, 'modelo_contrato_criado', `${tipo} v${novaVersao}`, titulo);
+  return { id: r.meta.last_row_id, versao: novaVersao };
+}
+
+export async function validarModeloJuridico(env, u, id) {
+  if (!u.gestao) throw new Erro(403, 'Somente Gestor/Admin valida modelos jurídicos.');
+  await env.DB.prepare(`UPDATE contrato_modelos SET validado_juridico = 1, validado_por = ?, validado_em = datetime('now') WHERE id = ?`).bind(u.id, Number(id)).run();
+  await registrar(env, u.id, 'modelo_contrato_validado', `modelo #${id}`, 'Validado juridicamente');
+  return { ok: true };
+}
+
+export async function devolucaoParcialCilindro(env, u, contratoId, b) {
+  const cilId = Number(b.cilindro_id);
+  if (!cilId) throw new Erro(400, 'Informe o cilindro devolvido.');
+  const data = String(b.devolvido_em || hojeBR()).slice(0, 10);
+  const r = await env.DB.prepare(`UPDATE contrato_cilindros SET papel = 'devolvido', devolvido_em = ?, obs = COALESCE(?, obs) WHERE contrato_id = ? AND cilindro_id = ? AND papel = 'ativo'`)
+    .bind(data, String(b.obs || '').trim() || null, Number(contratoId), cilId).run();
+  if (r.meta.changes !== 1) throw new Erro(404, 'Cilindro ativo não encontrado neste contrato.');
+  await env.DB.prepare(`UPDATE cilindros SET contrato_ativo_id = NULL WHERE id = ? AND contrato_ativo_id = ?`).bind(cilId, Number(contratoId)).run();
+  const restam = await env.DB.prepare(`SELECT count(*) n FROM contrato_cilindros WHERE contrato_id = ? AND papel = 'ativo'`).bind(Number(contratoId)).first('n');
+  await registrarEvento(env, Number(contratoId), restam === 0 ? 'devolucao_integral' : 'devolucao_parcial', `Cilindro #${cilId} devolvido em ${dataBR(data)}${restam > 0 ? ` (${restam} ainda ativo(s))` : ' (todos devolvidos)'}`, u.id);
+  return { ok: true, restantes: restam };
+}
+
+export async function excluir(env, u, id) {
+  if (!u.gestao && u.funcao !== 'vendas') throw new Erro(403, 'Sem permissão para excluir contrato.');
+  const c = await env.DB.prepare(`SELECT * FROM contratos WHERE id = ?`).bind(id).first();
+  if (!c) throw new Erro(404, 'Contrato não encontrado.');
+  if (c.assinado_em && c.status !== 'cancelado') throw new Erro(409, 'Contrato já assinado pelo cliente não pode ser apagado — use Arquivar ou Cancelar.');
+  if (c.comodato_id) throw new Erro(409, 'Contrato vinculado a comodato de cilindro deve ser encerrado pela devolução do cilindro.');
+  await env.DB.prepare(`DELETE FROM contratos WHERE id = ?`).bind(id).run();
+  await registrar(env, u.id, 'contrato_excluido', c.codigo, c.cliente_nome);
+  return { ok: true };
+}
+
+// Marca envio manual (WhatsApp / Link) ou dispara webhook automático (n8n, Make, Z-API, Evolution API).
+export async function enviar(env, u, id, b = {}, origin = '') {
+  const c = await env.DB.prepare(`SELECT * FROM contratos WHERE id = ?`).bind(id).first();
+  if (!c) throw new Erro(404, 'Contrato não encontrado.');
+  const canal = b.canal || 'whatsapp';
+  if (canal === 'webhook') {
+    const res = await dispararWebhook(env, id, b.evento || 'envio_manual', origin, u.id);
+    if (!res.ok) throw new Erro(502, `Falha no envio automático: ${res.erro}`);
+    return { ...(await detalhe(env, u, id)), envio_auto: res };
+  }
+  await env.DB.prepare(`UPDATE contratos SET enviado_em = datetime('now'), enviado_canal = ?, atualizado_em = datetime('now') WHERE id = ?`)
+    .bind(canal, id).run();
+  await registrarEvento(env, id, 'enviado', `Contrato enviado ao cliente via ${canal}`, u.id);
+  return detalhe(env, u, id);
+}
+
+export async function dispararWebhook(env, contratoId, evento, origin = '', usuarioId = null) {
+  const [p, c] = await Promise.all([
+    params(env),
+    env.DB.prepare(`SELECT * FROM contratos WHERE id = ?`).bind(contratoId).first(),
+  ]);
+  const url = String(p.contrato_webhook_url || '').trim();
+  if (!url) return { ok: false, erro: 'Webhook de envio automático não configurado em Configurações.' };
+  const link = `${origin || ''}/contrato/${c.token}`;
+  const mensagem = `Olá ${c.cliente_nome}! Segue seu ${TIPOS_CONTRATO[c.tipo] || 'contrato'} da Play Balão (${c.codigo}) com devolução até ${dataBR(c.data_devolucao)}. Confira e assine pelo celular: ${link}`;
+  const payload = {
+    evento,
+    contrato_id: c.id,
+    codigo: c.codigo,
+    tipo: c.tipo,
+    titulo: c.titulo,
+    cliente_nome: c.cliente_nome,
+    cliente_telefone: telWhatsapp(c.cliente_telefone),
+    data_retirada: c.data_retirada,
+    data_devolucao: c.data_devolucao,
+    link,
+    mensagem,
+  };
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    if (p.contrato_webhook_token) headers.Authorization = `Bearer ${p.contrato_webhook_token}`;
+    const r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload) });
+    if (!r.ok) {
+      const txt = await r.text().catch(() => '');
+      const erro = `HTTP ${r.status}${txt ? ': ' + txt.slice(0, 120) : ''}`;
+      await env.DB.prepare(`UPDATE contratos SET envio_auto_status = 'erro', envio_auto_erro = ? WHERE id = ?`).bind(erro, contratoId).run();
+      await registrarEvento(env, contratoId, 'envio_auto', `Erro no disparo automático: ${erro}`, usuarioId);
+      return { ok: false, erro };
+    }
+    await env.DB.prepare(`UPDATE contratos SET enviado_em = datetime('now'), enviado_canal = 'webhook', envio_auto_status = 'ok', envio_auto_erro = NULL WHERE id = ?`).bind(contratoId).run();
+    await registrarEvento(env, contratoId, 'envio_auto', `Enviado automaticamente via webhook (${evento})`, usuarioId);
+    return { ok: true };
+  } catch (e) {
+    const erro = e?.message || 'Erro de conexão';
+    await env.DB.prepare(`UPDATE contratos SET envio_auto_status = 'erro', envio_auto_erro = ? WHERE id = ?`).bind(erro, contratoId).run();
+    await registrarEvento(env, contratoId, 'envio_auto', `Erro no disparo automático: ${erro}`, usuarioId);
+    return { ok: false, erro };
+  }
+}
+
+// Aceite eletrônico público do cliente (/contrato/:token).
+export async function aceitarPublico(env, token, b, ip) {
+  const c = await env.DB.prepare(`SELECT * FROM contratos WHERE token = ?`).bind(token).first();
+  if (!c) throw new Erro(404, 'Contrato não encontrado.');
+  if (c.status === 'cancelado') throw new Erro(400, 'Este contrato foi cancelado.');
+  if (c.assinado_em) return { ok: true, ja: true };
+  const nome = String(b.nome || '').trim();
+  const doc = String(b.documento || '').trim() || c.cliente_doc || null;
+  if (nome.length < 3 || !b.aceito) throw new Erro(400, 'Informe seu nome completo e marque que concorda com os termos.');
+  let assinaturaImg = null;
+  if (typeof b.assinatura_img === 'string' && b.assinatura_img.startsWith('data:image/png;base64,') && b.assinatura_img.length <= 180000) {
+    assinaturaImg = b.assinatura_img;
+  }
+
+  const ops = [
+    env.DB.prepare(`
+      UPDATE contratos
+      SET status = CASE WHEN status IN ('arquivado','cancelado') THEN status ELSE 'ativo' END,
+          assinado_em = datetime('now'), assinado_nome = ?, assinado_doc = ?, assinado_ip = ?,
+          assinatura_img = ?, atualizado_em = datetime('now')
+      WHERE id = ?
+    `).bind(nome, doc, ip || null, assinaturaImg, c.id),
+  ];
+  // Sincroniza o aceite também no comodato do cilindro!
+  if (c.comodato_id) {
+    ops.push(
+      env.DB.prepare(`
+        UPDATE comodatos
+        SET termo_aceite_em = COALESCE(termo_aceite_em, datetime('now')),
+            termo_aceite_nome = COALESCE(termo_aceite_nome, ?),
+            termo_aceite_doc = COALESCE(termo_aceite_doc, ?),
+            termo_aceite_ip = COALESCE(termo_aceite_ip, ?),
+            termo_texto = COALESCE(termo_texto, ?)
+        WHERE id = ?
+      `).bind(nome, doc, ip || null, c.texto, c.comodato_id)
+    );
+  }
+  await env.DB.batch(ops);
+  await registrarEvento(env, c.id, 'assinado', `Assinado eletronicamente por ${nome}${doc ? ` (${doc})` : ''} · IP ${ip || 'local'}`, null);
+  await registrar(env, null, 'contrato_assinado', c.codigo, nome);
+  return { ok: true };
+}
+
+// Página pública do contrato com assinatura desenhada no dedo/mouse e impressão PDF limpa.
+export async function paginaPublica(env, token) {
+  const c = await env.DB.prepare(`
+    SELECT ct.*, ci.codigo cilindro_codigo, ci.tipo cilindro_tipo
+    FROM contratos ct LEFT JOIN cilindros ci ON ci.id = ct.cilindro_id
+    WHERE ct.token = ?
+  `).bind(token).first();
+  if (!c) return null;
+  const itens = parseItens(c.itens_json);
+  const itensHtml = itens.length
+    ? `<div class="card"><h2>Checklist / Equipamentos do Contrato</h2>
+      <div style="overflow:auto"><table class="chk-tbl">
+        <thead><tr><th>Qtd</th><th>Código</th><th>Descrição do Item / Equipamento</th><th>Reposição</th><th>Saída</th><th>Retorno</th></tr></thead>
+        <tbody>${itens.map((i) => `<tr>
+          <td><b>${esc(String(i.qtd || 1).padStart(2, '0'))}</b></td>
+          <td style="font-family:monospace;font-size:12px">${esc(i.codigo || '—')}</td>
+          <td><b>${esc(i.nome)}</b>${i.obs ? `<div class="obs">${esc(i.obs)}</div>` : ''}</td>
+          <td style="white-space:nowrap">${i.valor_reposicao > 0 ? esc(reais(i.valor_reposicao)) : '—'}</td>
+          <td>${esc(i.estado_saida || 'OK')}</td>
+          <td>${esc(c.devolvido_em ? (i.estado_retorno || c.conferencia_devolucao || 'OK') : '—')}</td>
+        </tr>`).join('')}</tbody>
+      </table></div></div>`
+    : '';
+
+  const blocoAceite = c.assinado_em
+    ? `<div class="ok-box">
+        <div class="ok-tit">Contrato assinado eletronicamente</div>
+        <div>Assinado por <b>${esc(c.assinado_nome)}</b>${c.assinado_doc ? ` · CPF/CNPJ ${esc(c.assinado_doc)}` : ''}</div>
+        <div class="meta">Registrado em ${esc(c.assinado_em)} (UTC) · IP ${esc(c.assinado_ip || '—')}${c.renovacoes ? ` · ${c.renovacoes} renovação(ões)` : ''}</div>
+        ${c.assinatura_img ? `<img class="assinatura-img" src="${esc(c.assinatura_img)}" alt="Assinatura">` : ''}
+        <button class="btn sec" onclick="window.print()">Salvar em PDF / Imprimir</button>
+      </div>`
+    : `<form id="f" class="card form-box">
+        <h2>Assinatura eletrônica do cliente</h2>
+        <label>Nome completo<input name="nome" required minlength="3" autocomplete="name" value="${esc(c.cliente_nome)}"></label>
+        <label>CPF ou CNPJ<input name="documento" inputmode="numeric" placeholder="000.000.000-00" value="${esc(c.cliente_doc || '')}"></label>
+        <div class="sig-wrap">
+          <div class="sig-head"><span>Assine no quadro abaixo (opcional)</span><button type="button" class="link-btn" id="limpar">Limpar</button></div>
+          <canvas id="sig" width="560" height="150"></canvas>
+        </div>
+        <label class="chk"><input type="checkbox" name="aceito" required> Li e concordo integralmente com todas as cláusulas deste contrato.</label>
+        <button class="btn">Assinar contrato</button>
+        <p id="msg"></p>
+      </form>
+      <script>
+        const cv = document.getElementById('sig'), ctx = cv.getContext('2d');
+        let desenhando = false, riscou = false;
+        ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.strokeStyle = '#0E4C64';
+        const pos = (e) => {
+          const r = cv.getBoundingClientRect();
+          const p = e.touches ? e.touches[0] : e;
+          return { x: (p.clientX - r.left) * (cv.width / r.width), y: (p.clientY - r.top) * (cv.height / r.height) };
+        };
+        const ini = (e) => { desenhando = true; riscou = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };
+        const mov = (e) => { if (!desenhando) return; e.preventDefault(); const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); };
+        const fim = () => { desenhando = false; };
+        cv.addEventListener('mousedown', ini); cv.addEventListener('mousemove', mov); window.addEventListener('mouseup', fim);
+        cv.addEventListener('touchstart', ini, { passive: false }); cv.addEventListener('touchmove', mov, { passive: false }); window.addEventListener('touchend', fim);
+        document.getElementById('limpar').onclick = () => { ctx.clearRect(0, 0, cv.width, cv.height); riscou = false; };
+        document.getElementById('f').onsubmit = async (e) => {
+          e.preventDefault();
+          const f = e.target, bt = f.querySelector('button.btn');
+          bt.disabled = true; bt.textContent = 'Registrando assinatura...';
+          const body = { nome: f.nome.value, documento: f.documento.value, aceito: f.aceito.checked, assinatura_img: riscou ? cv.toDataURL('image/png') : null };
+          const r = await fetch(location.pathname, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-PB': '1' }, body: JSON.stringify(body) });
+          const j = await r.json();
+          if (r.ok) location.reload();
+          else { bt.disabled = false; bt.textContent = 'Assinar contrato'; document.getElementById('msg').textContent = j.erro || 'Não foi possível assinar.'; }
+        };
+      </script>`;
+
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>${esc(c.codigo)} — ${esc(TIPOS_CONTRATO[c.tipo] || 'Contrato')} — Play Balão</title><link rel="icon" href="/logo.png">
+  <style>
+    *{box-sizing:border-box}body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#f3f6f9;color:#14212b;line-height:1.5}
+    main{max-width:740px;margin:0 auto;padding:18px}
+    header{display:flex;gap:14px;align-items:center;background:linear-gradient(135deg,#0E4C64,#156585);color:#fff;padding:18px;border-radius:18px;margin-bottom:14px}
+    header img{height:58px;background:#fff;border-radius:12px;padding:4px}
+    h1{font-size:19px;margin:0}h2{font-size:15px;margin:0 0 10px;color:#0E4C64;text-transform:uppercase;letter-spacing:.04em}
+    .sub{opacity:.88;font-size:13px;margin-top:3px}.badge{display:inline-block;background:rgba(255,255,255,.18);padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700;margin-bottom:4px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px}
+    .kv{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:12px}.kv span{display:block;font-size:11px;color:#64748b;font-weight:700;text-transform:uppercase}.kv b{font-size:15px}
+    .card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:16px;margin-bottom:14px}
+    .itens{margin:0;padding-left:18px}.itens li{margin:6px 0}.itens span{color:#64748b;font-size:13px}.obs{font-size:12.5px;color:#475569}
+    table.chk-tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+    table.chk-tbl th{text-align:left;font-size:11px;text-transform:uppercase;color:#64748b;padding:7px 8px;border-bottom:1.5px solid #e2e8f0}
+    table.chk-tbl td{padding:8px;border-bottom:1px solid #f1f5f9;vertical-align:top}
+    pre{white-space:pre-wrap;font-family:inherit;font-size:14.5px;line-height:1.62;margin:0;color:#1e293b}
+    .form-box{border:2px solid #F58220}
+    label{display:block;margin:12px 0;font-weight:600;font-size:14px}
+    input:not([type=checkbox]){display:block;width:100%;margin-top:5px;padding:12px;font-size:16px;border:1px solid #cbd5e1;border-radius:10px}
+    .sig-wrap{margin:14px 0}.sig-head{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#475569;margin-bottom:6px}
+    canvas{width:100%;height:140px;border:1.5px dashed #94a3b8;border-radius:12px;background:#f8fafc;touch-action:none;cursor:crosshair}
+    .link-btn{background:none;border:0;color:#0E4C64;font-weight:700;cursor:pointer;font-size:13px}
+    .chk{display:flex;gap:10px;align-items:flex-start;font-weight:500}.chk input{width:20px;height:20px;margin-top:2px;accent-color:#0E4C64}
+    .btn{width:100%;padding:14px;font-size:16px;font-weight:700;border:0;border-radius:12px;background:#0E4C64;color:#fff;cursor:pointer;margin-top:8px}
+    .btn.sec{background:#fff;color:#0E4C64;border:1.5px solid #0E4C64}
+    .ok-box{background:#ecfdf3;border:1.5px solid #86efac;border-radius:16px;padding:18px;color:#065f46}
+    .ok-tit{font-size:17px;font-weight:800;margin-bottom:4px}.meta{font-size:12.5px;opacity:.85;margin-top:4px}
+    .assinatura-img{display:block;max-height:90px;margin:12px 0;background:#fff;border:1px solid #bbf7d0;border-radius:10px;padding:6px}
+    #msg{color:#b42318;font-weight:600;margin-top:10px}
+    @media print{body{background:#fff}header{background:#fff;color:#000;border:1px solid #ccc}.btn,form{display:none}.card,.kv{border:1px solid #ddd}}
+  </style></head><body><main>
+    <header><img src="/logo.png" alt="Play Balão"><div>
+      <div class="badge">${esc(c.codigo)} · ${esc(TIPOS_CONTRATO[c.tipo] || c.tipo)}</div>
+      <h1>${esc(c.titulo)}</h1>
+      <div class="sub">Fly Balão Gás Hélio Ltda. (Play Balão) — Curitiba/PR</div>
+    </div></header>
+    <div class="grid">
+      <div class="kv"><span>Cliente</span><b>${esc(c.cliente_nome)}</b></div>
+      <div class="kv"><span>Retirada / Entrega</span><b>${esc(dataBR(c.data_retirada))}</b></div>
+      <div class="kv"><span>Prazo de Devolução</span><b>${esc(dataBR(c.data_devolucao))}${c.renovacoes ? ` (Renov. #${c.renovacoes})` : ''}</b></div>
+      ${c.valor_locacao > 0 ? `<div class="kv"><span>Valor</span><b>${esc(reais(c.valor_locacao))}</b></div>` : ''}
+      ${c.diaria_atraso > 0 ? `<div class="kv"><span>Diária após prazo</span><b>${esc(reais(c.diaria_atraso))}/dia</b></div>` : ''}
+      ${c.pedido_olist ? `<div class="kv"><span>Pedido Olist</span><b>#${esc(c.pedido_olist)}</b></div>` : ''}
+    </div>
+    ${itensHtml}
+    <div class="card"><h2>Termos e Cláusulas</h2><pre>${esc(c.texto)}</pre></div>
+    ${blocoAceite}
+  </main></body></html>`;
+}

@@ -1,0 +1,1463 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0E4C64">
+<link rel="icon" href="/logo.png">
+<title>Play Balão OS</title>
+<style>
+:root{--fundo:#f5f5f7;--cartao:#fff;--linha:#e4e4ea;--texto:#17171c;--fraco:#62626e;--marca:#0E4C64;--marca2:#E2F1F7;--laranja:#F58220;--amarelo:#FFCB05;--ceu:#1AB7EA;
+--ok:#067647;--okf:#e6f6ee;--alerta:#b54708;--alertaf:#fef3e2;--erro:#b42318;--errof:#fdecea;--info:#175cd3;--infof:#e8f0fe}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+.linha-item{border-bottom:1px solid var(--linha);padding:10px 0}.linha-item:last-of-type{border-bottom:0}
+.chips.quebra{flex-wrap:wrap;overflow:visible}
+html,body{margin:0;background:var(--fundo);color:var(--texto);font:16px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+a{color:var(--marca)}
+button,input,select,textarea{font:inherit;color:inherit}
+#app{min-height:100vh}
+header.topo{position:sticky;top:0;z-index:5;background:var(--cartao);border-bottom:1px solid var(--linha);padding:12px 16px;display:flex;align-items:center;gap:12px}
+header.topo .mini{height:34px;width:auto}
+header.topo h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.voltar{border:0;background:none;font-size:22px;min-width:44px;min-height:44px;margin:-10px 0 -10px -12px;cursor:pointer}
+main{padding:16px;padding-bottom:96px;max-width:860px;margin:0 auto}
+nav.base{position:fixed;bottom:0;left:0;right:0;z-index:6;background:var(--cartao);border-top:1px solid var(--linha);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav.base a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:60px;text-decoration:none;color:var(--fraco);font-size:12px;font-weight:600}
+nav.base a .ic{font-size:22px;line-height:1}
+nav.base a.ativo{color:var(--marca);box-shadow:inset 0 3px 0 var(--laranja)}
+@media (min-width:900px){
+  nav.base{top:0;right:auto;width:200px;flex-direction:column;justify-content:flex-start;border-top:0;border-right:1px solid var(--linha);padding:16px 8px;gap:4px}
+  nav.base a{flex:none;flex-direction:row;justify-content:flex-start;gap:10px;padding:0 12px;min-height:44px;border-radius:10px;font-size:15px}
+  nav.base a.ativo{background:var(--marca2)}
+  nav.base::before{content:"";display:block;height:110px;margin:0 0 12px;background:url(/logo.png) center/contain no-repeat}
+  header.topo,main{margin-left:200px}
+  main{padding-bottom:32px}
+}
+.cartao{background:var(--cartao);border:1px solid var(--linha);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.cartao h2{font-size:16px;margin:0 0 8px}
+a.cartao{display:block;text-decoration:none;color:inherit}
+.lista{display:flex;flex-direction:column;gap:10px}
+.linha{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.fraco{color:var(--fraco);font-size:14px}
+.grande{font-size:28px;font-weight:800;line-height:1.1}
+.grade{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media (min-width:600px){.grade{grid-template-columns:repeat(4,1fr)}}
+.num{background:var(--cartao);border:1px solid var(--linha);border-radius:14px;padding:12px;text-decoration:none;color:inherit;display:block}
+.num .grande{font-size:24px}
+.selo{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:#efeff3;color:#3d3d48}
+.selo.ok{background:var(--okf);color:var(--ok)}.selo.alerta{background:var(--alertaf);color:var(--alerta)}.selo.erro{background:var(--errof);color:var(--erro)}.selo.info{background:var(--infof);color:var(--info)}.selo.marca{background:#FFF1E3;color:#B4570B}
+.selos{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--linha);background:var(--cartao);font-weight:700;cursor:pointer;text-decoration:none;color:var(--texto)}
+.btn.pri{background:var(--marca);border-color:var(--marca);color:#fff}
+.btn.perigo{color:var(--erro);border-color:#f3c4bf}
+.btn.bloco{width:100%}
+.btn:disabled{opacity:.5}
+.acoes{display:grid;grid-template-columns:1fr;gap:10px;margin:12px 0}
+@media (min-width:600px){.acoes{grid-template-columns:1fr 1fr}}
+label.campo{display:block;margin-bottom:12px;font-weight:600;font-size:14px}
+label.campo input,label.campo select,label.campo textarea{display:block;width:100%;margin-top:6px;min-height:48px;padding:10px 12px;border:1px solid #c9c9d4;border-radius:10px;background:#fff;font-size:16px;font-weight:400}
+label.campo textarea{min-height:120px}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:600}
+.chk input{width:22px;height:22px}
+.cot{display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit}.cot img,.cot .sem,.arr-l img,.arr-l .sem{width:64px;height:80px;object-fit:cover;border-radius:10px;background:#f4f1ec;flex:none;display:flex;align-items:center;justify-content:center;color:#bbb}
+.arr{display:flex;gap:12px;align-items:flex-start}
+.mini-acoes{display:flex;gap:6px;margin-top:8px}.mini-acoes a,.mini-acoes button{flex:1;text-align:center;padding:7px 4px;border:1px solid var(--linha);border-radius:9px;background:#fff;font:inherit;font-size:13px;font-weight:700;color:var(--marca);text-decoration:none;cursor:pointer}.mini-acoes .perigo{color:var(--erro)}
+.abas{display:flex;gap:4px;background:#e9e9ef;border-radius:12px;padding:4px;margin:0 0 14px;overflow-x:auto}
+.abas a{flex:1 1 auto;text-align:center;padding:9px 6px;border-radius:9px;font-weight:700;font-size:13px;color:var(--fraco);text-decoration:none;white-space:nowrap}
+.abas a.ativo{background:var(--cartao);color:var(--marca);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.etapa{display:flex;align-items:center;gap:10px;margin:0 0 10px}.etapa span{flex:none;width:28px;height:28px;border-radius:50%;background:var(--marca);color:#fff;display:grid;place-items:center;font-weight:800;font-size:14px}.etapa b{font-size:17px}
+.vincular{border:1px dashed var(--alerta);border-radius:12px;padding:10px 12px;margin:0 0 10px;background:var(--alertaf)}
+.vincular .linha-v{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid rgba(0,0,0,.06)}
+.vincular .linha-v:last-child{border-bottom:0}
+.estq{font-size:12px;font-weight:700}.estq.ol{color:var(--ok)}.estq.sem{color:var(--alerta)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px;-webkit-overflow-scrolling:touch}
+.chip{flex:none;border:1px solid var(--linha);background:var(--cartao);border-radius:999px;padding:0 14px;min-height:40px;font-weight:600;font-size:14px;cursor:pointer}
+.chip.ativo{background:var(--marca);border-color:var(--marca);color:#fff}
+.busca{width:100%;min-height:48px;padding:10px 14px;border:1px solid #c9c9d4;border-radius:12px;font-size:16px;margin-bottom:12px;background:#fff}
+.aviso{padding:12px 14px;border-radius:12px;margin-bottom:12px;font-weight:600}
+.aviso.erro{background:var(--errof);color:var(--erro)}.aviso.ok{background:var(--okf);color:var(--ok)}.aviso.alerta{background:var(--alertaf);color:var(--alerta)}
+.vazio{color:var(--fraco);text-align:center;padding:24px 8px}
+.item{display:grid;grid-template-columns:1fr 88px 40px;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--linha)}
+.item:last-child{border-bottom:0}
+.item input{min-height:44px;width:100%;padding:8px;border:1px solid #c9c9d4;border-radius:10px;font-size:16px;text-align:right}
+.item .cor{grid-column:1/-1}
+.item .cor input{text-align:left}
+.x{border:0;background:none;font-size:20px;min-height:44px;cursor:pointer;color:var(--erro)}
+.resultados{border:1px solid var(--linha);border-radius:12px;overflow:hidden;margin:-6px 0 12px;background:#fff}
+.resultados button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--linha);background:#fff;min-height:48px;padding:8px 12px;cursor:pointer}
+.resultados button:last-child{border-bottom:0}
+table.conta{width:100%;border-collapse:collapse;font-size:15px}
+table.conta td{padding:6px 0;border-bottom:1px solid var(--linha)}
+table.conta td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+table.conta tr.total td{font-weight:800;font-size:18px;border-bottom:0}
+table.matriz td{text-align:center!important;padding:6px 4px;white-space:nowrap}table.matriz td:first-child{text-align:left!important}table.matriz tr.total td{font-size:15px}
+.mov{border-left:3px solid var(--linha);padding:4px 0 10px 12px}
+.barra-preco{position:sticky;bottom:72px;z-index:4;display:flex;justify-content:space-between;align-items:center;background:var(--laranja);color:#14232b;border-radius:12px;padding:12px 16px;font-weight:800;margin-bottom:12px;box-shadow:0 4px 16px rgba(0,0,0,.15)}
+@media (min-width:900px){.barra-preco{bottom:12px}}
+.grade-gas{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+@media (min-width:600px){.grade-gas{grid-template-columns:repeat(7,1fr)}}
+.bt-gas{display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 2px;border:1px solid var(--linha);border-radius:10px;background:#fafafb;cursor:pointer;font:inherit;color:inherit;min-height:76px}
+.bt-gas b{font-size:16px;color:var(--marca)}.bt-gas span{font-size:11px;line-height:1.25;text-align:center}.bt-gas .preco{font-weight:700;font-size:12px}.bt-gas .sem{color:var(--erro);font-weight:700}
+.bt-gas:active{background:var(--marca2)}
+.passo{display:inline-flex;align-items:center;border:1px solid #c9c9d4;border-radius:10px;overflow:hidden}.passo button{width:36px;height:36px;border:0;background:#f1f2f5;font-size:18px;font-weight:700;cursor:pointer}.passo b{min-width:30px;text-align:center}
+.preco-gas{display:inline-flex;align-items:center;gap:4px;font-weight:700}.preco-gas input{width:96px;min-height:38px;padding:6px 8px;border:1px solid #c9c9d4;border-radius:8px;font:inherit;text-align:right}
+.qtd-in{width:70px;min-height:38px;padding:6px;border:1px solid #c9c9d4;border-radius:8px;text-align:right;font:inherit}
+.barra-total{position:sticky;bottom:72px;z-index:4;display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--cartao);border:2px solid var(--marca);border-radius:14px;padding:10px 12px 10px 16px;margin:12px 0;box-shadow:0 6px 20px rgba(0,0,0,.15)}
+.barra-total b{font-size:20px;color:var(--marca)}
+@media (min-width:900px){.barra-total{bottom:12px}}
+.login{max-width:380px;margin:12vh auto;padding:0 16px}
+.login h1{color:var(--marca);margin:8px 0 0}.login .logo{display:block;width:180px;margin:0 auto}
+.etiquetas{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.etq{border:1px dashed #999;border-radius:8px;padding:8px;text-align:center;break-inside:avoid}
+.etq img{width:100%;max-width:150px;image-rendering:pixelated}
+.etq b{display:block;font-size:20px}
+@media print{header.topo,nav.base,.nao-imprimir{display:none!important}main{margin:0;padding:0;max-width:none}.etq{border-color:#000}}
+.galeria{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:12px;margin-bottom:14px}
+.peca{background:#fff;border-radius:16px;overflow:hidden;text-decoration:none;color:inherit;display:flex;flex-direction:column;box-shadow:0 1px 3px rgba(0,0,0,.08);position:relative}
+.peca img{width:100%;aspect-ratio:4/5;object-fit:cover;object-position:center 30%;background:#f4f1ec;display:block}
+.peca .sem{width:100%;aspect-ratio:4/5;background:#f4f1ec;display:flex;align-items:center;justify-content:center;font-size:32px;color:#bbb}
+.peca div.t{padding:9px 11px 11px;font-size:14px;line-height:1.25;display:flex;flex-direction:column;gap:4px;flex:1}
+.peca .n{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600}
+.peca b.p{font-size:16px;color:var(--marca)}
+.peca .tag{position:absolute;top:8px;left:8px;background:rgba(255,255,255,.92);border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700;color:var(--alerta)}
+.chips{flex-wrap:nowrap!important;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}.chip{white-space:nowrap}
+.contagem{font-size:13px;color:var(--fraco);margin:-4px 0 10px}
+section.tema h2{margin:18px 0 10px}section.tema h2 .fraco{font-size:14px;font-weight:600}
+.semfotos{background:#fff;border-radius:14px;padding:8px 12px;margin:-4px 0 14px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.semfoto{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--linha);text-decoration:none;color:inherit;font-size:14px}.semfotos .fraco{font-size:12px;padding-bottom:4px}
+.foto-grande{width:100%;max-height:70vh;object-fit:contain;border-radius:14px;background:#f1f1f4;display:block;margin-bottom:12px}
+.mini{width:64px;height:64px;object-fit:cover;border-radius:10px;float:right;margin-left:10px}
+.link-obs{background:none;border:0;color:var(--marca);font:inherit;font-size:13px;padding:4px 0;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="/qrcode.js"></script>
+<script>
+'use strict';
+// =============== base ===============
+const $app = document.getElementById('app');
+let EU = null, REF = null;
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const brl = (v) => v == null ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const br = (d) => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';
+const quando = (s) => s ? new Date(String(s).replace(' ', 'T') + 'Z').toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '';
+const hoje = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+const semAcentoTxt = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const numBR = (v) => String(v ?? '').trim().replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.');
+const NOMES = {
+  local: { conferir: 'A conferir', loja: 'Na loja', cliente: 'Com cliente', manutencao: 'Manutenção', baixado: 'Baixado' },
+  gas: { cheio: 'Cheio', parcial: 'Parcial', vazio: 'Vazio' },
+  propriedade: { play: 'Play Balão', cliente: 'Do cliente', terceiro: 'De terceiro' },
+  contrato: { ativo: 'No prazo', pendente_assinatura: 'Contrato sem aceite', vencido: 'Vencido', encerrado: 'Encerrado', sem_contrato: 'Sem contrato', casco_do_cliente: 'Casco com o dono' },
+  teste: { ok: 'Teste em dia', a_vencer: 'Teste a vencer', vencido: 'Teste vencido', sem_registro: 'Teste sem registro' },
+  tipoCliente: { decoradora: 'Decoradora', consumidor: 'Consumidor', revenda: 'Revenda', empresa: 'Empresa' },
+  tipoFicha: { arranjo: 'Arranjo', arco: 'Arco', coluna: 'Coluna', buque: 'Buquê', pegue_monte: 'Pegue e monte', painel: 'Painel', outro: 'Outro' },
+  status: { rascunho: 'Rascunho', enviado: 'Enviado ao cliente', aprovado: 'Aprovado', lancado: 'No pedido do Olist', cancelado: 'Cancelado' },
+  producao: { separar: 'A separar', separado: 'Separado', montando: 'Montando', pronta: 'Pronta' },
+  categoria: { latex: 'Látex', foil: 'Metalizado', bubble: 'Bubble/bolha', gas: 'Gás', acessorio: 'Acessório', estrutura: 'Estrutura', personalizacao: 'Personalização', outro: 'Outro' },
+  funcao: { gestao: 'Gestão', vendas: 'Vendas', estoque: 'Estoque e envase', entrega: 'Entrega e recolhimento', montagem: 'Montagem', personalizacao: 'Personalização' },
+  mov: { cadastro: 'Cadastrado', importado: 'Veio da lista do Gestor', conferido_loja: 'Conferido: na loja', conferido_cliente: 'Conferido: com cliente', nao_encontrado: 'Não encontrado no inventário', entrega: 'Entregue ao cliente', devolucao: 'Devolvido à loja', troca_saida: 'Saiu na troca', troca_volta: 'Voltou na troca', envase: 'Enchido', casco_recebido: 'Casco recebido', casco_devolvido: 'Casco devolvido ao dono', manutencao: 'Foi para manutenção', retorno_loja: 'Voltou para a loja', baixa: 'Baixado', prorrogacao: 'Prazo prorrogado', termo_aceito: 'Termo aceito pelo cliente', estorno_troca: 'Troca desfeita' },
+};
+const COR = {
+  local: { conferir: 'alerta', loja: 'ok', cliente: 'info', manutencao: 'alerta', baixado: '' },
+  gas: { cheio: 'ok', parcial: 'alerta', vazio: '' },
+  contrato: { ativo: 'ok', pendente_assinatura: 'alerta', vencido: 'erro', encerrado: '', sem_contrato: '', casco_do_cliente: '' },
+  teste: { ok: 'ok', a_vencer: 'alerta', vencido: 'erro', sem_registro: 'alerta' },
+  status: { rascunho: 'alerta', enviado: 'alerta', aprovado: 'ok', lancado: 'info', cancelado: '' },
+  producao: { separar: 'alerta', separado: 'info', montando: 'marca', pronta: 'ok' },
+};
+const selo = (txt, cor = '') => `<span class="selo ${cor}">${esc(txt)}</span>`;
+const funcao = () => EU.funcao;
+
+async function api(caminho, dados) {
+  const op = dados === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-PB': '1' }, body: JSON.stringify(dados) };
+  const r = await fetch('/api' + caminho, op);
+  let j = {};
+  try { j = await r.json(); } catch {}
+  if (r.status === 401 && caminho !== '/entrar') { EU = null; telaLogin(); throw new Error('Entre de novo.'); }
+  if (!r.ok) { const e = new Error(j.erro || 'Não foi possível concluir.'); e.status = r.status; throw e; }
+  return j;
+}
+
+function render(titulo, corpo, { voltar = null } = {}) {
+  $app.innerHTML = `<header class="topo">${voltar ? `<button class="voltar" data-ir="${esc(voltar)}" aria-label="Voltar">‹</button>` : '<img class="mini" src="/logo.png" alt="Play Balão">'}<h1>${esc(titulo)}</h1></header>
+    <main id="main">${corpo}</main>${navegacao()}`;
+  window.scrollTo(0, 0);
+}
+// Menu de baixo: o Play OS faz só duas coisas — cotar decoração e cuidar dos cilindros.
+// Separar produto, montar, personalizar, entregar e faturar é tudo no Olist.
+function itensNav() {
+  const f = funcao();
+  const Q = ['cotacoes', '✎', 'Cotações'], D = ['decoracoes', '✦', 'Catálogo'], C = ['frota', '◉', 'Cilindros'], V = ['vendidas', '✿', 'Decorações'], G = ['gestao', '▦', 'Gestão'], X = ['mais', '☰', 'Mais'];
+  if (f === 'estoque' || f === 'entrega') return [C, X];
+  if (f === 'montagem' || f === 'personalizacao') return [V, X];
+  if (f === 'vendas') return [Q, D, X];
+  return [G, Q, D, C];
+}
+const INICIO = { gestao: 'gestao', vendas: 'cotacoes', estoque: 'frota', entrega: 'frota', montagem: 'vendidas', personalizacao: 'vendidas' };
+const ETAPAS_ESTEIRA = [];
+function abasEsteira(atual) {
+  if (funcao() !== 'gestao') return '';
+  return `<div class="abas">${ETAPAS_ESTEIRA.map(([k, n]) => `<a href="#/${k}" class="${k === atual ? 'ativo' : ''}">${n}</a>`).join('')}</div>`;
+}
+function abas(lista, atual) {
+  return `<div class="abas">${lista.map(([href, n, k]) => `<a href="${href}" class="${k === atual ? 'ativo' : ''}">${n}</a>`).join('')}</div>`;
+}
+function navegacao() {
+  const r = location.hash.split(/[/?]/)[1] || 'inicio';
+  const f = funcao();
+  const conf = f === 'gestao' ? 'gestao' : 'mais';
+  const est = f === 'gestao' ? 'esteira' : null;
+  const grupo = { inicio: INICIO[f], cilindro: 'frota', cilindros: 'frota', troca: 'frota', etiquetas: 'frota', cadastrar: 'frota', pedido: EU.precos && !['estoque', 'entrega'].includes(f) ? 'cotacoes' : 'frota',
+    separacao: 'frota', estoque: 'frota', expedicao: 'frota', montagem: 'vendidas', producao: 'vendidas', personalizacao: 'vendidas', esteira: 'frota',
+    cotacao: 'cotacoes', ficha: EU.precos ? 'cotacoes' : 'vendidas', ideia: 'decoracoes', fichas: 'decoracoes', pedidos: 'gestao',
+    mais: conf, olist: conf, materiais: conf, entregas: conf, usuarios: conf, parametros: conf, clientes: conf, senha: conf };
+  const atual = grupo[r] || r;
+  return `<nav class="base">${itensNav().map(([k, ic, n]) => `<a href="#/${k}" class="${atual === k ? 'ativo' : ''}"><span class="ic">${ic}</span>${n}</a>`).join('')}</nav>`;
+}
+function aviso(msg, tipo = 'erro') {
+  const m = document.getElementById('main');
+  if (!m) return;
+  m.querySelectorAll('.aviso.flutua').forEach((x) => x.remove());
+  m.insertAdjacentHTML('afterbegin', `<div class="aviso ${tipo} flutua" role="alert">${esc(msg)}</div>`);
+  window.scrollTo(0, 0);
+}
+function dadosForm(f) {
+  const o = {};
+  for (const el of f.elements) { if (el.name) o[el.name] = el.type === 'checkbox' ? el.checked : el.value; }
+  return o;
+}
+async function enviando(btn, fn) {
+  if (btn) btn.disabled = true;
+  try { return await fn(); } catch (e) { aviso(e.message); } finally { if (btn) btn.disabled = false; }
+}
+document.addEventListener('click', (e) => { const ir = e.target.closest('[data-ir]'); if (ir) { e.preventDefault(); location.hash = ir.dataset.ir; } });
+
+// Painel que abre na própria tela, logo abaixo do botão (no lugar das janelas do navegador).
+// campos: [{name, label, type, value, required, options:[[v,t]], placeholder, inputmode}]
+// preparo(form) liga partes extras (busca de cliente, pedido do Olist); acao(valores, form) faz o trabalho.
+// Se a ação der erro, a mensagem aparece no painel e dá para corrigir e tentar de novo.
+function noPainel(ancora, { titulo, texto = '', campos = [], botao = 'Confirmar', perigo = false, extra = '' }, acao, preparo) {
+  document.querySelectorAll('.painel-inline').forEach((x) => x.remove());
+  const lugar = ancora.closest('.acoes') || ancora;
+  const campo = (c) => c.type === 'select'
+    ? `<label class="campo">${esc(c.label)}<select name="${c.name}">${c.options.map(([v, t]) => `<option value="${esc(v)}" ${v === c.value ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`
+    : `<label class="campo">${esc(c.label)}<input name="${c.name}" type="${c.type || 'text'}" value="${esc(c.value ?? '')}" ${c.required ? 'required' : ''} ${c.placeholder ? `placeholder="${esc(c.placeholder)}"` : ''} ${c.inputmode ? `inputmode="${c.inputmode}"` : ''} ${c.max ? `max="${c.max}"` : ''} ${c.min != null ? `min="${c.min}"` : ''}></label>`;
+  lugar.insertAdjacentHTML('afterend', `<form class="cartao painel-inline" style="border-color:var(--laranja);border-width:2px"><h2>${esc(titulo)}</h2>${texto ? `<p class="fraco">${texto}</p>` : ''}${campos.map(campo).join('')}${extra}
+    <div class="aviso erro" data-erro hidden></div><div class="acoes"><button class="btn ${perigo ? 'perigo' : 'pri'}" type="submit">${esc(botao)}</button><button class="btn" type="button" data-cancela>Cancelar</button></div></form>`);
+  const f = lugar.nextElementSibling;
+  if (preparo) preparo(f);
+  f.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const err = f.querySelector('[data-erro]');
+  f.querySelector('[data-cancela]').onclick = () => f.remove();
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const bt = e.submitter; bt.disabled = true; err.hidden = true;
+    try { await acao(dadosForm(f), f); if (f.isConnected) f.remove(); }
+    catch (er) { err.textContent = er.message; err.hidden = false; }
+    finally { bt.disabled = false; }
+  };
+  return f;
+}
+
+// =============== login ===============
+function telaLogin() {
+  $app.innerHTML = `<div class="login"><img class="logo" src="/logo.png" alt="Play Balão"><h1 style="text-align:center">Play Balão OS</h1><p class="fraco" style="text-align:center">Pedidos, estoque, expedição e cilindros.</p>
+    <form id="f" class="cartao"><div id="main"></div>
+      <label class="campo">E-mail<input name="email" type="email" autocomplete="username" required></label>
+      <label class="campo">Senha<input name="senha" type="password" autocomplete="current-password" required></label>
+      <button class="btn pri bloco">Entrar</button></form></div>`;
+  document.getElementById('f').onsubmit = (e) => { e.preventDefault(); enviando(e.submitter, async () => { await api('/entrar', dadosForm(e.target)); await iniciar(); }); };
+}
+
+// =============== pedidos: nomes e cartões ===============
+const STATUS_PED = { rascunho: 'Antigo', separacao: 'Separação', montagem: 'Na montagem', pronto: 'Pronto para sair', em_rota: 'Saiu para entrega', entregue: 'Entregue', cancelado: 'Cancelado' };
+const COR_PED = { rascunho: 'alerta', separacao: 'info', montagem: 'marca', pronto: 'ok', em_rota: 'info', entregue: '', cancelado: '' };
+const MODO_GAS = { loja: 'Cilindro da loja', casco: 'Casco do cliente', troca: 'Troca (vazio por cheio)' };
+const COL_MATRIZ = { cheio: 'Cheios', parcial: 'Parciais', vazio: 'Vazios', reservado: 'Separados', cliente: 'Na rua', atrasado: 'Atrasados', manutencao: 'Manutenção', teste_vencido: 'Teste vencido', conferir: 'A conferir' };
+const nomePed = (p) => p.numero ? `Pedido ${p.numero}` : `Pedido OS-${p.id}`;
+const saidaTxt = (p) => `${p.saida === 'entrega' ? 'Entrega' : 'Retirada'}${p.data_saida ? ` ${br(p.data_saida)}` : ''}${p.hora_saida ? ` às ${esc(p.hora_saida)}` : ''}`;
+// Próxima ação de cada pedido, em linguagem da equipe.
+const PROXIMA = (p) => ({ separacao: 'Álvaro separa', montagem: 'Josué monta' + (p.tem_pers ? ' · Matheus personaliza' : ''), pronto: p.saida === 'entrega' ? 'Sair para entrega' : 'Cliente retira', em_rota: 'Confirmar entrega' })[p.status] || '';
+const prazoTxt = (p) => {
+  if (!p.data_saida) return '';
+  const d = p.data_saida, h = hoje();
+  const dia = d === h ? 'hoje' : d < h ? `${br(d)} (atrasado)` : d === new Date(Date.now() - 3 * 3600e3 + 86400e3).toISOString().slice(0, 10) ? 'amanhã' : br(d);
+  return `${dia}${p.hora_saida ? ' às ' + esc(p.hora_saida) : ''}`;
+};
+const cartaoPedido = (p, extra = '') => {
+  const ativo = !['entregue', 'cancelado'].includes(p.status);
+  const atrasado = ativo && p.data_saida && p.data_saida < hoje();
+  return `<a class="cartao" href="#/pedido/${p.id}" ${atrasado ? 'style="border-color:var(--erro)"' : ''}><div class="linha"><b>${esc(p.cliente_nome || 'Cliente')}</b>${selo(STATUS_PED[p.status], COR_PED[p.status])}</div>
+  <div>${p.saida === 'entrega' ? 'Entrega' : 'Retirada'}${p.tem_gas ? ' · gás' : ''}${p.tem_deco ? ' · decoração' : ''}${p.data_saida ? ` · <b style="${atrasado ? 'color:var(--erro)' : ''}">${prazoTxt(p)}</b>` : ''}</div>
+  <div class="fraco">${ativo && PROXIMA(p) ? `Agora: <b>${PROXIMA(p)}</b> · ` : ''}${esc(nomePed(p))}${extra}</div></a>`;
+};
+const cartaoComodato = (k) => `<a class="cartao" href="#/cilindro/${esc(k.codigo)}"><div class="linha"><b>${esc(k.cliente_nome)}</b>
+  ${k.vencido ? selo(`${k.diasAtraso} dia(s) de atraso`, 'erro') : k.diasParaVencer <= 0 ? selo('Vence hoje', 'alerta') : selo(`Vence em ${k.diasParaVencer} dia(s)`, 'alerta')}</div>
+  <div class="fraco">${esc(k.codigo)} · ${esc(k.tipo)} · prazo ${br(k.limite)}${k.cliente_telefone ? ` · ${esc(k.cliente_telefone)}` : ''}${k.pedido_olist ? ` · pedido ${esc(k.pedido_olist)}` : ''}${!k.termo_aceite_em ? ' · contrato sem aceite' : ''}</div></a>`;
+const cartaoDeco = (f, extra = '') => `<a class="cartao" href="#/ficha/${f.id}">${f.foto ? `<img class="mini" src="${esc(fotoV(f.foto))}" alt="">` : ''}<div class="linha"><b>${esc(f.nome)}</b>${f.producao ? selo(NOMES.producao[f.producao], COR.producao[f.producao]) : ''}</div>
+  <div class="fraco">${f.pedido_id ? `${esc(nomePed({ id: f.pedido_id, numero: f.numero }))} · ` : ''}${esc(f.cliente_nome || '')}${f.data_saida ? ` · sai <b>${br(f.data_saida)}</b>${f.hora_saida ? ' ' + esc(f.hora_saida) : ''}` : ''}${extra}</div></a>`;
+const numero = (href, rotulo, valor, sub = '', cor = '') => `<a class="num" href="${href}" ${cor ? `style="border-color:var(--${cor})"` : ''}><div class="fraco">${rotulo}</div><div class="grande">${valor}</div>${sub ? `<div class="fraco">${sub}</div>` : ''}</a>`;
+const secao = (titulo, itens, vazio, fn) => `<h2>${titulo} (${itens.length})</h2>` + (itens.length ? itens.map(fn).join('') : `<div class="vazio">${vazio}</div>`);
+
+// Os pedidos chegam do Olist sozinhos. Aqui: quando foi a última busca e o atalho para puxar um pedido pelo nº.
+function caixaOlist(ultima) {
+  if (!REF.olist) return `<div class="cartao" style="border-color:var(--alerta)"><b>Integração com o Olist desligada</b><p class="fraco" style="margin:6px 0 0">Sem ela os pedidos não chegam. ${EU.gestao ? 'Ligue em <a href="#/olist">Integração com o Olist</a>.' : 'Peça para a gestão ligar.'}</p></div>`;
+  return `<div class="cartao"><div class="linha"><b>Pedidos do Olist</b>${selo('automático', 'ok')}</div>
+    <p class="fraco" style="margin:6px 0 0">Pedidos aprovados no Olist com gás, decoração ou entrega chegam sozinhos a cada 5 minutos.${ultima ? ` Última busca: ${quando(ultima)}.` : ''}</p>
+    <div class="acoes"><button type="button" class="btn" id="btSync">Buscar agora</button><button type="button" class="btn" id="btPuxar">Puxar pelo nº</button></div></div>`;
+}
+function ligarCaixaOlist(depois) {
+  const s = document.getElementById('btSync');
+  if (s) s.onclick = () => enviando(s, async () => {
+    const r = await api('/pedidos/sincronizar', {});
+    await depois();
+    aviso(r.novos || r.cancelados ? `${r.novos} pedido(s) novo(s)${r.cancelados ? ` · ${r.cancelados} cancelado(s) no Olist` : ''}.` : 'Nada novo no Olist.', 'ok');
+  });
+  const p = document.getElementById('btPuxar');
+  if (p) p.onclick = () => noPainel(p, { titulo: 'Puxar um pedido do Olist', texto: 'Para um pedido que não chegou sozinho — por exemplo, uma retirada só de produtos que precisa ser separada.', campos: [{ name: 'numero', label: 'Nº do pedido no Olist', required: true, inputmode: 'numeric' }], botao: 'Puxar' },
+    async (v) => { const r = await api('/pedidos/importar', v); location.hash = '#/pedido/' + r.id; });
+}
+// Decoração montada aqui vai para o Olist como texto: o código PB-DEC liga o pedido sozinho quando ele chegar.
+function copiarParaOlist(btn, fichaId) {
+  return enviando(btn, async () => {
+    const r = await api(`/fichas/${fichaId}/texto-olist`);
+    let copiado = false;
+    try { await navigator.clipboard.writeText(r.texto); copiado = true; } catch {}
+    noPainel(btn, { titulo: copiado ? 'Copiado! Agora cole no Olist' : 'Copie e cole no Olist',
+      texto: `No pedido do Olist, lance o produto <b>Decoração</b> por <b>${brl(r.valor)}</b> e cole o texto abaixo nas observações. O código <b>${esc(r.codigo)}</b> liga o pedido a esta decoração sozinho.`,
+      extra: `<textarea readonly data-texto-olist style="width:100%;min-height:150px;font:inherit;border:1px solid #c9c9d4;border-radius:10px;padding:8px">${esc(r.texto)}</textarea>`, botao: 'Feito' },
+      async () => {}, (f) => { const t = f.querySelector('[data-texto-olist]'); t.onclick = () => t.select(); });
+  });
+}
+const cartaoOrcamento = (o) => `<div class="cartao"><a href="#/ficha/${o.id}" style="text-decoration:none;color:inherit;display:block"><div class="linha"><b>${esc(o.nome)}</b>${selo(NOMES.status[o.status] || o.status, COR.status[o.status] || '')}</div>
+  <div class="fraco">PB-DEC-${o.id}${o.cliente_nome ? ` · ${esc(o.cliente_nome)}` : ''}${o.data_evento ? ` · evento ${br(o.data_evento)}` : ''}${o.valor_final != null ? ` · ${brl(o.valor_final)}` : ''}</div></a>
+  <div class="acoes" style="margin-top:8px"><button type="button" class="btn pri" data-copiar="${o.id}">Copiar para o Olist</button></div></div>`;
+function ligarCopiar(raiz = document) {
+  raiz.querySelectorAll('[data-copiar]').forEach((b) => b.onclick = () => copiarParaOlist(b, b.dataset.copiar));
+}
+
+// =============== início por função ===============
+async function telaInicio() {
+  const f = funcao();
+  if (f === 'vendas') return telaCotacoes(new URLSearchParams());
+  if (f === 'personalizacao' || f === 'montagem') return telaVendidas();
+  if (f === 'estoque' || f === 'entrega') return telaFrota();
+  return telaGestao();
+}
+function bannerInventario(c) {
+  if (!c.a_conferir) return '';
+  const feitos = c.total - c.a_conferir;
+  return `<a class="cartao" href="#/cilindros?f=conferir" style="border-color:var(--alerta)"><div class="linha"><b>Inventário de cilindros</b><b>${feitos} de ${c.total}</b></div>
+    <div style="height:8px;background:#eee;border-radius:9px;margin:8px 0"><div style="height:8px;width:${Math.round(feitos / c.total * 100)}%;background:var(--marca);border-radius:9px"></div></div>
+    <div class="fraco">${c.a_conferir} cilindro(s) da lista do Gestor ainda a conferir. Cilindro a conferir não pode ser separado.</div></a>`;
+}
+async function telaGestao() {
+  const p = await api('/painel');
+  const c = p.cilindros, g = p.gestao, pd = g.pedidos;
+  let h = `<p class="fraco">Olá, ${esc(EU.nome.split(' ')[0])}. Hoje é ${br(p.hoje)}.${g.ultima_sync ? ` Olist lido às ${quando(g.ultima_sync).split(' ').pop()}.` : ''}</p>` + bannerInventario(c);
+  if (!REF.olist) h += caixaOlist(null);
+  const [abertas, lancadas, sep, xp] = await Promise.all([api('/cotacoes?status=aberta'), api('/cotacoes?status=lancada'), api('/estoque'), api('/expedicao')]);
+  const mes = String(p.hoje).slice(0, 7), doMes = lancadas.filter((x) => String(x.atualizado_em).slice(0, 7) === mes);
+  const gasSep = sep.filter((y) => y.tem_gas > 0).length, gasSai = [...xp.entregar, ...xp.retirar, ...xp.em_rota].filter((y) => y.tem_gas > 0).length;
+  h += `<h2>Agora</h2><div class="grade" style="margin-bottom:12px">${numero('#/cotacoes', 'Cotações abertas', abertas.length, brl(abertas.reduce((t, x) => t + x.total, 0)))}
+    ${numero('#/cotacoes?aba=pedido', 'Viraram pedido no mês', doMes.length, brl(doMes.reduce((t, x) => t + x.total, 0)), doMes.length ? 'ok' : '')}
+    ${numero('#/frota', 'Cilindros a separar', gasSep, 'pedidos do Olist com gás', gasSep ? 'laranja' : '')}${numero('#/frota', 'Cilindros prontos para sair', gasSai)}</div>`;
+  const bx = await api('/baixas').catch(() => null);
+  if (bx && (bx.falhas.length || bx.fila || bx.sem_olist.length)) {
+    h += `<h2>Estoque da decoração no Olist</h2><div class="cartao" style="${bx.falhas.length ? 'border-color:var(--erro)' : ''}">
+      <p style="margin:0">${bx.feitas_mes} baixa(s) feitas este mês${bx.fila ? ` · ${bx.fila} na fila (o sistema tenta de novo a cada 5 min)` : ''}.</p>
+      ${bx.falhas.length ? `<p style="margin:8px 0 4px"><b>Falharam (${bx.falhas.length}):</b></p>${bx.falhas.slice(0, 8).map((b) => `<div class="fraco">arranjo ${b.ficha_id} · ${Number(b.unidades).toLocaleString('pt-BR')} un ${esc(b.nome)} — ${esc(b.erro || '')}</div>`).join('')}<div class="acoes"><button type="button" class="btn pri" id="btBaixa">Tentar de novo agora</button></div>` : ''}
+      ${bx.sem_olist.length ? `<p style="margin:8px 0 4px"><b>Materiais sem produto do Olist</b> (não baixaram este mês — ligue em Materiais e preços):</p><div class="fraco">${bx.sem_olist.map((m) => `${esc(m.nome)} (${Number(m.unidades).toLocaleString('pt-BR')} un)`).join(' · ')}</div>` : ''}</div>`;
+  }
+  const go = await api('/gestor-olist').catch(() => null);
+  if (go && go.fase !== 'parado' && go.itens_gestor) h += cartaoGestorOlist(go);
+  h += `<h2>Cilindros da Play (${c.total})</h2><div class="cartao" style="overflow-x:auto"><table class="conta matriz"><tr><td><b>Tamanho</b></td>${g.matriz.colunas.map((k) => `<td><b>${COL_MATRIZ[k]}</b></td>`).join('')}<td><b>Total</b></td></tr>
+    ${g.matriz.linhas.map((l) => `<tr class="${l.tipo === 'Total' ? 'total' : ''}"><td>${esc(l.tipo)}</td>${g.matriz.colunas.map((k) => { const fl = { cheio: 'cheio', parcial: 'parcial', vazio: 'vazio', cliente: 'cliente', atrasado: 'vencido', manutencao: 'manutencao', teste_vencido: 'teste', conferir: 'conferir' }[k]; const v = l[k] || '·';
+      return `<td style="${k === 'atrasado' && l[k] ? 'color:var(--erro);font-weight:800' : ''}">${fl && l[k] ? `<a href="#/cilindros?f=${fl}${l.tipo !== 'Total' ? '&t=' + esc(l.tipo) : ''}">${v}</a>` : v}</td>`; }).join('')}<td>${l.total}</td></tr>`).join('')}</table>
+    <p class="fraco" style="margin:8px 0 0">Separados = já reservados para um pedido. Na rua = com cliente no prazo. ${c.teste_a_vencer} com teste vencendo em ${REF.aviso_teste_dias || 90} dias · ${g.contratos_pendentes} contrato(s) sem aceite.</p></div>`;
+  h += `<h2>Este mês</h2><div class="grade" style="margin-bottom:12px">${numero('#/cilindros', 'Cilindros saídos', g.mes.cilindros_saidos, `${String(g.mes.m3).replace('.', ',')} m³ de hélio`)}</div>`;
+  const dg = g.desconto_gas || [];
+  const perdido = dg.reduce((s, x) => s + x.perdido, 0);
+  h += `<h2>Desconto no gás este mês</h2><div class="cartao" style="overflow-x:auto">${dg.length ? `<table class="conta"><tr><td><b>Cilindro</b></td><td><b>Qtd</b></td><td><b>Vendido (média)</b></td><td><b>Tabela Olist</b></td><td><b>Desconto</b></td><td><b>Deixou de entrar</b></td></tr>
+    ${dg.map((x) => `<tr><td>${esc(x.tipo)}</td><td>${x.qtd}</td><td>${brl(x.preco_medio)}</td><td>${brl(x.tabela_media)}</td><td style="${x.desconto_pct > 5 ? 'color:var(--erro);font-weight:800' : ''}">${String(x.desconto_pct).replace('.', ',')}%</td><td>${brl(x.perdido)}</td></tr>`).join('')}
+    <tr class="total"><td>Total</td><td>${dg.reduce((s, x) => s + x.qtd, 0)}</td><td></td><td></td><td></td><td>${brl(perdido)}</td></tr></table>` : '<div class="vazio">Sem venda de gás com preço de tabela neste mês.</div>'}
+    <p class="fraco" style="margin:8px 0 0">Preço lançado no Olist comparado com o preço de lista do produto no Olist. Quem dá o desconto é o Olist; aqui você só enxerga quanto custou.</p></div>`;
+  h += secao('Cilindros para recolher', p.recolher, 'Nada para recolher.', cartaoComodato);
+  const it = (hr, n, d) => `<a class="cartao" href="${hr}"><b>${n}</b>${d ? `<div class="fraco">${d}</div>` : ''}</a>`;
+  h += `<h2>Configurações</h2>${it('#/olist', 'Integração com o Olist', REF.olist ? 'Ligada — pedidos chegam sozinhos' : 'Desligada — ligue para os pedidos chegarem')}${it('#/usuarios', 'Pessoas e funções')}${it('#/materiais', 'Materiais e preços')}
+    ${it('#/entregas', 'Entrega e montagem (valores)')}${it('#/parametros', 'Regras e contrato de comodato')}${it('#/clientes', 'Clientes')}${it('#/mais', 'Minha conta', 'Trocar senha, sair')}`;
+  render('Gestão', h);
+  document.querySelectorAll('[data-fase]').forEach((b) => { b.onclick = () => {
+    if (b.dataset.conf && !confirm(b.dataset.conf)) return;
+    enviando(b, async () => { await api('/gestor-olist/fase', { fase: b.dataset.fase }); await telaGestao(); aviso('Feito. O sistema segue sozinho, a cada minuto.', 'ok'); });
+  }; });
+  const bb = document.getElementById('btBaixa');
+  if (bb) bb.onclick = () => enviando(bb, async () => { const r = await api('/baixas/reenviar', {}); await telaGestao(); aviso(`${r.enviadas} baixa(s) enviada(s)${r.falhas ? `, ${r.falhas} ainda falhando` : ''}.`, r.falhas ? 'erro' : 'ok'); });
+}
+
+const FASE_GO = { listar: 'Lendo os produtos do Olist', comparar: 'Comparando produto por produto (nada é gravado)', aguardando: 'Comparação pronta — esperando você mandar aplicar', aplicar: 'Gravando no Olist', desfazer: 'Desfazendo (voltando o Olist ao que era)', fim: 'Concluído' };
+const EST_GO = { ler: 'a comparar', igual: 'já iguais', mudar: 'a mudar', feito: 'mudados', desfeito: 'desfeitos', sem_olist: 'sem produto no Olist', duplicado: 'código repetido no Olist', pulado: 'pulados (kit/variação)', erro: 'com erro' };
+function cartaoGestorOlist(go) {
+  const e = Object.fromEntries(go.estados.map((x) => [x.estado, x.n]));
+  const campos = go.campos.map((x) => `${esc(x.campo)} ${x.n}`).join(' · ');
+  const bt = (fase, txt, pri, conf) => `<button type="button" class="btn ${pri ? 'pri' : ''}" data-fase="${fase}"${conf ? ` data-conf="${esc(conf)}"` : ''}>${txt}</button>`;
+  return `<h2>Gestor → Olist</h2><div class="cartao"><p style="margin:0"><b>${FASE_GO[go.fase] || esc(go.fase)}</b></p>
+    <p class="fraco" style="margin:6px 0">${go.itens_gestor} itens do Gestor · ${go.produtos_olist} produtos lidos no Olist</p>
+    <div class="fraco">${Object.entries(EST_GO).filter(([k]) => e[k]).map(([k, t]) => `${e[k]} ${t}`).join(' · ')}</div>
+    ${campos ? `<p class="fraco" style="margin:6px 0 0">Campos que mudam: ${campos}</p>` : ''}
+    ${(() => { const st = Object.fromEntries((go.estoque || []).map((x) => [x.estoque, x.n])); return st.mudar || st.feito ? `<p class="fraco" style="margin:6px 0 0">Estoque: ${st.mudar || 0} com saldo diferente a gravar${st.feito ? ` · ${st.feito} gravados` : ''}${go.estoque_liberado ? '' : ' — <b>saldo só é gravado quando a gestão liberar</b>'}</p>` : ''; })()}
+    ${go.erros.length ? `<p style="margin:8px 0 4px"><b>Erros recentes:</b></p>${go.erros.slice(0, 6).map((x) => `<div class="fraco">${esc(x.codigo)} ${esc(x.nome_olist || '')} — ${esc(x.erro)}</div>`).join('')}` : ''}
+    <div class="acoes">${go.fase === 'aguardando' ? bt('aplicar', 'Aplicar no Olist', true, 'Gravar no Olist o cadastro e o estoque do Gestor? Uma cópia de cada produto já está guardada para desfazer.') : ''}
+      ${['listar', 'comparar', 'aplicar', 'desfazer'].includes(go.fase) ? bt('parado', 'Pausar') : ''}
+      ${['fim', 'aguardando', 'parado'].includes(go.fase) && e.feito ? bt('desfazer', 'Desfazer o que foi gravado', false, 'Voltar o Olist ao que era antes, nos produtos já gravados?') : ''}</div></div>`;
+}
+
+
+// =============== Cotações (decoração com vários arranjos) ===============
+async function novaCotacao(nome) {
+  const r = await api('/cotacoes', { nome: nome || 'Nova decoração' });
+  return r.id;
+}
+async function telaCotacoes(params) {
+  if (!EU.precos) return telaVendidas();
+  const aba = params.get('aba') || 'abertas', minhas = params.get('todas') ? '' : '&minhas=1';
+  const l = await api(`/cotacoes?status=${aba === 'pedido' ? 'lancada' : 'aberta'}${EU.gestao ? '' : minhas}`);
+  const card = (c) => `<a class="cartao cot" href="#/cotacao/${c.id}">${c.foto ? `<img src="${esc(fotoV(c.foto))}" alt="">` : '<div class="sem">✦</div>'}<div style="flex:1;min-width:0"><div class="linha"><b>${esc(c.nome)}</b><b>${brl(c.total)}</b></div>
+    <div class="fraco">${c.arranjos} arranjo(s)${c.data_evento ? ` · evento ${dataBR(c.data_evento)}` : ''}${c.pedido_olist ? ` · pedido Olist ${esc(c.pedido_olist)}` : ''}${EU.gestao && c.vendedora ? ` · ${esc(c.vendedora)}` : ''}</div></div></a>`;
+  render('Cotações', `<button class="btn pri bloco" id="nova" style="margin-bottom:12px">+ Nova cotação</button>
+    ${abas([['#/cotacoes', 'Abertas', 'abertas'], ['#/cotacoes?aba=pedido', 'Viraram pedido', 'pedido']], aba)}
+    ${!EU.gestao ? `<div class="chips"><a class="chip ${minhas ? 'ativo' : ''}" href="#/cotacoes${aba === 'pedido' ? '?aba=pedido' : ''}">Minhas</a><a class="chip ${minhas ? '' : 'ativo'}" href="#/cotacoes?todas=1${aba === 'pedido' ? '&aba=pedido' : ''}">Todas</a></div>` : ''}
+    ${l.length ? l.map(card).join('') : `<div class="vazio">${aba === 'pedido' ? 'Nenhuma cotação virou pedido ainda.' : 'Nenhuma cotação aberta. Toque em + Nova cotação.'}</div>`}`);
+  const b = document.getElementById('nova');
+  b.onclick = () => enviando(b, async () => { location.hash = '#/cotacao/' + await novaCotacao(); });
+}
+const dataBR = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
+
+async function telaCotacao(id) {
+  const d = await api('/cotacoes/' + id);
+  const c = d.cotacao, aberta = c.status === 'aberta';
+  const arr = d.arranjos.map((a, n) => `<div class="cartao arr"><div class="arr-l">${a.foto ? `<img src="${esc(fotoV(a.foto))}" alt="">` : '<div class="sem">✦</div>'}</div>
+    <div style="flex:1;min-width:0"><div class="linha"><b>${String(n + 1).padStart(2, '0')} · ${esc(a.nome)}</b><b>${brl(a.valor)}</b></div>
+    <div class="fraco">${a.itens} material(is)${a.medidas ? ` · ${esc(a.medidas)}` : ''}${a.valor_final != null && a.valor_final !== a.preco_calculado ? ` · calculado ${brl(a.preco_calculado)}` : ''}${a.personalizar ? ` · personalização: ${esc(a.personalizar)}` : ''}</div>
+    ${aberta ? `<div class="mini-acoes"><a href="#/ficha/${a.id}/editar">Editar</a><button type="button" data-dup="${a.id}">Duplicar</button><button type="button" class="perigo" data-rem="${a.id}">Tirar</button></div>` : ''}</div></div>`).join('');
+  render(c.nome, `${!aberta ? `<div class="aviso ${c.status === 'lancada' ? 'ok' : 'alerta'}">${c.status === 'lancada' ? `Virou o pedido ${esc(c.pedido_olist || '')} no Olist. Para mudar, duplique a cotação.` : 'Cotação cancelada.'}</div>` : ''}
+    <form id="cab" class="cartao"><label class="campo">Nome da decoração<input name="nome" value="${esc(c.nome)}" ${aberta ? '' : 'disabled'} placeholder="Ex.: Aniversário da Laura"></label>
+      <label class="campo">Data do evento<input type="date" name="data_evento" value="${esc(c.data_evento || '')}" ${aberta ? '' : 'disabled'}></label></form>
+    <h2>Arranjos (${d.arranjos.length})</h2>${arr || '<div class="vazio">Nenhum arranjo ainda. Adicione do catálogo ou monte do zero.</div>'}
+    ${aberta ? `<div class="acoes"><a class="btn pri" href="#/decoracoes?cotacao=${c.id}">+ Arranjo do catálogo</a><a class="btn" href="#/ficha/novo?cotacao=${c.id}">+ Arranjo do zero</a></div>` : ''}
+    <div class="cartao"><div class="linha"><span>Soma dos arranjos</span><b>${brl(d.subtotal)}</b></div>
+      ${aberta ? `<label class="campo" style="margin-top:10px">Desconto (R$)<input name="desconto" form="cab" inputmode="decimal" value="${d.desconto ? String(d.desconto).replace('.', ',') : ''}" placeholder="0,00"></label>` : d.desconto ? `<div class="linha"><span>Desconto</span><b>− ${brl(d.desconto)}</b></div>` : ''}
+      <div class="linha" style="margin-top:8px"><span class="grande">Total</span><span class="grande" id="tot">${brl(d.total)}</span></div></div>
+    <label class="campo">Observações para o pedido<textarea name="observacoes" form="cab" ${aberta ? '' : 'disabled'} placeholder="Ex.: conforme referência aprovada pelo cliente; montar às 15h">${esc(c.observacoes || '')}</textarea></label>
+    ${d.arranjos.length ? `<button type="button" class="btn pri bloco" id="copiar" style="font-size:17px">COPIAR COTAÇÃO PARA O OLIST</button>
+      <p class="fraco">No Olist: lance só o produto <b>Decoração</b> com o total e cole o texto na observação do pedido. Não lance os balões: quando o pedido for aprovado, o Play OS baixa os materiais do estoque sozinho.</p>` : ''}
+    <div class="acoes"><button type="button" class="btn" id="dupCot">Duplicar cotação</button>${aberta ? '<button type="button" class="btn perigo" id="cancCot">Cancelar cotação</button>' : ''}</div>`, { voltar: '#/cotacoes' });
+  const cab = document.getElementById('cab');
+  let t;
+  const salvarCab = () => { clearTimeout(t); t = setTimeout(async () => {
+    try { const v = dadosForm(cab); await api('/cotacoes/' + id, { ...v, desconto: v.desconto ? numBR(v.desconto) : 0 }); const n = await api('/cotacoes/' + id); document.getElementById('tot').textContent = brl(n.total); }
+    catch (e) { aviso(e.message); }
+  }, 600); };
+  if (aberta) { cab.addEventListener('input', salvarCab); document.querySelector('[name=desconto]').addEventListener('input', salvarCab); document.querySelector('[name=observacoes]').addEventListener('input', salvarCab); }
+  document.querySelectorAll('[data-dup]').forEach((b) => b.onclick = () => enviando(b, async () => { await api(`/fichas/${b.dataset.dup}/duplicar-arranjo`, {}); await telaCotacao(id); aviso('Arranjo duplicado.', 'ok'); }));
+  document.querySelectorAll('[data-rem]').forEach((b) => b.onclick = () => noPainel(b.closest('.arr'), { titulo: 'Tirar este arranjo da cotação?', campos: [], botao: 'Tirar', perigo: true }, async () => { await api(`/fichas/${b.dataset.rem}/arquivar`, {}); await telaCotacao(id); }));
+  const cp = document.getElementById('copiar');
+  if (cp) cp.onclick = () => enviando(cp, async () => {
+    clearTimeout(t); if (aberta) { const v = dadosForm(cab); await api('/cotacoes/' + id, { ...v, desconto: v.desconto ? numBR(v.desconto) : 0 }); }
+    const r = await api(`/cotacoes/${id}/texto-olist`);
+    let ok = false; try { await navigator.clipboard.writeText(r.texto); ok = true; } catch {}
+    noPainel(cp, { titulo: ok ? 'Copiado! Agora cole na observação do pedido no Olist' : 'Copie o texto abaixo e cole no Olist',
+      texto: `No Olist, lance o produto <b>Decoração</b> por <b>${brl(r.total)}</b> e cole o texto na observação. O código <b>${esc(r.codigo)}</b> liga o pedido a esta cotação sozinho.`,
+      extra: `<textarea readonly data-texto-olist style="width:100%;min-height:220px;font:inherit;border:1px solid #c9c9d4;border-radius:10px;padding:8px">${esc(r.texto)}</textarea>`, botao: 'Feito' },
+      async () => {}, (f) => { const tx = f.querySelector('[data-texto-olist]'); tx.onclick = () => tx.select(); });
+  });
+  const dc = document.getElementById('dupCot');
+  dc.onclick = () => enviando(dc, async () => { const r = await api(`/cotacoes/${id}/duplicar`, {}); location.hash = '#/cotacao/' + r.id; setTimeout(() => aviso('Cotação duplicada: ajuste e copie para o Olist.', 'ok'), 300); });
+  const cc = document.getElementById('cancCot');
+  if (cc) cc.onclick = () => noPainel(cc, { titulo: 'Cancelar esta cotação?', campos: [], botao: 'Cancelar cotação', perigo: true }, async () => { await api(`/cotacoes/${id}/cancelar`, {}); location.hash = '#/cotacoes'; });
+}
+// Modelo com ficha técnica entra numa cotação (a existente ou uma nova).
+async function usarModelo(fichaId, params) {
+  const cot = params.get('cotacao') || await novaCotacao();
+  await api(`/cotacoes/${cot}/usar/${fichaId}`, {});
+  location.hash = '#/cotacao/' + cot;
+  setTimeout(() => aviso('Arranjo adicionado.', 'ok'), 300);
+}
+// Josué e Matheus: o que foi vendido, para abrir a foto e a ficha. Nada para marcar.
+async function telaVendidas() {
+  const l = await api('/decoracoes-vendidas');
+  render('Decorações vendidas', `<p class="fraco">Decorações que viraram pedido no Olist. Toque para ver as fotos, os materiais e a personalização. A montagem segue pelo pedido no Olist.</p>
+    ${l.length ? l.map((c) => `<a class="cartao cot" href="/d/${esc(c.link)}" target="_blank" rel="noopener">${c.foto ? `<img src="${esc(fotoV(c.foto))}" alt="">` : '<div class="sem">✦</div>'}<div style="flex:1;min-width:0"><b>${esc(c.nome)}</b>
+      <div class="fraco">${c.data_evento ? `evento ${dataBR(c.data_evento)} · ` : ''}pedido Olist ${esc(c.pedido_olist || '')} · ${c.arranjos} arranjo(s)</div></div></a>`).join('') : '<div class="vazio">Nenhuma decoração vendida nos últimos dias.</div>'}`);
+}
+
+// =============== lista de pedidos ===============
+async function telaPedidos(params) {
+  const s = params.get('s') || 'abertos';
+  const [l, pn] = await Promise.all([api('/pedidos?status=' + encodeURIComponent(s === 'todos' ? '' : s)), EU.precos ? api('/painel') : null]);
+  const antigos = pn ? pn.antigos || [] : [];
+  let h = caixaOlist(pn ? pn.ultima_sync : null);
+  if (antigos.length && s === 'abertos') h += `<div class="aviso alerta">${antigos.length} pedido(s) antigo(s) montado(s) aqui antes de os pedidos virem do Olist. <a href="#/pedidos?s=rascunho">Ver</a>${EU.gestao ? ' e cancelar' : ''}.</div>`;
+  h += `<h2>Pedidos</h2><div class="chips">${[['abertos', 'Em andamento'], ['entregue', 'Entregues'], ['cancelado', 'Cancelados'], ['todos', 'Todos']].concat(s === 'rascunho' ? [['rascunho', 'Antigos']] : []).map(([k, n]) => `<button class="chip ${k === s ? 'ativo' : ''}" data-ir="#/pedidos?s=${k}">${n}</button>`).join('')}</div>
+    <input class="busca" id="busca" placeholder="Buscar por nº ou cliente">
+    <div id="lista" class="lista">${l.map((x) => cartaoPedido(x)).join('') || '<div class="vazio">Nenhum pedido aqui.</div>'}</div>`;
+  render('Pedidos', h);
+  ligarCaixaOlist(() => telaPedidos(params));
+  document.getElementById('busca').oninput = (e) => { const t = e.target.value.toLowerCase(); document.getElementById('lista').innerHTML = l.filter((x) => [x.numero, x.cliente_nome].some((y) => String(y || '').toLowerCase().includes(t))).map((x) => cartaoPedido(x)).join('') || '<div class="vazio">Nada encontrado.</div>'; };
+}
+
+// =============== estoque, montagem e expedição ===============
+async function telaSeparacao() {
+  const l = await api('/estoque');
+  const sep = ['estoque', 'gestao'].includes(funcao());
+  render('Separação', `${abasEsteira('separacao')}
+    ${sep ? secao('Pedidos para separar', l, 'Nenhum pedido para separar. Os pedidos aprovados no Olist com gás, decoração ou entrega chegam aqui sozinhos.', (x) => cartaoPedido(x)) : ''}
+    <p class="fraco">Separe os cilindros (leia o QR) e os materiais da decoração. Ao concluir, os materiais saem do estoque do Olist sozinhos.</p>`);
+}
+// Cilindros: ler QR, quantos cheios, para encher, na rua e cascos de clientes.
+async function telaFrota() {
+  const [p, sep, x] = await Promise.all([api('/painel'), api('/estoque'), api('/expedicao')]);
+  const c = p.cilindros;
+  const comGas = (l) => l.filter((y) => y.tem_gas > 0);
+  const separar = comGas(sep), sair = comGas([...x.entregar, ...x.retirar, ...x.em_rota]);
+  render('Cilindros', `${bannerInventario(c)}
+    ${separar.length ? secao('Separar cilindros (pedidos do Olist com gás)', separar, '', (y) => cartaoPedido(y)) : ''}
+    ${sair.length ? secao('Prontos para sair: registrar a saída e o contrato', sair, '', (y) => cartaoPedido(y)) : ''}
+    ${!separar.length && !sair.length ? '<div class="vazio">Nenhum pedido com cilindro para separar ou sair. Os pedidos com gás aprovados no Olist aparecem aqui sozinhos.</div>' : ''}
+    <div style="display:flex;gap:8px;margin-bottom:12px"><input class="busca" id="lerCil" placeholder="Ler QR ou digitar cilindro (PB-0001)" autocapitalize="characters" style="margin:0;flex:1"><button class="btn pri" id="abrirCil">Abrir</button></div>
+    <div class="grade" style="margin-bottom:12px">${numero('#/cilindros?f=cheio', 'Cheios livres', c.cheio, (p.cheios_por_tipo || []).map((x) => `${x.n} ${x.tipo}`).join(' · '))}${numero('#/cilindros?f=vazio', 'Para encher', p.encher ? p.encher.total : c.vazio, p.encher ? p.encher.por_tipo.map((x) => `${x.n} ${x.tipo}`).join(' · ') : '')}
+      ${numero('#/cilindros?f=cliente', 'Na rua', c.com_cliente, `${c.atrasado} atrasado(s)`, c.atrasado ? 'erro' : '')}${numero('#/cilindros?f=teste', 'Teste vencido / a vencer', `${c.teste_vencido} / ${c.teste_a_vencer}`)}</div>
+    ${secao('Para recolher (atrasados ou vencendo)', p.recolher, 'Nada para recolher.', cartaoComodato)}
+    ${p.cascos && p.cascos.length ? secao('Cascos de clientes na loja', p.cascos, '', (x) => `<a class="cartao" href="#/cilindro/${esc(x.codigo)}"><div class="linha"><b>${esc(x.dono_nome || '')}</b>${selo(NOMES.gas[x.gas], COR.gas[x.gas])}</div><div class="fraco">${esc(x.codigo)} · ${esc(x.tipo)}</div></a>`) : ''}
+    <div class="acoes"><a class="btn" href="#/cilindros">Todos os cilindros</a><a class="btn" href="#/troca">Registrar troca avulsa</a>${funcao() !== 'entrega' ? '<a class="btn" href="#/cadastrar">+ Cadastrar cilindro ou casco</a>' : ''}<a class="btn" href="#/etiquetas">Etiquetas com QR</a></div>`);
+  const inp = document.getElementById('lerCil');
+  const abrir = () => { const t = codigoLido(inp.value); if (t) location.hash = '#/cilindro/' + encodeURIComponent(t); };
+  inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); abrir(); } };
+  document.getElementById('abrirCil').onclick = abrir;
+}
+// Vendedoras: a biblioteca de decorações. Monta aqui, vende no Olist.
+let CATALOGO_CACHE = null;
+// Fotos do catálogo foram recortadas (só a decoração, sem o texto da folha): versão na URL para o celular não mostrar a antiga.
+const fotoV = (u) => (u && u.startsWith('/catalogo/') ? u + '?v=2' : u);
+// Datas comerciais: o tema da próxima data aparece primeiro (mês, dia aproximado).
+const DATAS_TEMA = { 'Natal': [12, 25], 'Ano Novo': [12, 31], 'Carnaval': [2, 15], 'Páscoa': [4, 5], 'Dia das Mães': [5, 10], 'Dia dos Namorados': [6, 12], 'Dia dos Pais': [8, 10], 'Outubro Rosa': [10, 1], 'Halloween': [10, 31] };
+const TEMAS_FIXOS = ['Aniversário e personalizados', 'Infantil e personagens', 'Bebê e chá revelação', 'Arranjos elegantes', 'Arcos, portais e painéis', 'Cinema e pipoca'];
+function ordemTemas(temas) {
+  const hoje = new Date(), dias = (t) => { const [m, d] = DATAS_TEMA[t]; let x = new Date(hoje.getFullYear(), m - 1, d); if (x < hoje) x = new Date(hoje.getFullYear() + 1, m - 1, d); return (x - hoje) / 864e5; };
+  const sazonais = temas.filter((t) => DATAS_TEMA[t]).sort((a, b) => dias(a) - dias(b));
+  const proximas = sazonais.filter((t) => dias(t) <= 75);
+  return [...proximas, ...TEMAS_FIXOS.filter((t) => temas.includes(t)), ...sazonais.filter((t) => !proximas.includes(t)), ...temas.filter((t) => !DATAS_TEMA[t] && !TEMAS_FIXOS.includes(t))];
+}
+async function telaDecoracoes(params = new URLSearchParams()) {
+  if (!EU.precos) return telaVendidas();
+  const cot = params.get('cotacao');
+  const [ideias, modelos] = await Promise.all([CATALOGO_CACHE || api('/ideias'), api('/fichas?natureza=modelo')]);
+  CATALOGO_CACHE = ideias;
+  const qs = cot ? `?cotacao=${cot}` : '';
+  const topo = cot ? `<div class="aviso ok">Escolha a peça que entra na cotação. <a href="#/cotacao/${cot}">Voltar para a cotação</a></div>`
+    : `<button class="btn pri bloco" id="nova" style="margin-bottom:12px">+ Nova cotação</button>${EU.gestao ? '<div class="acoes" style="margin-top:0"><a class="btn" href="#/ficha/novo?modelo=1">+ Peça nova com ficha técnica</a></div>' : ''}`;
+  const pecaFicha = (x) => `<a class="peca" href="#/usar-modelo/${x.id}${qs}">${x.foto ? `<img loading="lazy" src="${esc(fotoV(x.foto))}" alt="">` : '<div class="sem">✦</div>'}<div class="t"><span class="n">${esc(x.nome)}</span><b class="p">${brl(x.valor_final ?? x.preco_calculado)}</b></div></a>`;
+  // Catálogo = peças do catálogo da Play + modelos com ficha técnica (é a mesma coisa para quem vende).
+  const MODELOS = 'Com ficha técnica pronta';
+  const itens = [...modelos.map((m) => ({ ...m, _modelo: true, tema: MODELOS, preco: m.preco_calculado })), ...ideias];
+  const temas = [...(modelos.length ? [MODELOS] : []), ...ordemTemas([...new Set(ideias.map((x) => x.tema))])];
+  let tema = params.get('tema') || '', busca = '';
+  const peca = (x) => x._modelo ? pecaFicha(x) : `<a class="peca" href="#/ideia/${x.id}${qs}"><img loading="lazy" src="${esc(fotoV(x.foto))}" alt=""><div class="t"><span class="n">${esc(x.nome)}</span><b class="p">${x.preco ? brl(x.preco) : 'sob consulta'}</b></div></a>`;
+  const linhaSemFoto = (x) => `<a class="semfoto" href="#/ideia/${x.id}${qs}"><span>${esc(x.nome)}</span><b>${x.preco ? brl(x.preco) : ''}</b></a>`;
+  const bloco = (l) => { const com = l.filter((x) => x._modelo || x.foto), sem = l.filter((x) => !x._modelo && !x.foto);
+    return `${com.length ? `<div class="galeria">${com.map(peca).join('')}</div>` : ''}${sem.length ? `<div class="semfotos"><div class="fraco">Sem foto</div>${sem.map(linhaSemFoto).join('')}</div>` : ''}`; };
+  const bate = (x) => !busca || [x.nome, x.descricao, x.composicao, x.tema].some((y) => String(y || '').toLowerCase().includes(busca));
+  const desenhar = () => {
+    const l = itens.filter((x) => (!tema || x.tema === tema) && bate(x));
+    const grupos = (tema ? [tema] : temas).map((t) => [t, l.filter((x) => x.tema === t)]).filter(([, g]) => g.length);
+    document.getElementById('cat').innerHTML = grupos.length ? grupos.map(([t, g]) => `<section class="tema"><h2>${esc(t)} <span class="fraco">${g.length}</span></h2>${bloco(g)}</section>`).join('') : '<div class="vazio">Nada no catálogo com essa busca.</div>';
+    document.querySelectorAll('[data-tema]').forEach((b) => b.classList.toggle('ativo', b.dataset.tema === tema));
+  };
+  render(cot ? 'Escolher arranjo' : 'Catálogo', `${topo}
+    <input class="busca" id="busca" placeholder="Buscar: unicórnio, arco, mãe, 15 anos, bubble…">
+    <div class="chips"><button class="chip" data-tema="">Todos</button>${temas.map((t) => `<button class="chip" data-tema="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+    <div id="cat"></div>`);
+  desenhar();
+  document.getElementById('busca').oninput = (e) => { busca = e.target.value.toLowerCase().trim(); desenhar(); };
+  document.querySelectorAll('[data-tema]').forEach((b) => b.onclick = () => { tema = b.dataset.tema; desenhar(); window.scrollTo({ top: 0 }); });
+  const nv = document.getElementById('nova');
+  if (nv) nv.onclick = () => enviando(nv, async () => { location.hash = '#/cotacao/' + await novaCotacao(); });
+}
+
+async function telaIdeia(id, params = new URLSearchParams()) {
+  const l = CATALOGO_CACHE || (CATALOGO_CACHE = await api('/ideias'));
+  const x = l.find((y) => String(y.id) === String(id));
+  if (!x) throw new Error('Peça não encontrada no catálogo.');
+  render(x.nome, `${x.foto ? `<img class="foto-grande" src="${esc(fotoV(x.foto))}" alt="">` : ''}
+    <div class="cartao"><div class="linha"><b>${esc(x.nome)}</b><span class="grande">${x.preco ? brl(x.preco) : ''}</span></div>
+      <div class="selos">${selo(x.tema)}</div>
+      ${x.descricao ? `<p style="white-space:pre-line">${esc(x.descricao)}</p>` : ''}${x.composicao ? `<p class="fraco" style="white-space:pre-line"><b>Composição de referência:</b>\n${esc(x.composicao)}</p>` : '<p class="fraco">Esta peça não tem a composição anotada: no orçamento, você escolhe os materiais olhando a foto.</p>'}
+      ${x.ano && x.ano < 2026 ? '<p class="fraco">Preço do catálogo de ' + x.ano + '. O orçamento mostra o preço de hoje ao lado.</p>' : ''}
+      ${x.foto && x.foto.startsWith('/catalogo/') ? `<a class="fraco" href="${esc(x.foto.replace('/catalogo/', '/catalogo/folha/'))}" target="_blank" rel="noopener">Ver a folha original do catálogo ↗</a>` : ''}</div>
+    <div class="acoes"><button type="button" class="btn pri" id="orcar">${params.get('cotacao') ? 'Pôr esta peça na cotação' : 'Orçar esta peça'}</button>
+    ${EU.gestao ? '<button type="button" class="btn perigo" id="tirar">Tirar do catálogo</button>' : ''}</div>`, { voltar: params.get('cotacao') ? '#/decoracoes?cotacao=' + params.get('cotacao') : '#/decoracoes' });
+  const o = document.getElementById('orcar');
+  o.onclick = () => enviando(o, async () => { const cot = params.get('cotacao') || await novaCotacao(x.nome); location.hash = `#/ficha/novo?ideia=${x.id}&cotacao=${cot}`; });
+  const t = document.getElementById('tirar');
+  if (t) t.onclick = () => noPainel(t, { titulo: 'Tirar esta peça do catálogo?', campos: [], botao: 'Tirar', perigo: true }, async () => { await api(`/ideias/${x.id}/desativar`, {}); CATALOGO_CACHE = null; location.hash = '#/decoracoes'; });
+}
+
+// Matheus: o que personalizar, de qual pedido e até quando. Corre junto com a montagem.
+async function telaPersonalizacao() {
+  const p = await api('/painel');
+  const l = p.personalizar || [];
+  const cart = (f) => `<div class="cartao" style="${f.pers_status === 'feita' ? 'border-color:var(--ok)' : ''}">${f.foto ? `<img class="mini" src="${esc(fotoV(f.foto))}" alt="">` : ''}<div class="linha"><b>${esc(f.nome)}</b>${f.pers_status === 'feita' ? selo('feita', 'ok') : selo('a fazer', 'alerta')}</div>
+    <div class="fraco">${esc(nomePed({ id: f.pedido_id, numero: f.numero }))} · ${esc(f.cliente_nome || '')}${f.data_saida ? ` · sai <b>${br(f.data_saida)}</b>${f.hora_saida ? ' ' + esc(f.hora_saida) : ''}` : ''}</div>
+    <p style="white-space:pre-line;margin:8px 0">${esc(f.personalizar || '')}</p>
+    <div class="acoes"><button type="button" class="btn ${f.pers_status === 'feita' ? '' : 'pri'}" data-pers="${f.id}" data-feita="${f.pers_status === 'feita' ? '' : '1'}">${f.pers_status === 'feita' ? 'Desfazer' : 'Personalização feita'}</button><a class="btn" href="#/ficha/${f.id}">Ver a decoração</a></div></div>`;
+  const fazer = l.filter((x) => x.pers_status === 'fazer'), feitas = l.filter((x) => x.pers_status === 'feita');
+  render('Personalização', `${abasEsteira('personalizacao')}<p class="fraco">Decorações com personalização, pela hora de saída. O pedido só fica pronto quando a montagem e a personalização terminam.</p>
+    ${secao('A fazer', fazer, 'Nada para personalizar agora. Quando um pedido com personalização é aprovado no Olist, ele aparece aqui.', cart)}${feitas.length ? secao('Feitas (pedido ainda na loja)', feitas, '', cart) : ''}`);
+  document.querySelectorAll('[data-pers]').forEach((b) => b.onclick = () => enviando(b, async () => { await api(`/fichas/${b.dataset.pers}/personalizacao`, { feita: !!b.dataset.feita }); await telaPersonalizacao(); aviso(b.dataset.feita ? 'Personalização registrada.' : 'Voltou para a fazer.', 'ok'); }));
+}
+
+async function telaMontagem() {
+  const p = await api('/painel');
+  render('Montagem', `${abasEsteira('montagem')}<p class="fraco">Decorações dos pedidos, pela hora de saída. Toque para ver a lista e marcar a etapa.</p>
+    ${secao('Para montar', p.montagem || [], `Nenhuma montagem agora.${p.etapas.separacao ? ` ${p.etapas.separacao} pedido(s) na separação podem trazer decoração.` : ''}`, (x) => cartaoDeco(x, (x.producao === 'separar' ? ' · <span style="color:var(--alerta)">estoque ainda separando</span>' : '') + (x.pers_status === 'fazer' ? ' · personalização com o Matheus' : x.pers_status === 'feita' ? ' · personalização feita' : '')))}`);
+}
+async function telaExpedicao() {
+  const [x, p] = await Promise.all([api('/expedicao'), api('/painel')]);
+  const porData = (l) => l.sort((a, b) => String(a.data_saida || '9999').localeCompare(String(b.data_saida || '9999')) || String(a.hora_saida || '99').localeCompare(String(b.hora_saida || '99')));
+  render('Saída', `${abasEsteira('expedicao')}<p class="fraco">O que está pronto para sair. Na entrega ou na retirada, o contrato de cada cilindro é gerado para o cliente aceitar.</p>
+    ${secao('Para entregar', porData(x.entregar), `Nada pronto para entregar.${p.etapas.separacao + p.etapas.montagem ? ` Ainda em preparo: ${p.etapas.separacao} na separação, ${p.etapas.montagem} na montagem.` : ''}`, (y) => cartaoPedido(y))}
+    ${x.em_rota.length ? secao('Em rota', porData(x.em_rota), '', (y) => cartaoPedido(y)) : ''}
+    ${secao('Para o cliente retirar', porData(x.retirar), 'Nada esperando retirada.', (y) => cartaoPedido(y))}
+    ${funcao() === 'entrega' ? secao('Cilindros para recolher (atrasados ou vencendo)', p.recolher, 'Nada para recolher.', cartaoComodato) : ''}`);
+}
+
+// =============== cilindros ===============
+const FILTROS = [['todos', 'Todos'], ['conferir', 'A conferir'], ['cheio', 'Cheios na loja'], ['parcial', 'Parciais'], ['vazio', 'Vazios na loja'], ['cliente', 'Com clientes'], ['vencido', 'Vencidos'], ['teste', 'Teste'], ['manutencao', 'Manutenção'], ['cascos', 'Cascos de clientes'], ['baixado', 'Baixados']];
+function filtrar(lista, f) {
+  const play = (c) => c.propriedade === 'play';
+  return lista.filter((c) => ({
+    todos: c.local !== 'baixado', conferir: c.local === 'conferir',
+    cheio: play(c) && c.local === 'loja' && c.gas === 'cheio', parcial: play(c) && c.local === 'loja' && c.gas === 'parcial', vazio: play(c) && c.local === 'loja' && c.gas === 'vazio',
+    cliente: c.local === 'cliente' && play(c), vencido: c.contrato === 'vencido' || (c.comodato_id && c.diasParaVencer <= 1),
+    teste: !['baixado', 'conferir'].includes(c.local) && (c.teste === 'vencido' || c.teste === 'a_vencer'),
+    manutencao: c.local === 'manutencao', cascos: !play(c) && c.local !== 'baixado', baixado: c.local === 'baixado',
+  })[f]);
+}
+async function telaCilindros(params) {
+  const todos = await api('/cilindros');
+  const temConferir = todos.some((c) => c.local === 'conferir');
+  const f = params.get('f') || (temConferir && ['estoque', 'entrega'].includes(funcao()) ? 'conferir' : 'todos');
+  const tipo = params.get('t') || '';
+  const lista = filtrar(todos, f).filter((c) => !tipo || c.tipo === tipo);
+  const cartao = (c) => `<a class="cartao" href="#/cilindro/${esc(c.codigo)}"><div class="linha"><b>${esc(c.codigo)}</b><span class="fraco">${esc(c.tipo_nome)} · ${String(c.m3).replace('.', ',')} m³${c.numero_gravado ? ` · nº ${esc(c.numero_gravado)}` : ''}</span></div>
+    <div class="selos">${selo(NOMES.local[c.local], COR.local[c.local])}${c.local !== 'conferir' ? selo(NOMES.gas[c.gas], COR.gas[c.gas]) : ''}${c.propriedade !== 'play' ? selo(NOMES.propriedade[c.propriedade], 'marca') : ''}${c.comodato_id ? selo(NOMES.contrato[c.contrato], COR.contrato[c.contrato]) : ''}${!['ok', 'sem_registro'].includes(c.teste) && c.local !== 'conferir' ? selo(NOMES.teste[c.teste], COR.teste[c.teste]) : ''}</div>
+    ${c.cliente_nome || c.dono_nome ? `<div class="fraco" style="margin-top:6px">${esc(c.cliente_nome || c.dono_nome)}${c.comodato_id ? ` · prazo ${br(c.limite)}` : ''}</div>` : ''}
+    ${c.local === 'conferir' && c.gestor_info ? `<div class="fraco" style="margin-top:6px">Gestor: ${esc(c.gestor_info)}</div>` : ''}</a>`;
+  render('Cilindros', `
+    <input class="busca" id="busca" placeholder="Código (PB-0001), nº gravado ou cliente" autocomplete="off" inputmode="search">
+    <div class="chips quebra">${FILTROS.map(([k, n]) => { const q = filtrar(todos, k).filter((c) => !tipo || c.tipo === tipo).length; return (q || k === f || k === 'todos') ? `<button class="chip ${k === f ? 'ativo' : ''}" data-ir="#/cilindros?f=${k}${tipo ? '&t=' + tipo : ''}">${n} (${q})</button>` : ''; }).join('')}</div>
+    <div class="chips quebra">${['', ...REF.tipos.map((t) => t.codigo)].map((t) => `<button class="chip ${t === tipo ? 'ativo' : ''}" data-ir="#/cilindros?f=${f}${t ? '&t=' + t : ''}">${t || 'Todos os tamanhos'}</button>`).join('')}</div>
+    <div class="acoes"><a class="btn" href="#/troca">Registrar troca</a>${funcao() !== 'montagem' ? `<a class="btn" href="#/cadastrar">+ Cadastrar cilindro ou casco</a>` : ''}</div>
+    <div id="lista" class="lista">${lista.length ? lista.slice(0, 200).map(cartao).join('') + (lista.length > 200 ? `<div class="vazio">Mostrando 200 de ${lista.length}. Use a busca.</div>` : '') : `<div class="vazio">Nenhum cilindro neste filtro.</div>`}</div>
+    <div class="acoes"><a class="btn" href="#/etiquetas">Imprimir etiquetas com QR</a></div>`);
+  const busca = document.getElementById('busca');
+  busca.oninput = () => {
+    const t = busca.value.trim().toLowerCase();
+    const r = t ? todos.filter((c) => [c.codigo, c.numero_gravado, c.cliente_nome, c.dono_nome].some((x) => String(x || '').toLowerCase().includes(t))) : lista;
+    document.getElementById('lista').innerHTML = r.length ? r.slice(0, 200).map(cartao).join('') : `<div class="vazio">Nada encontrado.</div>`;
+  };
+  busca.onkeydown = (e) => { if (e.key === 'Enter') { const t = busca.value.trim().toUpperCase(); const a = todos.find((c) => c.codigo === t || String(c.numero_gravado || '').toUpperCase() === t); if (a) location.hash = '#/cilindro/' + a.codigo; } };
+}
+
+async function telaCilindro(codigo) {
+  const d = await api('/cilindros/' + encodeURIComponent(codigo));
+  const c = d.cilindro, k = d.comodato;
+  const play = c.propriedade === 'play';
+  let h = `<div class="cartao"><div class="linha"><span class="grande">${esc(c.codigo)}</span><span class="fraco">${esc(c.tipo_nome)} · ${String(c.m3).replace('.', ',')} m³</span></div>
+    <div class="selos">${selo(NOMES.propriedade[c.propriedade], play ? '' : 'marca')}${selo(NOMES.local[c.local], COR.local[c.local])}${c.local !== 'conferir' ? selo('Gás: ' + NOMES.gas[c.gas], COR.gas[c.gas]) + selo(NOMES.teste[c.teste], COR.teste[c.teste]) : ''}</div>
+    <div class="fraco" style="margin-top:8px">Nº gravado: ${esc(c.numero_gravado || '—')} · validade do teste: ${br(c.validade_teste)}${c.dono_nome ? ` · dono: ${esc(c.dono_nome)}` : ''}${c.obs ? `<br>${esc(c.obs)}` : ''}</div></div>`;
+
+  if (c.local === 'conferir') {
+    h += `<div class="cartao" style="border-color:var(--alerta)"><h2>Conferir este cilindro</h2>
+      <p class="fraco">Veio da lista do Gestor: ${esc(c.gestor_info || 'sem informação')}. Confira o nº gravado e diga onde ele está.</p>
+      <div class="acoes"><button class="btn pri" id="cLoja">Está na loja</button><button class="btn" id="cCli">Está com um cliente</button><button class="btn perigo" id="cNao">Não encontrado</button></div></div>`;
+  } else if (k) {
+    const link = `${location.origin}/t/${k.termo_token}`;
+    const msg = `Olá, ${k.cliente_nome}! Aqui é da Play Balão. Segue o contrato de comodato do cilindro ${c.codigo} (${c.tipo_nome}) que está com você. É só abrir, conferir e aceitar: ${link}`;
+    const wa = k.cliente_telefone ? `https://wa.me/55${String(k.cliente_telefone).replace(/^55/, '')}?text=${encodeURIComponent(msg)}` : null;
+    h += `<div class="cartao"><h2>Com ${esc(k.cliente_nome)}</h2><div class="selos">${selo(NOMES.contrato[k.situacao], COR.contrato[k.situacao])}</div>
+      <table class="conta" style="margin-top:8px"><tr><td>Pedido no Olist</td><td>${esc(k.pedido_olist || '—')}</td></tr>
+      <tr><td>Entregue em</td><td>${br(k.entregue_em)}</td></tr><tr><td>Devolver até</td><td><b>${br(k.limite)}</b></td></tr>
+      ${k.prorrogacao_dias ? `<tr><td>Prorrogação</td><td>+${k.prorrogacao_dias} dia(s)</td></tr>` : ''}${k.diasAtraso ? `<tr><td>Dias de atraso</td><td>${k.diasAtraso}</td></tr>` : ''}
+      <tr><td>Contrato</td><td>${k.termo_aceite_em ? `aceito por ${esc(k.termo_aceite_nome)}` : 'aguardando aceite'}</td></tr>${k.cliente_telefone ? `<tr><td>Telefone</td><td><a href="tel:${esc(k.cliente_telefone)}">${esc(k.cliente_telefone)}</a></td></tr>` : ''}</table>
+      ${!k.termo_aceite_em ? `<div class="acoes">${wa ? `<a class="btn pri" href="${esc(wa)}" target="_blank" rel="noopener">Enviar contrato no WhatsApp</a>` : ''}<button class="btn" id="copiar">Copiar link do contrato</button></div>` : ''}<div class="acoes"><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">Ver contrato</a></div>
+      <div class="acoes"><button class="btn pri" id="devolver">Voltou para a loja</button><button class="btn" data-ir="#/troca?volta=${esc(c.codigo)}">Troca (vazio por cheio)</button><button class="btn" id="prorrogar">Prorrogar prazo</button></div></div>`;
+  } else if (c.local === 'loja') {
+    h += `<div class="acoes">`;
+    if (play && c.gas !== 'vazio' && c.teste !== 'vencido') h += `<button class="btn pri" id="entregar">Entregar a um cliente</button>`;
+    if (c.gas !== 'cheio' && c.teste !== 'vencido') h += `<button class="btn ${c.gas === 'vazio' ? 'pri' : ''}" id="encher">Enchi este cilindro</button>`;
+    if (!play) h += `<button class="btn pri" id="cascoDev">Devolver ao dono</button>`;
+    if (play) h += `<button class="btn" id="manut">Mandar para manutenção</button>`;
+    h += `</div>`;
+    if (c.teste === 'vencido') h += `<div class="aviso erro">Teste hidrostático vencido: não encher nem entregar. ${play ? 'Mande para requalificação.' : 'Avise o dono do casco.'}</div>`;
+  } else if (c.local === 'cliente' && !play) {
+    h += `<div class="acoes"><button class="btn pri" id="cascoRec">Receber casco para recarga</button></div>`;
+  } else if (c.local === 'manutencao' || c.local === 'baixado') {
+    h += `<div class="acoes"><button class="btn pri" id="voltaLoja">Voltou para a loja</button></div>`;
+  }
+  if (['loja', 'manutencao'].includes(c.local)) h += `<div class="acoes"><button class="btn perigo" id="baixar">Dar baixa (perda, venda, sucata)</button></div>`;
+  if (c.local !== 'conferir') h += `<details class="cartao"><summary><b>Corrigir nº gravado ou validade do teste</b></summary><form id="fEdit" style="margin-top:12px">
+      <label class="campo">Nº gravado no cilindro<input name="numero_gravado" value="${esc(c.numero_gravado || '')}"></label>
+      <label class="campo">Validade do teste hidrostático<input type="date" name="validade_teste" value="${esc(c.validade_teste || '')}"></label>
+      <label class="campo">Observação<input name="obs" value="${esc(c.obs || '')}"></label><button class="btn bloco">Salvar</button></form></details>`;
+  h += `<h2>Histórico</h2>` + (d.movimentos.length ? d.movimentos.map((m) => `<div class="mov"><b>${esc(NOMES.mov[m.tipo] || m.tipo)}</b>${m.gas_depois && m.gas_antes !== m.gas_depois ? ` · ${esc(NOMES.gas[m.gas_depois])}` : ''}
+      <div class="fraco">${quando(m.em)} · ${esc(m.usuario_nome || 'cliente')}${m.cliente_nome ? ` · ${esc(m.cliente_nome)}` : ''}${m.pedido_olist ? ` · pedido ${esc(m.pedido_olist)}` : ''}${m.obs ? ` · ${esc(m.obs)}` : ''}</div></div>`).join('') : `<div class="vazio">Sem movimentos.</div>`);
+  render(c.codigo, h, { voltar: '#/cilindros' });
+
+  const recarregar = async (msg, tipo = 'ok') => { await telaCilindro(codigo); if (msg) aviso(msg, tipo); };
+  const em = (id, fn) => { const b = document.getElementById(id); if (b) b.onclick = () => fn(b); };
+  const gasOpc = [['vazio', 'Vazio'], ['parcial', 'Com sobra de gás'], ['cheio', 'Cheio']];
+
+  em('cLoja', (b) => noPainel(b, { titulo: 'Está na loja', campos: [
+    { name: 'numero_gravado', label: 'Nº gravado (confira no cilindro)', value: c.numero_gravado || '' },
+    { name: 'gas', label: 'Como está', type: 'select', options: gasOpc, value: 'vazio' },
+    { name: 'validade_teste', label: 'Validade do teste hidrostático (se estiver legível)', type: 'date' }], botao: 'Confirmar' },
+    async (v) => { await api(`/cilindros/${c.codigo}/conferir`, { ...v, resultado: 'loja' }); await recarregar('Conferido: na loja.'); }));
+  em('cCli', (b) => conferirComCliente(b, c, recarregar));
+  em('cNao', (b) => noPainel(b, { titulo: 'Não encontrado', texto: 'Ele sai da lista ativa (fica como baixado). Se aparecer depois, dá para voltar.', campos: [{ name: 'obs', label: 'Observação (opcional)' }], botao: 'Marcar como não encontrado', perigo: true },
+    async (v) => { await api(`/cilindros/${c.codigo}/conferir`, { ...v, resultado: 'nao_encontrado' }); await recarregar('Marcado como não encontrado.'); }));
+
+  em('encher', async (b) => {
+    try { await api(`/cilindros/${c.codigo}/encher`, {}); await recarregar('Enchimento registrado.'); }
+    catch (e) {
+      if (e.status !== 428) return aviso(e.message);
+      noPainel(b, { titulo: 'Validade do teste não registrada', texto: 'Confira a data gravada no cilindro. Se estiver vencida, não encha.', campos: [{ name: 'validade_teste', label: 'Validade do teste', type: 'date', required: true }], botao: 'Está em dia: registrar e encher' },
+        async (v) => { await api(`/cilindros/${c.codigo}/editar`, v); await api(`/cilindros/${c.codigo}/encher`, {}); await recarregar('Enchimento registrado.'); });
+    }
+  });
+  em('manut', (b) => noPainel(b, { titulo: 'Mandar para manutenção', campos: [{ name: 'obs', label: 'Motivo', required: true, placeholder: 'Ex.: requalificação, válvula' }], botao: 'Confirmar' },
+    async (v) => { await api(`/cilindros/${c.codigo}/local`, { local: 'manutencao', obs: v.obs }); await recarregar('Foi para manutenção.'); }));
+  em('voltaLoja', (b) => noPainel(b, { titulo: 'Voltou para a loja', campos: [], botao: 'Confirmar' }, async () => { await api(`/cilindros/${c.codigo}/local`, { local: 'loja' }); await recarregar('De volta na loja.'); }));
+  em('baixar', (b) => noPainel(b, { titulo: 'Dar baixa', texto: 'O cilindro sai da lista ativa. O histórico fica.', campos: [{ name: 'obs', label: 'Motivo', required: true, placeholder: 'Perda, venda, sucata…' }], botao: 'Dar baixa', perigo: true },
+    async (v) => { await api(`/cilindros/${c.codigo}/local`, { local: 'baixado', obs: v.obs }); await recarregar('Baixado.'); }));
+  em('cascoDev', (b) => noPainel(b, { titulo: 'Devolver casco ao dono', campos: [{ name: 'pedido_olist', label: 'Nº do pedido no Olist (opcional)', inputmode: 'numeric' }], botao: 'Devolvido' },
+    async (v) => { await api(`/cilindros/${c.codigo}/casco`, { acao: 'devolver', ...v }); await recarregar('Casco devolvido ao dono.'); }));
+  em('cascoRec', (b) => noPainel(b, { titulo: 'Receber casco', campos: [{ name: 'gas', label: 'Como chegou', type: 'select', options: gasOpc.slice(0, 2), value: 'vazio' }], botao: 'Recebido' },
+    async (v) => { await api(`/cilindros/${c.codigo}/casco`, { acao: 'receber', ...v }); await recarregar('Casco recebido na loja.'); }));
+  em('devolver', (b) => noPainel(b, { titulo: 'Voltou para a loja', campos: [{ name: 'devolvido_em', label: 'Data em que voltou', type: 'date', value: hoje(), max: hoje(), required: true }, { name: 'gas', label: 'Como voltou', type: 'select', options: gasOpc.slice(0, 2), value: 'vazio' }], botao: 'Confirmar devolução' },
+    async (v) => { const r = await api(`/cilindros/${c.codigo}/devolver`, v); await recarregar(r.diasAtraso ? `Devolvido com ${r.diasAtraso} dia(s) de atraso.` : 'Devolvido no prazo.', r.diasAtraso ? 'alerta' : 'ok'); }));
+  em('prorrogar', (b) => noPainel(b, { titulo: 'Prorrogar sem cobrança', campos: [{ name: 'dias', label: 'Dias a mais', type: 'number', value: 2, min: 1, required: true, inputmode: 'numeric' }, { name: 'motivo', label: 'Motivo', required: true, placeholder: 'Ex.: evento adiado' }], botao: 'Prorrogar' },
+    async (v) => { await api(`/comodatos/${k.id}/prorrogar`, v); await recarregar('Prazo prorrogado.'); }));
+  em('copiar', async () => { try { await navigator.clipboard.writeText(`${location.origin}/t/${k.termo_token}`); aviso('Link copiado.', 'ok'); } catch { aviso('Não consegui copiar. O link é: ' + `${location.origin}/t/${k.termo_token}`, 'alerta'); } });
+  em('entregar', (b) => entregarCilindro(b, c, recarregar));
+  const fe = document.getElementById('fEdit');
+  if (fe) fe.onsubmit = (e) => { e.preventDefault(); enviando(e.submitter, async () => { await api(`/cilindros/${c.codigo}/editar`, dadosForm(fe)); await recarregar('Dados salvos.'); }); };
+}
+
+function entregarCilindro(b, c, recarregar) {
+  let cliente = null;
+  noPainel(b, { titulo: `Entregar ${c.codigo}`, texto: `Prazo de devolução: ${REF.dias_livres} dias. Para pedidos, prefira entregar pela Saída.`,
+    extra: `<div data-cli></div>${pedidoOlistCampo('pedido_olist')}<label class="campo">Data da entrega<input type="date" name="entregue_em" value="${hoje()}" required></label>`, botao: 'Confirmar entrega' },
+    async (v) => { if (!cliente) throw new Error('Escolha o cliente.'); await api(`/cilindros/${c.codigo}/entregar`, { ...v, cliente_id: cliente.id }); await recarregar('Entregue. O contrato foi gerado: envie pelo WhatsApp para o cliente aceitar.'); },
+    (f) => { seletorCliente(f.querySelector('[data-cli]'), (cl) => { cliente = cl; }); ligarPedidoOlist(f); });
+}
+function conferirComCliente(b, c, recarregar) {
+  let cliente = null;
+  noPainel(b, { titulo: 'Está com um cliente', texto: 'O sistema abre o contrato a partir da data em que o cilindro saiu e gera o contrato para o cliente aceitar.',
+    campos: [{ name: 'numero_gravado', label: 'Nº gravado (confira no cilindro)', value: c.numero_gravado || '' }],
+    extra: `<div data-cli></div>${pedidoOlistCampo('pedido_olist')}<label class="campo">Data em que saiu (pode ser aproximada)<input type="date" name="entregue_em" max="${hoje()}" required></label>`, botao: 'Confirmar' },
+    async (v) => { if (!cliente) throw new Error('Escolha o cliente.'); await api(`/cilindros/${c.codigo}/conferir`, { ...v, resultado: 'cliente', cliente_id: cliente.id }); await recarregar('Conferido: com o cliente. O contrato foi gerado: envie pelo WhatsApp.'); },
+    (f) => { seletorCliente(f.querySelector('[data-cli]'), (cl) => { cliente = cl; }); ligarPedidoOlist(f); });
+}
+
+// Campo de nº do pedido com conferência no Olist.
+function pedidoOlistCampo(nome) {
+  return `<label class="campo">Nº do pedido no Olist<div style="display:flex;gap:8px"><input name="${nome}" inputmode="numeric" style="flex:1" placeholder="Ex.: 10234">${REF.olist ? `<button type="button" class="btn" data-conf-pedido style="min-height:48px;margin-top:6px">Conferir</button>` : ''}</div></label><div data-res-pedido></div>`;
+}
+function ligarPedidoOlist(raiz) {
+  if (!raiz) return;
+  const bt = raiz.querySelector('[data-conf-pedido]');
+  if (!bt) return;
+  bt.onclick = () => enviando(bt, async () => {
+    const n = bt.parentElement.querySelector('input').value.trim();
+    const alvo = raiz.querySelector('[data-res-pedido]');
+    if (!n) { alvo.innerHTML = '<p class="fraco">Digite o número.</p>'; return; }
+    const p = await api('/olist/pedidos/' + encodeURIComponent(n));
+    alvo.innerHTML = p.nao_encontrado ? `<div class="aviso alerta">Pedido ${esc(n)} não encontrado no Olist.</div>`
+      : `<div class="aviso ok">Pedido ${esc(p.numero)} · ${esc(p.cliente)} · ${br(String(p.data || '').split('/').reverse().join('-'))} · ${EU.precos ? brl(p.valor) + ' · ' : ''}${esc(p.situacao || '')}</div>`;
+  });
+}
+
+// Busca de cliente: primeiro o que já está no sistema, depois o cadastro do Olist.
+function seletorCliente(alvo, aoEscolher, inicial) {
+  alvo.innerHTML = `<label class="campo">Cliente<input data-cli-busca placeholder="Nome, CPF/CNPJ ou telefone" autocomplete="off" value="${esc(inicial?.nome || '')}"></label><div data-cli-res></div>`;
+  const inp = alvo.querySelector('[data-cli-busca]'), res = alvo.querySelector('[data-cli-res]');
+  if (inicial) aoEscolher(inicial);
+  let t, seq = 0;
+  inp.oninput = () => {
+    aoEscolher(null); clearTimeout(t);
+    t = setTimeout(async () => {
+      const q = inp.value.trim(), meu = ++seq;
+      if (q.length < 2) { res.innerHTML = ''; return; }
+      const locais = await api('/clientes?q=' + encodeURIComponent(q)).catch(() => []);
+      const desenhar = (doOlist, msgOlist = '') => {
+        if (meu !== seq) return;
+        const ids = new Set(locais.map((c) => String(c.olist_id || '')));
+        const ol = (doOlist || []).filter((c) => !ids.has(c.olist_id));
+        res.innerHTML = `<div class="resultados">${locais.map((c) => `<button type="button" data-id="${c.id}" data-nome="${esc(c.nome)}"><b>${esc(c.nome)}</b><div class="fraco">${esc(NOMES.tipoCliente[c.tipo])}${c.telefone ? ' · ' + esc(c.telefone) : ''}${c.olist_id ? ' · Olist' : ''}</div></button>`).join('')}
+          ${ol.map((c) => `<button type="button" data-olist="${esc(c.olist_id)}" data-nome="${esc(c.nome)}"><b>${esc(c.nome)}</b> ${selo('do Olist', 'info')}<div class="fraco">${esc(c.documento || '')}${c.telefone ? ' · ' + esc(c.telefone) : ''}${c.cidade ? ' · ' + esc(c.cidade) : ''}</div></button>`).join('')}
+          ${msgOlist ? `<div class="fraco" style="padding:8px 12px">${msgOlist}</div>` : ''}
+          <button type="button" data-novo="1">+ Cadastrar “${esc(q)}” só aqui</button></div>`;
+      };
+      desenhar([], REF.olist && q.length >= 3 ? 'Buscando no Olist…' : '');
+      if (REF.olist && q.length >= 3) {
+        try { desenhar(await api('/olist/clientes?q=' + encodeURIComponent(q))); } catch (e) { desenhar([], esc(e.message)); }
+      }
+    }, 350);
+  };
+  res.onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.olist) return enviando(b, async () => { const r = await api('/olist/clientes/' + b.dataset.olist, {}); inp.value = r.nome; aoEscolher({ id: r.id, nome: r.nome }); res.innerHTML = `<p class="fraco">✓ ${esc(r.nome)} (do Olist).</p>`; });
+    if (b.dataset.novo) {
+      res.innerHTML = `<div class="cartao"><p class="fraco">Prefira cadastrar no Olist; aqui fica só para o controle do cilindro.</p><label class="campo">Telefone (WhatsApp)<input data-n-tel inputmode="tel"></label>
+        <label class="campo">CPF ou CNPJ<input data-n-doc inputmode="numeric"></label><label class="campo">Tipo<select data-n-tipo>${Object.entries(NOMES.tipoCliente).map(([k, n]) => `<option value="${k}" ${k === 'consumidor' ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        <button type="button" class="btn pri bloco" data-n-salvar>Cadastrar cliente</button></div>`;
+      const sv = res.querySelector('[data-n-salvar]');
+      sv.onclick = () => enviando(sv, async () => {
+        const r = await api('/clientes', { nome: inp.value, telefone: res.querySelector('[data-n-tel]').value, documento: res.querySelector('[data-n-doc]').value, tipo: res.querySelector('[data-n-tipo]').value });
+        aoEscolher({ id: r.id, nome: inp.value }); res.innerHTML = `<p class="fraco">✓ ${r.ja_existia ? 'Já existia com esse documento; selecionado.' : 'Cadastrado e selecionado.'}</p>`;
+      });
+      return;
+    }
+    inp.value = b.dataset.nome; aoEscolher({ id: Number(b.dataset.id), nome: b.dataset.nome }); res.innerHTML = `<p class="fraco">✓ Selecionado.</p>`;
+  };
+}
+
+async function telaCadastrar() {
+  render('Cadastrar cilindro', `<form id="f" class="cartao">
+    <label class="campo">De quem é<select name="propriedade" id="prop"><option value="play">Play Balão</option><option value="cliente">Casco do cliente (recarga)</option><option value="terceiro">De terceiro</option></select></label>
+    <div id="dono" hidden></div>
+    <label class="campo">Tamanho<select name="tipo" required>${REF.tipos.map((t) => `<option value="${t.codigo}">${esc(t.nome)} — ${String(t.m3).replace('.', ',')} m³</option>`).join('')}</select></label>
+    <label class="campo">Como está agora<select name="gas"><option value="vazio">Vazio</option><option value="cheio">Cheio</option><option value="parcial">Parcial</option></select></label>
+    <label class="campo">Validade do teste hidrostático<input type="date" name="validade_teste"></label>
+    <label class="campo" id="lQtd">Quantidade (mesmo tamanho e validade)<input type="number" name="quantidade" value="1" min="1" max="200" inputmode="numeric"></label>
+    <label class="campo" id="lNum">Nº gravado no cilindro<input name="numero_gravado"></label>
+    <p class="fraco">O sistema dá o código (${esc(REF.prefixo)}-0001…) para a etiqueta com QR.</p>
+    <button class="btn pri bloco">Cadastrar</button></form>`, { voltar: '#/cilindros' });
+  const f = document.getElementById('f'), prop = document.getElementById('prop'), dono = document.getElementById('dono');
+  let donoSel = null;
+  prop.onchange = () => { const play = prop.value === 'play'; dono.hidden = play; document.getElementById('lQtd').hidden = !play; if (!play) seletorCliente(dono, (c) => { donoSel = c; }); };
+  f.onsubmit = (e) => { e.preventDefault(); enviando(e.submitter, async () => {
+    const b = dadosForm(f);
+    if (b.propriedade !== 'play') { if (!donoSel) throw new Error('Escolha o dono do casco.'); b.dono_cliente_id = donoSel.id; b.quantidade = 1; }
+    const r = await api('/cilindros', b);
+    location.hash = r.criados.length === 1 ? '#/cilindro/' + r.criados[0] : '#/etiquetas?de=' + r.criados[0] + '&ate=' + r.criados[r.criados.length - 1];
+  }); };
+}
+
+async function telaTroca(params) {
+  render('Troca: vazio por cheio', `<form id="f" class="cartao"><p class="fraco">Numa operação só: o vazio volta e o cheio sai para o mesmo cliente, com prazo novo.</p>
+    <label class="campo">Cilindro que VOLTA (vazio)<input name="volta" required value="${esc(params.get('volta') || '')}" placeholder="PB-0001" autocapitalize="characters"></label>
+    <label class="campo">Cilindro que SAI (cheio)<input name="sai" required placeholder="PB-0002" autocapitalize="characters"></label>
+    <label class="campo">Como voltou<select name="gas_volta"><option value="vazio">Vazio</option><option value="parcial">Com sobra de gás</option></select></label>
+    ${pedidoOlistCampo('pedido_olist')}
+    <label class="campo">Data<input type="date" name="data" value="${hoje()}" max="${hoje()}" required></label>
+    <button class="btn pri bloco" type="submit">Registrar troca</button></form>`, { voltar: '#/cilindros' });
+  const f = document.getElementById('f'); ligarPedidoOlist(f);
+  f.onsubmit = (e) => { e.preventDefault(); enviando(e.submitter, async () => {
+    const b = dadosForm(f); b.volta = b.volta.trim().toUpperCase(); b.sai = b.sai.trim().toUpperCase();
+    const r = await api('/troca', b);
+    location.hash = '#/cilindro/' + b.sai;
+    setTimeout(() => aviso(`Troca registrada. ${r.volta.diasAtraso ? `O que voltou tinha ${r.volta.diasAtraso} dia(s) de atraso.` : 'O que voltou estava no prazo.'} Envie o termo do novo cilindro.`, 'ok'), 400);
+  }); };
+}
+
+async function telaEtiquetas(params) {
+  const todos = (await api('/cilindros')).filter((c) => c.propriedade === 'play' && c.local !== 'baixado');
+  const de = params.get('de'), ate = params.get('ate');
+  const sel = todos.filter((c) => (!de || c.codigo >= de) && (!ate || c.codigo <= ate)).slice(0, 300);
+  const img = (txt) => { const q = qrcode(0, 'M'); q.addData(txt); q.make(); return q.createDataURL(4, 2); };
+  render('Etiquetas com QR', `<div class="nao-imprimir"><p class="fraco">Cada QR abre o cilindro no sistema. Imprima em adesivo resistente e cole perto da válvula.</p>
+    <div class="acoes"><label class="campo">De<input id="de" value="${esc(de || (todos[0]?.codigo || ''))}"></label><label class="campo">Até<input id="ate" value="${esc(ate || (todos[Math.min(29, todos.length - 1)]?.codigo || ''))}"></label></div>
+    <div class="acoes"><button class="btn" id="filtrar">Mostrar intervalo</button><button class="btn pri" id="imprimir">Imprimir</button></div></div>
+    <div class="etiquetas">${(de || ate ? sel : sel.slice(0, 30)).map((c) => `<div class="etq"><img alt="QR ${esc(c.codigo)}" src="${img(location.origin + '/c/' + c.codigo)}"><b>${esc(c.codigo)}</b><span>Play Balão · ${esc(c.tipo_nome)}${c.numero_gravado ? `<br>nº ${esc(c.numero_gravado)}` : ''}</span></div>`).join('') || '<div class="vazio">Nenhum cilindro.</div>'}</div>`, { voltar: '#/cilindros' });
+  document.getElementById('imprimir').onclick = () => print();
+  document.getElementById('filtrar').onclick = () => { location.hash = `#/etiquetas?de=${encodeURIComponent(document.getElementById('de').value.trim().toUpperCase())}&ate=${encodeURIComponent(document.getElementById('ate').value.trim().toUpperCase())}`; };
+}
+
+// =============== um pedido: cada função vê a sua parte ===============
+// Aceita o código do cilindro, o nº gravado ou o link que vem no QR (…/c/PB-0001).
+const codigoLido = (t) => { const s = String(t || '').trim(); const m = s.match(/\/c\/([A-Za-z0-9-]+)\s*$/); return (m ? m[1] : s).toUpperCase(); };
+
+async function telaPedido(id) {
+  const d = await api('/pedidos/' + id);
+  const p = d.pedido, f = funcao();
+  const prods = d.itens.filter((i) => i.tipo === 'produto');
+  const aberto = !['entregue', 'cancelado'].includes(p.status);
+  const podeSeparar = ['estoque', 'gestao'].includes(f) && p.status === 'separacao';
+  const naExpedicao = ['pronto', 'em_rota'].includes(p.status) && ['entrega', 'estoque', 'vendas', 'gestao'].includes(f);
+  const ajustaSaida = aberto && !['montagem', 'personalizacao'].includes(f) && p.status !== 'rascunho';
+  let h = `<div class="cartao"><div class="linha"><span class="grande">${esc(nomePed(p))}</span>${selo(STATUS_PED[p.status], COR_PED[p.status])}</div>
+    <p style="margin:8px 0 0"><b>${esc(p.cliente_nome || '')}</b></p>
+    ${aberto && f !== 'montagem' && f !== 'personalizacao' ? `<div class="acoes" style="margin:6px 0">${p.cliente_telefone ? `<a class="btn" href="tel:${esc(p.cliente_telefone)}">Ligar</a><a class="btn" target="_blank" rel="noopener" href="https://wa.me/55${esc(String(p.cliente_telefone).replace(/\D/g, '').replace(/^55/, ''))}">WhatsApp</a>` : ''}${p.saida === 'entrega' && p.endereco ? `<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.endereco)}">Abrir no mapa</a>` : ''}</div>` : ''}
+    <div class="fraco">${saidaTxt(p)}${p.saida === 'entrega' && p.endereco ? ` · ${esc(p.endereco)}` : ''}${p.vendedor_nome ? ` · vendedora ${esc(p.vendedor_nome)}` : ''}${EU.precos && p.total_olist != null ? ` · total no Olist ${brl(p.total_olist)}` : ''}${p.situacao_olist ? ` · Olist: ${esc(p.situacao_olist)}` : ''}</div>
+    ${p.obs ? `<p class="fraco" style="white-space:pre-line">Obs.: ${esc(p.obs)}</p>` : ''}
+    ${ajustaSaida ? '<div class="acoes"><button type="button" class="btn" id="saida">Ajustar saída (data, hora, endereço)</button></div>' : ''}</div>`;
+  if (p.status === 'rascunho') h += `<div class="aviso alerta">Pedido antigo, montado aqui antes de os pedidos virem do Olist. Ele não anda mais: lance no Olist (se ainda valer) e ${EU.gestao ? 'cancele este aqui.' : 'peça para a gestão cancelar este aqui.'}</div>`;
+  if (p.status === 'separacao' && d.pendencias.length) h += `<div class="aviso alerta"><b>Antes de concluir a separação:</b><br>${d.pendencias.map(esc).join('<br>')}</div>`;
+
+  // Produtos, montagem e entrega são do Olist: aqui o pedido só mostra os cilindros (patrimônio) e o contrato.
+  h += blocoGas(d, podeSeparar);
+  if (EU.precos) h += blocoDecoracoes(d);
+  if (podeSeparar && d.itens.some((i) => i.tipo === 'gas')) h += `<div class="acoes"><button class="btn pri" id="concluir">Cilindros separados</button></div>`;
+  if (naExpedicao) h += blocoExpedicao(d);
+  h += blocoContratos(d);
+  const extras = [];
+  if (p.status === 'separacao' && p.olist_id && !['montagem', 'personalizacao'].includes(f)) extras.push('<button type="button" class="btn" id="atualizar">Atualizar do Olist</button>');
+  if (EU.gestao && aberto) extras.push('<button type="button" class="btn perigo" id="cancelar">Cancelar pedido</button>');
+  if (extras.length) h += `<div class="acoes">${extras.join('')}</div>`;
+  if (aberto && !EU.gestao && !['montagem', 'personalizacao'].includes(f)) h += '<p class="fraco">Mudou o pedido? Mude no Olist e toque em “Atualizar do Olist”. Cancelou no Olist? Ele é cancelado aqui sozinho.</p>';
+
+  render(nomePed(p), h, { voltar: ['estoque', 'entrega'].includes(f) ? '#/frota' : EU.gestao ? '#/frota' : '#/cotacoes' });
+  const recarregar = async (msg, tipo = 'ok') => { await telaPedido(id); if (msg) aviso(msg, tipo); };
+  const em = (i, fn) => { const b = document.getElementById(i); if (b) b.onclick = () => fn(b); };
+  em('saida', (b) => noPainel(b, { titulo: 'Como o pedido sai', campos: [
+      { name: 'saida', label: 'Saída', type: 'select', options: [['retirada', 'Cliente retira na loja'], ['entrega', 'Entrega']], value: p.saida || 'retirada' },
+      { name: 'data_saida', label: 'Data', type: 'date', value: p.data_saida || '' }, { name: 'hora_saida', label: 'Hora', type: 'time', value: p.hora_saida || '' },
+      { name: 'endereco', label: 'Endereço de entrega', value: p.endereco || '' }], botao: 'Salvar' },
+    async (v) => { await api(`/pedidos/${id}/saida`, v); await recarregar('Saída salva.'); }));
+  em('atualizar', (b) => enviando(b, async () => { await api(`/pedidos/${id}/atualizar`, {}); await recarregar('Itens atualizados do Olist.'); }));
+  em('cancelar', (b) => noPainel(b, { titulo: 'Cancelar este pedido aqui?', texto: 'Cancele também no Olist. Os cilindros separados voltam a ficar livres e a decoração volta a ser orçamento.', campos: [], botao: 'Cancelar pedido', perigo: true },
+    async () => { await api(`/pedidos/${id}/cancelar`, {}); await recarregar('Pedido cancelado.'); }));
+  ligarDecoracoes(d, id, recarregar);
+  ligarGas(d, id, recarregar, podeSeparar);
+  if (naExpedicao) ligarExpedicao(d, id, recarregar);
+}
+
+// Decoração: vem do orçamento ligado pelo código PB-DEC. Aqui só se lê (e, se faltou o código, liga à mão).
+function blocoDecoracoes(d) {
+  const p = d.pedido;
+  const ligar = EU.precos && p.status === 'separacao' && d.orcamentos_do_cliente.length;
+  if (!d.decoracoes.length && !ligar) return '';
+  const cart = (f) => `<div class="cartao" style="margin:0 0 10px;background:#fafafb">${f.foto ? `<img class="mini" src="${esc(fotoV(f.foto))}" alt="">` : ''}<div class="linha"><a href="#/ficha/${f.id}"><b>${esc(f.nome)}</b></a></div>
+    ${f.medidas ? `<div class="fraco">${esc(f.medidas)}</div>` : ''}${f.personalizar ? `<div class="fraco">Personalização: ${esc(f.personalizar)}</div>` : ''}${EU.precos ? `<div class="linha" style="margin-top:6px"><span class="fraco">Valor</span><b>${brl(f.valor_final ?? f.preco_calculado)}</b></div>` : ''}
+    <details ${['estoque', 'montagem'].includes(funcao()) ? 'open' : ''}><summary class="fraco">Materiais (${f.materiais.length})</summary>${f.materiais.map((l) => `<div class="fraco">${Number(l.quantidade).toLocaleString('pt-BR')} ${esc(l.unidade)} — ${esc(l.nome)}${l.cor ? ` (${esc(l.cor)})` : ''}</div>`).join('')}</details></div>`;
+  return `<div class="cartao"><h2>Decoração (${d.decoracoes.length})</h2>${d.decoracoes.map(cart).join('')}
+    ${ligar ? `<div class="acoes"><button type="button" class="btn" id="ligarDeco">Ligar uma decoração montada</button></div>` : ''}</div>`;
+}
+function ligarDecoracoes(d, id, recarregar) {
+  const b = document.getElementById('ligarDeco'); if (!b) return;
+  b.onclick = () => noPainel(b, { titulo: 'Ligar orçamento ao pedido', texto: 'Use quando o código PB-DEC não foi colado no Olist.',
+    campos: [{ name: 'ficha_id', label: 'Orçamento', type: 'select', options: d.orcamentos_do_cliente.map((o) => [String(o.id), `PB-DEC-${o.id} · ${o.nome}${o.valor_final != null ? ' · ' + brl(o.valor_final) : ''}`]), value: String(d.orcamentos_do_cliente[0].id) }], botao: 'Ligar' },
+    async (v) => { await api(`/pedidos/${id}/decoracao`, { ficha_id: Number(v.ficha_id) }); await recarregar('Decoração ligada: os materiais saem do estoque do Olist.'); });
+}
+
+// Gás: o Álvaro decide como sai cada cilindro (troca é a sugestão quando o cliente tem cilindro nosso) e lê o QR.
+const MODO_CURTO = { troca: 'Troca', loja: 'Da loja', casco: 'Casco do cliente' };
+function blocoGas(d, separar) {
+  const gas = d.itens.filter((i) => i.tipo === 'gas');
+  if (!gas.length) return '';
+  const temCamera = 'BarcodeDetector' in window && navigator.mediaDevices;
+  const semTamanho = gas.filter((i) => !i.cilindro_tipo);
+  const podeTamanho = d.pedido.status === 'separacao' && ['estoque', 'gestao', 'vendas'].includes(funcao());
+  let x = '';
+  for (const i of semTamanho) x += `<div class="cartao" style="margin:0 0 10px;border-color:var(--alerta)"><b>${Number(i.quantidade).toLocaleString('pt-BR')} × ${esc(i.descricao)}</b><p class="fraco" style="margin:4px 0">O nome do produto no Olist não diz o tamanho. Escolha uma vez: o sistema lembra nos próximos pedidos.</p>
+    ${podeTamanho ? `<div class="chips quebra">${REF.tipos.map((t) => `<button type="button" class="chip" data-tam="${i.id}" data-tipo="${esc(t.codigo)}">${esc(t.nome)}</button>`).join('')}</div>${separar ? `<button type="button" class="btn" data-naogas="${i.id}" style="min-height:36px;font-size:13px">Não é gás (é um produto)</button>` : ''}` : ''}</div>`;
+  const linha = (l) => {
+    const feito = !!l.cilindro_id;
+    if (!l.cilindro_tipo) return '';
+    let y = `<div class="cartao" style="margin:0 0 10px;${feito ? 'border-color:var(--ok)' : 'background:#fafafb'}" data-linha="${l.id}"><div class="linha"><b>${esc(l.cilindro_tipo)} · ${esc(MODO_GAS[l.modo])}</b>${feito ? selo(l.codigo, 'ok') : selo('falta', 'alerta')}</div>`;
+    if (feito) y += `<div class="fraco">${esc(l.codigo)}${l.numero_gravado ? ` · nº ${esc(l.numero_gravado)}` : ''}${l.separado_nome ? ` · separado por ${esc(l.separado_nome)}` : ''}${l.volta_codigo ? ` · voltou ${esc(l.volta_codigo)}` : ''}</div>`;
+    if (separar && !feito) y += `<div class="chips quebra" style="margin:8px 0 4px">${Object.entries(MODO_CURTO).map(([k, n]) => `<button type="button" class="chip ${l.modo === k ? 'ativo' : ''}" data-modo="${k}">${n}</button>`).join('')}</div>`;
+    if (separar && !feito && l.modo === 'casco') y += `<p class="fraco">Casco que o cliente trouxe: confira o nº e a validade gravados. O sistema registra e enche.</p>
+      <div class="acoes" style="margin:6px 0"><label class="campo">Nº gravado<input data-num inputmode="numeric"></label><label class="campo">Validade do teste<input type="date" data-val></label></div><button type="button" class="btn pri bloco" data-casco>Registrar e encher</button>`;
+    else if (separar && !feito) y += `<div style="display:flex;gap:8px;margin-top:8px"><input class="busca" data-cod placeholder="Leia o QR ou digite PB-0000" autocapitalize="characters" style="margin:0;flex:1">${temCamera ? '<button type="button" class="btn" data-cam aria-label="Ler QR com a câmera">📷</button>' : ''}<button type="button" class="btn pri" data-ok>OK</button></div>`;
+    if (separar && feito) y += `<button type="button" class="btn" data-limpar style="min-height:36px;margin-top:6px;font-size:13px">Trocar cilindro</button>`;
+    return y + '</div>';
+  };
+  const linhas = d.cilindros.filter((l) => l.cilindro_tipo);
+  const faltam = linhas.filter((l) => !l.cilindro_id).length;
+  const doCliente = d.cilindros_do_cliente.length ? `<p class="fraco">Com o cliente agora: ${d.cilindros_do_cliente.map((c) => `${esc(c.codigo)} (${esc(c.tipo)})${c.atrasado ? ' <b style="color:var(--erro)">atrasado</b>' : ''}`).join(', ')}.</p>` : '';
+  return `<div class="cartao"><h2>Cilindros (${linhas.length - faltam} de ${linhas.length})</h2>${separar ? '<p class="fraco">Escolha como sai cada um, pegue um cheio do tamanho e leia o QR. O sistema confere tamanho, gás e teste.</p>' : ''}${doCliente}
+    ${x}${linhas.map(linha).join('')}<div id="camera" hidden><video playsinline muted style="width:100%;border-radius:12px;background:#000"></video><button type="button" class="btn bloco" id="fecharCam">Fechar câmera</button></div></div>`;
+}
+function ligarGas(d, id, recarregar, separar) {
+  const m = document.getElementById('main');
+  m.querySelectorAll('[data-tam]').forEach((b) => b.onclick = () => enviando(b, async () => { await api(`/pedidos/${id}/itens/${b.dataset.tam}/tamanho`, { cilindro_tipo: b.dataset.tipo }); await recarregar('Tamanho salvo. Nos próximos pedidos esse produto já vem certo.'); }));
+  m.querySelectorAll('[data-naogas]').forEach((b) => b.onclick = () => enviando(b, async () => { await api(`/pedidos/${id}/itens/${b.dataset.naogas}/nao-gas`, {}); await recarregar('Agora é um produto para separar.'); }));
+  if (!separar) return;
+  const alocar = (el, corpo) => enviando(el.querySelector('button'), async () => { const r = await api(`/pedidos/${id}/alocar`, { linha_id: Number(el.dataset.linha), ...corpo }); await recarregar(`${r.codigo || 'Cilindro'} separado.`); const prox = document.querySelector('[data-cod]'); if (prox) prox.focus(); });
+  m.querySelectorAll('[data-linha]').forEach((el) => {
+    el.querySelectorAll('[data-modo]').forEach((b) => b.onclick = () => { if (b.classList.contains('ativo')) return; enviando(b, async () => { await api(`/pedidos/${id}/modo`, { linha_id: Number(el.dataset.linha), modo: b.dataset.modo }); await recarregar(); }); });
+    const cod = el.querySelector('[data-cod]');
+    if (cod) {
+      const ir = () => cod.value.trim() && alocar(el, { codigo: codigoLido(cod.value) });
+      cod.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); ir(); } };
+      el.querySelector('[data-ok]').onclick = ir;
+      const cam = el.querySelector('[data-cam]'); if (cam) cam.onclick = () => lerQR((t) => { cod.value = codigoLido(t); ir(); });
+    }
+    const cs = el.querySelector('[data-casco]'); if (cs) cs.onclick = () => alocar(el, { numero_gravado: el.querySelector('[data-num]').value, validade_teste: el.querySelector('[data-val]').value });
+    const lp = el.querySelector('[data-limpar]'); if (lp) lp.onclick = () => enviando(lp, async () => { await api(`/pedidos/${id}/alocar`, { linha_id: Number(el.dataset.linha), limpar: true }); await recarregar(); });
+  });
+  const primeiro = m.querySelector('[data-cod]'); if (primeiro && !('ontouchstart' in window)) primeiro.focus();
+  m.querySelectorAll('[data-sep]').forEach((c) => c.onchange = () => api(`/pedidos/${id}/itens/${c.dataset.sep}`, { separado: c.checked }).catch((e) => { c.checked = !c.checked; aviso(e.message); }));
+  const cc = document.getElementById('concluir');
+  if (cc) cc.onclick = () => enviando(cc, async () => { const r = await api(`/pedidos/${id}/separado`, {}); if (r.termo_token) { await telaPedido(id); aviso('Separado. O contrato com os cilindros foi gerado: envie ao cliente.', 'ok'); return; } await telaPedido(id); aviso('Cilindros separados. Quando o cliente levar, registre a saída aqui embaixo.', 'ok'); });
+}
+// Leitura do QR pela câmera do celular (Chrome no Android). Sem suporte, usa o campo digitado.
+async function lerQR(aoLer) {
+  const box = document.getElementById('camera'), v = box.querySelector('video');
+  let parar = false, stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); } catch { return aviso('Não consegui abrir a câmera. Digite o código.', 'alerta'); }
+  box.hidden = false; v.srcObject = stream; await v.play();
+  const fim = () => { parar = true; stream.getTracks().forEach((t) => t.stop()); box.hidden = true; };
+  document.getElementById('fecharCam').onclick = fim;
+  const det = new BarcodeDetector({ formats: ['qr_code'] });
+  const laco = async () => { if (parar) return; try { const r = await det.detect(v); if (r[0]) { fim(); return aoLer(r[0].rawValue); } } catch {} requestAnimationFrame(laco); };
+  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  laco();
+}
+
+// Expedição: saiu, entregue ou retirado. Na troca, diz qual vazio voltou.
+function blocoExpedicao(d) {
+  const p = d.pedido;
+  const trocas = d.cilindros.filter((l) => l.modo === 'troca' && !l.entregue_em);
+  const opc = d.cilindros_do_cliente.map((c) => `<option value="${esc(c.codigo)}">${esc(c.codigo)} · ${esc(c.tipo)}</option>`).join('');
+  let x = `<div class="cartao" style="border-color:var(--laranja);border-width:2px" id="exp"><h2>${p.saida === 'entrega' ? 'Entrega' : 'Retirada na loja'}</h2>`;
+  if (p.saida === 'entrega' && p.status === 'pronto') return x + `<p class="fraco">${p.endereco ? esc(p.endereco) : 'Sem endereço'}</p><button class="btn pri bloco" id="saiu">Saiu para entrega</button></div>`;
+  if (trocas.length) x += `<p class="fraco">Troca: diga qual cilindro vazio o cliente devolveu.</p>` + trocas.map((l) => `<label class="campo">Sai ${esc(l.codigo)} — voltou:<select data-volta="${l.id}"><option value="">Escolha…</option>${opc}</select></label>`).join('');
+  x += `<label class="campo">Data<input type="date" id="dataEnt" value="${hoje()}" max="${hoje()}"></label>`;
+  return x + `<button class="btn pri bloco" id="entregue">${p.saida === 'entrega' ? 'Entregue ao cliente' : 'Cliente retirou'}</button><p class="fraco">Ao confirmar, o contrato de cada cilindro é gerado para enviar no WhatsApp.</p></div>`;
+}
+function ligarExpedicao(d, id, recarregar) {
+  const s = document.getElementById('saiu');
+  if (s) s.onclick = () => enviando(s, async () => { await api(`/pedidos/${id}/saiu`, {}); await recarregar('Saiu para entrega.'); });
+  const e = document.getElementById('entregue');
+  if (e) e.onclick = () => enviando(e, async () => {
+    const voltas = {}; document.querySelectorAll('[data-volta]').forEach((x) => { voltas[x.dataset.volta] = x.value; });
+    await api(`/pedidos/${id}/entregue`, { data: document.getElementById('dataEnt').value, voltas });
+    await recarregar('Pronto! Envie o contrato de cada cilindro para o cliente aceitar.');
+  });
+}
+function blocoContratos(d) {
+  const p = d.pedido;
+  if (!p.termo_token) return '';
+  const link = `${location.origin}/t/${p.termo_token}`;
+  const fone = String(p.cliente_telefone || '').replace(/\D/g, '').replace(/^55/, '');
+  const cods = d.cilindros.filter((l) => l.codigo && l.modo !== 'casco').map((l) => l.codigo).join(', ');
+  const msg = `Olá, ${p.cliente_nome}! Aqui é da Play Balão. Segue o contrato do(s) cilindro(s) ${cods} do pedido ${p.numero || 'OS-' + p.id}. É só abrir, conferir e aceitar: ${link}`;
+  return `<div class="cartao" style="border-color:var(--${p.termo_aceite_em ? 'ok' : 'laranja'})"><div class="linha"><h2 style="margin:0">Contrato dos cilindros</h2>${p.termo_aceite_em ? selo('aceito por ' + p.termo_aceite_nome, 'ok') : selo('aguardando aceite', 'alerta')}</div>
+    <p class="fraco">${esc(cods)}</p><div class="acoes">${!p.termo_aceite_em && fone ? `<a class="btn pri" target="_blank" rel="noopener" href="https://wa.me/55${fone}?text=${encodeURIComponent(msg)}">Enviar no WhatsApp</a>` : ''}<a class="btn" target="_blank" rel="noopener" href="${link}">Ver contrato</a></div></div>`;
+}
+
+// =============== fichas ===============
+async function telaFichas() {
+  if (!EU.precos) return telaVendidas();
+  const lista = await api('/fichas?natureza=modelo');
+  const cartao = (x) => `<a class="cartao" href="#/ficha/${x.id}"><div class="linha"><b>${esc(x.nome)}</b><b>${brl(x.preco_calculado)}</b></div>
+    <div class="selos">${selo(NOMES.tipoFicha[x.tipo])}${x.olist_sku ? (x.desatualizado ? selo('Preço do Olist desatualizado', 'alerta') : selo('Olist em dia', 'ok')) : ''}</div>${x.medidas ? `<div class="fraco" style="margin-top:6px">${esc(x.medidas)}</div>` : ''}</a>`;
+  render('Modelos de decoração', `<p class="fraco">Composições prontas. No pedido, toque em “Usar um modelo pronto” para trazer a ficha com o preço calculado.</p>
+    ${EU.gestao ? '<div class="acoes"><a class="btn pri" href="#/ficha/novo?modelo=1">+ Novo modelo</a></div>' : ''}
+    <input class="busca" id="busca" placeholder="Buscar modelo">
+    <div id="lista" class="lista">${lista.map(cartao).join('') || '<div class="vazio">Nenhum modelo ainda.</div>'}</div>`, { voltar: '#/mais' });
+  document.getElementById('busca').oninput = (e) => { const t = e.target.value.toLowerCase(); document.getElementById('lista').innerHTML = lista.filter((x) => x.nome.toLowerCase().includes(t)).map(cartao).join('') || '<div class="vazio">Nada encontrado.</div>'; };
+}
+
+// Orçar (ou montar um modelo) na ordem em que a venda acontece:
+// 1 a peça → 2 os materiais (o que sai do estoque) → 3 mão de obra e entrega → 4 o que a equipe precisa saber → 5 o preço.
+// Vindo do catálogo, a composição de referência já entra como materiais; o que não foi reconhecido fica "a escolher".
+async function telaMontarFicha(id, params) {
+  if (!EU.precos) return telaResumoFicha(id);
+  const nova = id === 'novo';
+  const pedidoId = params.get('pedido'), ideiaId = params.get('ideia');
+  let cotId = params.get('cotacao');
+  const [mats0, ents, ped, sug] = await Promise.all([api('/materiais'), api('/entregas'), pedidoId ? api('/pedidos/' + pedidoId).then((d) => d.pedido) : null, nova && ideiaId ? api(`/ideias/${ideiaId}/sugestao`) : null]);
+  let mats = sug && sug.itens.some((i) => !mats0.some((m) => m.id === i.material_id)) ? await api('/materiais') : mats0;
+  let f, itens, aVincular = [];
+  if (nova) {
+    f = { natureza: ped || params.get('orcamento') || sug ? 'orcamento' : (EU.gestao && params.get('modelo') ? 'modelo' : 'orcamento'), tipo: sug?.tipo || 'arranjo', minutos: 0, nome: sug?.nome || '', descricao: sug?.descricao || '', foto: sug?.ideia.foto, data_evento: ped?.data_saida };
+    itens = sug ? sug.itens.map((i) => ({ ...i })) : [];
+    aVincular = sug ? sug.a_vincular.map((l) => ({ ...l })) : [];
+  } else {
+    const d = await api('/fichas/' + id); f = d.ficha;
+    itens = d.calculo.linhas.map((l) => ({ material_id: l.material_id, quantidade: l.quantidade, cor: l.cor || '' }));
+    if ((f.natureza === 'modelo' && !EU.gestao) || ['lancado', 'cancelado'].includes(f.status)) { location.hash = '#/ficha/' + id; return; }
+    cotId = f.cotacao_id || null;
+  }
+  // Arranjo novo sem cotação (ex.: link antigo): cria a cotação antes, para tudo ficar num lugar só.
+  if (nova && !cotId && !ped && !(EU.gestao && params.get('modelo'))) { location.hash = `#/cotacao/${await novaCotacao(sug?.nome)}`; return; }
+  const orc = f.natureza === 'orcamento', noPedido = !!(ped || f.pedido_id);
+  const precoCat = sug?.ideia.preco || null;
+  const passo = (n, t) => `<div class="etapa"><span>${n}</span><b>${t}</b></div>`;
+  const html = `<form id="f">
+    ${ped ? `<div class="aviso ok">Decoração do ${esc(nomePed(ped))} · ${esc(ped.cliente_nome || '')}</div>` : !orc ? `<div class="chips">${selo('Modelo padrão', 'marca')}</div>` : ''}
+    <div class="cartao">${passo(1, 'A peça')}
+      ${f.foto ? `<img class="foto-grande" src="${esc(fotoV(f.foto))}" alt="" style="max-height:40vh">` : ''}
+      <label class="campo">Nome<input name="nome" required value="${esc(f.nome)}" placeholder="Ex.: Arco 3 m chá revelação"></label>
+      <label class="campo">Tipo<select name="tipo">${Object.entries(NOMES.tipoFicha).map(([k, n]) => `<option value="${k}" ${k === f.tipo ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      ${!orc ? `<label class="campo">SKU do produto no Olist<input name="olist_sku" value="${esc(f.olist_sku || '')}"></label>` : ''}</div>
+    <div class="cartao">${passo(2, 'Materiais')}
+      <p class="fraco" style="margin-top:-4px">Quantidade no que se usa: balão em unidade, cola em ml, fitilho em metro. O estoque do Olist baixa a fração da embalagem quando o Álvaro separa (10 balões de um pacote de 50 = 0,2 pacote; 5 ml de um frasco de 118 ml = 0,04 frasco).</p>
+      <div id="vinc"></div><div id="itens"></div>
+      <input class="busca" id="mBusca" placeholder="+ Adicionar balão, material ou produto do Olist" autocomplete="off" style="margin:12px 0 0"><div id="mRes"></div></div>
+    <div class="cartao">${passo(3, 'Mão de obra e entrega')}
+      <label class="campo">Tempo de montagem (minutos)<input type="number" name="minutos" min="0" step="5" value="${f.minutos || 0}" inputmode="numeric"></label>
+      <label class="campo">Entrega e montagem<select name="entrega_id"><option value="">Cliente retira na loja</option>${ents.map((e) => `<option value="${e.id}" ${e.id === f.entrega_id ? 'selected' : ''}>${esc(e.nome)} — ${brl(e.preco)}</option>`).join('')}</select></label></div>
+    <div class="cartao">${passo(4, 'Para a equipe')}
+      ${orc ? `<label class="campo">Personalização — o que o Matheus faz${sug?.pede_personalizacao ? ' <span class="selo alerta">esta peça leva personalização</span>' : ''}<textarea name="personalizar" placeholder="Ex.: “Maria 15 anos” em dourado nos 3 balões bubble. Vazio se não tiver.">${esc(f.personalizar || '')}</textarea></label>` : ''}
+
+      <label class="campo">Medidas<input name="medidas" value="${esc(f.medidas || '')}" placeholder="Ex.: 3 m × 2,2 m"></label>
+      <label class="campo">Detalhes para a montagem (Josué)<textarea name="descricao" placeholder="Cores, posição, referência" style="min-height:80px">${esc(f.descricao || '')}</textarea></label></div>
+    <div class="cartao">${passo(5, 'Preço')}
+      <div class="linha"><span>Preço calculado (materiais + perda + mão de obra + entrega + margem)</span><b id="pCalc" class="grande">…</b></div>
+      ${precoCat ? `<div class="linha fraco" style="margin-top:6px"><span>Preço do catálogo${sug.ideia.ano ? ` (${sug.ideia.ano})` : ''}</span><b>${brl(precoCat)}</b></div>` : ''}
+      ${orc && !noPedido ? `<label class="campo" style="margin-top:12px">Valor para o cliente (R$)<input name="valor_final" inputmode="decimal" value="${f.valor_final != null ? String(f.valor_final).replace('.', ',') : ''}" placeholder="Vazio = preço calculado"></label>
+        <div class="chips" style="margin-top:-4px"><button type="button" class="chip" data-v="calc">Usar o calculado</button>${precoCat ? `<button type="button" class="chip" data-v="${precoCat}">Usar o do catálogo</button>` : ''}</div>` : noPedido ? '<p class="fraco">O valor desta decoração é fechado no pedido.</p>' : ''}
+      <details style="margin-top:8px"><summary class="fraco">Ver a conta</summary><div id="conta"></div></details></div>
+    <div class="barra-preco" id="barra"><span>Preço calculado</span><span>…</span></div>
+    <button class="btn pri bloco">${noPedido ? 'Salvar e voltar ao pedido' : orc ? 'Salvar arranjo' : 'Salvar modelo'}</button></form>`;
+  const voltarPara = ped ? '#/pedido/' + ped.id : f.pedido_id ? '#/pedido/' + f.pedido_id : cotId ? '#/cotacao/' + cotId : nova ? '#/decoracoes' : '#/ficha/' + id;
+  render(nova ? (orc ? 'Novo arranjo' : 'Novo modelo') : 'Editar: ' + f.nome, html, { voltar: voltarPara });
+  const form = document.getElementById('f');
+  const porId = () => new Map(mats.map((m) => [m.id, m]));
+  const estq = (m) => m.categoria === 'gas' ? '<span class="estq">gás do cilindro</span>' : m.olist_id ? '<span class="estq ol">baixa no Olist</span>' : '<span class="estq sem">sem produto do Olist: não baixa</span>';
+  let vinculando = null, calc = null;
+  const desenharVinc = () => {
+    document.getElementById('vinc').innerHTML = aVincular.length ? `<div class="vincular"><b>Da composição do catálogo — escolha o produto (${aVincular.length})</b>
+      ${aVincular.map((l, n) => `<div class="linha-v"><span>${l.qtd}× ${esc(l.linha.replace(/^\d+\s+/, ''))}</span><button type="button" class="btn pri" style="min-height:36px;padding:0 12px" data-vinc="${n}">Escolher</button><button type="button" class="x" data-tirar="${n}" aria-label="Não usar">✕</button></div>`).join('')}</div>` : '';
+  };
+  const desenhar = () => {
+    const pm = porId();
+    document.getElementById('itens').innerHTML = itens.length ? itens.map((i, n) => { const m = pm.get(i.material_id) || { nome: '?' };
+      const emb = `<button type="button" class="link-obs" data-emb="${n}">${m.pacote_qtd > 1 ? `embalagem ${String(m.pacote_qtd).replace('.', ',')} ${esc(m.unidade)}` : 'vem em ml, metro ou pacote?'}</button>`;
+      return `<div class="item"><div><b>${esc(m.nome)}</b><div class="fraco">${brl(m.preco_unit)} por ${esc(m.unidade)} · ${estq(m)}</div>${m.categoria !== 'gas' ? `<div>${emb}</div>` : ''}
+        ${i.abrirEmb ? `<div class="emb" style="display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap"><span class="fraco">1 embalagem tem</span><input type="number" min="0" step="any" inputmode="decimal" value="${m.pacote_qtd}" data-embq="${n}" style="width:80px"><select data-embu="${n}">${['un', 'ml', 'm', 'g'].map((x) => `<option ${x === (['un', 'ml', 'm', 'g'].includes(m.unidade) ? m.unidade : 'un') ? 'selected' : ''}>${x}</option>`).join('')}</select><button type="button" class="btn pri" style="min-height:34px;padding:0 12px" data-embok="${n}">Salvar</button></div>` : ''}</div>
+        <input type="number" min="0" step="any" value="${i.quantidade}" data-q="${n}" inputmode="decimal" aria-label="Quantidade"><button type="button" class="x" data-del="${n}" aria-label="Remover">✕</button>
+        ${i.cor || i.abrirCor ? `<div class="cor"><input placeholder="Observação (ex.: cor diferente do nome)" value="${esc(i.cor || '')}" data-c="${n}"></div>` : `<div class="cor"><button type="button" class="link-obs" data-obs="${n}">+ observação</button></div>`}</div>`; }).join('') : (aVincular.length ? '' : '<div class="vazio">Adicione os materiais.</div>');
+    desenharVinc();
+  };
+  let tSim;
+  const simular = () => { clearTimeout(tSim); tSim = setTimeout(async () => {
+    const b = dadosForm(form);
+    const r = await api('/fichas/simular', { itens, minutos: b.minutos, entrega_id: b.entrega_id || null }).catch(() => null);
+    if (!r || !document.getElementById('barra')) return;
+    calc = r.preco;
+    const v = form.valor_final ? Number(numBR(form.valor_final.value)) : null;
+    document.getElementById('barra').innerHTML = v > 0 ? `<span>Para o cliente · calculado ${brl(r.preco)}</span><span>${brl(v)}</span>` : `<span>Preço calculado</span><span>${brl(r.preco)}</span>`;
+    document.getElementById('pCalc').textContent = brl(r.preco);
+    document.getElementById('conta').innerHTML = tabelaConta(r);
+  }, 200); };
+  desenhar(); simular();
+  form.addEventListener('input', (e) => {
+    if (e.target.dataset.q) itens[e.target.dataset.q].quantidade = e.target.value;
+    if (e.target.dataset.c) itens[e.target.dataset.c].cor = e.target.value;
+    if (['minutos', 'valor_final'].includes(e.target.name) || e.target.dataset.q) simular();
+  });
+  form.addEventListener('change', (e) => { if (e.target.name === 'entrega_id') simular(); });
+  form.addEventListener('click', (e) => { const c = e.target.closest('[data-v]'); if (!c) return; form.valor_final.value = c.dataset.v === 'calc' ? String(calc ?? '').replace('.', ',') : String(c.dataset.v).replace('.', ','); simular(); });
+  const mb = document.getElementById('mBusca'), mr = document.getElementById('mRes');
+  document.getElementById('itens').onclick = (e) => { const d = e.target.closest('[data-del]'); if (d) { itens.splice(Number(d.dataset.del), 1); desenhar(); simular(); }
+    const o = e.target.closest('[data-obs]'); if (o) { itens[o.dataset.obs].abrirCor = true; desenhar(); const inp = document.querySelector(`[data-c="${o.dataset.obs}"]`); if (inp) inp.focus(); }
+    const em = e.target.closest('[data-emb]'); if (em) { itens[em.dataset.emb].abrirEmb = !itens[em.dataset.emb].abrirEmb; desenhar(); }
+    const ok = e.target.closest('[data-embok]'); if (ok) { const n = ok.dataset.embok; enviando(ok, async () => {
+      await api(`/materiais/${itens[n].material_id}/embalagem`, { pacote_qtd: numBR(document.querySelector(`[data-embq="${n}"]`).value), unidade: document.querySelector(`[data-embu="${n}"]`).value });
+      mats = await api('/materiais'); itens[n].abrirEmb = false; desenhar(); simular(); aviso('Embalagem salva. Agora a quantidade é nessa unidade.', 'ok'); }); } };
+  document.getElementById('vinc').onclick = (e) => {
+    const t = e.target.closest('[data-tirar]'); if (t) { aVincular.splice(Number(t.dataset.tirar), 1); vinculando = null; desenhar(); return; }
+    const v = e.target.closest('[data-vinc]'); if (!v) return;
+    vinculando = aVincular[Number(v.dataset.vinc)];
+    mb.value = vinculando.busca; mb.placeholder = `Produto para: ${vinculando.linha}`; mb.focus(); mb.scrollIntoView({ block: 'center' }); mb.oninput();
+  };
+  const adicionar = (idm) => {
+    const q = vinculando ? vinculando.qtd : 1;
+    const ja = itens.find((i) => i.material_id === idm); if (ja) ja.quantidade = Number(ja.quantidade) + q; else itens.push({ material_id: idm, quantidade: q, cor: '' });
+    if (vinculando) { aVincular = aVincular.filter((l) => l !== vinculando); vinculando = null; mb.placeholder = '+ Adicionar balão, material ou produto do Olist'; }
+    mb.value = ''; mr.innerHTML = ''; desenhar(); simular();
+  };
+  let tB, seqB = 0;
+  mb.oninput = () => { clearTimeout(tB); tB = setTimeout(async () => {
+    const t = mb.value.trim().toLowerCase(), meu = ++seqB;
+    if (!t) { mr.innerHTML = ''; return; }
+    const palavras = t.split(/\s+/).filter(Boolean);
+    const locais = mats.filter((m) => palavras.every((w) => m.nome.toLowerCase().includes(w)) || String(m.olist_sku || '') === t).slice(0, 10);
+    const desenharR = (ol, msg = '') => {
+      if (meu !== seqB) return;
+      const ids = new Set(mats.map((m) => String(m.olist_id || '')));
+      ol = (ol || []).filter((p) => !ids.has(p.olist_id));
+      mr.innerHTML = `<div class="resultados" style="margin-top:6px">${locais.map((m) => `<button type="button" data-m="${m.id}"><b>${esc(m.nome)}</b><div class="fraco">${brl(m.preco_unit)}/${esc(m.unidade)} · ${estq(m)}</div></button>`).join('')}
+        ${ol.map((p) => `<button type="button" data-po="${esc(p.olist_id)}"><b>${esc(p.nome)}</b> ${selo('do Olist', 'info')}<div class="fraco">${esc(p.codigo || '')} · ${brl(p.preco)}${p.pacote_qtd > 1 ? ` · pacote ${p.pacote_qtd} = ${brl(p.preco / p.pacote_qtd)}/un` : ''}</div></button>`).join('')}
+        ${msg ? `<div class="fraco" style="padding:8px 12px">${msg}</div>` : ''}${!locais.length && !ol.length && !msg ? '<div class="fraco" style="padding:8px 12px">Nada encontrado. Tente menos palavras (ex.: “18 estrela”).</div>' : ''}</div>`;
+    };
+    desenharR([], REF.olist && t.length >= 3 ? 'Buscando no Olist…' : '');
+    if (REF.olist && t.length >= 3) { try { desenharR(await api('/olist/produtos?q=' + encodeURIComponent(mb.value.trim()))); } catch (e) { desenharR([], esc(e.message)); } }
+  }, 350); };
+  mr.onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.m) return adicionar(Number(b.dataset.m));
+    if (b.dataset.po) enviando(b, async () => { const r = await api('/olist/produtos/' + b.dataset.po, {}); mats = await api('/materiais'); adicionar(r.id); });
+  };
+  form.onsubmit = (e) => { e.preventDefault(); enviando(e.submitter, async () => {
+    if (aVincular.length) { document.getElementById('vinc').scrollIntoView({ block: 'center' }); throw new Error(`Falta escolher o produto de ${aVincular.length} linha(s) da composição (ou tocar ✕ para não usar).`); }
+    const b = { ...dadosForm(form), natureza: f.natureza, itens, cliente_id: f.cliente_id || null, entrega_id: form.entrega_id.value || null, origem_id: params.get('de') || null, pedido_id: ped?.id || f.pedido_id || null, ideia_id: sug ? sug.ideia.id : null, cotacao_id: cotId || null };
+    if (form.valor_final) b.valor_final = form.valor_final.value.trim() ? numBR(form.valor_final.value) : null;
+    if (ped) b.data_evento = ped.data_saida;
+    const r = await api(nova ? '/fichas' : '/fichas/' + id, b);
+    if (r.pedido_id) { location.hash = '#/pedido/' + r.pedido_id; setTimeout(() => aviso('Decoração salva. Confira o preço e feche o valor.', 'ok'), 300); return; }
+    if (r.cotacao_id) { location.hash = '#/cotacao/' + r.cotacao_id; setTimeout(() => aviso('Arranjo salvo na cotação.', 'ok'), 300); return; }
+    location.hash = '#/ficha/' + r.id;
+    setTimeout(() => aviso('Modelo salvo.', 'ok'), 300);
+  }); };
+}
+
+function tabelaConta(r) {
+  return `<table class="conta"><tr><td>Materiais</td><td>${brl(r.materiais)}</td></tr><tr><td>Perda no látex</td><td>${brl(r.perda)}</td></tr>
+    <tr><td>Mão de obra (${r.blocos} × 15 min)</td><td>${brl(r.maoDeObra)}</td></tr><tr><td>Entrega e montagem</td><td>${brl(r.entrega)}</td></tr>
+    <tr><td>Margem</td><td>${brl(r.margem)}</td></tr><tr class="total"><td>Preço calculado</td><td>${brl(r.preco)}</td></tr></table>`;
+}
+
+// Resumo da ficha: o que foi montado, o preço e o próximo passo. Operação vê a lista sem valores.
+async function telaResumoFicha(id) {
+  const d = await api('/fichas/' + id);
+  const f = d.ficha;
+  const linhas = d.separacao || d.calculo.linhas;
+  const orc = f.natureza === 'orcamento';
+  const fn = funcao();
+  let h = (f.foto ? `<img class="foto-grande" src="${esc(fotoV(f.foto))}" alt="">` : '') + `<div class="cartao"><div class="selos">${!orc ? selo('Modelo padrão', 'marca') : ''}${selo(NOMES.tipoFicha[f.tipo])}${orc ? selo(NOMES.status[f.status], COR.status[f.status]) : ''}${!orc && EU.precos ? (f.desatualizado ? selo('Atualizar preço no Olist', 'alerta') : selo('Olist em dia', 'ok')) : ''}</div>
+    <p style="margin:8px 0 0">${orc ? `<b>${esc(f.cliente_nome || '')}</b>${f.data_evento ? ` · evento <b>${br(f.data_evento)}</b>` : ''}` : `SKU Olist: ${esc(f.olist_sku || '—')}`}${f.pedido_olist ? ` · pedido Olist ${esc(f.pedido_olist)}` : ''}</p>
+    ${f.medidas ? `<p class="fraco">Medidas: ${esc(f.medidas)}</p>` : ''}${f.descricao ? `<p style="white-space:pre-line">${esc(f.descricao)}</p>` : ''}<p class="fraco">Montagem prevista: ${f.minutos || d.minutos || 0} min</p>
+    ${f.personalizar ? `<div class="aviso alerta" style="margin:8px 0 0"><b>Personalização:</b> ${esc(f.personalizar)}</div>` : ''}</div>`;
+  if (EU.precos) {
+    h += `<div class="barra-preco" style="position:static"><span>${orc && f.valor_final ? 'Valor final negociado' : 'Preço calculado'}</span><span>${brl(orc && f.valor_final ? f.valor_final : d.calculo.preco)}</span></div>`;
+    if (!orc && f.preco_olist != null) h += `<p class="fraco">No Olist: <b>${brl(f.preco_olist)}</b>${f.desatualizado ? ' — precisa atualizar' : ' — em dia'}.</p>`;
+  }
+  h += `<div class="cartao"><h2>Composição</h2>${linhas.map((l) => `<label class="chk" style="border-bottom:1px solid var(--linha);padding:6px 0"><input type="checkbox"> <span><b>${Number(l.quantidade).toLocaleString('pt-BR')} ${esc(l.unidade)}</b> — ${esc(l.nome)}${l.cor ? ` <span class="fraco">(${esc(l.cor)})</span>` : ''}${EU.precos && l.subtotal != null ? ` <span class="fraco">· ${brl(l.subtotal)}</span>` : ''}</span></label>`).join('')}</div>`;
+  if (EU.precos) h += `<details class="cartao"><summary><b>Como o preço foi calculado</b></summary>${tabelaConta(d.calculo)}</details>`;
+  const bx = EU.precos && orc && f.producao && f.producao !== 'separar' ? await api(`/fichas/${id}/baixas`).catch(() => []) : [];
+  if (bx.length) {
+    const est = { feita: ['baixado no Olist', 'ok'], pendente: ['na fila', 'alerta'], erro: ['falhou', 'erro'], sem_olist: ['sem produto do Olist', 'alerta'], cancelada: ['não saiu', ''] };
+    h += `<div class="cartao"><h2>Estoque no Olist</h2>${bx.map((b) => `<div class="linha" style="padding:6px 0;border-bottom:1px solid var(--linha)"><span>${b.tipo === 'E' ? 'Estorno · ' : ''}${Number(b.unidades).toLocaleString('pt-BR')} un — ${esc(b.nome)}${b.estado === 'feita' ? ` <span class="fraco">(${String(b.pacotes).replace('.', ',')} pct)</span>` : ''}${b.erro ? `<div class="fraco">${esc(b.erro)}</div>` : ''}</span>${selo(...(est[b.estado] || [b.estado, '']))}</div>`).join('')}</div>`;
+  }
+
+  const acoes = [];
+  if (false) { // etapas de produção: agora seguem pelo Olist
+    if (f.producao === 'separar' && ['estoque', 'gestao'].includes(fn)) acoes.push(['p:separado', 'Materiais separados', 'pri']);
+    if (['separado', 'separar'].includes(f.producao) && ['montagem', 'gestao'].includes(fn)) acoes.push(['p:montando', 'Iniciar montagem', f.producao === 'separado' ? 'pri' : '']);
+    if (f.producao === 'montando' && ['montagem', 'gestao'].includes(fn)) acoes.push(['p:pronta', 'Decoração pronta', 'pri']);
+    if (f.producao !== 'separar' && ['montagem', 'gestao', 'estoque'].includes(fn)) acoes.push(['p:separar', 'Voltar uma etapa', '']);
+  }
+  if (EU.precos && f.pedido_id) {
+    acoes.push(['pedido', 'Abrir o pedido', 'pri']);
+    if (!['lancado', 'cancelado'].includes(f.status)) acoes.push(['editar', 'Mudar materiais', ''], ['arquivar', 'Tirar do pedido', 'perigo']);
+  } else if (EU.precos) {
+    if (orc && f.cotacao_id) acoes.push(['cotacao', 'Abrir a cotação', 'pri']);
+    else if (orc) {
+      if (!['lancado', 'cancelado'].includes(f.status)) acoes.push(['copiar', 'Copiar para o Olist', 'pri'], ['editar', 'Editar', '']);
+    } else {
+      acoes.push(['usar', 'Usar numa cotação', 'pri']);
+      if (EU.gestao) acoes.push(['editar', 'Editar modelo', ''], ['olist', 'Publiquei este preço no Olist', '']);
+    }
+    if (!f.cotacao_id) acoes.push(['duplicar', 'Duplicar', '']);
+    if (EU.gestao && !orc) acoes.push(['arquivar', 'Arquivar', 'perigo']);
+  }
+  if (!EU.precos && f.pedido_id && ['estoque', 'entrega'].includes(fn)) acoes.push(['pedido', 'Abrir o pedido', '']);
+  h += `<div class="acoes nao-imprimir" id="acoesFicha">${acoes.map(([k, n, c]) => `<button class="btn ${c}" data-a="${k}">${n}</button>`).join('')}<button class="btn" data-a="imprimir">Imprimir lista</button></div>`;
+  if (orc && !f.cotacao_id && f.status === 'aprovado' && !f.pedido_id && EU.precos) h = `<div class="aviso alerta">Aprovado por ${brl(f.valor_final)}. Toque em <b>Copiar para o Olist</b>, lance o pedido lá com o produto “Decoração” e cole o texto nas observações. Quando o pedido chegar, esta decoração entra nele sozinha.</div>` + h;
+  render(f.nome, h, { voltar: f.cotacao_id && EU.precos ? '#/cotacao/' + f.cotacao_id : !EU.precos ? (['estoque', 'entrega'].includes(fn) && f.pedido_id ? '#/pedido/' + f.pedido_id : '#/vendidas') : '#/decoracoes' });
+
+  const recarregar = async (msg) => { await telaResumoFicha(id); if (msg) aviso(msg, 'ok'); };
+  document.getElementById('acoesFicha').onclick = (e) => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    const a = b.dataset.a;
+    if (a === 'imprimir') return print();
+    if (a === 'editar') { location.hash = `#/ficha/${id}/editar`; return; }
+    if (a === 'pedido') { location.hash = `#/pedido/${f.pedido_id}`; return; }
+    if (a === 'cotacao') { location.hash = `#/cotacao/${f.cotacao_id}`; return; }
+    if (a === 'usar') { location.hash = `#/usar-modelo/${id}`; return; }
+    if (a.startsWith('p:')) return enviando(b, async () => { await api(`/fichas/${id}/producao`, { etapa: a.slice(2) }); await recarregar('Etapa registrada.'); });
+    if (a === 'usar' || a === 'duplicar') {
+      if (a === 'duplicar' && orc) return enviando(b, async () => { const r = await api(`/fichas/${id}/duplicar`, { cliente_id: f.cliente_id, cliente_nome: f.cliente_nome, data_evento: f.data_evento }); location.hash = `#/ficha/${r.id}/editar`; });
+      let cl = null;
+      noPainel(b, { titulo: 'Usar para um cliente', extra: `<div data-cli></div><label class="campo">Data do evento<input type="date" name="data_evento"></label>`, botao: 'Criar orçamento' },
+        async (v) => { if (!cl) throw new Error('Escolha o cliente.'); const r = await api(`/fichas/${id}/duplicar`, { cliente_id: cl.id, cliente_nome: cl.nome, data_evento: v.data_evento }); location.hash = `#/ficha/${r.id}/editar`; },
+        (fm) => seletorCliente(fm.querySelector('[data-cli]'), (c) => { cl = c; }));
+      return;
+    }
+    if (a === 'olist') return enviando(b, async () => { const r = await api(`/fichas/${id}/olist`, {}); await recarregar(`Registrado: ${brl(r.preco_olist)} no Olist.`); });
+    if (a === 'arquivar') return noPainel(b, { titulo: 'Arquivar esta ficha?', texto: 'Ela sai das listas. O histórico fica.', campos: [], botao: 'Arquivar', perigo: true },
+      async () => { await api(`/fichas/${id}/arquivar`, {}); location.hash = f.pedido_id ? '#/pedido/' + f.pedido_id : '#/fichas'; });
+    if (a === 's:enviado') return enviando(b, async () => { await api(`/fichas/${id}/status`, { status: 'enviado' }); await recarregar('Marcado como enviado.'); });
+    if (a === 's:aprovado') return noPainel(b, { titulo: 'Cliente aprovou', texto: 'Confirme o valor que o cliente vai pagar. A decoração entra na fila de produção.', campos: [{ name: 'valor_final', label: 'Valor final negociado (R$)', value: String(d.calculo.preco).replace('.', ','), required: true, inputmode: 'decimal' }], botao: 'Aprovar' },
+      async (v) => { await api(`/fichas/${id}/status`, { status: 'aprovado', valor_final: numBR(v.valor_final) }); await recarregar('Aprovado. Agora copie para o Olist e lance o pedido lá.'); });
+    if (a === 'copiar') return copiarParaOlist(b, id);
+    if (a === 's:cancelado') return noPainel(b, { titulo: 'Cancelar este orçamento?', campos: [], botao: 'Cancelar orçamento', perigo: true },
+      async () => { await api(`/fichas/${id}/status`, { status: 'cancelado' }); await recarregar('Orçamento cancelado.'); });
+  };
+}
+
+// =============== clientes ===============
+async function telaClientes() {
+  render('Clientes', `<p class="fraco">${REF.olist ? 'Busca no sistema e no Olist.' : 'O cadastro oficial é o do Olist. Ligue a integração em Mais.'}</p><div id="sel"></div><div id="lista" class="lista"></div>`);
+  seletorCliente(document.getElementById('sel'), () => {});
+}
+
+// =============== mais / gestão ===============
+function telaMais() {
+  const g = EU.gestao;
+  const it = (hr, n, d) => `<a class="cartao" href="${hr}"><b>${n}</b>${d ? `<div class="fraco">${d}</div>` : ''}</a>`;
+  render('Mais', `<div class="cartao"><b>${esc(EU.nome)}</b><div class="fraco">${esc(EU.email)} · ${esc(NOMES.funcao[EU.funcao] || '')}</div></div>
+    ${g ? '<a class="btn bloco" href="#/gestao" style="margin-bottom:12px">Voltar para Gestão</a>' + it('#/olist', 'Integração com o Olist', REF.olist ? 'Ligada' : 'Desligada — ligue para os pedidos chegarem') + it('#/materiais', 'Materiais e preços') + it('#/entregas', 'Entrega e montagem (valores)') + it('#/usuarios', 'Pessoas e funções') + it('#/parametros', 'Regras e contrato de comodato') : ''}
+    ${EU.precos ? it('#/clientes', 'Clientes') : ''}${funcao() !== 'montagem' ? it('#/etiquetas', 'Etiquetas com QR') : ''}${it('#/senha', 'Trocar minha senha')}
+    <button class="btn bloco perigo" id="sair">Sair</button>`);
+  document.getElementById('sair').onclick = async () => { await api('/sair', {}); EU = null; telaLogin(); };
+}
+
+async function telaOlist() {
+  const s = await api('/olist');
+  render('Integração com o Olist', `<div class="cartao"><div class="linha"><b>Situação</b>${s.ligado ? selo('Ligada', 'ok') : selo('Desligada', 'alerta')}</div>
+    <p class="fraco">O sistema <b>lê</b> do Olist clientes, produtos (com preço) e pedidos com gás ou decoração. A única coisa que ele escreve lá é a baixa do estoque dos materiais da decoração quando o pedido é aprovado (e o estorno se for cancelado).</p></div>
+    ${s.ligado ? `<div class="cartao"><div class="linha"><b>Última busca de pedidos</b><span class="fraco">${s.ultima_sync ? quando(s.ultima_sync) : 'ainda não rodou'}</span></div>
+      ${s.leitura ? `<p class="fraco" style="margin:6px 0">Pedidos do Olist desde ${esc(s.leitura.desde)}, por situação:</p>${Object.keys(s.leitura.por_situacao).length ? `<table class="conta">${Object.entries(s.leitura.por_situacao).map(([k, n]) => `<tr><td>${esc(k)}</td><td>${n}</td><td>${String(s.situacoes).split(',').map(semAcentoTxt).includes(semAcentoTxt(k)) ? selo('entra aqui', 'ok') : selo('fica só no Olist')}</td></tr>`).join('')}</table>` : '<div class="vazio">Nenhum pedido no Olist nesse período.</div>'}
+      <p class="fraco" style="margin:8px 0 0">Na última busca: ${s.leitura.novos} novo(s) · ${s.leitura.ignorados} sem gás, decoração ou entrega · ${s.leitura.cancelados} cancelado(s). As situações que entram ficam em Regras.</p>` : ''}
+      <div class="acoes"><button type="button" class="btn" id="btSync">Buscar agora</button></div></div>` : ''}
+    ${s.fora && s.fora.length ? `<div class="cartao"><h2>Pedidos lidos que ficaram só no Olist</h2>${s.fora.map((x) => `<div style="border-bottom:1px solid var(--linha);padding:6px 0"><b>Pedido ${esc(x.numero)}</b> · ${esc(x.situacao)}<div class="fraco">${esc(x.motivo || '')}</div></div>`).join('')}
+      <p class="fraco" style="margin:8px 0 0">Se algum precisava de separação ou entrega, use “Puxar pelo nº” em Pedidos.</p></div>` : ''}
+    <form id="f" class="cartao"><h2>${s.ligado ? 'Trocar o token' : 'Ligar'}</h2>
+      <ol class="fraco" style="padding-left:18px"><li>No Olist: Menu → Início → Extensões da Olist → seção Vendas → <b>Token API</b> → Instalar.</li><li>Menu → Configurações → aba E-commerce → <b>Token API</b>.</li><li>Copie o token e cole aqui. Ele fica guardado no servidor e não aparece de novo.</li></ol>
+      <label class="campo">Token API do Olist<input name="token" type="password" autocomplete="off" required></label><button class="btn pri bloco">Testar e ligar</button></form>
+    ${s.ligado ? `<div class="acoes"><button class="btn" id="precos">Atualizar preços dos materiais do Olist</button><button class="btn perigo" id="desligar">Desligar integração</button></div>` : ''}`, { voltar: '#/mais' });
+  const f = document.getElementById('f');
+  f.onsubmit = (e) => { e.preventDefault(); enviando(e.submitter, async () => { await api('/olist', dadosForm(f)); REF = await api('/referencias'); await telaOlist(); aviso('Olist ligado.', 'ok'); }); };
+  ligarCaixaOlist(telaOlist);
+  const pb = document.getElementById('precos');
+  if (pb) pb.onclick = () => enviando(pb, async () => { const r = await api('/olist/atualizar-precos', {}); aviso(`${r.conferidos} de ${r.total} material(is) conferido(s); ${r.mudaram} preço(s) mudaram.${r.total > r.conferidos ? ' Toque de novo em 1 minuto para seguir.' : ''}`, 'ok'); });
+  const db = document.getElementById('desligar');
+  if (db) db.onclick = () => noPainel(db, { titulo: 'Desligar a integração?', texto: 'O sistema para de buscar no Olist. O que já foi trazido fica.', campos: [], botao: 'Desligar', perigo: true },
+    async () => { await api('/olist', { remover: true }); REF = await api('/referencias'); await telaOlist(); aviso('Integração desligada.', 'ok'); });
+}
+
+async function telaMateriais() {
+  const l = await api('/materiais');
+  const form = (m = {}) => `<form class="mat" data-id="${m.id || ''}">
+    <label class="campo">Nome<input name="nome" required value="${esc(m.nome || '')}"></label>
+    <div class="acoes"><label class="campo">Categoria<select name="categoria">${Object.entries(NOMES.categoria).map(([k, n]) => `<option value="${k}" ${k === (m.categoria || 'latex') ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    <label class="campo">Unidade<input name="unidade" value="${esc(m.unidade || 'un')}"></label>
+    <label class="campo">Quantidade no pacote<input name="pacote_qtd" inputmode="decimal" value="${m.pacote_qtd ?? 1}"></label>
+    <label class="campo">Preço do pacote (balcão)${m.olist_id ? ' — vem do Olist' : ''}<input name="pacote_preco" inputmode="decimal" value="${m.pacote_preco ?? ''}" ${m.olist_id ? 'readonly' : ''}></label>
+    <label class="campo">SKU no Olist<input name="olist_sku" value="${esc(m.olist_sku || '')}" ${m.olist_id ? 'readonly' : ''}></label></div>
+    <label class="chk"><input type="checkbox" name="aplica_perda" ${m.aplica_perda ? 'checked' : ''}> Aplicar perda (estouro) — látex</label>
+    ${m.id ? `<p class="fraco">Unitário: ${brl(m.preco_unit)}</p>` : ''}<div class="acoes"><button class="btn pri" type="submit">${m.id ? 'Salvar' : 'Cadastrar material'}</button>${m.id ? `<button type="button" class="btn perigo" data-off="${m.id}">Desativar</button>` : ''}</div></form>`;
+  render('Materiais e preços', `<p class="fraco">${REF.olist ? 'Para trazer do Olist, busque o produto ao montar uma ficha: o preço vem do Olist e a quantidade do pacote sai do nome (confira aqui).' : 'Cadastre como compra/vende: pacote e preço do pacote. Ligue o Olist em Mais para trazer os produtos com preço.'}</p>
+    <details class="cartao"><summary><b>+ Material que não está no Olist</b></summary>${form()}</details>
+    <input class="busca" id="busca" placeholder="Buscar material">
+    <div id="lista">${l.map((m) => `<details class="cartao" data-nome="${esc(m.nome.toLowerCase())}"><summary><b>${esc(m.nome)}</b> <span class="fraco">${brl(m.preco_unit)}/${esc(m.unidade)}${m.olist_id ? ' · Olist' : ''}</span></summary>${form(m)}</details>`).join('')}</div>`, { voltar: '#/mais' });
+  document.getElementById('busca').oninput = (e) => document.querySelectorAll('#lista details').forEach((d) => { d.hidden = !d.dataset.nome.includes(e.target.value.toLowerCase()); });
+  document.querySelectorAll('form.mat').forEach((f) => f.onsubmit = (e) => { e.preventDefault(); enviando(e.submitter, async () => { const b = dadosForm(f); b.pacote_qtd = numBR(b.pacote_qtd); b.pacote_preco = numBR(b.pacote_preco); await api('/materiais' + (f.dataset.id ? '/' + f.dataset.id : ''), b); await telaMateriais(); aviso('Material salvo.', 'ok'); }); });
+  document.getElementById('main').addEventListener('click', (e) => { const b = e.target.closest('[data-off]'); if (!b) return; const m = l.find((x) => x.id === Number(b.dataset.off));
+    noPainel(b, { titulo: 'Desativar este material?', texto: 'Ele some da busca. Fichas antigas continuam com ele.', campos: [], botao: 'Desativar', perigo: true }, async () => { await api('/materiais/' + m.id, { ...m, ativo: false }); await telaMateriais(); }); });
+}
+
+async function telaEntregas() {
+  const l = await api('/entregas');
+  render('Entrega e montagem', `<p class="fraco">Valor que entra na ficha quando há entrega ou montagem. “Cliente retira na loja” já é a opção sem custo.</p>
+    ${[...l, {}].map((e) => `<form class="ent cartao" data-id="${e.id || ''}"><div class="acoes"><label class="campo">Nome<input name="nome" required value="${esc(e.nome || '')}" placeholder="Ex.: Entrega e montagem — Curitiba"></label><label class="campo">Valor<input name="preco" inputmode="decimal" value="${e.preco ?? ''}"></label></div><button class="btn ${e.id ? '' : 'pri'} bloco">${e.id ? 'Salvar' : '+ Adicionar'}</button></form>`).join('')}`, { voltar: '#/mais' });
+  document.querySelectorAll('form.ent').forEach((f) => f.onsubmit = (e) => { e.preventDefault(); enviando(e.submitter, async () => { const b = dadosForm(f); b.preco = numBR(b.preco); await api('/entregas' + (f.dataset.id ? '/' + f.dataset.id : ''), b); await telaEntregas(); aviso('Salvo.', 'ok'); }); });
+}
+
+async function telaUsuarios() {
+  const l = await api('/usuarios');
+  const sel = (v) => `<select name="funcao">${Object.entries(NOMES.funcao).map(([k, n]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+  const link = (t) => `${location.origin}/convite/${t}`;
+  const zap = (u) => `https://wa.me/?text=${encodeURIComponent(`Oi, ${u.nome.split(' ')[0]}! Este é o seu acesso ao sistema da Play Balão. Abra o link, coloque seu e-mail e crie sua senha: ${link(u.convite)}`)}`;
+  const card = (u) => u.convite
+    ? `<div class="cartao" style="border-color:var(--alerta)"><div class="linha"><b>${esc(u.nome)}</b>${selo(NOMES.funcao[u.funcao] || u.funcao)}</div>
+        <p class="fraco" style="margin:6px 0">Convite enviado, ainda não criou o acesso.</p>
+        <div class="acoes"><a class="btn pri" target="_blank" rel="noopener" href="${zap(u)}">Enviar no WhatsApp</a><button type="button" class="btn" data-copia="${esc(link(u.convite))}">Copiar link</button></div></div>`
+    : `<form class="usu cartao" data-id="${u.id}"><div class="linha"><b>${esc(u.nome)}</b>${u.ativo ? selo(NOMES.funcao[u.funcao] || u.funcao, 'ok') : selo('sem acesso')}</div>
+        <details><summary class="fraco">${esc(u.email)} · alterar</summary>
+        <label class="campo">Nome<input name="nome" required value="${esc(u.nome)}"></label><label class="campo">E-mail<input name="email" type="email" required value="${esc(u.email)}"></label>
+        <label class="campo">Função${sel(u.funcao)}</label><label class="chk"><input type="checkbox" name="ativo" ${u.ativo ? 'checked' : ''}> Tem acesso</label>
+        <div class="acoes"><button class="btn pri">Salvar</button><button type="button" class="btn" data-reconv="${u.id}">Esqueceu a senha: novo convite</button></div></details></form>`;
+  render('Pessoas e funções', `<div class="cartao"><h2>Convidar pessoa</h2><p class="fraco">Você escolhe o nome e a função; a própria pessoa cria o e-mail e a senha pelo link (vale 14 dias).</p>
+      <form id="conv"><label class="campo">Nome<input name="nome" required placeholder="Ex.: Karen"></label><label class="campo">Função${sel('vendas')}</label><button class="btn pri bloco">Criar convite</button></form></div>
+    <p class="fraco"><b>Gestão</b>: tudo, com valores. <b>Vendas</b>: decorações e pedidos. <b>Estoque</b>, <b>Entrega</b>, <b>Montagem</b> e <b>Personalização</b>: cada um vê a própria fila, sem valores em R$.</p>
+    ${l.map(card).join('')}`, { voltar: '#/mais' });
+  document.getElementById('conv').onsubmit = (e) => { e.preventDefault(); enviando(e.submitter, async () => { await api('/usuarios/convite', dadosForm(e.target)); await telaUsuarios(); aviso('Convite criado: envie o link no WhatsApp.', 'ok'); }); };
+  document.querySelectorAll('[data-copia]').forEach((b) => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copia); aviso('Link copiado.', 'ok'); } catch { aviso(b.dataset.copia, 'ok'); } });
+  document.querySelectorAll('[data-reconv]').forEach((b) => b.onclick = () => enviando(b, async () => { await api(`/usuarios/${b.dataset.reconv}/convite`, {}); await telaUsuarios(); aviso('Novo convite criado: envie o link.', 'ok'); }));
+  document.querySelectorAll('form.usu').forEach((f) => f.onsubmit = (e) => { e.preventDefault(); enviando(e.submitter, async () => { await api('/usuarios/' + f.dataset.id, dadosForm(f)); await telaUsuarios(); aviso('Salvo.', 'ok'); }); });
+}
+
+async function telaParametros() {
+  const p = await api('/parametros');
+  const n = (k, rot) => `<label class="campo">${rot}<input name="${k}" inputmode="decimal" value="${esc(p[k])}"></label>`;
+  const olist = `<div class="cartao"><h2>Pedidos do Olist</h2><label class="campo">Situações do Olist que mandam o pedido para cá (separe por vírgula)<input name="olist_situacoes" value="${esc(p.olist_situacoes || '')}"></label>
+    <p class="fraco">Só chegam pedidos com gás, decoração (código PB-DEC) ou entrega. O que é só balcão fica no Olist. Pedido cancelado no Olist é cancelado aqui sozinho.</p></div>`;
+  render('Regras', `<form id="f">${olist}<div class="cartao"><h2>Cilindros</h2>${n('dias_livres', 'Dias livres depois da entrega')}${n('diaria', 'Diária prevista no contrato (R$) — o sistema só mostra o atraso, não cobra')}${n('aviso_teste_dias', 'Avisar teste a vencer com quantos dias')}
+    <label class="campo">Prefixo do código<input name="prefixo_cilindro" value="${esc(p.prefixo_cilindro)}"></label></div>
+    <div class="cartao"><h2>Ficha técnica</h2>${n('perda_pct', 'Perda no látex (%)')}${n('valor_hora', 'Valor da hora de montagem (R$)')}${n('bloco_minutos', 'Bloco de tempo (min)')}${n('margem_pct', 'Margem sobre o total (%)')}${n('arredondar_para', 'Arredondar para cima em (R$)')}</div>
+    <div class="cartao"><h2>Contrato de comodato</h2><p class="fraco">Campos: {cliente} {documento} {codigo} {tipo} {pedido} {entregue_em} {dias_livres} {limite} {diaria}. Valide o texto com o advogado.</p>
+    <label class="campo">Texto<textarea name="termo_texto" style="min-height:320px">${esc(p.termo_texto)}</textarea></label></div>
+    <p class="fraco">Mudar dias livres vale só para entregas novas.</p><button class="btn pri bloco">Salvar regras</button></form>`, { voltar: '#/mais' });
+  document.getElementById('f').onsubmit = (e) => { e.preventDefault(); enviando(e.submitter, async () => { const b = dadosForm(e.target);
+    for (const k of Object.keys(b)) if (!['termo_texto', 'prefixo_cilindro', 'olist_situacoes'].includes(k)) b[k] = numBR(b[k]);
+    await api('/parametros', b); REF = await api('/referencias'); aviso('Regras salvas.', 'ok'); }); };
+}
+
+function telaSenha() {
+  render('Trocar senha', `<form id="f" class="cartao"><label class="campo">Senha atual<input type="password" name="atual" required autocomplete="current-password"></label>
+    <label class="campo">Nova senha<input type="password" name="nova" required minlength="6" autocomplete="new-password"></label><button class="btn pri bloco">Trocar</button></form>`, { voltar: '#/mais' });
+  document.getElementById('f').onsubmit = (e) => { e.preventDefault(); enviando(e.submitter, async () => { await api('/senha', dadosForm(e.target)); aviso('Senha trocada.', 'ok'); e.target.reset(); }); };
+}
+
+// =============== roteador ===============
+async function rota() {
+  if (!EU) return;
+  const [caminho, qs] = (location.hash.slice(1) || '/inicio').split('?');
+  const params = new URLSearchParams(qs || '');
+  const [, r, id, sub] = caminho.split('/');
+  try {
+    switch (r) {
+      case 'cilindros': return await telaCilindros(params);
+      case 'cilindro': return await telaCilindro(decodeURIComponent(id).toUpperCase());
+      case 'cadastrar': return await telaCadastrar();
+      case 'troca': return await telaTroca(params);
+      case 'etiquetas': return await telaEtiquetas(params);
+      case 'pedidos': return await telaPedidos(params);
+      case 'pedido': return await telaPedido(id);
+      case 'separacao': case 'estoque': case 'esteira': case 'expedicao': case 'frota': return await telaFrota();
+      case 'cotacoes': return await telaCotacoes(params);
+      case 'cotacao': return await telaCotacao(id);
+      case 'usar-modelo': return await usarModelo(id, params);
+      case 'vendidas': case 'montagem': case 'producao': case 'personalizacao': return await telaVendidas();
+      case 'gestao': return await telaGestao();
+      case 'decoracoes': return await telaDecoracoes(params);
+      case 'ideia': return await telaIdeia(id, params);
+      case 'fichas': return await telaDecoracoes();
+      case 'ficha': return id === 'novo' || sub === 'editar' ? await telaMontarFicha(id, params) : await telaResumoFicha(id);
+      case 'clientes': return await telaClientes();
+      case 'mais': return telaMais();
+      case 'olist': return await telaOlist();
+      case 'materiais': return await telaMateriais();
+      case 'entregas': return await telaEntregas();
+      case 'usuarios': return await telaUsuarios();
+      case 'parametros': return await telaParametros();
+      case 'senha': return telaSenha();
+      default: return await telaInicio();
+    }
+  } catch (e) {
+    if (!EU) return;
+    render('Ops', `<div class="aviso erro">${esc(e.message)}</div><a class="btn bloco" href="#/inicio">Voltar</a>`);
+  }
+}
+window.addEventListener('hashchange', rota);
+async function iniciar() {
+  try { EU = await api('/eu'); REF = await api('/referencias'); } catch { if (!EU) return telaLogin(); }
+  rota();
+}
+iniciar();
+</script>
+</body>
+</html>

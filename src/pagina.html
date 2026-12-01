@@ -1,0 +1,2426 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Play OS · Gestão Especialista de Cilindros de Gás Hélio</title>
+<link rel="icon" href="/logo.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0B3546">
+<script src="/qrcode.js"></script>
+<style>
+:root{
+  --bg:#f4f6f9;
+  --card:#ffffff;
+  --subtle:#f1f4f8;
+  --line:#e2e8f0;
+  --line-2:#cbd5e1;
+  --ink:#0f172a;
+  --ink-2:#334155;
+  --muted:#64748b;
+  --brand:#0B3D52;
+  --brand-h:#082c3c;
+  --brand-soft:#eaf4f8;
+  --acc:#F58220;
+  --acc-h:#dc6c0d;
+  --ok:#047857; --ok-bg:#ecfdf5; --ok-bd:#a7f3d0;
+  --warn:#b45309; --warn-bg:#fffbeb; --warn-bd:#fde68a;
+  --err:#b91c1c; --err-bg:#fef2f2; --err-bd:#fecaca;
+  --r:12px;
+  --sh:0 1px 2px rgba(15,23,42,.05);
+  --sh-md:0 12px 32px rgba(15,23,42,.14);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--brand);text-decoration:none}
+a:hover{text-decoration:underline}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.num{font-variant-numeric:tabular-nums}
+.sub{font-size:12.5px;color:var(--muted)}
+.small{font-size:11.5px;color:var(--muted)}
+
+/* Shell */
+.app{display:flex;min-height:100vh}
+.side{width:236px;background:#082a38;color:#d6e4ea;display:flex;flex-direction:column;position:fixed;inset:0 auto 0 0;z-index:40}
+.brand{display:flex;align-items:center;gap:10px;padding:16px 14px;border-bottom:1px solid rgba(255,255,255,.08)}
+.brand img{width:34px;height:34px;border-radius:8px;background:#fff;padding:3px;object-fit:contain}
+.brand-t{font-weight:700;font-size:15px;color:#fff;line-height:1.1}
+.brand-s{font-size:11px;color:#8ab3c4;margin-top:2px}
+.nav-sec{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#6c99ab;padding:12px 14px 4px}
+.nav{padding:4px 8px;display:flex;flex-direction:column;gap:2px;flex:1;overflow-y:auto}
+.nav-btn{display:flex;align-items:center;gap:10px;width:100%;padding:9px 11px;border:0;border-radius:8px;background:transparent;color:#c3d8e2;font-weight:500;font-size:13.5px;text-align:left;transition:.12s}
+.nav-btn:hover{background:rgba(255,255,255,.08);color:#fff}
+.nav-btn.on{background:rgba(255,255,255,.16);color:#fff;font-weight:600}
+.nav-btn svg{width:17px;height:17px;flex:none;opacity:.9}
+.nav-badge{margin-left:auto;background:var(--acc);color:#fff;font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px}
+.side-foot{padding:8px 8px 12px;border-top:1px solid rgba(255,255,255,.08)}
+.user-box{display:flex;align-items:center;gap:8px;padding:8px 8px 2px}
+.avatar{width:28px;height:28px;border-radius:99px;background:rgba(255,255,255,.16);color:#fff;display:grid;place-items:center;font-weight:700;font-size:12px;flex:none}
+.user-meta{min-width:0;flex:1}
+.user-name{font-size:12.5px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.user-role{font-size:11px;color:#8ab3c4}
+
+.main{margin-left:236px;flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.95);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.topbar-t{font-size:16px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+.gsearch{position:relative;flex:1;max-width:360px}
+.gsearch input{width:100%;padding:7px 12px 7px 32px;border:1px solid var(--line-2);border-radius:8px;background:var(--subtle);font-size:13px}
+.gsearch input:focus{outline:none;background:#fff;border-color:var(--brand);box-shadow:0 0 0 3px rgba(11,61,82,.1)}
+.gsearch svg{position:absolute;left:9px;top:9px;width:15px;height:15px;color:var(--muted)}
+.gsearch-drop{position:absolute;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:var(--sh-md);max-height:360px;overflow:auto;z-index:80}
+.content{padding:18px 22px 48px;max-width:1320px;width:100%;margin:0 auto}
+
+.mnav{display:none;position:fixed;inset:auto 0 0 0;background:#fff;border-top:1px solid var(--line);z-index:50;padding:5px 2px calc(5px + env(safe-area-inset-bottom))}
+.mnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:transparent;color:var(--muted);font-size:10px;font-weight:600;padding:4px 2px}
+.mnav button.on{color:var(--brand)}
+.mnav button svg{width:18px;height:18px}
+
+/* Primitivos */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--sh)}
+.card.flush{padding:0;overflow:hidden}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.card-t{margin:0;font-size:14.5px;font-weight:700}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.between{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.g5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.sep{height:1px;background:var(--line);margin:12px 0}
+
+/* Botões */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 13px;border-radius:8px;border:1px solid var(--line-2);background:#fff;color:var(--ink-2);font-weight:600;font-size:13px;white-space:nowrap;transition:.12s}
+.btn:hover{background:var(--subtle)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn svg{width:15px;height:15px}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.pri:hover{background:var(--brand-h)}
+.btn.acc{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.acc:hover{background:var(--acc-h)}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.danger{color:var(--err);border-color:var(--err-bd);background:#fff}
+.btn.danger:hover{background:var(--err-bg)}
+.btn.danger-solid{background:var(--err);border-color:var(--err);color:#fff}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+.btn.ghost:hover{background:var(--subtle);color:var(--ink)}
+.btn.sm{padding:6px 10px;font-size:12.5px}
+.btn.xs{padding:4px 8px;font-size:12px;border-radius:6px}
+
+/* Inputs */
+.field{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
+.field label{font-size:12px;font-weight:600;color:var(--ink-2)}
+.input,select.input,textarea.input{width:100%;padding:8px 10px;border:1px solid var(--line-2);border-radius:8px;background:#fff;font-size:13.5px}
+.input:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(11,61,82,.12)}
+textarea.input{min-height:72px;resize:vertical}
+
+/* Badges, KPIs, Notices */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:99px;font-size:11.5px;font-weight:600;background:var(--subtle);color:var(--ink-2);white-space:nowrap}
+.badge.ok{background:var(--ok-bg);color:var(--ok)}
+.badge.warn{background:var(--warn-bg);color:var(--warn)}
+.badge.err{background:var(--err-bg);color:var(--err)}
+.badge.brand{background:var(--brand-soft);color:var(--brand)}
+.badge.acc{background:#fff3e6;color:#c25700}
+
+.kpi{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:13px 15px;transition:.12s}
+.kpi.click{cursor:pointer}
+.kpi.click:hover{border-color:var(--brand);transform:translateY(-1px)}
+.kpi-l{font-size:12px;color:var(--muted);font-weight:500}
+.kpi-v{font-size:23px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.kpi-s{font-size:11.5px;color:var(--muted);margin-top:2px}
+.kpi.ok .kpi-v{color:var(--ok)}
+.kpi.warn .kpi-v{color:var(--warn)}
+.kpi.err .kpi-v{color:var(--err)}
+.kpi.brand .kpi-v{color:var(--brand)}
+
+.notice{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:10px;font-size:13px;border:1px solid var(--line);background:#fff;margin-bottom:10px}
+.notice.err{background:var(--err-bg);border-color:var(--err-bd);color:var(--err)}
+.notice.warn{background:var(--warn-bg);border-color:var(--warn-bd);color:var(--warn)}
+.notice.ok{background:var(--ok-bg);border-color:var(--ok-bd);color:var(--ok)}
+.notice.brand{background:var(--brand-soft);border-color:#c6e2ee;color:var(--brand)}
+
+/* Tabs & Seg */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{border:0;background:transparent;padding:9px 12px;font-size:13px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.tabs button:hover{color:var(--ink)}
+.tabs button.on{color:var(--brand);border-bottom-color:var(--brand)}
+.seg{display:inline-flex;background:var(--subtle);padding:3px;border-radius:9px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:6px 11px;border-radius:7px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(15,23,42,.08)}
+
+/* Tabelas & Matriz */
+.tbl-wrap{overflow-x:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);padding:9px 12px;border-bottom:1px solid var(--line);background:#f8fafc;white-space:nowrap}
+.tbl td{padding:10px 12px;border-bottom:1px solid #f1f5f9;vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tbody tr.click{cursor:pointer}
+.tbl tbody tr.click:hover{background:#f8fafc}
+.mcell{display:inline-flex;align-items:center;justify-content:center;min-width:34px;padding:3px 9px;border-radius:7px;font-weight:700;font-variant-numeric:tabular-nums;border:1px solid transparent;background:transparent;cursor:pointer;transition:.12s}
+.mcell:hover{background:var(--brand-soft);border-color:#b7dbe8;color:var(--brand)}
+.mcell.z{color:#cbd5e1;font-weight:500}
+.mcell.ok{background:var(--ok-bg);color:var(--ok)}
+.mcell.warn{background:var(--warn-bg);color:var(--warn)}
+.mcell.err{background:var(--err-bg);color:var(--err)}
+.mcell.brand{background:var(--brand-soft);color:var(--brand)}
+
+/* Kanban */
+.kanban{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;align-items:start}
+.kcol{background:var(--subtle);border:1px solid var(--line);border-radius:12px;padding:10px;min-height:180px}
+.kcol-h{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:12.5px;margin-bottom:8px;padding:0 4px;color:var(--ink-2)}
+.kcard{background:#fff;border:1px solid var(--line);border-radius:9px;padding:10px;margin-bottom:8px;cursor:pointer;box-shadow:var(--sh)}
+.kcard:hover{border-color:var(--brand)}
+
+/* Progress bar */
+.bar{height:8px;background:var(--subtle);border-radius:99px;overflow:hidden}
+.bar > div{height:100%;background:var(--brand);border-radius:99px;transition:width .25s}
+
+/* Acordeão de campos opcionais (formulários limpos) */
+details.more{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:8px 0 12px;background:#fafbfd}
+details.more > summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--brand);list-style:none;display:flex;align-items:center;justify-content:space-between}
+details.more > summary::-webkit-details-marker{display:none}
+details.more > summary::after{content:"▾";font-size:13px;transition:.15s}
+details.more[open] > summary::after{transform:rotate(180deg)}
+details.more[open] > summary{margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+
+/* Pill de filtro ativo e cards de ação rápida */
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;background:var(--brand-soft);color:var(--brand);font-size:12px;font-weight:600;border:1px solid #c6e2ee}
+.chip button{border:0;background:transparent;color:var(--brand);font-weight:700;padding:0 2px;line-height:1}
+.tipo-big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.tipo-big button{border:2px solid var(--line);background:#fff;border-radius:12px;padding:12px 10px;text-align:left;transition:.12s}
+.tipo-big button:hover{border-color:var(--brand)}
+.tipo-big button.on{border-color:var(--brand);background:var(--brand-soft)}
+.tipo-big b{display:block;font-size:14px;color:var(--ink)}
+.tipo-big span{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+.esteira{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:start}
+@media (max-width:1180px){.esteira{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:680px){.esteira{grid-template-columns:1fr}.tipo-big{grid-template-columns:1fr}}
+
+/* Cards de seleção / Catálogo */
+.pick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:9px}
+.pick-card{border:1px solid var(--line);border-radius:10px;padding:11px;background:#fff;cursor:pointer;text-align:left;transition:.12s}
+.pick-card:hover,.pick-card.on{border-color:var(--brand);background:var(--brand-soft)}
+.pick-card b{display:block;font-size:13px;margin-bottom:2px}
+.pick-card span{font-size:11.5px;color:var(--muted);display:block}
+.cat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:12px}
+.cat-card{background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column}
+.cat-img{aspect-ratio:4/3;background:var(--subtle);overflow:hidden;cursor:zoom-in}
+.cat-img img{width:100%;height:100%;object-fit:cover;display:block}
+.cat-b{padding:10px 12px;flex:1}
+.cat-f{padding:0 12px 12px;display:flex;gap:6px}
+
+/* Orçamentos (área separada) */
+.orc-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.busca-box{position:relative}
+.busca-inp{width:100%;padding:10px 13px;border:2px solid var(--brand);border-radius:10px;font-size:14px}
+.busca-drop{position:absolute;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid var(--line-2);border-radius:10px;box-shadow:var(--sh-md);max-height:280px;overflow:auto;z-index:45}
+.busca-it{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-bottom:1px solid #f1f5f9;cursor:pointer;font-size:13px}
+.busca-it:hover{background:var(--brand-soft)}
+.mat-row{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid #f1f5f9}
+
+/* Drawer / Modal / Menu / Toast / Lightbox */
+.backdrop{position:fixed;inset:0;background:rgba(15,23,42,.48);z-index:90;display:flex;justify-content:flex-end}
+.backdrop.center{justify-content:center;align-items:center;padding:14px}
+.drawer{width:min(620px,100%);background:#fff;height:100%;display:flex;flex-direction:column;box-shadow:var(--sh-md)}
+.modal{width:min(580px,100%);max-height:92vh;background:#fff;border-radius:14px;display:flex;flex-direction:column;box-shadow:var(--sh-md);overflow:hidden}
+.modal.wide{width:min(820px,100%)}
+.dh{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px}
+.dh h3{margin:0;font-size:15.5px}
+.db{padding:16px 18px;overflow-y:auto;flex:1}
+.df{padding:12px 18px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px;background:#f8fafc}
+.menu-pop{position:fixed;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:var(--sh-md);min-width:190px;padding:4px;z-index:120}
+.menu-pop button{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border:0;border-radius:7px;background:transparent;text-align:left;font-size:13px;color:var(--ink-2)}
+.menu-pop button:hover{background:var(--subtle);color:var(--ink)}
+.menu-pop button.err{color:var(--err)}
+.msep{height:1px;background:var(--line);margin:4px 0}
+.empty{text-align:center;padding:34px 16px;color:var(--muted)}
+.empty b{display:block;color:var(--ink);font-size:14.5px;margin-bottom:4px}
+.lightbox{position:fixed;inset:0;background:rgba(15,23,42,.88);z-index:150;display:grid;place-items:center;padding:20px;cursor:zoom-out}
+.lightbox img{max-width:94vw;max-height:92vh;border-radius:10px}
+.toasts{position:fixed;right:16px;bottom:16px;z-index:200;display:flex;flex-direction:column;gap:8px}
+.toast{background:#0f172a;color:#fff;padding:10px 14px;border-radius:10px;font-size:13px;font-weight:500;box-shadow:var(--sh-md)}
+.toast.ok{background:var(--ok)}
+.toast.err{background:var(--err)}
+.login-wrap{min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(180deg,#eef5f8,#e5ecf2)}
+.login-card{width:min(370px,100%);background:#fff;border:1px solid var(--line);border-radius:16px;padding:26px;box-shadow:var(--sh-md)}
+.login-card img{width:54px;height:54px;border-radius:12px;display:block;margin:0 auto 10px}
+.login-card h1{text-align:center;font-size:19px;margin:0}
+.login-card p{text-align:center;color:var(--muted);margin:4px 0 18px;font-size:13px}
+
+@media (max-width:1024px){.orc-grid{grid-template-columns:1fr}.g4,.g5{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:840px){
+  .side{display:none}.main{margin-left:0;padding-bottom:70px}.mnav{display:flex}
+  .topbar{padding:10px 12px}.content{padding:14px 12px 30px}
+  .g3,.g2{grid-template-columns:1fr}.gsearch{max-width:180px}
+  .toasts{bottom:76px;right:10px;left:10px}
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="modal-root"></div>
+<div id="confirm-root"></div>
+<div id="menu-root"></div>
+<div class="toasts" id="toasts"></div>
+
+<script>
+// ======================== ESTADO GLOBAL ========================
+const S = {
+  eu: null, ref: null, tipos: [], clientesBase: [], entregas: [],
+  rota: 'visao',
+  // 1. Visão geral
+  visao: null,
+  // 2. Cilindros (Matriz / Lista / Kanban / Mapa)
+  cilData: null, cilView: 'matriz', cilFiltroCap: '', cilFiltroBucket: '', cilFiltroLoc: '', cilFiltroProp: '', cilBusca: '',
+  // 3. Operações (Esteira / Registrar Direto / Inventário / Histórico)
+  opTab: 'logistica', opTipo: 'entrega', opLista: [], opFiltroTipo: '', opBusca: '',
+  logData: null, logStatus: 'esteira', logModoMotorista: false,
+  invLista: [], invSessao: null,
+  // 4. Clientes (Carteira / CRM Funil / Recargas Preditivas)
+  cliTab: 'carteira', cliData: null, cliEtapa: '', cliSit: '', cliBusca: '',
+  recData: null, recGrupo: 'urgentes',
+  // 5. Contratos
+  ctrTab: 'lista', ctrDados: null, ctrSit: 'abertos', ctrTipo: 'todos', ctrBusca: '', ctrModelos: [],
+  // 6. Gestão (Produtividade / Meta 200k / Relatórios / Config & Auditoria)
+  gesTab: 'produtividade', prodData: null, prodDias: 30, prodRank: 'mais_produtivos',
+  metaData: null, cfgParams: null, cfgUsers: null, auditLista: [],
+  // Área separada: Decorações (Orçamentos & Montagem preservados)
+  orcTab: 'lista', orcFiltro: 'aberta', orcBusca: '', orcLista: [], modelosDeco: [],
+  orcId: null, orc: null, pecaIdx: 0, ed: null, edMatMap: new Map(), edBusca: '',
+  montDados: null, montFiltro: 'abertas', montId: null,
+};
+
+const IC = {
+  visao: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>`,
+  cil: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="6" width="10" height="15" rx="4"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M7 13h10"/></svg>`,
+  ops: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>`,
+  cli: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
+  ctr: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>`,
+  ges: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>`,
+  deco: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8"/></svg>`,
+  mont: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>`,
+  qr: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2"/></svg>`,
+  search: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>`,
+  plus: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>`,
+  send: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>`,
+  dl: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`,
+  logout: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>`,
+  dots: `<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>`,
+};
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const reais = (v) => 'R$ ' + (Number(v) || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const dataBR = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—');
+const numBR = (v, dec = 2) => (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+const hojeIso = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+const somarDiasIso = (iso, dias) => { const [a, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(a, m - 1, d + dias)).toISOString().slice(0, 10); };
+const uuidIdem = () => 'op-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+
+const LBL = {
+  // Localizações
+  na_play: 'Na Play', no_cliente: 'No cliente', em_transporte: 'Em rota',
+  no_fornecedor: 'No fornecedor', em_manutencao: 'Em manutenção', desconhecida: 'Desconhecida',
+  // Condições
+  cheio: 'Cheio', parcial: 'Parcial', vazio: 'Vazio', aguardando_envase: 'Aguard. envase',
+  bloqueado_inspecao: 'Bloq. inspeção', inapto: 'Inapto', extraviado: 'Extraviado', baixado: 'Baixado',
+  // Situações comerciais
+  disponivel: 'Disponível', reservado: 'Reservado', em_comodato: 'Comodato', em_locacao: 'Locação',
+  aguardando_troca: 'Aguard. troca', aguardando_retirada: 'Aguard. retirada', contrato_vencido: 'Prazo vencido', sem_vinculo: 'Sem vínculo',
+  // Esteira / logística
+  pendente: 'A separar', programado: 'Separado', em_rota: 'Na rua', concluido: 'Concluído',
+  reagendado: 'Reagendado', frustrado: 'Ocorrência', cancelado: 'Cancelado',
+  // Operações
+  entrega: 'Entrega', troca: 'Troca', retirada: 'Retirada', recebimento: 'Recebimento',
+  envase: 'Envase', transferencia: 'Transferência', envio_fornecedor: 'Envio p/ fornecedor',
+  retorno_fornecedor: 'Volta do fornecedor', manutencao: 'Manutenção', inspecao: 'Inspeção',
+  ajuste_inventario: 'Ajuste de estoque', baixa: 'Baixa', estorno: 'Estorno', visita: 'Visita',
+  // CRM
+  prospect: 'Prospect', qualificado: 'Qualificado', proposta: 'Proposta',
+  primeira_compra: '1ª Compra', recorrente: 'Recorrente',
+  ativo: 'Ativo', aguardando_recarga: 'Aguard. recarga', em_recuperacao: 'Em recuperação',
+  inativo: 'Inativo', concorrente: 'Concorrente', perdido: 'Perdido',
+  // Inventário / testes
+  aberta: 'Em andamento', fechada: 'Encerrada', ok: 'Em dia', vencido: 'Vencido', vencer: 'Vence em breve',
+  nao_encontrado: 'Não encontrado', nao_esperado: 'Fora do local', condicao_divergente: 'Condição diferente',
+};
+const lbl = (k) => LBL[k] || String(k || '—').replace(/_/g, ' ');
+
+function toast(msg, tipo = '') {
+  const el = document.createElement('div'); el.className = 'toast ' + tipo; el.textContent = msg;
+  document.getElementById('toasts').appendChild(el); setTimeout(() => el.remove(), 3500);
+}
+async function api(url, opts = {}) {
+  const r = await fetch(url, {
+    method: opts.method || 'GET',
+    headers: { 'X-PB': '1', ...(opts.body ? { 'Content-Type': 'application/json' } : {}) },
+    ...(opts.body ? { body: JSON.stringify(opts.body) } : {}),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && url !== '/api/entrar') { S.eu = null; render(); throw new Error('Sessão expirada.'); }
+  if (!r.ok) throw new Error(j.erro || `Erro HTTP ${r.status}`);
+  return j;
+}
+function copiar(texto, aviso = 'Copiado!') {
+  navigator.clipboard?.writeText(texto).then(() => toast(aviso, 'ok')).catch(() => {
+    const ta = document.createElement('textarea'); ta.value = texto; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast(aviso, 'ok');
+  });
+}
+function abrirWhatsappConfirmado(tel, msg, nome = '') {
+  abrirModal(`
+    <div class="dh"><h3>Confirmar envio pelo WhatsApp${nome ? ' · ' + esc(nome) : ''}</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <div class="db">
+      <div class="field"><label>Destinatário</label><input class="input" id="wa-tel" value="${esc(tel || '')}" placeholder="(41) 99999-9999"></div>
+      <div class="field"><label>Mensagem sugerida (revise antes de enviar)</label><textarea class="input" id="wa-msg" style="min-height:130px">${esc(msg)}</textarea></div>
+    </div>
+    <div class="df">
+      <button class="btn" onclick="copiar(document.getElementById('wa-msg').value,'Mensagem copiada!')">Copiar texto</button>
+      <button class="btn ok" onclick="const t=document.getElementById('wa-tel').value.replace(/\\D+/g,'');const d=t?(t.length<=11?'55'+t:t):'';window.open(d?'https://wa.me/'+d+'?text='+encodeURIComponent(document.getElementById('wa-msg').value):'https://wa.me/?text='+encodeURIComponent(document.getElementById('wa-msg').value),'_blank','noopener');fecharModal()">${IC.send} Abrir WhatsApp</button>
+    </div>`, { tipo: 'modal' });
+}
+function verFoto(src) {
+  const lb = document.createElement('div'); lb.className = 'lightbox'; lb.innerHTML = `<img src="${esc(src)}">`;
+  lb.onclick = () => lb.remove(); document.body.appendChild(lb);
+}
+
+// Modais & confirmação (ZERO prompt/confirm nativo!)
+function abrirModal(html, { tipo = 'modal', wide = false } = {}) {
+  fecharMenu();
+  const root = document.getElementById('modal-root');
+  root.innerHTML = `<div class="backdrop ${tipo === 'modal' ? 'center' : ''}" id="md-bg">
+    <div class="${tipo === 'modal' ? ('modal' + (wide ? ' wide' : '')) : 'drawer'}" onclick="event.stopPropagation()">${html}</div>
+  </div>`;
+  document.getElementById('md-bg').onclick = fecharModal;
+}
+function fecharModal() { document.getElementById('modal-root').innerHTML = ''; }
+function pedirConfirmacao({ titulo, descricao = '', botao = 'Confirmar', perigo = false, campo = null }) {
+  fecharMenu();
+  return new Promise((resolve) => {
+    const root = document.getElementById('confirm-root');
+    const fechar = (v) => { root.innerHTML = ''; resolve(v); };
+    root.innerHTML = `<div class="backdrop center" id="cf-bg">
+      <form class="modal" style="width:min(440px,100%)" id="cf-form" onclick="event.stopPropagation()">
+        <div class="dh"><h3>${esc(titulo)}</h3><button type="button" class="btn xs ghost" id="cf-x">Fechar</button></div>
+        <div class="db">
+          ${descricao ? `<p class="sub" style="margin:0 0 10px;color:var(--ink-2)">${esc(descricao)}</p>` : ''}
+          ${campo ? `<div class="field" style="margin:0"><label>${esc(campo.label)}</label><input class="input" id="cf-inp" ${campo.obrigatorio ? 'required' : ''} value="${esc(campo.valor || '')}" placeholder="${esc(campo.placeholder || '')}"></div>` : ''}
+        </div>
+        <div class="df"><button type="button" class="btn" id="cf-no">Cancelar</button><button type="submit" class="btn ${perigo ? 'danger-solid' : 'pri'}">${esc(botao)}</button></div>
+      </form>
+    </div>`;
+    document.getElementById('cf-bg').onclick = () => fechar(null);
+    document.getElementById('cf-x').onclick = () => fechar(null);
+    document.getElementById('cf-no').onclick = () => fechar(null);
+    document.getElementById('cf-form').onsubmit = (e) => { e.preventDefault(); fechar(campo ? document.getElementById('cf-inp').value.trim() : true); };
+    setTimeout(() => document.getElementById('cf-inp')?.focus(), 20);
+  });
+}
+
+let _menuFns = [];
+function abrirMenu(ev, itens) {
+  ev.stopPropagation(); fecharMenu(); _menuFns = [];
+  const r = ev.currentTarget.getBoundingClientRect();
+  const pop = document.createElement('div'); pop.className = 'menu-pop';
+  pop.innerHTML = itens.map((it) => it === 'sep' ? `<div class="msep"></div>` : `<button class="${it.err ? 'err' : ''}" onclick="execMenu(${_menuFns.push(it.fn) - 1})">${esc(it.label)}</button>`).join('');
+  document.getElementById('menu-root').appendChild(pop);
+  pop.style.left = Math.min(window.innerWidth - (pop.offsetWidth || 195) - 8, Math.max(8, r.right - (pop.offsetWidth || 195))) + 'px';
+  pop.style.top = (r.bottom + (pop.offsetHeight || 160) + 8 > window.innerHeight ? Math.max(8, r.top - (pop.offsetHeight || 160) - 4) : r.bottom + 4) + 'px';
+}
+function execMenu(i) { const fn = _menuFns[i]; fecharMenu(); if (fn) fn(); }
+function fecharMenu() { document.getElementById('menu-root').innerHTML = ''; }
+document.addEventListener('click', (e) => {
+  if (!e.target.closest?.('.menu-pop')) fecharMenu();
+  if (!e.target.closest?.('.gsearch')) { const d = document.getElementById('gs-drop'); if (d) d.innerHTML = ''; }
+  if (!e.target.closest?.('.busca-box')) { const d = document.getElementById('ed-drop'); if (d) d.innerHTML = ''; }
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { fecharMenu(); const c = document.getElementById('confirm-root'); if (c.innerHTML) c.innerHTML = ''; else fecharModal(); } });
+
+// ======================== NAVEGAÇÃO (6 ÁREAS DE CILINDROS + DECORAÇÕES SEPARADA) ========================
+function ir(rota, sub = '') {
+  fecharModal(); fecharMenu();
+  if (rota === 'decoracoes' && !sub) { S.orcId = null; S.orc = null; S.ed = null; }
+  if (rota === 'montagem') S.montId = sub && /^\d+$/.test(String(sub)) ? Number(sub) : null;
+  S.rota = rota;
+  const h = '#/' + rota + (sub ? '/' + sub : '');
+  if (location.hash !== h) location.hash = h;
+  render();
+  carregarRota(rota, sub);
+}
+async function aplicarHash() {
+  if (!S.eu) return;
+  fecharModal(); fecharMenu();
+  const p = (location.hash || '').replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean);
+  const r0 = p[0] || '', r1 = p[1] || '';
+  if (r0 === 'cilindro' && r1) { S.rota = 'cilindros'; render(); await carregarRota('cilindros'); abrirCilindro(r1); return; }
+  const mapLegado = { hoje: 'visao', frota: 'cilindros', orcamentos: 'decoracoes', config: 'gestao' };
+  const norm = mapLegado[r0] || r0;
+  const def = ['motorista', 'entrega'].includes(S.eu.funcao) ? 'operacoes' : ['montagem', 'personalizacao'].includes(S.eu.funcao) ? 'montagem' : 'visao';
+  const validas = ['visao', 'cilindros', 'operacoes', 'clientes', 'contratos', 'gestao', 'decoracoes', 'montagem'];
+  let rota = validas.includes(norm) ? norm : def;
+  if (rota === 'operacoes' && ['motorista', 'entrega'].includes(S.eu.funcao)) { S.opTab = 'logistica'; S.logModoMotorista = true; }
+  S.rota = rota;
+  S.orcId = rota === 'decoracoes' && /^\d+$/.test(r1) ? Number(r1) : null;
+  S.montId = rota === 'montagem' && /^\d+$/.test(r1) ? Number(r1) : null;
+  render();
+  await carregarRota(rota, r1);
+  if (rota === 'contratos' && /^\d+$/.test(r1)) abrirContrato(Number(r1));
+  if (rota === 'clientes' && /^\d+$/.test(r1)) abrirCliente360(Number(r1));
+}
+async function boot() {
+  try {
+    const b = await api('/api/boot');
+    S.eu = b.eu; S.ref = b.ref; S.tipos = b.ref?.tamanhos || [];
+    Promise.all([api('/api/clientes').catch(() => []), api('/api/entregas').catch(() => [])]).then(([cl, en]) => { S.clientesBase = cl; S.entregas = en; });
+    await aplicarHash();
+  } catch { S.eu = null; render(); }
+}
+
+async function carregarRota(rota) {
+  try {
+    if (rota === 'visao') {
+      S.visao = await api('/api/visao-geral');
+    } else if (rota === 'cilindros') {
+      S.cilData = await api('/api/cilindros/matriz');
+      S.tipos = S.cilData.tipos || S.tipos;
+    } else if (rota === 'operacoes') {
+      const [cil, ops, log, inv, cls] = await Promise.all([
+        api('/api/cilindros/matriz'),
+        api('/api/operacoes?limit=100'),
+        api('/api/logistica'),
+        api('/api/inventarios'),
+        api('/api/clientes'),
+      ]);
+      S.cilData = cil; S.tipos = cil.tipos || S.tipos; S.opLista = ops; S.logData = log; S.invLista = inv; S.clientesBase = cls;
+    } else if (rota === 'clientes') {
+      const [cd, rd] = await Promise.all([api('/api/clientes-helio'), api('/api/recargas-preditivas')]);
+      S.cliData = cd; S.recData = rd;
+    } else if (rota === 'contratos') {
+      const [ct, mods, cil, cls] = await Promise.all([api('/api/contratos'), api('/api/contratos/modelos'), api('/api/cilindros/matriz'), api('/api/clientes')]);
+      S.ctrDados = ct; S.ctrModelos = mods; S.cilData = cil; S.clientesBase = cls;
+    } else if (rota === 'gestao') {
+      const prom = [
+        api('/api/gestao/produtividade?dias_parado=' + S.prodDias),
+        S.eu.precos ? api('/api/gestao/meta').catch(() => null) : Promise.resolve(null),
+        api('/api/cilindros/matriz'),
+      ];
+      if (S.eu.gestao) {
+        prom.push(api('/api/parametros').catch(() => null), api('/api/usuarios').catch(() => []), api('/api/auditoria?limit=100').catch(() => []));
+      }
+      const res = await Promise.all(prom);
+      S.prodData = res[0]; S.metaData = res[1]; S.cilData = res[2]; S.tipos = res[2]?.tipos || S.tipos;
+      if (S.eu.gestao) { S.cfgParams = res[3]; S.cfgUsers = res[4]; S.auditLista = res[5]; }
+    } else if (rota === 'decoracoes') {
+      const [cots, mods, ents] = await Promise.all([api('/api/cotacoes'), api('/api/catalogo-modelos'), S.entregas.length ? Promise.resolve(S.entregas) : api('/api/entregas')]);
+      S.orcLista = cots; S.modelosDeco = mods; S.entregas = ents;
+      if (S.orcId) await carregarOrcamento(S.orcId, false);
+    } else if (rota === 'montagem') {
+      S.montDados = await api('/api/montagem');
+    }
+    render();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+// ======================== SHELL & BUSCA GLOBAL ========================
+function render() {
+  const root = document.getElementById('root');
+  if (!S.eu) { root.innerHTML = telaLogin(); return; }
+  const isMot = ['motorista', 'entrega'].includes(S.eu.funcao);
+  const nav6 = [
+    { id: 'visao', label: 'Visão geral', ic: IC.visao, show: !isMot },
+    { id: 'cilindros', label: 'Cilindros', ic: IC.cil, show: true },
+    { id: 'operacoes', label: 'Operações', ic: IC.ops, show: true, badge: S.visao?.operacional?.operacoes_pendentes || '' },
+    { id: 'clientes', label: 'Clientes', ic: IC.cli, show: !isMot, badge: S.visao?.inteligencia?.recargas_previstas || '' },
+    { id: 'contratos', label: 'Contratos', ic: IC.ctr, show: !isMot, badge: S.visao?.operacional?.contratos_vencidos || '' },
+    { id: 'gestao', label: 'Gestão', ic: IC.ges, show: S.eu.gestao || S.eu.funcao === 'financeiro' },
+  ].filter((x) => x.show);
+
+  const titulos = {
+    visao: 'Visão geral',
+    cilindros: 'Cilindros',
+    operacoes: 'Esteira & Operações',
+    clientes: 'Clientes & Recargas',
+    contratos: 'Contratos',
+    gestao: 'Gestão & Meta 200k',
+    decoracoes: S.orcId ? `Orçamento #${S.orcId}` : 'Orçamentos de Decoração',
+    montagem: S.montId ? `Montagem #${S.montId}` : 'Fila de Montagem',
+  };
+
+  let corpo = '';
+  if (S.rota === 'visao') corpo = telaVisaoGeral();
+  else if (S.rota === 'cilindros') corpo = telaCilindros();
+  else if (S.rota === 'operacoes') corpo = telaOperacoes();
+  else if (S.rota === 'clientes') corpo = telaClientes();
+  else if (S.rota === 'contratos') corpo = telaContratos();
+  else if (S.rota === 'gestao') corpo = telaGestao();
+  else if (S.rota === 'decoracoes') corpo = telaDecoracoes();
+  else if (S.rota === 'montagem') corpo = telaMontagem();
+
+  root.innerHTML = `<div class="app">
+    <aside class="side">
+      <div class="brand">
+        <img src="/logo.png" alt="Play Balão">
+        <div><div class="brand-t">Play Balão</div><div class="brand-s">Gás Hélio · Play OS</div></div>
+      </div>
+      <div class="nav-sec">Gás Hélio</div>
+      <nav class="nav">
+        ${nav6.map((n) => `<button class="nav-btn ${S.rota === n.id ? 'on' : ''}" onclick="ir('${n.id}')">${n.ic}<span>${n.label}</span>${n.badge ? `<span class="nav-badge">${n.badge}</span>` : ''}</button>`).join('')}
+        <div class="nav-sec" style="margin-top:10px">Decorações</div>
+        ${S.eu.precos ? `<button class="nav-btn ${S.rota === 'decoracoes' ? 'on' : ''}" onclick="ir('decoracoes')">${IC.deco}<span>Orçamentos</span></button>` : ''}
+        <button class="nav-btn ${S.rota === 'montagem' ? 'on' : ''}" onclick="ir('montagem')">${IC.mont}<span>Montagem</span></button>
+      </nav>
+      <div class="side-foot">
+        <div class="user-box">
+          <div class="avatar">${esc((S.eu.nome || 'P')[0].toUpperCase())}</div>
+          <div class="user-meta"><div class="user-name">${esc(S.eu.nome)}</div><div class="user-role">${esc(S.eu.funcao_nome || S.eu.funcao)}</div></div>
+          <button class="btn xs ghost" style="color:#bfd5df" title="Sair" onclick="sairApp()">${IC.logout}</button>
+        </div>
+      </div>
+    </aside>
+    <div class="main">
+      <header class="topbar">
+        <div class="topbar-t">${titulos[S.rota] || 'Play OS'}</div>
+        <div class="gsearch">
+          ${IC.search}
+          <input id="gs-inp" placeholder="Buscar cilindro, série, cliente, contrato..." oninput="buscarGlobal(this.value)">
+          <div id="gs-drop"></div>
+        </div>
+        <div class="row">
+          <button class="btn sm" title="Ler QR Code ou código do cilindro" onclick="abrirLeitorQR()">${IC.qr} Ler QR</button>
+          <button class="btn acc sm" onclick="abrirNovoPedido()">${IC.plus} Novo Pedido</button>
+        </div>
+      </header>
+      <main class="content">${corpo}</main>
+    </div>
+    <nav class="mnav">
+      ${nav6.slice(0, 5).map((n) => `<button class="${S.rota === n.id ? 'on' : ''}" onclick="ir('${n.id}')">${n.ic}<span>${n.label.split(' ')[0]}</span></button>`).join('')}
+    </nav>
+  </div>`;
+  if (S.rota === 'decoracoes' && S.orcId && S.ed) atualizarCalcPecaDOM();
+}
+
+function telaLogin() {
+  return `<div class="login-wrap"><form class="login-card" onsubmit="fazerLogin(event)">
+    <img src="/logo.png" alt="Play Balão">
+    <h1>Play OS · Gás Hélio</h1>
+    <p>Plataforma especialista em gestão de cilindros</p>
+    <div class="field"><label>E-mail</label><input class="input" name="email" type="email" required autocomplete="email"></div>
+    <div class="field"><label>Senha</label><input class="input" name="senha" type="password" required autocomplete="current-password"></div>
+    <button class="btn pri" style="width:100%;padding:10px;margin-top:4px">Entrar</button>
+    <p id="l-err" style="color:var(--err);font-weight:600;margin-top:10px;min-height:18px;font-size:13px"></p>
+  </form></div>`;
+}
+async function fazerLogin(e) {
+  e.preventDefault(); const f = e.target; document.getElementById('l-err').textContent = '';
+  try { await api('/api/entrar', { method: 'POST', body: { email: f.email.value, senha: f.senha.value } }); await boot(); }
+  catch (ex) { document.getElementById('l-err').textContent = ex.message; }
+}
+async function sairApp() { await api('/api/sair', { method: 'POST' }).catch(() => {}); S.eu = null; render(); }
+
+let _gsT = null;
+function buscarGlobal(q) {
+  clearTimeout(_gsT); const d = document.getElementById('gs-drop');
+  if (q.trim().length < 2) { if (d) d.innerHTML = ''; return; }
+  _gsT = setTimeout(async () => {
+    try {
+      const r = await api('/api/buscar?q=' + encodeURIComponent(q.trim()));
+      const b = [];
+      if (r.cilindros?.length) b.push(`<div class="small" style="padding:6px 12px;font-weight:700;background:#f8fafc">CILINDROS</div>` + r.cilindros.map((x) => `<div class="busca-it" onclick="document.getElementById('gs-drop').innerHTML='';abrirCilindro('${esc(x.codigo)}')"><span><b class="mono">${esc(x.codigo)}</b> (${esc(x.tipo)}) ${esc(x.numero_gravado || '')}</span><span class="sub">${esc(x.cliente_nome || x.local)}</span></div>`).join(''));
+      if (r.clientes?.length) b.push(`<div class="small" style="padding:6px 12px;font-weight:700;background:#f8fafc">CLIENTES</div>` + r.clientes.map((x) => `<div class="busca-it" onclick="document.getElementById('gs-drop').innerHTML='';abrirCliente360(${x.id})"><span><b>${esc(x.nome)}</b></span><span class="sub">${esc(x.telefone || '')}</span></div>`).join(''));
+      if (r.contratos?.length) b.push(`<div class="small" style="padding:6px 12px;font-weight:700;background:#f8fafc">CONTRATOS</div>` + r.contratos.map((x) => `<div class="busca-it" onclick="document.getElementById('gs-drop').innerHTML='';ir('contratos','${x.id}')"><span><b class="mono">${esc(x.codigo)}</b> · ${esc(x.cliente_nome)}</span><span class="badge">${esc(x.status)}</span></div>`).join(''));
+      const el = document.getElementById('gs-drop');
+      if (el) el.innerHTML = b.length ? `<div class="gsearch-drop">${b.join('')}</div>` : `<div class="gsearch-drop"><div class="sub" style="padding:10px">Nada encontrado.</div></div>`;
+    } catch {}
+  }, 180);
+}
+
+// ======================== NOVO PEDIDO RÁPIDO (FLUXO ÚNICO: ESTEIRA OU BALCÃO) ========================
+let _np = null;
+
+function abrirAcaoRapidaOp(tipo = 'entrega', pre = {}) {
+  if (['entrega', 'troca', 'retirada'].includes(tipo)) {
+    abrirNovoPedido(tipo, pre);
+    return;
+  }
+  S.opTipo = tipo; S.opTab = 'registrar';
+  if (S.rota !== 'operacoes') ir('operacoes'); else render();
+  setTimeout(() => {
+    if (pre.cilindro_saida && document.getElementById('op-sai')) document.getElementById('op-sai').value = pre.cilindro_saida;
+    if (pre.cilindro_retorno && document.getElementById('op-ret')) document.getElementById('op-ret').value = pre.cilindro_retorno;
+    if (pre.cliente_id && document.getElementById('op-cli')) document.getElementById('op-cli').value = pre.cliente_id;
+  }, 150);
+}
+
+async function abrirNovoPedido(tipo = 'entrega', pre = {}) {
+  try {
+    const proms = [];
+    if (!S.cilData) proms.push(api('/api/cilindros/matriz').then((d) => { S.cilData = d; S.tipos = d.tipos || S.tipos; }));
+    if (!S.clientesBase?.length) proms.push(api('/api/clientes').then((c) => { S.clientesBase = c; }));
+    if (!S.logData) proms.push(api('/api/logistica').then((l) => { S.logData = l; }));
+    if (proms.length) await Promise.all(proms);
+  } catch {}
+  const cils = S.cilData?.cilindros || [];
+  let cliId = Number(pre.cliente_id || 0);
+  if (!cliId && pre.cilindro_retorno) {
+    const cRet = cils.find((x) => x.codigo === pre.cilindro_retorno);
+    if (cRet?.cliente_id) cliId = Number(cRet.cliente_id);
+  }
+  let cap = pre.capacidade || '';
+  if (!cap && pre.cilindro_saida) {
+    const cSai = cils.find((x) => x.codigo === pre.cilindro_saida);
+    if (cSai?.tipo) cap = cSai.tipo;
+  }
+  _np = {
+    tipo,
+    cliente_id: cliId || '',
+    capacidade: cap,
+    cilindro_saida: pre.cilindro_saida || '',
+    cilindro_retorno: pre.cilindro_retorno || '',
+    condicao_retorno: 'vazio',
+    volume_retorno: '',
+    situacao_com: 'em_comodato',
+    data_programada: hojeIso(),
+    motorista_id: '',
+    receita: '',
+    obs: '',
+  };
+  renderNovoPedido();
+}
+
+function renderNovoPedido() {
+  const np = _np; if (!np) return;
+  const cils = S.cilData?.cilindros || [];
+  const cheiosTodos = cils.filter((c) => ['na_play', 'em_transporte'].includes(c.localizacao) && ['cheio', 'parcial'].includes(c.condicao_op) && !c.bloqueado);
+  const cheiosFilt = np.capacidade ? cheiosTodos.filter((c) => c.tipo === np.capacidade) : cheiosTodos;
+  const cilsDoCliente = np.cliente_id
+    ? cils.filter((c) => c.localizacao === 'no_cliente' && Number(c.cliente_id) === Number(np.cliente_id))
+    : cils.filter((c) => c.localizacao === 'no_cliente');
+  if (['troca', 'retirada'].includes(np.tipo) && np.cliente_id && !np.cilindro_retorno && cilsDoCliente.length === 1) {
+    np.cilindro_retorno = cilsDoCliente[0].codigo;
+    if (np.tipo === 'troca' && !np.capacidade) np.capacidade = cilsDoCliente[0].tipo;
+  }
+  const precisaSaida = ['entrega', 'troca'].includes(np.tipo);
+  const precisaRetorno = ['retirada', 'troca'].includes(np.tipo);
+
+  abrirModal(`
+    <div class="dh">
+      <div><h3>Novo Pedido / Movimentação</h3><div class="small">Envie para a Esteira de entregas ou conclua na hora no balcão</div></div>
+      <button class="btn xs ghost" onclick="fecharModal()">Fechar</button>
+    </div>
+    <div class="db">
+      <div class="tipo-big">
+        <button type="button" class="${np.tipo === 'entrega' ? 'on' : ''}" onclick="_np.tipo='entrega';_np.cilindro_retorno='';renderNovoPedido()"><b>Entrega</b><span>Levar cilindro cheio ao cliente</span></button>
+        <button type="button" class="${np.tipo === 'troca' ? 'on' : ''}" onclick="_np.tipo='troca';renderNovoPedido()"><b>Troca</b><span>Traz o usado e deixa um cheio</span></button>
+        <button type="button" class="${np.tipo === 'retirada' ? 'on' : ''}" onclick="_np.tipo='retirada';_np.cilindro_saida='';renderNovoPedido()"><b>Retirada</b><span>Recolher cilindro do cliente</span></button>
+      </div>
+
+      <div class="field">
+        <label>1. Qual cliente?</label>
+        <select class="input" onchange="_np.cliente_id=this.value;_np.cilindro_retorno='';renderNovoPedido()">
+          <option value="">Selecione o cliente...</option>
+          ${(S.clientesBase || []).map((cl) => `<option value="${cl.id}" ${Number(np.cliente_id) === Number(cl.id) ? 'selected' : ''}>${esc(cl.nome)}${cl.bairro ? ' — ' + esc(cl.bairro) : ''}</option>`).join('')}
+        </select>
+      </div>
+
+      ${precisaRetorno ? `
+        <div class="field">
+          <label>2. Qual cilindro vai voltar do cliente? ${np.cliente_id ? `<span class="small">(${cilsDoCliente.length} com este cliente)</span>` : ''}</label>
+          ${cilsDoCliente.length ? `
+            <select class="input" onchange="_np.cilindro_retorno=this.value;const x=(S.cilData?.cilindros||[]).find(z=>z.codigo===this.value);if(x&&!_np.cliente_id)_np.cliente_id=x.cliente_id;renderNovoPedido()">
+              <option value="">Escolha o cilindro a recolher...</option>
+              ${cilsDoCliente.map((c) => `<option value="${esc(c.codigo)}" ${np.cilindro_retorno === c.codigo ? 'selected' : ''}>${esc(c.codigo)} · ${esc(c.tipo_nome)} (${c.dias_na_situacao}d no cliente)${!np.cliente_id && c.cliente_nome ? ' — ' + esc(c.cliente_nome) : ''}</option>`).join('')}
+            </select>`
+            : `<div class="notice warn" style="margin:0"><span>${np.cliente_id ? 'Este cliente não tem cilindro vinculado no sistema.' : 'Nenhum cilindro registrado em clientes no momento.'}</span></div>`}
+        </div>` : ''}
+
+      ${precisaSaida ? `
+        <div class="grid g2" style="gap:8px">
+          <div class="field">
+            <label>${precisaRetorno ? '3.' : '2.'} Tamanho pedido</label>
+            <select class="input" onchange="_np.capacidade=this.value;_np.cilindro_saida='';renderNovoPedido()">
+              <option value="">Qualquer tamanho (${cheiosTodos.length} cheios)</option>
+              ${(S.tipos || []).map((t) => {
+                const disp = cheiosTodos.filter((c) => c.tipo === t.codigo).length;
+                return `<option value="${esc(t.codigo)}" ${np.capacidade === t.codigo ? 'selected' : ''}>${esc(t.nome)} · ${numBR(t.m3)} m³ (${disp} cheio${disp === 1 ? '' : 's'})</option>`;
+              }).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label>Cilindro físico <span class="small">(opcional p/ Esteira)</span></label>
+            <select class="input" onchange="_np.cilindro_saida=this.value">
+              <option value="">Separar depois na expedição...</option>
+              ${cheiosFilt.map((c) => `<option value="${esc(c.codigo)}" ${np.cilindro_saida === c.codigo ? 'selected' : ''}>${esc(c.codigo)} · ${esc(c.tipo_nome)} (${numBR(c.gas_m3_real)} m³)</option>`).join('')}
+            </select>
+          </div>
+        </div>` : ''}
+
+      <details class="more">
+        <summary>Opções de rota, valor ou condição do retorno (opcional)</summary>
+        <div class="grid g2" style="gap:8px">
+          <div class="field"><label>Data prevista (p/ Esteira)</label><input class="input" type="date" value="${esc(np.data_programada)}" onchange="_np.data_programada=this.value"></div>
+          <div class="field"><label>Motorista</label><select class="input" onchange="_np.motorista_id=this.value"><option value="">A definir</option>${(S.logData?.motoristas || []).map((m) => `<option value="${m.id}" ${String(np.motorista_id) === String(m.id) ? 'selected' : ''}>${esc(m.nome)}</option>`).join('')}</select></div>
+          ${precisaSaida ? `
+            <div class="field"><label>Valor gerencial (R$ · vazio = automático)</label><input class="input num" type="number" step="0.01" value="${esc(np.receita)}" oninput="_np.receita=this.value" placeholder="Automático"></div>
+            <div class="field"><label>Modalidade</label><select class="input" onchange="_np.situacao_com=this.value"><option value="em_comodato" ${np.situacao_com === 'em_comodato' ? 'selected' : ''}>Comodato</option><option value="em_locacao" ${np.situacao_com === 'em_locacao' ? 'selected' : ''}>Locação</option></select></div>` : ''}
+          ${precisaRetorno ? `
+            <div class="field"><label>Como voltou o cilindro? (p/ Balcão)</label><select class="input" onchange="_np.condicao_retorno=this.value"><option value="vazio">Vazio</option><option value="parcial">Parcialmente cheio</option><option value="cheio">Cheio</option><option value="bloqueado_inspecao">Com avaria / inspeção</option></select></div>
+            <div class="field"><label>Gás restante (m³, se parcial)</label><input class="input num" type="number" step="0.01" value="${esc(np.volume_retorno)}" oninput="_np.volume_retorno=this.value" placeholder="Ex.: 1.20"></div>` : ''}
+        </div>
+        <div class="field" style="margin:0"><label>Observação</label><input class="input" value="${esc(np.obs)}" oninput="_np.obs=this.value" placeholder="Ex.: Entregar até as 15h, falar com Maria"></div>
+      </details>
+    </div>
+    <div class="df" style="justify-content:space-between;flex-wrap:wrap">
+      <button type="button" class="btn xs ghost" onclick="fecharModal();S.opTab='registrar';S.opTipo='envase';ir('operacoes')">Envase, inspeção ou ajuste →</button>
+      <div class="row">
+        <button type="button" class="btn" onclick="submeterNovoPedido('esteira')">Enviar p/ Esteira →</button>
+        <button type="button" class="btn pri" onclick="submeterNovoPedido('agora')">Concluir Agora (Balcão) ✓</button>
+      </div>
+    </div>`, { tipo: 'modal', wide: true });
+}
+
+async function submeterNovoPedido(modo) {
+  const np = _np; if (!np) return;
+  if (!np.cliente_id && np.tipo !== 'retirada') return toast('Escolha o cliente primeiro.', 'err');
+  try {
+    if (modo === 'esteira') {
+      await api('/api/logistica', {
+        method: 'POST',
+        body: {
+          tipo: np.tipo,
+          cliente_id: np.cliente_id,
+          capacidade_solicitada: np.capacidade || null,
+          cilindro_entrega: np.cilindro_saida || null,
+          cilindro_recolha: np.cilindro_retorno || null,
+          motorista_id: np.motorista_id || null,
+          data_programada: np.data_programada || hojeIso(),
+          receita_prevista: np.receita ? Number(np.receita) : 0,
+          obs: np.obs || '',
+        },
+      });
+      fecharModal();
+      toast('Pedido colocado na Esteira!', 'ok');
+      S.opTab = 'logistica';
+      if (S.rota !== 'operacoes') ir('operacoes'); else await carregarRota('operacoes');
+    } else {
+      if (['entrega', 'troca'].includes(np.tipo) && !np.cilindro_saida) {
+        return toast('Para concluir na hora no balcão, escolha qual cilindro físico está saindo.', 'err');
+      }
+      if (['retirada', 'troca'].includes(np.tipo) && !np.cilindro_retorno) {
+        return toast('Escolha qual cilindro físico está voltando do cliente.', 'err');
+      }
+      const r = await api('/api/operacoes', {
+        method: 'POST',
+        body: {
+          idempotency_key: uuidIdem(),
+          tipo: np.tipo,
+          cliente_id: np.cliente_id || undefined,
+          cilindro_saida: np.cilindro_saida || undefined,
+          cilindro_retorno: np.cilindro_retorno || undefined,
+          condicao_retorno: np.condicao_retorno || 'vazio',
+          condicao_op: np.condicao_retorno || 'vazio',
+          volume_retorno: np.volume_retorno ? Number(np.volume_retorno) : undefined,
+          gas_m3: np.volume_retorno ? Number(np.volume_retorno) : undefined,
+          situacao_com: np.situacao_com || 'em_comodato',
+          receita: np.receita ? Number(np.receita) : undefined,
+          concluir_recebimento: true,
+          obs: np.obs || 'Balcão',
+        },
+      });
+      fecharModal();
+      toast(`${lbl(np.tipo)} concluída!`, 'ok');
+      await carregarRota(S.rota);
+      if (r.contrato_id) enviarCtr(r.contrato_id);
+    }
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+let _qrStream = null;
+function abrirLeitorQR(callback = null) {
+  abrirModal(`
+    <div class="dh"><h3>Leitura de QR Code / Série do Cilindro</h3><button class="btn xs ghost" onclick="pararQR();fecharModal()">Fechar</button></div>
+    <div class="db">
+      <div class="field"><label>Bipe ou digite o código interno (ex.: PB-0001) ou número de série</label>
+        <div class="row"><input class="input mono" id="qr-manual" style="flex:1" placeholder="PB-0001 ou nº série..." onkeydown="if(event.key==='Enter'){event.preventDefault();processarCodigoQR(this.value)}">
+        <button class="btn pri" onclick="processarCodigoQR(document.getElementById('qr-manual').value)">Localizar</button></div>
+      </div>
+      <div id="qr-cam-wrap" style="margin-top:10px;text-align:center">
+        <button class="btn sm" onclick="iniciarCameraQR()">Ativar câmera do celular</button>
+      </div>
+    </div>`, { tipo: 'modal' });
+  window._qrCb = callback;
+  setTimeout(() => document.getElementById('qr-manual')?.focus(), 30);
+}
+function pararQR() { if (_qrStream) { _qrStream.getTracks().forEach((t) => t.stop()); _qrStream = null; } }
+function processarCodigoQR(val) {
+  let cod = String(val || '').trim();
+  const m = cod.match(/\/c\/([A-Za-z0-9-]+)$/i);
+  if (m) cod = m[1];
+  if (!cod) return;
+  pararQR(); fecharModal();
+  if (window._qrCb) { const fn = window._qrCb; window._qrCb = null; fn(cod); }
+  else abrirCilindro(cod);
+}
+async function iniciarCameraQR() {
+  const wrap = document.getElementById('qr-cam-wrap');
+  if (!navigator.mediaDevices?.getUserMedia) { wrap.innerHTML = `<div class="notice warn">Câmera indisponível neste navegador. Use o campo de bipagem acima.</div>`; return; }
+  try {
+    _qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    wrap.innerHTML = `<video id="qr-vid" autoplay playsinline style="width:100%;max-height:260px;border-radius:10px;background:#000"></video><div class="sub" style="margin-top:6px">Aponte para o QR Code da etiqueta do cilindro</div>`;
+    const vid = document.getElementById('qr-vid'); vid.srcObject = _qrStream;
+    if ('BarcodeDetector' in window) {
+      const det = new BarcodeDetector({ formats: ['qr_code', 'code_128', 'ean_13'] });
+      const loop = async () => {
+        if (!_qrStream) return;
+        try { const res = await det.detect(vid); if (res.length && res[0].rawValue) { processarCodigoQR(res[0].rawValue); return; } } catch {}
+        requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+    }
+  } catch (e) { wrap.innerHTML = `<div class="notice err">Não foi possível abrir a câmera: ${esc(e.message)}</div>`; }
+}
+
+// ======================== 1. VISÃO GERAL (PAINEL DO DIA EM 10 SEGUNDOS) ========================
+function telaVisaoGeral() {
+  const v = S.visao;
+  if (!v) return `<div class="card"><div class="sub">Carregando painel...</div></div>`;
+  const com = v.comercial, pat = v.patrimonial, op = v.operacional, intl = v.inteligencia;
+  const pct = Math.min(100, Number(com.pct_meta || 0));
+  const recolh = v.avisos_recolhimento || [];
+  const rcRec = v.recolhimentos_contadores || { total: 0, atrasados: 0, hoje: 0, em_breve: 0, parados: 0 };
+
+  return `
+    <!-- AÇÕES RÁPIDAS DO DIA -->
+    <div class="between" style="margin-bottom:14px">
+      <div class="row">
+        <button class="btn pri sm" onclick="abrirNovoPedido('entrega')">${IC.plus} Entrega</button>
+        <button class="btn sm" onclick="abrirNovoPedido('troca')">${IC.ops} Troca</button>
+        <button class="btn sm" onclick="abrirNovoPedido('retirada')">Retirada</button>
+        <button class="btn sm ghost" onclick="S.opTab='logistica';ir('operacoes')">Abrir Esteira →</button>
+      </div>
+      ${S.eu.precos && com.meta_mensal ? `
+        <button class="btn xs" onclick="S.gesTab='meta';ir('gestao')" title="Abrir planejador da meta">
+          Meta ${esc(v.mes)}: <b>${reais(com.receita_mes)}</b> / ${reais(com.meta_mensal)} (${numBR(pct, 0)}%)
+        </button>` : ''}
+    </div>
+
+    <!-- 4 NÚMEROS ESSENCIAIS (CLICÁVEIS) -->
+    <div class="grid g4" style="margin-bottom:14px">
+      <div class="kpi click ok" onclick="filtrarCilindros({bucket:'cheios_disponiveis'})">
+        <div class="kpi-l">Cheios prontos p/ sair</div>
+        <div class="kpi-v">${pat.disponiveis}</div>
+        <div class="kpi-s">${numBR(v.matriz.totais.m3_disponivel)} m³ na Play · ${pat.em_circulacao} em clientes</div>
+      </div>
+      <div class="kpi click ${rcRec.atrasados ? 'err' : rcRec.total ? 'warn' : 'ok'}" onclick="S.opTab='logistica';ir('operacoes')">
+        <div class="kpi-l">Avisos de recolhimento</div>
+        <div class="kpi-v">${rcRec.total}</div>
+        <div class="kpi-s">${rcRec.atrasados} atrasado(s) · ${rcRec.hoje} hoje · ${rcRec.parados} parado(s)</div>
+      </div>
+      <div class="kpi click ${op.operacoes_pendentes ? 'brand' : ''}" onclick="S.opTab='logistica';ir('operacoes')">
+        <div class="kpi-l">Na Esteira agora</div>
+        <div class="kpi-v">${op.operacoes_pendentes}</div>
+        <div class="kpi-s">${op.entregas_programadas} entrega · ${op.trocas_pendentes} troca · ${op.retiradas_pendentes} retirada</div>
+      </div>
+      <div class="kpi click ${intl.recargas_previstas ? 'warn' : ''}" onclick="S.cliTab='recargas';ir('clientes')">
+        <div class="kpi-l">Ofertar gás (próx. 7d)</div>
+        <div class="kpi-v">${intl.recargas_previstas}</div>
+        <div class="kpi-s">≈ ${numBR(intl.volume_potencial_7d_m3)} m³ · ${com.clientes_ativos} ativos</div>
+      </div>
+    </div>
+
+    <!-- AVISOS DE RECOLHIMENTO (AÇÃO EM 1 CLIQUE → ESTEIRA) -->
+    ${recolh.length ? `
+      <div class="card flush" style="margin-bottom:14px;border-left:4px solid ${rcRec.atrasados ? 'var(--err)' : 'var(--acc)'}">
+        <div style="padding:12px 16px;border-bottom:1px solid var(--line)" class="between">
+          <div>
+            <h3 class="card-t">Cilindros para Recolher (${rcRec.total})</h3>
+            <div class="sub">Clique em <b>+ Retirar</b> ou <b>+ Trocar</b> para jogar direto na Esteira do funcionário</div>
+          </div>
+          <button class="btn sm pri" onclick="S.opTab='logistica';ir('operacoes')">Ver na Esteira →</button>
+        </div>
+        <div class="tbl-wrap"><table class="tbl">
+          <thead><tr><th>Cilindro</th><th>Cliente</th><th>Prazo</th><th style="text-align:right">Jogar na Esteira</th></tr></thead>
+          <tbody>${recolh.slice(0, 8).map((a) => `<tr>
+            <td><b class="mono" style="cursor:pointer" onclick="abrirCilindro('${esc(a.codigo)}')">${esc(a.codigo)}</b> <span class="badge">${esc(a.tipo_nome)}</span></td>
+            <td><b style="cursor:pointer" onclick="abrirCliente360(${a.cliente_id})">${esc(a.cliente_nome)}</b><div class="small">${esc(a.bairro || a.endereco || '—')}</div></td>
+            <td>
+              <span class="badge ${a.urgencia === 'atrasado' ? 'err' : a.urgencia === 'hoje' ? 'acc' : 'warn'}">
+                ${a.urgencia === 'atrasado' ? `Atrasado ${a.dias_atraso}d` : a.urgencia === 'hoje' ? 'Vence HOJE' : a.urgencia === 'em_breve' ? `Vence em ${a.dias_para_vencer}d` : `Parado ${a.dias_no_cliente}d`}
+              </span>
+              ${S.eu.precos && a.diaria_estimada > 0 ? `<div class="small" style="color:var(--err);font-weight:600">Diárias: ${reais(a.diaria_estimada)}</div>` : ''}
+            </td>
+            <td style="text-align:right">
+              <div class="row" style="justify-content:flex-end">
+                ${a.ja_na_esteira
+                  ? `<button class="btn xs" style="background:var(--brand-soft);color:var(--brand);border-color:#b7dbe8" onclick="S.opTab='logistica';ir('operacoes')">Na esteira (${esc(lbl(a.esteira_status))}) →</button>`
+                  : `<button class="btn xs pri" onclick="mandarRecolhimentoParaEsteira(${a.cliente_id},'${esc(a.codigo)}','retirada')">+ Retirar</button>
+                     <button class="btn xs" onclick="mandarRecolhimentoParaEsteira(${a.cliente_id},'${esc(a.codigo)}','troca')">+ Trocar</button>`}
+                <button class="btn xs ok" onclick="abrirWhatsappConfirmado('${esc(a.whatsapp)}','${esc(a.msg_whatsapp).replace(/'/g, '')}','${esc(a.cliente_nome).replace(/'/g, '')}')">WhatsApp</button>
+              </div>
+            </td>
+          </tr>`).join('')}</tbody>
+        </table></div>
+      </div>`
+      : `<div class="notice ok" style="margin-bottom:14px">
+          <span><b>Recolhimentos em dia:</b> nenhum cilindro vencido, vencendo nos próximos 3 dias ou parado há 30+ dias.</span>
+          <button class="btn xs" onclick="S.opTab='logistica';ir('operacoes')">Abrir Esteira →</button>
+        </div>`}
+
+    ${(op.inspecoes_vencendo || op.contratos_vencidos || pat.bloqueados) ? `
+      <div class="row" style="margin-bottom:14px">
+        ${op.contratos_vencidos ? `<button class="btn xs danger" onclick="S.ctrSit='atrasado';ir('contratos')">${op.contratos_vencidos} contrato(s) vencido(s) →</button>` : ''}
+        ${op.inspecoes_vencendo ? `<button class="btn xs" style="color:var(--warn);border-color:var(--warn-bd)" onclick="ir('cilindros')">${op.inspecoes_vencendo} inspeção(ões) vencendo →</button>` : ''}
+        ${pat.bloqueados ? `<button class="btn xs danger" onclick="filtrarCilindros({bucket:'bloqueados'})">${pat.bloqueados} cilindro(s) bloqueado(s) →</button>` : ''}
+      </div>` : ''}
+
+    <!-- ESTOQUE POR TAMANHO + QUEM CHAMAR HOJE -->
+    <div class="grid g2">
+      <div class="card flush">
+        <div style="padding:12px 16px;border-bottom:1px solid var(--line)" class="between">
+          <h3 class="card-t">Disponibilidade por Tamanho</h3>
+          <button class="btn xs ghost" onclick="ir('cilindros')">Ver todos →</button>
+        </div>
+        ${renderTabelaMatriz(v.matriz)}
+      </div>
+
+      <div class="card flush">
+        <div style="padding:12px 16px;border-bottom:1px solid var(--line)" class="between">
+          <h3 class="card-t">Clientes p/ chamar no WhatsApp</h3>
+          <button class="btn xs ghost" onclick="S.cliTab='recargas';ir('clientes')">Ver fila →</button>
+        </div>
+        ${(v.recargas_urgentes || []).length ? `<div class="tbl-wrap"><table class="tbl">
+          <thead><tr><th>Cliente</th><th>Situação</th><th></th></tr></thead>
+          <tbody>${v.recargas_urgentes.map((r) => `<tr>
+            <td><b style="cursor:pointer" onclick="abrirCliente360(${r.id})">${esc(r.nome)}</b><div class="small">${r.previsao.dias_desde_ultima != null ? `${r.previsao.dias_desde_ultima}d da última compra` : ''}</div></td>
+            <td><span class="badge ${r.previsao.categoria === 'atrasada' ? 'err' : 'warn'}">${r.previsao.categoria === 'atrasada' ? 'Atrasada' : r.previsao.categoria === 'hoje' ? 'Hoje' : 'Amanhã'}</span></td>
+            <td style="text-align:right"><button class="btn xs ok" onclick="abrirWhatsappConfirmado('${esc(r.whatsapp || '')}','${esc(r.previsao.msg_whatsapp).replace(/'/g, '')}','${esc(r.nome).replace(/'/g, '')}')">WhatsApp</button></td>
+          </tr>`).join('')}</tbody>
+        </table></div>` : `<div class="empty" style="padding:26px"><b>Nenhuma recarga prevista para hoje</b>Conforme você registra entregas e trocas, o sistema avisa quem está perto de precisar de gás.</div>`}
+      </div>
+    </div>`;
+}
+
+// ======================== 2. TELA DE CILINDROS (A MELHOR TELA DO SISTEMA!) ========================
+function filtrarCilindros({ cap = '', bucket = '', loc = '', prop = '' } = {}) {
+  S.cilFiltroCap = cap; S.cilFiltroBucket = bucket; S.cilFiltroLoc = loc; S.cilFiltroProp = prop;
+  S.cilView = 'lista';
+  if (S.rota !== 'cilindros') ir('cilindros'); else render();
+}
+
+function renderTabelaMatriz(matriz) {
+  return `<div class="tbl-wrap"><table class="tbl">
+    <thead><tr>
+      <th>Capacidade</th>
+      <th style="text-align:center">Total</th>
+      <th style="text-align:center">Cheios disp.</th>
+      <th style="text-align:center">Vazios Play</th>
+      <th style="text-align:center">Nos clientes</th>
+      <th style="text-align:center">Transporte</th>
+      <th style="text-align:center">Bloqueados</th>
+    </tr></thead>
+    <tbody>
+      ${matriz.linhas.map((r) => `<tr>
+        <td><b>${esc(r.nome)}</b> <span class="sub num">(${numBR(r.m3)} m³)</span></td>
+        <td style="text-align:center"><button class="mcell ${r.total ? '' : 'z'}" onclick="filtrarCilindros({cap:'${r.codigo}',bucket:'ativos'})">${r.total}</button></td>
+        <td style="text-align:center"><button class="mcell ${r.cheios_disponiveis ? 'ok' : 'z'}" onclick="filtrarCilindros({cap:'${r.codigo}',bucket:'cheios_disponiveis'})">${r.cheios_disponiveis}</button></td>
+        <td style="text-align:center"><button class="mcell ${r.vazios_na_play ? 'warn' : 'z'}" onclick="filtrarCilindros({cap:'${r.codigo}',bucket:'vazios_na_play'})">${r.vazios_na_play}</button></td>
+        <td style="text-align:center"><button class="mcell ${r.nos_clientes ? 'brand' : 'z'}" onclick="filtrarCilindros({cap:'${r.codigo}',bucket:'nos_clientes'})">${r.nos_clientes}</button></td>
+        <td style="text-align:center"><button class="mcell ${r.em_transporte ? 'warn' : 'z'}" onclick="filtrarCilindros({cap:'${r.codigo}',bucket:'em_transporte'})">${r.em_transporte}</button></td>
+        <td style="text-align:center"><button class="mcell ${r.bloqueados ? 'err' : 'z'}" onclick="filtrarCilindros({cap:'${r.codigo}',bucket:'bloqueados'})">${r.bloqueados}</button></td>
+      </tr>`).join('')}
+      <tr style="background:#f8fafc;font-weight:700">
+        <td>TOTAL ATIVOS</td>
+        <td style="text-align:center"><button class="mcell" onclick="filtrarCilindros({bucket:'ativos'})">${matriz.totais.total}</button></td>
+        <td style="text-align:center"><button class="mcell ok" onclick="filtrarCilindros({bucket:'cheios_disponiveis'})">${matriz.totais.cheios_disponiveis}</button></td>
+        <td style="text-align:center"><button class="mcell warn" onclick="filtrarCilindros({bucket:'vazios_na_play'})">${matriz.totais.vazios_na_play}</button></td>
+        <td style="text-align:center"><button class="mcell brand" onclick="filtrarCilindros({bucket:'nos_clientes'})">${matriz.totais.nos_clientes}</button></td>
+        <td style="text-align:center"><button class="mcell warn" onclick="filtrarCilindros({bucket:'em_transporte'})">${matriz.totais.em_transporte}</button></td>
+        <td style="text-align:center"><button class="mcell err" onclick="filtrarCilindros({bucket:'bloqueados'})">${matriz.totais.bloqueados}</button></td>
+      </tr>
+    </tbody>
+  </table></div>`;
+}
+
+function filtrarListaCils() {
+  const q = S.cilBusca.trim().toLowerCase();
+  return (S.cilData?.cilindros || []).filter((c) => {
+    if (S.cilFiltroCap && c.tipo !== S.cilFiltroCap) return false;
+    if (S.cilFiltroLoc && c.localizacao !== S.cilFiltroLoc) return false;
+    if (S.cilFiltroProp && c.propriedade !== S.cilFiltroProp) return false;
+    if (S.cilFiltroBucket === 'cheios_disponiveis' && !(c.localizacao === 'na_play' && c.condicao_op === 'cheio' && !c.bloqueado)) return false;
+    if (S.cilFiltroBucket === 'vazios_na_play' && !(c.localizacao === 'na_play' && ['vazio', 'aguardando_envase'].includes(c.condicao_op))) return false;
+    if (S.cilFiltroBucket === 'nos_clientes' && c.localizacao !== 'no_cliente') return false;
+    if (S.cilFiltroBucket === 'em_transporte' && c.localizacao !== 'em_transporte') return false;
+    if (S.cilFiltroBucket === 'bloqueados' && !c.bloqueado) return false;
+    if (S.cilFiltroBucket === 'ativos' && c.condicao_op === 'baixado') return false;
+    if (q && !`${c.codigo} ${c.numero_gravado || ''} ${c.tipo} ${c.tipo_nome} ${c.cliente_nome || ''} ${c.fabricante || ''}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+}
+
+function telaCilindros() {
+  const d = S.cilData; if (!d) return `<div class="card"><div class="sub">Carregando cilindros...</div></div>`;
+  const lista = filtrarListaCils();
+  const temFiltro = S.cilFiltroCap || S.cilFiltroBucket || S.cilFiltroLoc || S.cilFiltroProp || S.cilBusca;
+  const nomeBucket = { cheios_disponiveis: 'Cheios disponíveis', vazios_na_play: 'Vazios na Play', nos_clientes: 'Nos clientes', em_transporte: 'Em rota', bloqueados: 'Bloqueados', ativos: 'Todos ativos' };
+  return `
+    <div class="between" style="margin-bottom:12px">
+      <div class="seg">
+        <button class="${S.cilView === 'matriz' ? 'on' : ''}" onclick="S.cilView='matriz';render()">Resumo por Tamanho</button>
+        <button class="${S.cilView === 'lista' ? 'on' : ''}" onclick="S.cilView='lista';render()">Lista (${lista.length})</button>
+        <button class="${S.cilView === 'kanban' ? 'on' : ''}" onclick="S.cilView='kanban';render()">Por Local</button>
+        <button class="${S.cilView === 'mapa' ? 'on' : ''}" onclick="S.cilView='mapa';render()">Nos Clientes (${d.mapa.length})</button>
+      </div>
+      <div class="row">
+        <button class="btn sm" onclick="abrirLeitorQR()">${IC.qr} Ler QR</button>
+        <button class="btn pri sm" onclick="abrirModalNovoCilindro()">${IC.plus} Novo Cilindro</button>
+      </div>
+    </div>
+
+    ${S.cilView === 'matriz' ? `
+      <div class="card flush">
+        <div style="padding:12px 16px;border-bottom:1px solid var(--line)" class="between">
+          <div><h3 class="card-t">Disponibilidade por Tamanho</h3><div class="sub">Clique em qualquer número para abrir a lista filtrada</div></div>
+          <span class="badge ok">${numBR(d.matriz.totais.m3_disponivel)} m³ disponíveis na Play</span>
+        </div>
+        ${renderTabelaMatriz(d.matriz)}
+      </div>`
+      : S.cilView === 'kanban' ? renderKanbanCilindros(lista)
+      : S.cilView === 'mapa' ? renderMapaCilindros(d.mapa)
+      : `
+      <div class="card flush">
+        <div style="padding:10px 14px;border-bottom:1px solid var(--line)" class="between">
+          <div class="row">
+            <input class="input" style="width:230px;padding:6px 10px" placeholder="Buscar código, série, cliente..." value="${esc(S.cilBusca)}" oninput="S.cilBusca=this.value;document.getElementById('cil-tbl-wrap').innerHTML=renderTabelaCilindros()">
+            <select class="input" style="width:auto;padding:6px 10px" onchange="S.cilFiltroCap=this.value;render()">
+              <option value="">Todos tamanhos</option>
+              ${d.tipos.map((t) => `<option value="${esc(t.codigo)}" ${S.cilFiltroCap === t.codigo ? 'selected' : ''}>${esc(t.nome)} (${numBR(t.m3)} m³)</option>`).join('')}
+            </select>
+            <select class="input" style="width:auto;padding:6px 10px" onchange="S.cilFiltroLoc=this.value;render()">
+              <option value="">Todos locais</option>
+              ${[['na_play', 'Na Play'], ['no_cliente', 'No cliente'], ['em_transporte', 'Em rota'], ['no_fornecedor', 'No fornecedor'], ['em_manutencao', 'Em manutenção']].map(([k, l]) => `<option value="${k}" ${S.cilFiltroLoc === k ? 'selected' : ''}>${l}</option>`).join('')}
+            </select>
+            ${S.cilFiltroBucket ? `<span class="chip">${esc(nomeBucket[S.cilFiltroBucket] || S.cilFiltroBucket)} <button onclick="S.cilFiltroBucket='';render()">×</button></span>` : ''}
+            ${temFiltro ? `<button class="btn xs ghost" onclick="S.cilFiltroCap='';S.cilFiltroBucket='';S.cilFiltroLoc='';S.cilFiltroProp='';S.cilBusca='';render()">Limpar</button>` : ''}
+          </div>
+          <a class="btn xs" href="/api/exportar/cilindros">${IC.dl} CSV</a>
+        </div>
+        <div id="cil-tbl-wrap">${renderTabelaCilindros()}</div>
+      </div>`}`;
+}
+
+function renderTabelaCilindros() {
+  const lista = filtrarListaCils();
+  if (!lista.length) return `<div class="empty"><b>Nenhum cilindro encontrado</b>Tente limpar os filtros ou cadastrar um novo cilindro.</div>`;
+  return `<div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>Cilindro</th><th>Onde está</th><th>Gás & Situação</th><th style="text-align:right">Ação rápida</th></tr></thead>
+    <tbody>${lista.map((c) => {
+      let acaoBtn = '';
+      if (c.localizacao === 'na_play' && ['cheio', 'parcial'].includes(c.condicao_op) && !c.bloqueado) {
+        acaoBtn = `<button class="btn xs pri" onclick="abrirNovoPedido('entrega',{cilindro_saida:'${esc(c.codigo)}'})">Entregar</button>`;
+      } else if (c.localizacao === 'no_cliente') {
+        acaoBtn = `<button class="btn xs pri" onclick="abrirNovoPedido('troca',{cilindro_retorno:'${esc(c.codigo)}',cliente_id:${c.cliente_id || 0}})">Trocar</button>
+          <button class="btn xs" onclick="abrirNovoPedido('retirada',{cilindro_retorno:'${esc(c.codigo)}',cliente_id:${c.cliente_id || 0}})">Retirar</button>`;
+      } else if (c.localizacao === 'na_play' && ['vazio', 'aguardando_envase'].includes(c.condicao_op)) {
+        acaoBtn = `<button class="btn xs" onclick="abrirAcaoRapidaOp('envase',{cilindro_saida:'${esc(c.codigo)}'})">Envasar</button>`;
+      } else if (c.bloqueado) {
+        acaoBtn = `<button class="btn xs danger" onclick="abrirAcaoRapidaOp('inspecao',{cilindro_saida:'${esc(c.codigo)}'})">Inspecionar</button>`;
+      }
+      return `<tr class="click" onclick="abrirCilindro('${esc(c.codigo)}')">
+        <td>
+          <div><b class="mono">${esc(c.codigo)}</b> <span class="badge">${esc(c.tipo_nome)} · ${numBR(c.m3)} m³</span></div>
+          <div class="small">${c.numero_gravado ? `Série: ${esc(c.numero_gravado)}` : 'Sem nº série'}${c.propriedade !== 'play' ? ` · de ${esc(c.propriedade)}` : ''}</div>
+        </td>
+        <td>
+          <span class="badge ${c.localizacao === 'na_play' ? 'ok' : c.localizacao === 'no_cliente' ? 'brand' : c.localizacao === 'desconhecida' ? 'err' : 'warn'}">${esc(c.localizacao_nome)}</span>
+          ${c.cliente_nome ? `<div style="margin-top:2px"><b>${esc(c.cliente_nome)}</b> <span class="small">· há ${c.dias_na_situacao}d</span></div>` : `<div class="small">Há ${c.dias_na_situacao} dia(s)</div>`}
+        </td>
+        <td>
+          <span class="badge ${c.condicao_op === 'cheio' ? 'ok' : c.condicao_op === 'parcial' ? 'warn' : c.bloqueado ? 'err' : ''}">${esc(c.condicao_op_nome)}</span>
+          <span class="small num">${numBR(c.gas_m3_real)} m³</span>
+          ${c.situacao_com !== 'disponivel' && c.situacao_com !== 'sem_vinculo' ? `<div class="small" style="color:${c.situacao_com === 'contrato_vencido' ? 'var(--err)' : 'var(--muted)'}">${esc(c.situacao_com_nome)}</div>` : ''}
+        </td>
+        <td style="text-align:right" onclick="event.stopPropagation()">
+          <div class="row" style="justify-content:flex-end">${acaoBtn}<button class="btn xs ghost" onclick="abrirCilindro('${esc(c.codigo)}')">Detalhes</button></div>
+        </td>
+      </tr>`;
+    }).join('')}</tbody>
+  </table></div>`;
+}
+
+function renderKanbanCilindros(lista) {
+  const cols = [
+    ['na_play', 'Na Play'],
+    ['em_transporte', 'Em transporte'],
+    ['no_cliente', 'Nos clientes'],
+    ['no_fornecedor', 'No fornecedor'],
+    ['em_manutencao', 'Manutenção / Bloq.'],
+  ];
+  return `<div class="kanban">${cols.map(([k, tit]) => {
+    const its = lista.filter((c) => k === 'em_manutencao' ? (c.localizacao === 'em_manutencao' || c.bloqueado) : (c.localizacao === k && !c.bloqueado));
+    return `<div class="kcol">
+      <div class="kcol-h"><span>${tit}</span><span class="badge">${its.length}</span></div>
+      ${its.map((c) => `<div class="kcard" onclick="abrirCilindro('${esc(c.codigo)}')">
+        <div class="between"><b class="mono">${esc(c.codigo)}</b><span class="badge ${c.condicao_op === 'cheio' ? 'ok' : c.condicao_op === 'parcial' ? 'warn' : ''}">${esc(c.tipo)} · ${esc(c.condicao_op_nome)}</span></div>
+        <div class="small" style="margin-top:4px">${c.cliente_nome ? `<b>${esc(c.cliente_nome)}</b> · ` : ''}${c.dias_na_situacao}d</div>
+        <div class="small" style="margin-top:2px;color:var(--brand)">${esc(c.proxima_acao?.label || '')}</div>
+      </div>`).join('') || `<div class="small" style="padding:10px;text-align:center">Vazio</div>`}
+    </div>`;
+  }).join('')}</div>`;
+}
+
+function renderMapaCilindros(pontos) {
+  if (!pontos.length) return `<div class="card empty"><b>Nenhum cilindro em cliente com endereço cadastrado</b>Cadastre o endereço/bairro na ficha do cliente para visualizar a distribuição geográfica.</div>`;
+  return `<div class="grid g2">${pontos.map((p) => `
+    <div class="card">
+      <div class="between">
+        <div><b style="cursor:pointer" onclick="abrirCliente360(${p.cliente_id})">${esc(p.cliente_nome)}</b><div class="sub">${esc(p.endereco)}</div></div>
+        <span class="badge brand">${p.cilindros.length} cil · ${numBR(p.m3_total)} m³</span>
+      </div>
+      <div class="row" style="margin-top:10px">
+        ${p.cilindros.map((c) => `<button class="btn xs" onclick="abrirCilindro('${esc(c.codigo)}')"><b class="mono">${esc(c.codigo)}</b> (${esc(c.tipo)}) · ${c.dias}d</button>`).join('')}
+        <a class="btn xs pri" style="margin-left:auto" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.endereco)}">Abrir no Maps ↗</a>
+      </div>
+    </div>`).join('')}</div>`;
+}
+
+// Drawer 360º do Cilindro (com QR Code, 3D, Próxima Ação, Inspeções e Histórico)
+async function abrirCilindro(codigo) {
+  try {
+    const d = await api(`/api/cilindros/${encodeURIComponent(codigo)}`);
+    const c = d.cilindro;
+    const acao = c.proxima_acao || {};
+    abrirModal(`
+      <div class="dh">
+        <div><h3><span class="mono">${esc(c.codigo)}</span> · ${esc(c.tipo_nome)} (${numBR(c.m3)} m³)</h3><div class="small">Série: ${esc(c.numero_gravado || 'Não informada')} · Propriedade: ${esc(c.propriedade)}${c.fabricante ? ` · ${esc(c.fabricante)}` : ''}</div></div>
+        <button class="btn xs ghost" onclick="fecharModal()">Fechar</button>
+      </div>
+      <div class="db">
+        <div class="notice ${acao.prioridade === 'urgente' ? 'err' : acao.prioridade === 'alta' ? 'warn' : 'brand'}">
+          <span><b>Próxima ação recomendada:</b> ${esc(acao.label || '—')}</span>
+          ${acao.acao && acao.acao !== 'nenhuma' ? `<button class="btn xs pri" onclick="fecharModal();abrirAcaoRapidaOp('${acao.acao === 'confirmar_entrega' ? 'entrega' : acao.acao === 'inventario' ? 'ajuste_inventario' : acao.acao}',{cilindro_saida:'${esc(c.codigo)}',cilindro_retorno:'${esc(c.codigo)}',cliente_id:${c.cliente_id || 0}})">Executar →</button>` : ''}
+        </div>
+
+        <!-- 3 DIMENSÕES INDEPENDENTES -->
+        <div class="grid g3" style="gap:8px;margin-bottom:12px">
+          <div class="card" style="padding:10px"><div class="small">Localização</div><b>${esc(c.localizacao_nome)}</b><div class="small">Há ${c.dias_na_situacao} dia(s)</div></div>
+          <div class="card" style="padding:10px"><div class="small">Condição Operacional</div><b>${esc(c.condicao_op_nome)}</b><div class="small num">${numBR(c.gas_m3_real)} / ${numBR(c.m3)} m³</div></div>
+          <div class="card" style="padding:10px"><div class="small">Situação Comercial</div><b>${esc(c.situacao_com_nome)}</b><div class="small">${c.cliente_nome ? esc(c.cliente_nome) : 'Sem cliente'}</div></div>
+        </div>
+
+        <div class="card" style="padding:12px;margin-bottom:12px">
+          <div class="between">
+            <div style="font-size:13px">
+              <div><b>Teste hidrostático:</b> ${dataBR(c.validade_teste)} <span class="badge ${c.teste === 'ok' ? 'ok' : c.teste === 'vencido' ? 'err' : 'warn'}">${esc(c.teste)}</span></div>
+              <div><b>Condição física:</b> ${esc(c.condicao_fisica || 'boa')}${c.data_aquisicao ? ` · Adquirido em ${dataBR(c.data_aquisicao)}` : ''}${c.valor_aquisicao ? ` (${reais(c.valor_aquisicao)})` : ''}</div>
+              ${d.contrato_ativo ? `<div><b>Contrato ativo:</b> <a href="javascript:void(0)" onclick="fecharModal();ir('contratos','${d.contrato_ativo.id}')">${esc(d.contrato_ativo.codigo)}</a> (devolução ${dataBR(d.contrato_ativo.data_devolucao)})</div>` : ''}
+            </div>
+            <div id="cil-qr-box" style="text-align:center"></div>
+          </div>
+          ${c.foto ? `<img src="${esc(c.foto)}" style="margin-top:8px;max-height:140px;border-radius:8px;cursor:zoom-in" onclick="verFoto('${esc(c.foto)}')">` : ''}
+        </div>
+
+        <div class="row" style="margin-bottom:14px">
+          ${c.localizacao === 'na_play' && ['cheio', 'parcial'].includes(c.condicao_op) ? `<button class="btn sm pri" onclick="fecharModal();abrirAcaoRapidaOp('entrega',{cilindro_saida:'${esc(c.codigo)}'})">Entregar</button>` : ''}
+          ${c.localizacao === 'no_cliente' ? `<button class="btn sm pri" onclick="fecharModal();abrirAcaoRapidaOp('troca',{cilindro_retorno:'${esc(c.codigo)}',cliente_id:${c.cliente_id || 0}})">Fazer Troca</button>
+            <button class="btn sm" onclick="fecharModal();abrirAcaoRapidaOp('retirada',{cilindro_retorno:'${esc(c.codigo)}'})">Retirar</button>` : ''}
+          ${c.localizacao === 'na_play' ? `<button class="btn sm" onclick="fecharModal();abrirAcaoRapidaOp('envase',{cilindro_saida:'${esc(c.codigo)}'})">Envasar</button>` : ''}
+          <button class="btn sm" onclick="fecharModal();abrirAcaoRapidaOp('inspecao',{cilindro_saida:'${esc(c.codigo)}'})">Inspeção / Manut.</button>
+          <button class="btn sm" onclick="abrirModalEditarCilindro('${esc(c.codigo)}')">Editar cadastro</button>
+          <button class="btn sm" onclick="imprimirEtiquetaQR('${esc(c.codigo)}','${esc(c.tipo_nome)}','${esc(c.numero_gravado || '')}')">Etiqueta QR</button>
+        </div>
+
+        ${d.inspecoes?.length ? `<div class="small" style="font-weight:700;text-transform:uppercase;margin-bottom:6px">Inspeções & Manutenções</div>
+          ${d.inspecoes.map((i) => `<div class="between" style="padding:6px 0;border-bottom:1px solid #f1f5f9;font-size:12.5px"><span><b>${esc(i.tipo)}</b> (${dataBR(i.data_realizacao)}) · ${esc(i.resultado)}${i.validade_nova ? ` · nova val. ${dataBR(i.validade_nova)}` : ''}</span><span class="sub">${esc(i.fornecedor || '')}</span></div>`).join('')}<div class="sep"></div>` : ''}
+
+        <div class="small" style="font-weight:700;text-transform:uppercase;margin-bottom:6px">Histórico Completo de Movimentações (${d.movimentos.length})</div>
+        ${d.movimentos.map((m) => `<div style="padding:7px 0;border-bottom:1px solid #f1f5f9;font-size:12.5px">
+          <div class="between"><b>${esc(m.tipo)}</b><span class="small">${esc(String(m.em || '').slice(0, 16))} · ${esc(m.usuario_nome || 'Sistema')}</span></div>
+          <div class="small">${m.cliente_nome ? `Cliente: ${esc(m.cliente_nome)} · ` : ''}${m.local_antes || '—'} → ${m.local_depois || '—'}${m.obs ? ` · ${esc(m.obs)}` : ''}</div>
+        </div>`).join('') || `<div class="sub">Sem movimentações registradas.</div>`}
+      </div>`, { tipo: 'drawer' });
+    setTimeout(() => desenharQR('cil-qr-box', `${location.origin}/c/${c.codigo}`, 76), 20);
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+function desenharQR(elId, texto, tam = 90) {
+  const el = document.getElementById(elId); if (!el || typeof qrcode !== 'function') return;
+  try {
+    const qr = qrcode(0, 'M'); qr.addData(texto); qr.make();
+    el.innerHTML = qr.createSvgTag(Math.max(2, Math.floor(tam / 30)), 2);
+    const svg = el.querySelector('svg'); if (svg) { svg.style.width = tam + 'px'; svg.style.height = tam + 'px'; }
+  } catch {}
+}
+function imprimirEtiquetaQR(codigo, tipoNome, serie) {
+  const w = window.open('', '_blank', 'width=420,height=340');
+  const qr = qrcode(0, 'M'); qr.addData(`${location.origin}/c/${codigo}`); qr.make();
+  w.document.write(`<!doctype html><html><body style="font-family:system-ui;text-align:center;padding:16px">
+    <div style="border:2px solid #0B3D52;border-radius:12px;padding:14px;display:inline-block">
+      <div style="font-weight:800;font-size:14px;color:#0B3D52">PLAY BALÃO · GÁS HÉLIO</div>
+      <div style="margin:8px 0">${qr.createSvgTag(4, 2)}</div>
+      <div style="font-size:22px;font-weight:800;font-family:monospace">${codigo}</div>
+      <div style="font-size:13px">${tipoNome}${serie ? ' · Série ' + serie : ''}</div>
+    </div><script>setTimeout(()=>print(),200)<\/script></body></html>`);
+}
+
+function abrirModalNovoCilindro() {
+  abrirModal(`
+    <div class="dh"><h3>Cadastrar Cilindro</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" id="f-ncil" onsubmit="event.preventDefault();salvarNovoCilindro(this)">
+      <div class="grid g2" style="gap:8px">
+        <div class="field"><label>Tamanho / Capacidade *</label><select class="input" name="tipo" required>${(S.tipos || []).map((t) => `<option value="${esc(t.codigo)}">${esc(t.nome)} (${numBR(t.m3)} m³)</option>`).join('')}</select></div>
+        <div class="field"><label>Começa como?</label><select class="input" name="condicao_op"><option value="cheio">Cheio</option><option value="vazio">Vazio</option><option value="parcial">Parcialmente cheio</option><option value="aguardando_envase">Aguardando envase</option></select></div>
+        <div class="field"><label>Número de série gravado (único)</label><input class="input mono" name="numero_gravado" placeholder="Ex.: SN-2026-8841"></div>
+        <div class="field"><label>Validade do teste hidrostático</label><input class="input" name="validade_teste" type="date"></div>
+      </div>
+      <details class="more">
+        <summary>Mais detalhes: cadastro em lote, fabricante, compra e propriedade (opcional)</summary>
+        <div class="grid g2" style="gap:8px">
+          <div class="field"><label>Quantidade (1 p/ informar série)</label><input class="input num" name="quantidade" type="number" min="1" max="200" value="1"></div>
+          <div class="field"><label>De quem é este cilindro?</label><select class="input" name="propriedade"><option value="play">Play Balão</option><option value="cliente">Cliente</option><option value="terceiro">Terceiro</option></select></div>
+          <div class="field"><label>Fabricante</label><input class="input" name="fabricante" placeholder="Ex.: Mat / Worthington"></div>
+          <div class="field"><label>Condição física</label><select class="input" name="condicao_fisica"><option value="boa">Boa</option><option value="desgaste">Desgaste normal</option><option value="avariada">Avariada</option></select></div>
+          <div class="field"><label>Data de aquisição</label><input class="input" name="data_aquisicao" type="date"></div>
+          <div class="field"><label>Valor de aquisição (R$)</label><input class="input num" name="valor_aquisicao" type="number" step="0.01" placeholder="Opcional"></div>
+        </div>
+        <div class="field"><label>Cliente dono (só se não for da Play)</label><select class="input" name="dono_cliente_id"><option value="">—</option>${(S.clientesBase || []).map((cl) => `<option value="${cl.id}">${esc(cl.nome)}</option>`).join('')}</select></div>
+        <div class="field" style="margin:0"><label>Observações</label><input class="input" name="obs"></div>
+      </details>
+    </form>
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-ncil').requestSubmit()">Cadastrar</button></div>`);
+}
+async function salvarNovoCilindro(f) {
+  const b = Object.fromEntries(new FormData(f).entries());
+  try {
+    const r = await api('/api/cilindros', { method: 'POST', body: b });
+    fecharModal(); toast(`Cadastrado(s): ${r.criados.join(', ')}`, 'ok'); await carregarRota(S.rota);
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function abrirModalEditarCilindro(cod) {
+  const d = await api(`/api/cilindros/${encodeURIComponent(cod)}`), c = d.cilindro;
+  abrirModal(`
+    <div class="dh"><h3>Editar ${esc(c.codigo)}</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" id="f-ecil" onsubmit="event.preventDefault();salvarEditarCil('${esc(c.codigo)}',this)">
+      <div class="grid g2" style="gap:8px">
+        <div class="field"><label>Número de série (único)</label><input class="input mono" name="numero_gravado" value="${esc(c.numero_gravado || '')}"></div>
+        <div class="field"><label>Fabricante</label><input class="input" name="fabricante" value="${esc(c.fabricante || '')}"></div>
+        <div class="field"><label>Validade teste hidrostático</label><input class="input" name="validade_teste" type="date" value="${esc(c.validade_teste || '')}"></div>
+        <div class="field"><label>Condição física</label><select class="input" name="condicao_fisica">${['boa', 'desgaste', 'avariada', 'critica'].map((x) => `<option value="${x}" ${c.condicao_fisica === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+        <div class="field"><label>Data aquisição</label><input class="input" name="data_aquisicao" type="date" value="${esc(c.data_aquisicao || '')}"></div>
+        <div class="field"><label>Valor aquisição (R$)</label><input class="input num" name="valor_aquisicao" type="number" step="0.01" value="${c.valor_aquisicao ?? ''}"></div>
+      </div>
+      <div class="field"><label>Observações</label><input class="input" name="obs" value="${esc(c.obs || '')}"></div>
+    </form>
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-ecil').requestSubmit()">Salvar</button></div>`);
+}
+async function salvarEditarCil(cod, f) {
+  try { await api(`/api/cilindros/${encodeURIComponent(cod)}/editar`, { method: 'POST', body: Object.fromEntries(new FormData(f).entries()) }); fecharModal(); toast('Cadastro atualizado!', 'ok'); await carregarRota(S.rota); }
+  catch (e) { toast(e.message, 'err'); }
+}
+
+// ======================== 3. ESTEIRA OPERACIONAL + MOVIMENTAÇÕES INTERNAS + INVENTÁRIO ========================
+const OPS_TIPOS = [
+  ['envase', 'Envase', 'Recarregar cilindro na Play', 'gas'],
+  ['transferencia', 'Transferência', 'Passar gás entre cilindros', 'gas'],
+  ['recebimento', 'Recebimento', 'Dar entrada física na Play', 'gas'],
+  ['envio_fornecedor', 'Enviar p/ Fornecedor', 'Mandar p/ envase externo', 'ext'],
+  ['retorno_fornecedor', 'Volta do Fornecedor', 'Receber de volta do fornecedor', 'ext'],
+  ['inspecao', 'Inspeção / Teste', 'Teste hidrostático ou visual', 'ext'],
+  ['manutencao', 'Manutenção', 'Enviar ou concluir reparo', 'ext'],
+  ['ajuste_inventario', 'Ajuste de Estoque', 'Correção auditada c/ motivo', 'ges'],
+  ['baixa', 'Baixa Patrimonial', 'Inutilização, perda ou venda', 'ges'],
+];
+
+function telaOperacoes() {
+  const isMot = ['motorista', 'entrega'].includes(S.eu.funcao);
+  const abertas = (S.logData?.paradas || []).filter((p) => ['pendente', 'programado', 'em_rota', 'reagendado'].includes(p.status)).length;
+  const avisosPend = (S.logData?.avisos_recolhimento || []).filter((a) => !a.ja_na_esteira).length;
+  return `
+    <div class="between" style="margin-bottom:14px">
+      <div class="seg">
+        <button class="${S.opTab === 'logistica' ? 'on' : ''}" onclick="S.opTab='logistica';render()">Esteira do Dia (${abertas + avisosPend})</button>
+        ${!isMot ? `<button class="${S.opTab === 'registrar' ? 'on' : ''}" onclick="S.opTab='registrar';if(['entrega','troca','retirada'].includes(S.opTipo))S.opTipo='envase';render()">Internas & Envase</button>` : ''}
+        ${!isMot ? `<button class="${S.opTab === 'inventario' ? 'on' : ''}" onclick="S.opTab='inventario';render()">Inventário QR</button>` : ''}
+        <button class="${S.opTab === 'historico' ? 'on' : ''}" onclick="S.opTab='historico';render()">Histórico (${S.opLista.length})</button>
+      </div>
+      ${S.opTab === 'logistica' && !isMot ? `<button class="btn pri sm" onclick="abrirNovoPedido('entrega')">${IC.plus} Novo Pedido</button>` : ''}
+      ${S.opTab === 'inventario' ? `<button class="btn pri sm" onclick="abrirModalNovoInventario()">${IC.qr} Nova Conferência QR</button>` : ''}
+    </div>
+    ${S.opTab === 'registrar' ? telaRegistrarOperacao()
+      : S.opTab === 'logistica' ? telaLogistica()
+      : S.opTab === 'inventario' ? telaInventario()
+      : telaHistoricoOperacoes()}`;
+}
+
+function telaRegistrarOperacao() {
+  if (['entrega', 'troca', 'retirada'].includes(S.opTipo)) S.opTipo = 'envase';
+  const t = S.opTipo;
+  const cils = S.cilData?.cilindros || [];
+  const naPlay = cils.filter((c) => c.localizacao === 'na_play' && c.condicao_op !== 'baixado');
+  const ativos = cils.filter((c) => c.condicao_op !== 'baixado');
+  const optCil = (arr) => `<option value="">Selecione ou bipe...</option>` + arr.map((c) => `<option value="${esc(c.codigo)}">${esc(c.codigo)} · ${esc(c.tipo_nome)} (${numBR(c.gas_m3_real)}/${numBR(c.m3)} m³)${c.cliente_nome ? ' — ' + esc(c.cliente_nome) : ''}</option>`).join('');
+  const optCli = `<option value="">Nenhum</option>` + (S.clientesBase || []).map((cl) => `<option value="${cl.id}">${esc(cl.nome)}</option>`).join('');
+
+  let form = '';
+  if (t === 'envase' || t === 'transferencia') {
+    form = `<div class="grid g2">
+      <div class="field"><label>Cilindro de ORIGEM ${t === 'envase' ? '(opcional — cilindro-mãe)' : '*'}</label><select class="input" name="cilindro_origem" ${t === 'transferencia' ? 'required' : ''}>${optCil(naPlay)}</select></div>
+      <div class="field"><label>Cilindro de DESTINO *</label><select class="input" id="op-sai" name="cilindro_destino" required>${optCil(naPlay)}</select></div>
+      <div class="field"><label>Volume transferido / envasado (m³)</label><input class="input num" name="volume_transferido" type="number" step="0.01" ${t === 'transferencia' ? 'required' : ''} placeholder="Ex.: 2.50"></div>
+      <div class="field"><label>Volume final no destino (m³ · vazio = cheio)</label><input class="input num" name="volume_depois" type="number" step="0.01" placeholder="Automático (cheio)"></div>
+    </div>
+    <details class="more"><summary>Medição detalhada e conferência de perdas (opcional)</summary>
+      <div class="grid g2">
+        <div class="field"><label>Volume medido ANTES no destino (m³)</label><input class="input num" name="volume_antes" type="number" step="0.01" placeholder="Automático"></div>
+        <div class="field"><label>Forma de medição</label><select class="input" name="tipo_medicao"><option value="medido">Medido (manômetro/balança)</option><option value="estimado">Estimado</option><option value="nominal">Capacidade nominal</option></select></div>
+      </div>
+    </details>`;
+  } else if (t === 'inspecao' || t === 'manutencao') {
+    form = `<div class="grid g2">
+      <div class="field"><label>Cilindro *</label><select class="input" id="op-sai" name="cilindro_id" required>${optCil(ativos)}</select></div>
+      <div class="field"><label>Serviço</label><select class="input" name="subtipo"><option value="hidrostatico">Teste Hidrostático</option><option value="visual">Inspeção Visual</option><option value="valvula">Troca/Reparo de Válvula</option><option value="pintura">Pintura / Identificação</option></select></div>
+      <div class="field"><label>Resultado</label><select class="input" name="resultado"><option value="aprovado">Aprovado (libera p/ uso)</option><option value="em_andamento">Enviado p/ manutenção</option><option value="reprovado">Reprovado (inapto)</option></select></div>
+      <div class="field"><label>Nova validade do teste</label><input class="input" name="validade_nova" type="date"></div>
+    </div>
+    <details class="more"><summary>Fornecedor e custo (opcional)</summary>
+      <div class="grid g2">
+        <div class="field"><label>Fornecedor / Oficina</label><input class="input" name="fornecedor"></div>
+        <div class="field"><label>Custo (R$)</label><input class="input num" name="custo" type="number" step="0.01"></div>
+      </div>
+    </details>`;
+  } else if (t === 'ajuste_inventario') {
+    form = `<div class="grid g3">
+      <div class="field"><label>Cilindro *</label><select class="input" id="op-sai" name="cilindro_id" required>${optCil(ativos)}</select></div>
+      <div class="field"><label>Onde está</label><select class="input" name="localizacao">${[['na_play', 'Na Play'], ['no_cliente', 'No cliente'], ['em_transporte', 'Em rota'], ['no_fornecedor', 'No fornecedor'], ['em_manutencao', 'Em manutenção'], ['desconhecida', 'Desconhecida']].map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
+      <div class="field"><label>Estado do gás</label><select class="input" name="condicao_op">${[['cheio', 'Cheio'], ['parcial', 'Parcial'], ['vazio', 'Vazio'], ['aguardando_envase', 'Aguard. envase'], ['bloqueado_inspecao', 'Bloq. inspeção'], ['em_manutencao', 'Em manutenção'], ['inapto', 'Inapto'], ['extraviado', 'Extraviado']].map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
+      <div class="field"><label>Situação comercial</label><select class="input" name="situacao_com">${[['disponivel', 'Disponível'], ['reservado', 'Reservado'], ['em_comodato', 'Comodato'], ['em_locacao', 'Locação'], ['aguardando_troca', 'Aguard. troca'], ['aguardando_retirada', 'Aguard. retirada'], ['contrato_vencido', 'Prazo vencido'], ['sem_vinculo', 'Sem vínculo']].map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
+      <div class="field"><label>Cliente (se No cliente)</label><select class="input" name="cliente_id">${optCli}</select></div>
+      <div class="field"><label>Volume (m³)</label><input class="input num" name="gas_m3" type="number" step="0.01"></div>
+    </div>`;
+  } else {
+    form = `<div class="grid g2">
+      <div class="field"><label>Cilindro *</label><select class="input" id="op-sai" name="cilindro_id" required>${optCil(ativos)}</select></div>
+      ${t === 'recebimento' || t === 'retorno_fornecedor' ? `<div class="field"><label>Como chegou?</label><select class="input" name="condicao_op"><option value="cheio">Cheio</option><option value="parcial">Parcial</option><option value="vazio">Vazio</option><option value="bloqueado_inspecao">Com avaria / inspeção</option></select></div>` : ''}
+    </div>`;
+  }
+
+  const grp = (id, tit) => `
+    <div style="margin-bottom:10px">
+      <div class="small" style="font-weight:700;text-transform:uppercase;margin-bottom:5px">${tit}</div>
+      <div class="row">${OPS_TIPOS.filter((x) => x[3] === id).map(([k, n]) => `<button type="button" class="btn sm ${S.opTipo === k ? 'pri' : ''}" onclick="S.opTipo='${k}';render()">${n}</button>`).join('')}</div>
+    </div>`;
+
+  return `
+    <div class="notice brand" style="margin-bottom:12px">
+      <span>Para <b>Entrega, Troca ou Retirada</b> com clientes, use o botão <b>+ Novo Pedido</b> (que funciona tanto na Esteira quanto no Balcão).</span>
+      <button class="btn xs pri" onclick="abrirNovoPedido('entrega')">+ Novo Pedido</button>
+    </div>
+    <div class="card" style="margin-bottom:14px">
+      <div class="grid g3">
+        ${grp('gas', 'Gás & Estoque')}
+        ${grp('ext', 'Fornecedor & Manutenção')}
+        ${grp('ges', 'Gestão & Auditoria')}
+      </div>
+    </div>
+    <form class="card" onsubmit="submeterOperacao(event)">
+      <div class="card-h"><h3 class="card-t">${esc(OPS_TIPOS.find((x) => x[0] === t)?.[1] || lbl(t))}</h3><span class="sub">${esc(OPS_TIPOS.find((x) => x[0] === t)?.[2] || '')}</span></div>
+      ${form}
+      <div class="field"><label>${['ajuste_inventario', 'baixa'].includes(t) ? 'Motivo obrigatório *' : 'Observação (opcional)'}</label><input class="input" name="obs" ${['ajuste_inventario', 'baixa'].includes(t) ? 'required minlength="4"' : ''}></div>
+      <div style="display:flex;justify-content:flex-end"><button class="btn pri" id="op-submit-btn">Salvar Movimentação</button></div>
+    </form>`;
+}
+
+async function submeterOperacao(e) {
+  e.preventDefault();
+  const btn = document.getElementById('op-submit-btn'); if (btn) btn.disabled = true;
+  const f = e.target;
+  const b = Object.fromEntries(new FormData(f).entries());
+  b.tipo = S.opTipo;
+  b.idempotency_key = uuidIdem();
+  if (b.concluir_recebimento !== undefined) b.concluir_recebimento = b.concluir_recebimento !== 'false';
+  try {
+    const r = await api('/api/operacoes', { method: 'POST', body: b });
+    toast('Operação registrada com sucesso!', 'ok');
+    await carregarRota('operacoes');
+    if (r.contrato_id) enviarCtr(r.contrato_id);
+  } catch (ex) { toast(ex.message, 'err'); if (btn) btn.disabled = false; }
+}
+
+// Esteira Operacional + Modo Motorista (1 botão de avançar em cada etapa!)
+async function mandarRecolhimentoParaEsteira(clienteId, codigoCilindro, tipo = 'retirada') {
+  try {
+    await api('/api/logistica', {
+      method: 'POST',
+      body: {
+        tipo,
+        cliente_id: clienteId,
+        cilindro_recolha: codigoCilindro,
+        prioridade: 'alta',
+        data_programada: hojeIso(),
+        obs: tipo === 'troca' ? `Troca agendada pelo aviso de recolhimento (${codigoCilindro})` : `Recolhimento agendado pelo aviso (${codigoCilindro})`,
+      },
+    });
+    toast(`${codigoCilindro} entrou na Esteira (${tipo})!`, 'ok');
+    await carregarRota(S.rota);
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+function abrirProgramarEsteira(id) {
+  const p = (S.logData?.paradas || []).find((x) => x.id === id); if (!p) return;
+  const cils = S.cilData?.cilindros || [];
+  const cheios = cils.filter((c) => ['na_play', 'em_transporte'].includes(c.localizacao) && ['cheio', 'parcial'].includes(c.condicao_op) && !c.bloqueado);
+  abrirModal(`
+    <div class="dh"><h3>Separar & Programar · ${esc(p.cliente_nome)}</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" id="f-prog" onsubmit="event.preventDefault();programarEsteiraSub(${id},this)">
+      <div class="grid g2" style="gap:8px">
+        <div class="field"><label>Motorista responsável</label><select class="input" name="motorista_id"><option value="">Qualquer motorista</option>${(S.logData?.motoristas || []).map((m) => `<option value="${m.id}" ${p.motorista_id === m.id ? 'selected' : ''}>${esc(m.nome)}</option>`).join('')}</select></div>
+        <div class="field"><label>Data programada</label><input class="input" name="data_programada" type="date" value="${esc(p.data_programada || hojeIso())}"></div>
+        ${['entrega', 'troca'].includes(p.tipo) ? `<div class="field" style="grid-column:1/-1"><label>Separar cilindro cheio para sair</label><select class="input" name="cilindro_entrega"><option value="">Definir depois...</option>${cheios.map((c) => `<option value="${esc(c.codigo)}" ${p.cil_entrega_codigo === c.codigo ? 'selected' : ''}>${esc(c.codigo)} · ${esc(c.tipo_nome)} (${numBR(c.gas_m3_real)} m³)</option>`).join('')}</select></div>` : ''}
+      </div>
+      <div class="field"><label>Observação p/ motorista</label><input class="input" name="obs" value="${esc(p.obs || '')}"></div>
+    </form>
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-prog').requestSubmit()">Pronto p/ Sair →</button></div>`);
+}
+async function programarEsteiraSub(id, f) {
+  const b = Object.fromEntries(new FormData(f).entries()); b.status = 'programado';
+  try { await api(`/api/logistica/${id}`, { method: 'POST', body: b }); fecharModal(); await carregarRota('operacoes'); toast('Separado e pronto para sair!', 'ok'); }
+  catch (e) { toast(e.message, 'err'); }
+}
+
+function telaLogistica() {
+  const d = S.logData || { paradas: [], motoristas: [], avisos_recolhimento: [] };
+  const paradas = d.paradas || [];
+  const avisosSoltos = (d.avisos_recolhimento || []).filter((a) => !a.ja_na_esteira);
+
+  const col1 = paradas.filter((p) => ['pendente', 'reagendado', 'frustrado'].includes(p.status));
+  const col2 = paradas.filter((p) => p.status === 'programado');
+  const col3 = paradas.filter((p) => p.status === 'em_rota');
+  const col4 = paradas.filter((p) => p.status === 'concluido').slice(0, 12);
+
+  if (S.logModoMotorista) {
+    const listaMot = [...col3, ...col2, ...col1];
+    return `
+      <div class="between" style="margin-bottom:12px">
+        <span class="badge brand">Modo Motorista · ${listaMot.length} parada(s) ativa(s)</span>
+        <label class="row" style="font-size:12.5px;font-weight:600;cursor:pointer"><input type="checkbox" checked onchange="S.logModoMotorista=false;render()"> Voltar p/ Esteira</label>
+      </div>
+      <div class="grid">${listaMot.map((p) => `
+        <div class="card" style="border-left:4px solid ${p.status === 'em_rota' ? 'var(--acc)' : 'var(--brand)'}">
+          <div class="between"><div><span class="badge brand">${esc(lbl(p.tipo))}</span> <span class="badge">${esc(lbl(p.status))}</span></div><b class="num">${dataBR(p.data_programada)}</b></div>
+          <h3 style="margin:8px 0 2px">${esc(p.cliente_nome)}</h3>
+          <div class="sub">${esc([p.endereco || p.cliente_endereco, p.bairro || p.cliente_bairro, p.municipio || p.cliente_cidade].filter(Boolean).join(', ') || 'Endereço não informado')}</div>
+          <div class="small" style="margin-top:4px">Tel: ${esc(p.cliente_whatsapp || p.cliente_telefone || '—')}${p.cil_entrega_codigo ? ` · <b>Levar: ${esc(p.cil_entrega_codigo)}</b>` : ''}${p.cil_recolha_codigo ? ` · <b>Trazer: ${esc(p.cil_recolha_codigo)}</b>` : ''}</div>
+          <div class="row" style="margin-top:12px">
+            ${p.status !== 'em_rota' ? `<button class="btn sm pri" onclick="mudarStatusParada(${p.id},'em_rota')">Saiu p/ Rua →</button>` : ''}
+            <button class="btn sm ok" onclick="abrirConcluirParada(${p.id})">Confirmar ${esc(lbl(p.tipo))} ✓</button>
+            <button class="btn sm" onclick="abrirLeitorQR()">${IC.qr} QR</button>
+            <button class="btn sm danger" onclick="marcarFrustradaParada(${p.id})">Ocorrência</button>
+          </div>
+        </div>`).join('') || `<div class="card empty"><b>Nenhuma parada ativa no momento</b></div>`}</div>`;
+  }
+
+  return `
+    <div class="between" style="margin-bottom:12px">
+      <div class="sub">Cada pedido avança da esquerda para a direita em 1 clique — do recolhimento até a entrega concluída</div>
+      <label class="row" style="font-size:12.5px;font-weight:600;cursor:pointer"><input type="checkbox" onchange="S.logModoMotorista=true;render()"> Modo Motorista (celular)</label>
+    </div>
+
+    <div class="esteira">
+      <!-- COLUNA 1: PEDIDOS NOVOS + AVISOS DE RECOLHIMENTO -->
+      <div class="kcol">
+        <div class="kcol-h"><span>1. Pedidos & Recolher</span><span class="badge warn">${col1.length + avisosSoltos.length}</span></div>
+        ${avisosSoltos.map((a) => `
+          <div class="kcard" style="border-left:3px solid ${a.urgencia === 'atrasado' ? 'var(--err)' : 'var(--acc)'};background:#fffdf9">
+            <div class="between">
+              <span class="badge ${a.urgencia === 'atrasado' ? 'err' : 'acc'}">${a.urgencia === 'atrasado' ? `Recolher · ${a.dias_atraso}d atraso` : a.urgencia === 'hoje' ? 'Recolher HOJE' : a.urgencia === 'em_breve' ? `Vence em ${a.dias_para_vencer}d` : `Parado ${a.dias_no_cliente}d`}</span>
+              <b class="mono small">${esc(a.codigo)}</b>
+            </div>
+            <div style="font-weight:700;margin-top:5px">${esc(a.cliente_nome)}</div>
+            <div class="small">${esc(a.tipo_nome)} · ${esc(a.bairro || 'Curitiba')}</div>
+            <div class="row" style="margin-top:8px">
+              <button class="btn xs pri" style="flex:1" onclick="mandarRecolhimentoParaEsteira(${a.cliente_id},'${esc(a.codigo)}','retirada')">+ Retirar</button>
+              <button class="btn xs" style="flex:1" onclick="mandarRecolhimentoParaEsteira(${a.cliente_id},'${esc(a.codigo)}','troca')">+ Trocar</button>
+              <button class="btn xs ok" onclick="abrirWhatsappConfirmado('${esc(a.whatsapp)}','${esc(a.msg_whatsapp).replace(/'/g, '')}','${esc(a.cliente_nome).replace(/'/g, '')}')">WA</button>
+            </div>
+          </div>`).join('')}
+
+        ${col1.map((p) => `
+          <div class="kcard">
+            <div class="between"><span class="badge brand">${esc(lbl(p.tipo))}</span><span class="small num">${dataBR(p.data_programada)}</span></div>
+            <div style="font-weight:700;margin-top:5px">${esc(p.cliente_nome)}</div>
+            <div class="small">${esc(p.bairro || p.cliente_bairro || '—')}${p.capacidade_solicitada ? ` · Tam. <b>${esc(p.capacidade_solicitada)}</b>` : ''}</div>
+            ${p.cil_entrega_codigo || p.cil_recolha_codigo ? `<div class="small mono">${p.cil_entrega_codigo ? `Levar: <b>${esc(p.cil_entrega_codigo)}</b> ` : ''}${p.cil_recolha_codigo ? `Trazer: <b>${esc(p.cil_recolha_codigo)}</b>` : ''}</div>` : ''}
+            ${p.ocorrencia ? `<div class="small" style="color:var(--err);margin-top:3px">Ocorrência: ${esc(p.ocorrencia)}</div>` : ''}
+            <div class="row" style="margin-top:8px">
+              <button class="btn xs pri" style="flex:1" onclick="abrirProgramarEsteira(${p.id})">Separar →</button>
+              <button class="btn xs ok" title="Concluir agora (balcão)" onclick="abrirConcluirParada(${p.id})">✓</button>
+              <button class="btn xs ghost" onclick="mudarStatusParada(${p.id},'cancelado')" title="Cancelar">×</button>
+            </div>
+          </div>`).join('')}
+        ${!col1.length && !avisosSoltos.length ? `<div class="small" style="padding:18px 8px;text-align:center">Nenhum pedido pendente</div>` : ''}
+      </div>
+
+      <!-- COLUNA 2: SEPARADO / PRONTO P/ SAIR -->
+      <div class="kcol">
+        <div class="kcol-h"><span>2. Separado (Pronto)</span><span class="badge brand">${col2.length}</span></div>
+        ${col2.map((p) => `
+          <div class="kcard" style="border-left:3px solid var(--brand)">
+            <div class="between"><span class="badge brand">${esc(lbl(p.tipo))}</span><span class="small num">${dataBR(p.data_programada)}</span></div>
+            <div style="font-weight:700;margin-top:5px">${esc(p.cliente_nome)}</div>
+            <div class="small">${esc(p.bairro || p.cliente_bairro || '—')} · ${esc(p.motorista_nome || 'Sem motorista')}</div>
+            <div class="small mono">${p.cil_entrega_codigo ? `Levar: ${esc(p.cil_entrega_codigo)} ` : ''}${p.cil_recolha_codigo ? `Trazer: ${esc(p.cil_recolha_codigo)}` : ''}</div>
+            <div class="row" style="margin-top:8px">
+              <button class="btn xs acc" style="flex:1" onclick="mudarStatusParada(${p.id},'em_rota')">Saiu p/ Rua →</button>
+              <button class="btn xs ok" title="Concluir agora" onclick="abrirConcluirParada(${p.id})">✓</button>
+              <button class="btn xs" onclick="abrirProgramarEsteira(${p.id})">Editar</button>
+            </div>
+          </div>`).join('') || `<div class="small" style="padding:18px 8px;text-align:center">Nada separado</div>`}
+      </div>
+
+      <!-- COLUNA 3: NA RUA (EM ROTA) -->
+      <div class="kcol">
+        <div class="kcol-h"><span>3. Na Rua (Em Rota)</span><span class="badge acc">${col3.length}</span></div>
+        ${col3.map((p) => `
+          <div class="kcard" style="border-left:3px solid var(--acc)">
+            <div class="between"><span class="badge acc">${esc(lbl(p.tipo))}</span><span class="small">${esc(p.motorista_nome || 'Motorista')}</span></div>
+            <div style="font-weight:700;margin-top:5px">${esc(p.cliente_nome)}</div>
+            <div class="small">${esc(p.endereco || p.cliente_endereco || p.bairro || '—')}</div>
+            <div class="small mono">${p.cil_entrega_codigo ? `Levar: ${esc(p.cil_entrega_codigo)} ` : ''}${p.cil_recolha_codigo ? `Trazer: ${esc(p.cil_recolha_codigo)}` : ''}</div>
+            <div class="row" style="margin-top:8px">
+              <button class="btn xs ok" style="flex:1" onclick="abrirConcluirParada(${p.id})">Confirmar ${esc(lbl(p.tipo))} ✓</button>
+              <button class="btn xs danger" onclick="marcarFrustradaParada(${p.id})">Falhou</button>
+            </div>
+          </div>`).join('') || `<div class="small" style="padding:18px 8px;text-align:center">Ninguém na rua agora</div>`}
+      </div>
+
+      <!-- COLUNA 4: FEITO -->
+      <div class="kcol">
+        <div class="kcol-h"><span>4. Feito</span><span class="badge ok">${col4.length}</span></div>
+        ${col4.map((p) => `
+          <div class="kcard" style="opacity:.88;border-left:3px solid var(--ok)">
+            <div class="between"><span class="badge ok">${esc(lbl(p.tipo))} ✓</span><span class="small num">${esc(String(p.concluido_em || '').slice(11, 16))}</span></div>
+            <div style="font-weight:600;margin-top:4px">${esc(p.cliente_nome)}</div>
+            <div class="small mono">${p.cil_entrega_codigo || ''} ${p.cil_recolha_codigo ? '← ' + p.cil_recolha_codigo : ''}</div>
+            ${p.evidencia ? `<div class="small">${esc(p.evidencia)}</div>` : ''}
+          </div>`).join('') || `<div class="small" style="padding:18px 8px;text-align:center">Nenhuma conclusão recente</div>`}
+      </div>
+    </div>`;
+}
+
+function abrirModalNovaParada() {
+  const cils = S.cilData?.cilindros || [];
+  const cheios = cils.filter((c) => c.localizacao === 'na_play' && ['cheio', 'parcial'].includes(c.condicao_op));
+  const cliCils = cils.filter((c) => c.localizacao === 'no_cliente');
+  abrirModal(`
+    <div class="dh"><h3>Agendar Operação Externa</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" id="f-npar" onsubmit="event.preventDefault();salvarNovaParada(this)">
+      <div class="grid g2" style="gap:8px">
+        <div class="field"><label>Tipo</label><select class="input" name="tipo"><option value="entrega">Entrega</option><option value="troca">Troca</option><option value="retirada">Retirada</option><option value="visita">Visita comercial</option></select></div>
+        <div class="field"><label>Data programada</label><input class="input" name="data_programada" type="date" value="${hojeIso()}"></div>
+        <div class="field"><label>Cliente</label><select class="input" name="cliente_id" required><option value="">Selecione...</option>${(S.clientesBase || []).map((c) => `<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select></div>
+        <div class="field"><label>Motorista</label><select class="input" name="motorista_id"><option value="">A definir</option>${(S.logData?.motoristas || []).map((m) => `<option value="${m.id}">${esc(m.nome)}</option>`).join('')}</select></div>
+        <div class="field"><label>Cilindro p/ entregar (opcional)</label><select class="input" name="cilindro_entrega"><option value="">—</option>${cheios.map((c) => `<option value="${esc(c.codigo)}">${esc(c.codigo)} (${esc(c.tipo_nome)})</option>`).join('')}</select></div>
+        <div class="field"><label>Cilindro p/ recolher (opcional)</label><select class="input" name="cilindro_recolha"><option value="">—</option>${cliCils.map((c) => `<option value="${esc(c.codigo)}">${esc(c.codigo)} — ${esc(c.cliente_nome || '')}</option>`).join('')}</select></div>
+        <div class="field"><label>Prioridade</label><select class="input" name="prioridade"><option value="normal">Normal</option><option value="alta">Alta</option><option value="urgente">Urgente</option></select></div>
+        <div class="field"><label>Receita prevista (R$)</label><input class="input num" name="receita_prevista" type="number" step="0.01"></div>
+      </div>
+      <div class="field"><label>Observações p/ o motorista</label><input class="input" name="obs"></div>
+    </form>
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-npar').requestSubmit()">Agendar</button></div>`, { tipo: 'modal', wide: true });
+}
+async function salvarNovaParada(f) { try { await api('/api/logistica', { method: 'POST', body: Object.fromEntries(new FormData(f).entries()) }); fecharModal(); await carregarRota('operacoes'); toast('Parada agendada!', 'ok'); } catch (e) { toast(e.message, 'err'); } }
+async function mudarStatusParada(id, status) { try { await api(`/api/logistica/${id}`, { method: 'POST', body: { status } }); await carregarRota('operacoes'); toast('Status atualizado!', 'ok'); } catch (e) { toast(e.message, 'err'); } }
+async function marcarFrustradaParada(id) {
+  const m = await pedirConfirmacao({ titulo: 'Registrar ocorrência / tentativa frustrada', botao: 'Registrar', campo: { label: 'O que aconteceu?', obrigatorio: true, placeholder: 'Ex.: Local fechado, reagendado p/ amanhã' } });
+  if (!m) return;
+  try { await api(`/api/logistica/${id}`, { method: 'POST', body: { status: 'frustrado', ocorrencia: m } }); await carregarRota('operacoes'); toast('Ocorrência registrada.', 'ok'); } catch (e) { toast(e.message, 'err'); }
+}
+function abrirConcluirParada(id) {
+  const p = (S.logData?.paradas || []).find((x) => x.id === id); if (!p) return;
+  const cils = S.cilData?.cilindros || [];
+  const cheios = cils.filter((c) => ['na_play', 'em_transporte'].includes(c.localizacao) && ['cheio', 'parcial'].includes(c.condicao_op) && !c.bloqueado);
+  const cheiosOrdenados = [...cheios].sort((a, b) => (b.tipo === p.capacidade_solicitada ? 1 : 0) - (a.tipo === p.capacidade_solicitada ? 1 : 0));
+  const cilsCli = cils.filter((c) => c.localizacao === 'no_cliente' && (!p.cliente_id || Number(c.cliente_id) === Number(p.cliente_id)));
+  abrirModal(`
+    <div class="dh"><h3>Concluir ${esc(lbl(p.tipo))} · ${esc(p.cliente_nome)}</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" id="f-cpar" onsubmit="event.preventDefault();confirmarParadaSub(${id},this)">
+      ${p.tipo !== 'visita' ? `<div class="grid g2">
+        ${['entrega', 'troca'].includes(p.tipo) ? `<div class="field"><label>Cilindro entregue *</label>
+          <select class="input" name="cilindro_entrega" required>
+            <option value="">Selecione o cilindro...</option>
+            ${p.cil_entrega_codigo && !cheiosOrdenados.some((x) => x.codigo === p.cil_entrega_codigo) ? `<option value="${esc(p.cil_entrega_codigo)}" selected>${esc(p.cil_entrega_codigo)} (separado)</option>` : ''}
+            ${cheiosOrdenados.map((c) => `<option value="${esc(c.codigo)}" ${p.cil_entrega_codigo === c.codigo ? 'selected' : ''}>${esc(c.codigo)} · ${esc(c.tipo_nome)} (${numBR(c.gas_m3_real)} m³)</option>`).join('')}
+          </select></div>` : ''}
+        ${['retirada', 'troca'].includes(p.tipo) ? `<div class="field"><label>Cilindro recolhido *</label>
+          <select class="input" name="cilindro_recolha" required>
+            <option value="">Selecione o cilindro...</option>
+            ${p.cil_recolha_codigo && !cilsCli.some((x) => x.codigo === p.cil_recolha_codigo) ? `<option value="${esc(p.cil_recolha_codigo)}" selected>${esc(p.cil_recolha_codigo)}</option>` : ''}
+            ${cilsCli.map((c) => `<option value="${esc(c.codigo)}" ${p.cil_recolha_codigo === c.codigo ? 'selected' : ''}>${esc(c.codigo)} · ${esc(c.tipo_nome)}</option>`).join('')}
+          </select></div>
+          <div class="field"><label>Como voltou o cilindro?</label><select class="input" name="condicao_retorno"><option value="vazio">Vazio</option><option value="parcial">Parcialmente cheio</option><option value="cheio">Cheio</option><option value="bloqueado_inspecao">Com avaria / inspeção</option></select></div>` : ''}
+        <div class="field"><label>Recebido por</label><input class="input" name="evidencia" placeholder="Nome de quem recebeu (opcional)"></div>
+      </div>` : ''}
+      <div class="field"><label>Observação (opcional)</label><input class="input" name="obs"></div>
+    </form>
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn ok" onclick="document.getElementById('f-cpar').requestSubmit()">Confirmar ${esc(lbl(p.tipo))} ✓</button></div>`);
+}
+async function confirmarParadaSub(id, f) { try { await api(`/api/logistica/${id}/concluir`, { method: 'POST', body: Object.fromEntries(new FormData(f).entries()) }); fecharModal(); await carregarRota('operacoes'); toast('Concluída e custódia atualizada!', 'ok'); } catch (e) { toast(e.message, 'err'); } }
+
+// Inventário Físico por QR Code
+function telaInventario() {
+  if (S.invSessao) {
+    const s = S.invSessao.sessao, its = S.invSessao.itens || [];
+    return `
+      <div class="between" style="margin-bottom:12px">
+        <div class="row"><button class="btn sm ghost" onclick="S.invSessao=null;render()">← Sessões</button><span class="badge brand">Conferência #${s.id} · ${esc(lbl(s.localizacao))}</span><span class="badge ${s.status === 'aberta' ? 'warn' : 'ok'}">${esc(lbl(s.status))}</span></div>
+        ${s.status === 'aberta' ? `<button class="btn sm pri" onclick="fecharSessaoInv(${s.id})">Encerrar Conferência</button>` : ''}
+      </div>
+      ${s.status === 'aberta' ? `<div class="card" style="margin-bottom:12px">
+        <div class="row">
+          <input class="input mono" id="inv-scan" style="flex:1" placeholder="Bipe o QR Code ou digite o código/série do cilindro encontrado..." onkeydown="if(event.key==='Enter'){event.preventDefault();escanearInv(${s.id},this.value);this.value=''}">
+          <select class="input" id="inv-cond" style="width:auto"><option value="cheio">Cheio</option><option value="parcial">Parcial</option><option value="vazio">Vazio</option></select>
+          <button class="btn pri" onclick="const i=document.getElementById('inv-scan');escanearInv(${s.id},i.value);i.value=''">Registrar</button>
+          <button class="btn" onclick="abrirLeitorQR((cod)=>escanearInv(${s.id},cod))">${IC.qr} Câmera</button>
+        </div>
+      </div>` : ''}
+      <div class="card flush"><div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>Cilindro</th><th>Esperado</th><th>Encontrado</th><th>Divergência</th><th style="text-align:right">Aprovação</th></tr></thead>
+        <tbody>${its.map((it) => `<tr>
+          <td><b class="mono">${esc(it.codigo)}</b> <span class="badge">${esc(it.tipo)}</span><div class="small">Sistema: ${esc(lbl(it.loc_atual))} · ${esc(lbl(it.cond_atual))}</div></td>
+          <td>${it.esperado ? 'Sim' : 'Não'}</td>
+          <td>${it.encontrado ? `<span class="badge ok">Sim (${esc(lbl(it.condicao_encontrada))})</span>` : `<span class="badge err">Não</span>`}</td>
+          <td>${it.divergencia ? `<span class="badge err">${esc(lbl(it.divergencia))}</span>` : `<span class="badge ok">OK</span>`}</td>
+          <td style="text-align:right">
+            ${it.aprovado_em ? `<span class="badge ok">Ajustado</span>` : it.divergencia ? `<button class="btn xs pri" onclick="aprovarDivInv(${it.id},'${esc(it.codigo)}','${esc(it.divergencia)}')">Aprovar ajuste</button>` : '—'}
+          </td>
+        </tr>`).join('')}</tbody>
+      </table></div></div>`;
+  }
+  return `<div class="card flush"><div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>Sessão</th><th>Localização</th><th>Esperados</th><th>Escaneados</th><th>Divergências</th><th>Status</th><th></th></tr></thead>
+    <tbody>${(S.invLista || []).map((s) => `<tr class="click" onclick="abrirSessaoInv(${s.id})">
+      <td><b>#${s.id}</b><div class="small">${esc(String(s.criado_em || '').slice(0, 16))}</div></td>
+      <td>${esc(lbl(s.localizacao))}</td><td class="num">${s.esperados_qtd}</td><td class="num">${s.escaneados_qtd}</td>
+      <td class="num"><span class="badge ${s.divergencias_qtd ? 'err' : 'ok'}">${s.divergencias_qtd}</span></td>
+      <td><span class="badge">${esc(lbl(s.status))}</span></td>
+      <td style="text-align:right"><button class="btn xs">Abrir →</button></td>
+    </tr>`).join('') || `<tr><td colspan="7" class="empty"><b>Nenhuma conferência física iniciada</b>Clique em <b>Nova Conferência QR</b> para bipar os cilindros na loja.</td></tr>`}</tbody>
+  </table></div></div>`;
+}
+function abrirModalNovoInventario() {
+  abrirModal(`
+    <div class="dh"><h3>Iniciar Conferência de Estoque (QR)</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" id="f-ninv" onsubmit="event.preventDefault();criarSessaoInv(this)">
+      <div class="field"><label>Qual local você vai conferir agora?</label>
+        <select class="input" name="localizacao">
+          <option value="na_play">Na Play (Estoque da Loja)</option>
+          <option value="no_fornecedor">No Fornecedor</option>
+          <option value="em_manutencao">Em Manutenção</option>
+        </select>
+      </div>
+      <div class="field"><label>Observação (opcional)</label><input class="input" name="obs" placeholder="Ex.: Conferência semanal de segunda-feira"></div>
+    </form>
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-ninv').requestSubmit()">Iniciar Conferência</button></div>`);
+}
+async function criarSessaoInv(f) {
+  try { S.invSessao = await api('/api/inventarios', { method: 'POST', body: Object.fromEntries(new FormData(f).entries()) }); fecharModal(); S.invLista = await api('/api/inventarios'); render(); toast('Conferência iniciada!', 'ok'); }
+  catch (e) { toast(e.message, 'err'); }
+}
+async function abrirSessaoInv(id) { try { S.invSessao = await api(`/api/inventarios/${id}`); render(); } catch (e) { toast(e.message, 'err'); } }
+async function escanearInv(sessId, cod) {
+  if (!String(cod || '').trim()) return;
+  try { S.invSessao = await api(`/api/inventarios/${sessId}/escanear`, { method: 'POST', body: { codigo: cod, condicao_op: document.getElementById('inv-cond')?.value || 'cheio' } }); render(); toast(`Escaneado: ${cod}`, 'ok'); }
+  catch (e) { toast(e.message, 'err'); }
+}
+async function aprovarDivInv(itemId, cod, div) {
+  const j = await pedirConfirmacao({ titulo: `Aprovar ajuste (${cod} · ${div})`, descricao: 'Divergências nunca são corrigidas sem justificativa auditada.', botao: 'Aprovar e corrigir', campo: { label: 'Justificativa obrigatória', obrigatorio: true } });
+  if (!j) return;
+  try { S.invSessao = await api(`/api/inventarios/itens/${itemId}/aprovar`, { method: 'POST', body: { justificativa: j } }); render(); toast('Ajuste aprovado e auditado!', 'ok'); }
+  catch (e) { toast(e.message, 'err'); }
+}
+async function fecharSessaoInv(id) { try { S.invSessao = await api(`/api/inventarios/${id}/fechar`, { method: 'POST', body: {} }); S.invLista = await api('/api/inventarios'); render(); toast('Inventário encerrado.', 'ok'); } catch (e) { toast(e.message, 'err'); } }
+
+function telaHistoricoOperacoes() {
+  return `<div class="card flush">
+    <div style="padding:10px 14px;border-bottom:1px solid var(--line)" class="between">
+      <div class="sub">Movimentações concluídas nunca são apagadas — correções ocorrem via estorno auditável</div>
+      <a class="btn xs" href="/api/exportar/operacoes">${IC.dl} Exportar CSV</a>
+    </div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Data</th><th>Operação</th><th>Cliente</th><th>Cilindros</th><th>Volume / Receita</th><th>Operador</th><th></th></tr></thead>
+      <tbody>${(S.opLista || []).map((o) => `<tr>
+        <td class="small num">${esc(String(o.em || '').slice(0, 16))}</td>
+        <td><span class="badge ${o.status === 'cancelado' ? 'err' : o.tipo === 'troca' ? 'brand' : 'ok'}">${esc(lbl(o.tipo))}</span> ${o.status === 'cancelado' ? '<span class="small">(estornada)</span>' : ''}</td>
+        <td>${esc(o.cliente_nome || '—')}</td>
+        <td class="mono small">${o.cil_retorno_codigo ? `← ${esc(o.cil_retorno_codigo)} ` : ''}${o.cil_saida_codigo ? `→ ${esc(o.cil_saida_codigo)} ` : ''}${o.cil_origem_codigo ? `${esc(o.cil_origem_codigo)}→` : ''}${o.cil_destino_codigo ? esc(o.cil_destino_codigo) : ''}</td>
+        <td class="num small">${o.volume_comercializado ? `${numBR(o.volume_comercializado)} m³` : o.volume_transferido ? `${numBR(o.volume_transferido)} m³` : '—'}${o.receita != null && o.receita !== 0 ? ` · <b>${reais(o.receita)}</b>` : ''}</td>
+        <td class="small">${esc(o.usuario_nome || '—')}</td>
+        <td style="text-align:right">${S.eu.gestao && o.status !== 'cancelado' && o.tipo !== 'estorno' ? `<button class="btn xs danger" onclick="estornarOp(${o.id})">Estornar</button>` : ''}</td>
+      </tr>`).join('') || `<tr><td colspan="7" class="empty"><b>Nenhuma operação registrada ainda</b></td></tr>`}</tbody>
+    </table></div>
+  </div>`;
+}
+async function estornarOp(id) {
+  const m = await pedirConfirmacao({ titulo: `Estornar operação #${id}?`, descricao: 'A operação original permanece registrada para auditoria e um estorno corretivo será criado.', botao: 'Confirmar Estorno', perigo: true, campo: { label: 'Motivo obrigatório', obrigatorio: true } });
+  if (!m) return;
+  try { await api(`/api/operacoes/${id}/estornar`, { method: 'POST', body: { motivo: m } }); await carregarRota('operacoes'); toast('Operação estornada com auditoria!', 'ok'); } catch (e) { toast(e.message, 'err'); }
+}
+
+// ======================== 4. CLIENTES DE HÉLIO + CRM + RECARGAS PREDITIVAS ========================
+function telaClientes() {
+  const cd = S.cliData, rd = S.recData;
+  if (!cd) return `<div class="card"><div class="sub">Carregando carteira de clientes...</div></div>`;
+  const rc = rd?.contadores || {};
+  return `
+    <div class="between" style="margin-bottom:14px">
+      <div class="seg">
+        <button class="${S.cliTab === 'carteira' ? 'on' : ''}" onclick="S.cliTab='carteira';render()">Carteira (${cd.crm.total_clientes})</button>
+        <button class="${S.cliTab === 'crm' ? 'on' : ''}" onclick="S.cliTab='crm';render()">CRM Funil Hélio</button>
+        <button class="${S.cliTab === 'recargas' ? 'on' : ''}" onclick="S.cliTab='recargas';render()">Recargas Preditivas (${(rc.hoje || 0) + (rc.amanha || 0) + (rc.atrasada || 0) + (rc.proximos_7d || 0)})</button>
+      </div>
+      <div class="row">
+        <button class="btn sm" onclick="abrirModalImportarClientes()">Importar Planilha CSV</button>
+        <button class="btn pri sm" onclick="abrirModalNovoCliente()">${IC.plus} Novo Cliente</button>
+      </div>
+    </div>
+
+    ${S.cliTab === 'recargas' ? telaRecargasPreditivas()
+      : S.cliTab === 'crm' ? telaCRMFunil()
+      : telaCarteiraClientes()}`;
+}
+
+function telaCarteiraClientes() {
+  const q = S.cliBusca.trim().toLowerCase();
+  const lista = (S.cliData?.clientes || []).filter((c) => {
+    if (S.cliEtapa && c.etapa_funil !== S.cliEtapa) return false;
+    if (S.cliSit && c.situacao_comercial !== S.cliSit) return false;
+    if (q && !`${c.nome} ${c.nome_fantasia || ''} ${c.documento || ''} ${c.bairro || ''} ${c.segmento || ''}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  return `<div class="card flush">
+    <div style="padding:10px 14px;border-bottom:1px solid var(--line)" class="between">
+      <div class="row">
+        <input class="input" style="width:260px;padding:6px 10px" placeholder="Buscar empresa, CNPJ, bairro, segmento..." value="${esc(S.cliBusca)}" oninput="S.cliBusca=this.value;document.getElementById('cli-tbl-wrap').innerHTML=renderTabelaClientes()">
+        <select class="input" style="width:auto;padding:6px 10px" onchange="S.cliEtapa=this.value;render()">
+          <option value="">Todas etapas</option>
+          ${[['prospect', 'Prospect'], ['qualificado', 'Qualificado'], ['proposta', 'Proposta'], ['primeira_compra', '1ª Compra'], ['recorrente', 'Recorrente']].map(([k, l]) => `<option value="${k}" ${S.cliEtapa === k ? 'selected' : ''}>${l}</option>`).join('')}
+        </select>
+      </div>
+      <a class="btn xs" href="/api/exportar/clientes">${IC.dl} CSV</a>
+    </div>
+    <div id="cli-tbl-wrap">${renderTabelaClientes(lista)}</div>
+  </div>`;
+}
+function renderTabelaClientes(listaArg = null) {
+  const q = S.cliBusca.trim().toLowerCase();
+  const lista = listaArg || (S.cliData?.clientes || []).filter((c) => (!S.cliEtapa || c.etapa_funil === S.cliEtapa) && (!q || `${c.nome} ${c.nome_fantasia || ''} ${c.documento || ''} ${c.bairro || ''} ${c.segmento || ''}`.toLowerCase().includes(q)));
+  if (!lista.length) return `<div class="empty"><b>Nenhum cliente neste filtro</b></div>`;
+  return `<div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>Cliente</th><th>Etapa / Situação</th><th>Cilindros em posse</th><th>Consumo (m³/mês)</th><th>Próx. Recarga</th><th style="text-align:right"></th></tr></thead>
+    <tbody>${lista.map((c) => `<tr class="click" onclick="abrirCliente360(${c.id})">
+      <td><b>${esc(c.nome)}</b><div class="small">${esc(c.segmento || c.tipo)} · ${esc(c.bairro || c.cidade || 'Curitiba')}${c.documento ? ` · ${esc(c.documento)}` : ''}</div></td>
+      <td><span class="badge brand">${esc(lbl(c.etapa_funil))}</span> <span class="badge ${c.situacao_comercial === 'ativo' ? 'ok' : c.situacao_comercial === 'perdido' ? 'err' : 'warn'}">${esc(lbl(c.situacao_comercial))}</span></td>
+      <td class="num"><b>${c.cilindros_posse}</b> <span class="small">(${numBR(c.capacidade_posse_m3)} m³)</span></td>
+      <td class="num"><b>${numBR(c.previsao?.consumo_medio_mensal_m3 || 0)}</b>${c.potencial_m3_mes ? `<span class="small"> / pot. ${numBR(c.potencial_m3_mes)}</span>` : ''}</td>
+      <td class="small">${c.previsao?.data_prevista ? `${dataBR(c.previsao.data_prevista)} <span class="badge">${esc(c.previsao.confianca)}</span>` : '—'}</td>
+      <td style="text-align:right" onclick="event.stopPropagation()"><button class="btn xs ok" onclick="abrirWhatsappConfirmado('${esc(c.whatsapp || c.telefone || '')}','${esc(c.previsao?.msg_whatsapp || '').replace(/'/g, '')}','${esc(c.nome).replace(/'/g, '')}')">WhatsApp</button></td>
+    </tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
+function telaCRMFunil() {
+  const crm = S.cliData.crm;
+  const etapas = [['prospect', '1. Prospect'], ['qualificado', '2. Qualificado'], ['proposta', '3. Proposta'], ['primeira_compra', '4. 1ª Compra'], ['recorrente', '5. Recorrente']];
+  return `
+    <div class="card" style="margin-bottom:14px;background:var(--brand-soft);border-color:#b7dbe8">
+      <div class="between">
+        <div>
+          <div class="small" style="font-weight:700;color:var(--brand);text-transform:uppercase">Indicador Principal do CRM · Volume Conquistável no Mercado</div>
+          <div style="font-size:26px;font-weight:800;color:var(--brand)" class="num">${numBR(crm.volume_conquistavel_m3)} m³/mês <span style="font-size:15px;font-weight:600">${crm.potencial_funil_reais != null ? `· ${reais(crm.potencial_funil_reais)}/mês no funil` : ''}</span></div>
+        </div>
+        <button class="btn pri sm" onclick="abrirModalNovoCliente('prospect')">${IC.plus} Novo Prospect</button>
+      </div>
+    </div>
+    <div class="kanban">${etapas.map(([k, tit]) => {
+      const f = crm.funil[k] || { qtd: 0, potencial_m3: 0, potencial_reais: 0 };
+      const cls = (S.cliData.clientes || []).filter((c) => c.etapa_funil === k);
+      return `<div class="kcol">
+        <div class="kcol-h"><span>${tit}</span><span class="badge">${f.qtd}</span></div>
+        <div class="small" style="padding:0 4px 8px">${numBR(f.potencial_m3)} m³/mês</div>
+        ${cls.map((c) => `<div class="kcard" onclick="abrirCliente360(${c.id})">
+          <b>${esc(c.nome)}</b>
+          <div class="small">${esc(c.fornecedor_atual ? 'Conc.: ' + c.fornecedor_atual : c.bairro || '')}</div>
+          <div class="between" style="margin-top:6px"><span class="badge brand">${numBR(c.potencial_m3_mes || c.previsao?.consumo_medio_mensal_m3 || 0)} m³</span><span class="small">${c.proximo_contato ? dataBR(c.proximo_contato) : ''}</span></div>
+        </div>`).join('')}
+      </div>`;
+    }).join('')}</div>`;
+}
+
+function telaRecargasPreditivas() {
+  const rd = S.recData || { grupos: {}, contadores: {} };
+  const cc = rd.contadores, g = rd.grupos;
+  const itens = S.recGrupo === 'urgentes'
+    ? [...(g.atrasada || []), ...(g.hoje || []), ...(g.amanha || []), ...(g.proximos_7d || [])]
+    : (g[S.recGrupo] || []);
+  return `
+    <div class="grid g4" style="margin-bottom:14px">
+      <div class="kpi click err" onclick="S.recGrupo='atrasada';render()"><div class="kpi-l">Recarga atrasada</div><div class="kpi-v">${cc.atrasada || 0}</div></div>
+      <div class="kpi click warn" onclick="S.recGrupo='urgentes';render()"><div class="kpi-l">Hoje / Amanhã / 7 dias</div><div class="kpi-v">${(cc.hoje || 0) + (cc.amanha || 0) + (cc.proximos_7d || 0)}</div><div class="kpi-s">≈ ${numBR(cc.volume_potencial_7d_m3 || 0)} m³</div></div>
+      <div class="kpi click" onclick="S.recGrupo='queda_consumo';render()"><div class="kpi-l">Reduziram consumo</div><div class="kpi-v">${cc.queda_consumo || 0}</div></div>
+      <div class="kpi click" onclick="S.recGrupo='inativo';render()"><div class="kpi-l">Deixaram de comprar</div><div class="kpi-v">${cc.inativo || 0}</div></div>
+    </div>
+    <div class="card flush">
+      <div style="padding:10px 14px;border-bottom:1px solid var(--line)" class="tabs">
+        ${[['urgentes', 'Atrasadas & Próximos 7d'], ['hoje', `Hoje (${cc.hoje || 0})`], ['amanha', `Amanhã (${cc.amanha || 0})`], ['atrasada', `Atrasadas (${cc.atrasada || 0})`], ['queda_consumo', 'Queda de consumo'], ['inativo', 'Inativos']].map(([k, l]) => `<button class="${S.recGrupo === k ? 'on' : ''}" onclick="S.recGrupo='${k}';render()">${l}</button>`).join('')}
+      </div>
+      ${itens.length ? `<div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>Cliente</th><th>Última Recarga</th><th>Ciclo Médio</th><th>Previsão & Confiança</th><th>Volume Est.</th><th style="text-align:right">Ação</th></tr></thead>
+        <tbody>${itens.map((r) => `<tr>
+          <td><b style="cursor:pointer" onclick="abrirCliente360(${r.id})">${esc(r.nome)}</b><div class="small">${r.cilindros_posse} cil (${numBR(r.capacidade_posse_m3)} m³) · ${esc(r.bairro || '')}</div></td>
+          <td class="small">${dataBR(r.previsao.ultima_compra)} (${r.previsao.dias_desde_ultima ?? '—'}d)</td>
+          <td class="num">${r.previsao.freq_media_dias ? `${r.previsao.freq_media_dias} dias` : '—'}</td>
+          <td><b>${dataBR(r.previsao.data_prevista)}</b> <span class="badge ${r.previsao.confianca === 'alta' ? 'ok' : r.previsao.confianca === 'media' ? 'brand' : 'warn'}">${r.previsao.confianca === 'manual' ? 'Previsão manual' : 'Confiança ' + r.previsao.confianca}</span></td>
+          <td class="num">${numBR(r.previsao.volume_estimado_m3)} m³</td>
+          <td style="text-align:right"><button class="btn xs ok" onclick="abrirWhatsappConfirmado('${esc(r.whatsapp || '')}','${esc(r.previsao.msg_whatsapp).replace(/'/g, '')}','${esc(r.nome).replace(/'/g, '')}')">${IC.send} WhatsApp</button></td>
+        </tr>`).join('')}</tbody>
+      </table></div>` : `<div class="empty"><b>Nenhum cliente nesta fila</b>As previsões são geradas automaticamente a partir do histórico real de entregas e trocas (ou frequência manual).</div>`}
+    </div>`;
+}
+
+async function abrirCliente360(id) {
+  try {
+    const d = await api(`/api/clientes-helio/${id}`), c = d.cliente, p = c.previsao || {};
+    abrirModal(`
+      <div class="dh">
+        <div><h3>${esc(c.nome)}</h3><div class="small">${esc(c.documento || 'Sem CPF/CNPJ')} · ${esc(c.segmento || c.tipo)} · ${esc(c.bairro || '')} ${esc(c.cidade || '')}</div></div>
+        <button class="btn xs ghost" onclick="fecharModal()">Fechar</button>
+      </div>
+      <div class="db">
+        <div class="grid g4" style="gap:8px;margin-bottom:12px">
+          <div class="card" style="padding:10px"><div class="small">Cilindros em posse</div><b>${c.cilindros_posse} (${numBR(c.capacidade_posse_m3)} m³)</b></div>
+          <div class="card" style="padding:10px"><div class="small">Consumo 30 / 90d</div><b class="num">${numBR(p.m3_30d)} / ${numBR(p.m3_90d)} m³</b></div>
+          <div class="card" style="padding:10px"><div class="small">Próx. recarga</div><b>${dataBR(p.data_prevista)}</b><div class="small">${esc(p.confianca || '')}</div></div>
+          <div class="card" style="padding:10px"><div class="small">Share Play / Receita</div><b>${c.share_play_pct != null ? numBR(c.share_play_pct, 0) + '%' : '—'}</b><div class="small">${c.receita_total != null ? reais(c.receita_total) : ''}</div></div>
+        </div>
+
+        <div class="row" style="margin-bottom:12px">
+          <button class="btn sm ok" onclick="abrirWhatsappConfirmado('${esc(c.whatsapp || c.telefone || '')}','${esc(p.msg_whatsapp || '').replace(/'/g, '')}','${esc(c.nome).replace(/'/g, '')}')">${IC.send} WhatsApp</button>
+          <button class="btn sm pri" onclick="fecharModal();abrirAcaoRapidaOp('entrega',{cliente_id:${c.id}})">Entregar Cilindro</button>
+          <button class="btn sm" onclick="abrirModalNovoCliente(null,${c.id})">Editar Ficha / CRM</button>
+        </div>
+
+        ${(c.cilindros_lista || []).length ? `<div class="small" style="font-weight:700;text-transform:uppercase;margin-bottom:6px">Cilindros em posse agora</div>
+          <div class="row" style="margin-bottom:12px">${c.cilindros_lista.map((x) => `<button class="btn xs" onclick="abrirCilindro('${esc(x.codigo)}')"><b class="mono">${esc(x.codigo)}</b> (${esc(x.tipo_nome)} · ${esc(x.condicao_op)})</button>`).join('')}</div>` : ''}
+
+        <form class="card" style="padding:10px;margin-bottom:12px" onsubmit="event.preventDefault();salvarAtividadeCli(${c.id},this)">
+          <div class="row">
+            <input class="input" name="resumo" style="flex:1" placeholder="Registrar contato, proposta ou follow-up..." required>
+            <input class="input" name="proximo_contato" type="date" style="width:140px" title="Próximo contato">
+            <button class="btn sm pri">Registrar</button>
+          </div>
+        </form>
+
+        <div class="small" style="font-weight:700;text-transform:uppercase;margin-bottom:6px">Últimas Operações (${d.operacoes.length})</div>
+        ${d.operacoes.slice(0, 12).map((o) => `<div class="between" style="padding:5px 0;border-bottom:1px solid #f1f5f9;font-size:12.5px"><span><b>${esc(o.tipo)}</b> ${o.cil_saida_codigo ? `→ ${esc(o.cil_saida_codigo)}` : ''} ${o.cil_retorno_codigo ? `← ${esc(o.cil_retorno_codigo)}` : ''}</span><span class="num small">${dataBR(o.em)} ${o.receita ? '· ' + reais(o.receita) : ''}</span></div>`).join('') || `<div class="sub">Sem operações.</div>`}
+      </div>`, { tipo: 'drawer' });
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function salvarAtividadeCli(cliId, f) { try { await api(`/api/clientes-helio/${cliId}/atividades`, { method: 'POST', body: Object.fromEntries(new FormData(f).entries()) }); toast('Atividade registrada!', 'ok'); abrirCliente360(cliId); } catch (e) { toast(e.message, 'err'); } }
+
+async function abrirModalNovoCliente(etapaPadrao = 'recorrente', id = null) {
+  let c = { nome: '', nome_fantasia: '', documento: '', whatsapp: '', endereco: '', bairro: '', cidade: 'Curitiba', regiao: '', segmento: 'eventos', responsavel_compras: '', etapa_funil: etapaPadrao || 'prospect', situacao_comercial: 'ativo', potencial_m3_mes: '', freq_recarga_dias: '', preco_m3: '', fornecedor_atual: '', preco_concorrente: '', preco_proposto: '', proximo_contato: '', obs: '' };
+  if (id) { const d = await api(`/api/clientes-helio/${id}`); c = { ...c, ...d.cliente }; }
+  abrirModal(`
+    <div class="dh"><h3>${id ? 'Editar Cliente' : 'Novo Cliente'}</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" id="f-cli" onsubmit="event.preventDefault();salvarCliForm(${id || 'null'},this)">
+      <div class="grid g2" style="gap:8px">
+        <div class="field"><label>Nome / Razão Social *</label><input class="input" name="nome" value="${esc(c.nome)}" required placeholder="Ex.: Buffet Alegria"></div>
+        <div class="field"><label>WhatsApp / Telefone</label><input class="input" name="whatsapp" value="${esc(c.whatsapp || c.telefone || '')}" placeholder="(41) 99999-9999"></div>
+        <div class="field"><label>Endereço</label><input class="input" name="endereco" value="${esc(c.endereco || '')}" placeholder="Rua e número"></div>
+        <div class="field"><label>Bairro</label><input class="input" name="bairro" value="${esc(c.bairro || '')}"></div>
+      </div>
+      <details class="more" ${id ? 'open' : ''}>
+        <summary>CNPJ, cidade, preço negociado e dados de CRM (opcional)</summary>
+        <div class="grid g2" style="gap:8px">
+          <div class="field"><label>Nome Fantasia</label><input class="input" name="nome_fantasia" value="${esc(c.nome_fantasia || '')}"></div>
+          <div class="field"><label>CPF / CNPJ (único)</label><input class="input mono" name="documento" value="${esc(c.documento || '')}"></div>
+          <div class="field"><label>Cidade</label><input class="input" name="cidade" value="${esc(c.cidade || 'Curitiba')}"></div>
+          <div class="field"><label>Segmento</label><input class="input" name="segmento" value="${esc(c.segmento || '')}" placeholder="Decoração, Buffet, Indústria..."></div>
+          <div class="field"><label>Etapa do Funil</label><select class="input" name="etapa_funil">${[['prospect', 'Prospect'], ['qualificado', 'Qualificado'], ['proposta', 'Proposta'], ['primeira_compra', 'Primeira compra'], ['recorrente', 'Recorrente']].map(([k, l]) => `<option value="${k}" ${c.etapa_funil === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+          <div class="field"><label>Situação Comercial</label><select class="input" name="situacao_comercial">${[['ativo', 'Ativo'], ['aguardando_recarga', 'Aguardando recarga'], ['em_recuperacao', 'Em recuperação'], ['inativo', 'Inativo'], ['concorrente', 'Compra de concorrente'], ['perdido', 'Perdido']].map(([k, l]) => `<option value="${k}" ${c.situacao_comercial === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+          <div class="field"><label>Potencial mensal (m³)</label><input class="input num" name="potencial_m3_mes" type="number" step="0.1" value="${c.potencial_m3_mes ?? ''}"></div>
+          <div class="field"><label>Recarga a cada (dias)</label><input class="input num" name="freq_recarga_dias" type="number" value="${c.freq_recarga_dias ?? ''}"></div>
+          <div class="field"><label>Preço negociado (R$/m³)</label><input class="input num" name="preco_m3" type="number" step="0.01" value="${c.preco_m3 ?? ''}"></div>
+          <div class="field"><label>Fornecedor concorrente</label><input class="input" name="fornecedor_atual" value="${esc(c.fornecedor_atual || '')}"></div>
+          <div class="field"><label>Preço proposto (R$/m³)</label><input class="input num" name="preco_proposto" type="number" step="0.01" value="${c.preco_proposto ?? ''}"></div>
+          <div class="field"><label>Próximo contato</label><input class="input" name="proximo_contato" type="date" value="${esc(c.proximo_contato || '')}"></div>
+        </div>
+        <div class="field" style="margin:0"><label>Observações</label><input class="input" name="obs" value="${esc(c.obs || '')}"></div>
+      </details>
+    </form>
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-cli').requestSubmit()">Salvar Cliente</button></div>`, { tipo: 'modal', wide: true });
+}
+async function salvarCliForm(id, f, ignorarDup = false) {
+  const b = Object.fromEntries(new FormData(f).entries()); if (ignorarDup) b.ignorar_duplicidade = true;
+  try {
+    await api(id ? `/api/clientes-helio/${id}` : '/api/clientes-helio', { method: 'POST', body: b });
+    fecharModal(); S.clientesBase = await api('/api/clientes'); await carregarRota('clientes'); toast('Cliente salvo!', 'ok');
+  } catch (e) {
+    if (!id && String(e.message).includes('Possível cliente duplicado')) {
+      const ok = await pedirConfirmacao({ titulo: 'Possível duplicidade detectada', descricao: e.message, botao: 'Cadastrar mesmo assim' });
+      if (ok) salvarCliForm(null, f, true);
+    } else toast(e.message, 'err');
+  }
+}
+
+function abrirModalImportarClientes() {
+  abrirModal(`
+    <div class="dh"><h3>Importar Carteira / Prospecção (CSV)</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <div class="db">
+      <p class="sub" style="margin:0 0 8px">Separe colunas por ponto-e-vírgula (;) ou vírgula: <b>nome;cnpj;whatsapp;bairro;cidade;segmento;potencial_m3_mes;fornecedor_atual</b>. Duplicidades por CNPJ são bloqueadas automaticamente.</p>
+      <div class="field"><label>Carregar arquivo CSV</label><input class="input" type="file" accept=".csv,.txt" onchange="const r=new FileReader();r.onload=()=>{document.getElementById('imp-csv').value=r.result};r.readAsText(this.files[0])"></div>
+      <div class="field"><label>Ou cole as linhas abaixo</label><textarea class="input mono" id="imp-csv" style="min-height:140px" placeholder="nome;cnpj;whatsapp;bairro;cidade;segmento;potencial_m3_mes&#10;Buffet Alegria;12.345.678/0001-90;41999990000;Batel;Curitiba;Buffet;15.6"></textarea></div>
+    </div>
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="executarImportacaoCSV()">Importar</button></div>`, { tipo: 'modal', wide: true });
+}
+async function executarImportacaoCSV() {
+  const txt = document.getElementById('imp-csv').value.trim(); if (!txt) return toast('Cole os dados CSV.', 'err');
+  const sep = txt.includes(';') ? ';' : ',';
+  const rows = txt.split(/\r?\n/).filter((l) => l.trim());
+  const head = rows[0].split(sep).map((h) => h.trim().toLowerCase().replace(/^"|"$/g, ''));
+  const linhas = rows.slice(1).map((l) => {
+    const vals = l.split(sep).map((v) => v.trim().replace(/^"|"$/g, ''));
+    const o = {}; head.forEach((h, i) => { o[h] = vals[i] || ''; }); return o;
+  });
+  try {
+    const r = await api('/api/clientes-helio/importar', { method: 'POST', body: { linhas, etapa_padrao: 'prospect' } });
+    fecharModal(); await carregarRota('clientes');
+    toast(`Importados: ${r.importados} · CNPJ duplicados: ${r.ignorados_cnpj} · Alertas: ${r.alertas_duplicidade.length}`, 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+// ======================== 5. CONTRATOS (MULTI-CILINDRO + MODELOS VERSIONADOS) ========================
+const CTR_MODS = [
+  { tipo: 'cilindro', nome: 'Comodato de Cilindro', sub: 'Vincula 1 ou mais cilindros físicos', dias: 5, loc: 0, dia: 100 },
+  { tipo: 'pegue_monte', nome: 'Locação Pegue e Monte', sub: 'Checklist Saída/Retorno · Art. 565 CC', dias: 3, loc: 530, dia: 100 },
+  { tipo: 'cubo_acrilico', nome: 'Kit Cubos Acrílico', sub: '48h · R$ 135 + caução R$ 50', dias: 2, loc: 135, dia: 125 },
+  { tipo: 'tubo_biruta', nome: 'Tubo Biruta', sub: '24h · motor + capa', dias: 1, loc: 180, dia: 100 },
+  { tipo: 'caixa_revelacao', nome: 'Caixa Revelação', sub: 'R$ 65,60 + caução R$ 50', dias: 2, loc: 65.6, dia: 50 },
+  { tipo: 'equipamento', nome: 'Compressor / Fumaça', sub: 'Inflador ou Máquina Fumaça 110V', dias: 3, loc: 0, dia: 50 },
+  { tipo: 'estrutura', nome: 'Estruturas / Custódia', sub: 'Arcos, torres ou custódia', dias: 3, loc: 0, dia: 100 },
+];
+
+function telaContratos() {
+  const d = S.ctrDados; if (!d) return `<div class="card"><div class="sub">Carregando contratos...</div></div>`;
+  const cc = d.contadores;
+  return `
+    <div class="between" style="margin-bottom:14px">
+      <div class="seg">
+        <button class="${S.ctrTab === 'lista' ? 'on' : ''}" onclick="S.ctrTab='lista';render()">Contratos (${cc.total_abertos} abertos)</button>
+        <button class="${S.ctrTab === 'modelos' ? 'on' : ''}" onclick="S.ctrTab='modelos';render()">Modelos & Versões (${S.ctrModelos.length})</button>
+      </div>
+      <div class="row">
+        <a class="btn sm" href="/api/exportar/contratos">${IC.dl} CSV</a>
+        <button class="btn pri sm" onclick="abrirWizardContrato()">${IC.plus} Novo Contrato</button>
+      </div>
+    </div>
+    ${S.ctrTab === 'modelos' ? telaModelosContrato() : `
+      <div class="grid g4" style="margin-bottom:14px">
+        <div class="kpi click warn" onclick="S.ctrSit='aguardando_assinatura';render()"><div class="kpi-l">Sem assinatura</div><div class="kpi-v">${cc.aguardando_assinatura}</div></div>
+        <div class="kpi click ok" onclick="S.ctrSit='ativo';render()"><div class="kpi-l">Ativos</div><div class="kpi-v">${cc.ativos}</div></div>
+        <div class="kpi click err" onclick="S.ctrSit='atrasado';render()"><div class="kpi-l">Vencidos</div><div class="kpi-v">${cc.atrasados}</div></div>
+        <div class="kpi click" onclick="S.ctrSit='arquivado';render()"><div class="kpi-l">Arquivados</div><div class="kpi-v">${cc.arquivados}</div></div>
+      </div>
+      <div class="card flush">
+        <div style="padding:10px 14px;border-bottom:1px solid var(--line)" class="between">
+          <div class="tabs" style="border:0">${[['abertos', 'Em aberto'], ['aguardando_assinatura', 'Sem assinatura'], ['atrasado', 'Vencidos'], ['arquivado', 'Arquivados']].map(([k, l]) => `<button class="${S.ctrSit === k ? 'on' : ''}" onclick="S.ctrSit='${k}';render()">${l}</button>`).join('')}</div>
+          <input class="input" style="max-width:240px;padding:6px 10px" placeholder="Buscar cliente ou código..." value="${esc(S.ctrBusca)}" oninput="S.ctrBusca=this.value;document.getElementById('ctr-wrap').innerHTML=renderCtrTbl()">
+        </div>
+        <div id="ctr-wrap">${renderCtrTbl()}</div>
+      </div>`}`;
+}
+
+function renderCtrTbl() {
+  const q = S.ctrBusca.trim().toLowerCase();
+  const lista = (S.ctrDados?.contratos || []).filter((c) => {
+    if (S.ctrSit === 'abertos' && ['arquivado', 'cancelado'].includes(c.status)) return false;
+    if (S.ctrSit === 'aguardando_assinatura' && c.situacao !== 'aguardando_assinatura') return false;
+    if (S.ctrSit === 'ativo' && c.situacao !== 'ativo') return false;
+    if (S.ctrSit === 'atrasado' && !c.vencido) return false;
+    if (S.ctrSit === 'arquivado' && !['arquivado', 'cancelado'].includes(c.status)) return false;
+    if (q && !`${c.codigo} ${c.cliente_nome} ${c.titulo}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  if (!lista.length) return `<div class="empty"><b>Nenhum contrato neste filtro</b></div>`;
+  return `<div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>Contrato</th><th>Cliente</th><th>Devolução</th><th>Status</th><th style="text-align:right"></th></tr></thead>
+    <tbody>${lista.map((c) => {
+      const ab = !['arquivado', 'cancelado'].includes(c.status);
+      return `<tr class="click" onclick="abrirContrato(${c.id})">
+        <td><b>${esc(c.titulo)}</b><div class="small"><span class="mono">${esc(c.codigo)}</span> · ${esc(c.tipo_nome)}${c.renovacoes ? ` · Renov. #${c.renovacoes}` : ''}</div></td>
+        <td><b>${esc(c.cliente_nome)}</b><div class="small">${esc(c.cliente_telefone || '—')}</div></td>
+        <td class="num"><b style="color:${c.vencido ? 'var(--err)' : 'var(--ink)'}">${dataBR(c.data_devolucao)}</b></td>
+        <td><span class="badge ${c.status === 'arquivado' ? '' : c.vencido ? 'err' : !c.assinado_em ? 'warn' : 'ok'}">${c.status === 'arquivado' ? 'Arquivado' : c.vencido ? `Vencido ${c.dias_atraso}d` : !c.assinado_em ? 'Sem assinatura' : 'Ativo'}</span></td>
+        <td style="text-align:right" onclick="event.stopPropagation()">
+          ${ab ? `<button class="btn xs pri" onclick="enviarCtr(${c.id})">Enviar</button>` : `<button class="btn xs" onclick="window.open('/contrato/${esc(c.token)}','_blank')">PDF</button>`}
+        </td>
+      </tr>`;
+    }).join('')}</tbody>
+  </table></div>`;
+}
+
+function telaModelosContrato() {
+  return `<div class="card flush">
+    <div style="padding:12px 16px;border-bottom:1px solid var(--line)" class="between">
+      <div><h3 class="card-t">Modelos Contratuais Versionados</h3><div class="sub">Documentos assinados nunca são modificados retroativamente. Somente modelos validados juridicamente entram em uso.</div></div>
+      ${S.eu.gestao ? `<button class="btn pri sm" onclick="abrirModalNovoModeloCtr()">${IC.plus} Nova Versão de Modelo</button>` : ''}
+    </div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Tipo</th><th>Versão</th><th>Título</th><th>Validação Jurídica</th><th></th></tr></thead>
+      <tbody>${(S.ctrModelos || []).map((m) => `<tr>
+        <td class="mono">${esc(m.tipo)}</td><td><b>v${m.versao}</b></td><td>${esc(m.titulo)}</td>
+        <td>${m.validado_juridico ? `<span class="badge ok">Validado</span>` : `<span class="badge warn">Pendente validação</span>`}</td>
+        <td style="text-align:right">${S.eu.gestao && !m.validado_juridico ? `<button class="btn xs pri" onclick="validarModCtr(${m.id})">Validar Jurídico</button>` : ''}</td>
+      </tr>`).join('')}</tbody>
+    </table></div>
+  </div>`;
+}
+function abrirModalNovoModeloCtr() {
+  abrirModal(`
+    <div class="dh"><h3>Nova Versão de Modelo Contratual</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" id="f-mctr" onsubmit="event.preventDefault();salvarModCtr(this)">
+      <div class="grid g2"><div class="field"><label>Tipo</label><select class="input" name="tipo"><option value="cilindro">Comodato Cilindro</option><option value="locacao_cilindro">Locação Cilindro</option><option value="custodia">Custódia</option><option value="pegue_monte">Pegue e Monte</option><option value="estrutura">Estruturas</option></select></div>
+      <div class="field"><label>Título</label><input class="input" name="titulo" required></div></div>
+      <div class="field"><label>Texto (use {cliente}, {documento}, {itens}, {data_retirada}, {data_devolucao}, {diaria})</label><textarea class="input" name="texto" style="min-height:180px" required></textarea></div>
+    </form>
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-mctr').requestSubmit()">Criar Versão</button></div>`, { tipo: 'modal', wide: true });
+}
+async function salvarModCtr(f) { try { await api('/api/contratos/modelos', { method: 'POST', body: Object.fromEntries(new FormData(f).entries()) }); fecharModal(); await carregarRota('contratos'); toast('Nova versão criada (pendente validação jurídica).', 'ok'); } catch (e) { toast(e.message, 'err'); } }
+async function validarModCtr(id) { try { await api(`/api/contratos/modelos/${id}/validar`, { method: 'POST', body: {} }); await carregarRota('contratos'); toast('Modelo validado juridicamente!', 'ok'); } catch (e) { toast(e.message, 'err'); } }
+
+let _wc = null;
+function abrirWizardContrato(tipo = null, pre = null) {
+  const dr = pre?.data_retirada || hojeIso();
+  _wc = { passo: tipo ? 2 : 1, tipo: tipo || 'cilindro', cotacao_id: pre?.cotacao_id || null, cliente_id: pre?.cliente_id || '', cliente_nome: pre?.cliente_nome || '', cliente_telefone: pre?.cliente_telefone || '', cliente_doc: '', data_retirada: dr, data_devolucao: somarDiasIso(dr, 5), valor_locacao: pre?.valor_locacao || 0, diaria_atraso: 100, cilindro_ids: [], itens: [] };
+  if (tipo) selModWC(tipo); else renderWC();
+}
+function selModWC(tipo) {
+  const m = CTR_MODS.find((x) => x.tipo === tipo) || CTR_MODS[0];
+  _wc.tipo = m.tipo; _wc.titulo = m.nome; _wc.data_devolucao = somarDiasIso(_wc.data_retirada, m.dias);
+  if (!_wc.cotacao_id) _wc.valor_locacao = m.loc;
+  _wc.diaria_atraso = m.dia; _wc.passo = 2; renderWC();
+}
+function renderWC() {
+  const w = _wc, cils = (S.cilData?.cilindros || []).filter((c) => c.condicao_op !== 'baixado');
+  abrirModal(`
+    <div class="dh"><h3>Novo Contrato ${w.passo === 2 ? '· ' + esc(w.titulo) : ''}</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <div class="db">${w.passo === 1
+      ? `<div class="pick-grid">${CTR_MODS.map((m) => `<button class="pick-card" onclick="selModWC('${m.tipo}')"><b>${esc(m.nome)}</b><span>${esc(m.sub)}</span></button>`).join('')}</div>`
+      : `<div class="grid g2" style="gap:8px">
+          <div class="field"><label>Cliente</label><input class="input" list="dl-wc" value="${esc(w.cliente_nome)}" oninput="_wc.cliente_nome=this.value" required><datalist id="dl-wc">${(S.clientesBase || []).map((c) => `<option value="${esc(c.nome)}"></option>`).join('')}</datalist></div>
+          <div class="field"><label>WhatsApp</label><input class="input" value="${esc(w.cliente_telefone)}" oninput="_wc.cliente_telefone=this.value"></div>
+          <div class="field"><label>Retirada</label><input class="input" type="date" value="${w.data_retirada}" onchange="_wc.data_retirada=this.value"></div>
+          <div class="field"><label>Devolução</label><input class="input" type="date" value="${w.data_devolucao}" onchange="_wc.data_devolucao=this.value"></div>
+          <div class="field"><label>Valor (R$)</label><input class="input num" type="number" step="0.01" value="${w.valor_locacao}" oninput="_wc.valor_locacao=Number(this.value||0)"></div>
+          <div class="field"><label>Diária atraso (R$)</label><input class="input num" type="number" step="0.01" value="${w.diaria_atraso}" oninput="_wc.diaria_atraso=Number(this.value||0)"></div>
+        </div>
+        ${w.tipo === 'cilindro' && cils.length ? `<div class="field"><label>Vincular um ou mais cilindros físicos</label>
+          <div style="max-height:140px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px">
+            ${cils.map((c) => `<label style="display:flex;gap:8px;padding:4px 6px;font-size:12.5px;cursor:pointer"><input type="checkbox" ${_wc.cilindro_ids.includes(c.id) ? 'checked' : ''} onchange="if(this.checked)_wc.cilindro_ids.push(${c.id});else _wc.cilindro_ids=_wc.cilindro_ids.filter(x=>x!==${c.id})"><b class="mono">${esc(c.codigo)}</b> ${esc(c.tipo_nome)} (${esc(c.localizacao_nome)})</label>`).join('')}
+          </div></div>` : ''}`}
+    </div>
+    <div class="df">${w.passo === 2 ? `<button class="btn" onclick="_wc.passo=1;renderWC()">← Modelo</button><button class="btn pri" onclick="salvarWC()">Criar Contrato</button>` : `<button class="btn" onclick="fecharModal()">Cancelar</button>`}</div>`, { tipo: 'modal', wide: true });
+}
+async function salvarWC() {
+  if (!_wc.cliente_nome.trim()) return toast('Informe o cliente.', 'err');
+  const cilsSel = (S.cilData?.cilindros || []).filter((c) => _wc.cilindro_ids.includes(c.id));
+  const itens = cilsSel.length ? cilsSel.map((c) => ({ codigo: c.codigo, nome: `Cilindro ${c.codigo} (${c.tipo_nome})`, qtd: 1, valor_reposicao: 2500 })) : _wc.itens;
+  try {
+    const r = await api('/api/contratos', { method: 'POST', body: { ..._wc, itens } });
+    fecharModal(); S.rota = 'contratos'; await carregarRota('contratos'); enviarCtr(r.contrato.id); toast(`Contrato ${r.contrato.codigo} criado!`, 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function abrirContrato(id) {
+  try {
+    const d = await api(`/api/contratos/${id}`), c = d.contrato, cils = d.cilindros || [];
+    abrirModal(`
+      <div class="dh"><h3>${esc(c.codigo)} · ${esc(c.titulo)}</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+      <div class="db">
+        <p style="margin:0 0 10px"><b>${esc(c.cliente_nome)}</b> · ${esc(c.cliente_telefone || '—')}<br><span class="sub">Retirada ${dataBR(c.data_retirada)} → Devolução ${dataBR(c.data_devolucao)}</span></p>
+        ${cils.length ? `<div class="small" style="font-weight:700;text-transform:uppercase;margin-bottom:6px">Cilindros vinculados (${cils.length})</div>
+          ${cils.map((x) => `<div class="between" style="padding:6px 0;border-bottom:1px solid #f1f5f9;font-size:12.5px">
+            <span><b class="mono">${esc(x.codigo)}</b> (${esc(x.tipo_nome)}) <span class="badge ${x.papel === 'ativo' ? 'ok' : ''}">${esc(x.papel)}</span>${x.substituido_por_codigo ? ` → ${esc(x.substituido_por_codigo)}` : ''}</span>
+            ${x.papel === 'ativo' ? `<button class="btn xs" onclick="devolverCilindroCtr(${c.id},${x.cilindro_id})">Devolução parcial</button>` : `<span class="small">${dataBR(x.devolvido_em)}</span>`}
+          </div>`).join('')}<div class="sep"></div>` : ''}
+        <div style="background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:12px;white-space:pre-wrap;font-size:12px;max-height:280px;overflow:auto">${esc(c.texto)}</div>
+        ${d.eventos?.length ? `<div class="sep"></div><div class="small" style="font-weight:700;text-transform:uppercase;margin-bottom:4px">Histórico contratual (imutável)</div>${d.eventos.slice(0, 8).map((e) => `<div class="small" style="padding:3px 0">${dataBR(e.em)} · <b>${esc(e.acao)}</b> — ${esc(e.detalhe || '')}</div>`).join('')}` : ''}
+      </div>
+      <div class="df">
+        <button class="btn" onclick="window.open('/contrato/${esc(c.token)}','_blank')">PDF / Assinar</button>
+        ${!['arquivado', 'cancelado'].includes(c.status) ? `<button class="btn" onclick="abrirRenovarCtr(${c.id})">Renovar</button><button class="btn" onclick="abrirArquivarCtr(${c.id})">Encerrar</button><button class="btn pri" onclick="enviarCtr(${c.id})">${IC.send} Enviar</button>` : ''}
+      </div>`, { tipo: 'drawer' });
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function devolverCilindroCtr(ctrId, cilId) { try { await api(`/api/contratos/${ctrId}/devolver-cilindro`, { method: 'POST', body: { cilindro_id: cilId } }); toast('Devolução parcial registrada!', 'ok'); abrirContrato(ctrId); } catch (e) { toast(e.message, 'err'); } }
+async function enviarCtr(id) {
+  const d = await api(`/api/contratos/${id}`), c = d.contrato, link = `${location.origin}/contrato/${c.token}`;
+  abrirWhatsappConfirmado(c.cliente_telefone, `Olá ${c.cliente_nome}! Segue seu contrato (${c.codigo}) da Play Balão.\nDevolução até: *${dataBR(c.data_devolucao)}*.\nConfira e assine pelo celular:\n${link}`, c.cliente_nome);
+}
+function abrirRenovarCtr(id) {
+  abrirModal(`<div class="dh"><h3>Renovar Contrato</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" id="fr-c" onsubmit="event.preventDefault();api('/api/contratos/${id}/renovar',{method:'POST',body:{dias:Number(this.dias.value||3),motivo:this.motivo.value}}).then(()=>{fecharModal();carregarRota('contratos');toast('Renovado!','ok')}).catch(e=>toast(e.message,'err'))">
+      <div class="grid g2"><div class="field"><label>Dias extras</label><input class="input num" name="dias" type="number" value="5" min="1"></div><div class="field"><label>Motivo</label><input class="input" name="motivo" value="Solicitado pelo cliente" required></div></div>
+    </form><div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('fr-c').requestSubmit()">Renovar</button></div>`);
+}
+function abrirArquivarCtr(id) {
+  abrirModal(`<div class="dh"><h3>Encerrar & Arquivar</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" id="fa-c" onsubmit="event.preventDefault();api('/api/contratos/${id}/arquivar',{method:'POST',body:{devolvido_em:this.devolvido_em.value,conferencia_devolucao:this.conferencia_devolucao.value}}).then(()=>{fecharModal();carregarRota('contratos');toast('Arquivado!','ok')}).catch(e=>toast(e.message,'err'))">
+      <div class="field"><label>Data devolução</label><input class="input" name="devolvido_em" type="date" value="${hojeIso()}"></div>
+      <div class="field"><label>Conferência</label><select class="input" name="conferencia_devolucao"><option value="ok">Tudo OK</option><option value="avaria">Com avaria</option></select></div>
+    </form><div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('fa-c').requestSubmit()">Arquivar</button></div>`);
+}
+
+// ======================== 6. GESTÃO (PRODUTIVIDADE + META 200K + CSV + RBAC + AUDITORIA) ========================
+function telaGestao() {
+  return `
+    <div class="between" style="margin-bottom:14px">
+      <div class="seg">
+        <button class="${S.gesTab === 'produtividade' ? 'on' : ''}" onclick="S.gesTab='produtividade';render()">Produtividade Patrimonial</button>
+        <button class="${S.gesTab === 'meta' ? 'on' : ''}" onclick="S.gesTab='meta';render()">Meta R$ 200 mil</button>
+        <button class="${S.gesTab === 'relatorios' ? 'on' : ''}" onclick="S.gesTab='relatorios';render()">Relatórios CSV/Excel</button>
+        ${S.eu.gestao ? `<button class="${S.gesTab === 'config' ? 'on' : ''}" onclick="S.gesTab='config';render()">Capacidades, Equipe & Auditoria</button>` : ''}
+      </div>
+    </div>
+    ${S.gesTab === 'produtividade' ? telaProdutividade()
+      : S.gesTab === 'meta' ? telaMeta200k()
+      : S.gesTab === 'relatorios' ? telaRelatorios()
+      : telaConfigGestao()}`;
+}
+
+function telaProdutividade() {
+  const d = S.prodData; if (!d) return `<div class="card"><div class="sub">Calculando produtividade...</div></div>`;
+  const al = d.resumo.alertas_parados || {};
+  const listas = {
+    mais_produtivos: ['Cilindros mais produtivos', d.mais_produtivos],
+    menos_produtivos: ['Cilindros menos produtivos', d.menos_produtivos],
+    parados_na_play: [`Parados na Play (≥${S.prodDias}d)`, d.parados_na_play],
+    parados_em_clientes: [`Parados em clientes (≥${S.prodDias}d)`, d.parados_em_clientes],
+  };
+  const [titulo, rows] = listas[S.prodRank] || listas.mais_produtivos;
+  return `
+    <div class="grid g4" style="margin-bottom:14px">
+      <div class="kpi click ${al.d30 ? 'warn' : 'ok'}" onclick="S.prodDias=30;carregarRota('gestao')"><div class="kpi-l">Sem mov. ≥ 30 dias</div><div class="kpi-v">${al.d30 || 0}</div></div>
+      <div class="kpi click ${al.d60 ? 'warn' : 'ok'}" onclick="S.prodDias=60;carregarRota('gestao')"><div class="kpi-l">Sem mov. ≥ 60 dias</div><div class="kpi-v">${al.d60 || 0}</div></div>
+      <div class="kpi click ${al.d90 ? 'err' : 'ok'}" onclick="S.prodDias=90;carregarRota('gestao')"><div class="kpi-l">Sem mov. ≥ 90 dias</div><div class="kpi-v">${al.d90 || 0}</div></div>
+      <div class="kpi click ${al.d180 ? 'err' : 'ok'}" onclick="S.prodDias=180;carregarRota('gestao')"><div class="kpi-l">Sem mov. ≥ 180 dias</div><div class="kpi-v">${al.d180 || 0}</div></div>
+    </div>
+
+    <div class="card flush" style="margin-bottom:14px">
+      <div style="padding:10px 14px;border-bottom:1px solid var(--line)" class="between">
+        <div class="tabs" style="border:0">
+          ${[['mais_produtivos', 'Mais produtivos'], ['menos_produtivos', 'Menos produtivos'], ['parados_na_play', `Parados na Play (${d.parados_na_play.length})`], ['parados_em_clientes', `Parados em clientes (${d.parados_em_clientes.length})`]].map(([k, l]) => `<button class="${S.prodRank === k ? 'on' : ''}" onclick="S.prodRank='${k}';render()">${l}</button>`).join('')}
+        </div>
+        <a class="btn xs" href="/api/exportar/produtividade">${IC.dl} Exportar CSV</a>
+      </div>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>Cilindro</th><th>Local / Cliente</th><th>Ciclos</th><th>Dias Play / Cli</th><th>Parado</th><th>Receita Total</th><th>Rec./Mês</th><th>Payback</th><th>Utiliz.</th></tr></thead>
+        <tbody>${(rows || []).map((c) => `<tr class="click" onclick="abrirCilindro('${esc(c.codigo)}')">
+          <td><b class="mono">${esc(c.codigo)}</b> <span class="badge">${esc(c.tipo)} (${numBR(c.m3)}m³)</span></td>
+          <td class="small">${esc(lbl(c.localizacao))}${c.cliente_nome ? ` · <b>${esc(c.cliente_nome)}</b>` : ''}</td>
+          <td class="num"><b>${c.ciclos}</b></td>
+          <td class="num small">${c.dias_play}d / ${c.dias_cliente}d</td>
+          <td class="num"><span class="badge ${c.dias_sem_mov >= 60 ? 'err' : c.dias_sem_mov >= 30 ? 'warn' : ''}">${c.dias_sem_mov}d</span></td>
+          <td class="num"><b>${reais(c.receita_total)}</b></td>
+          <td class="num">${reais(c.receita_mes)}</td>
+          <td class="num small">${c.payback_meses ? `${c.payback_meses}m` : '—'}</td>
+          <td class="num">${numBR(c.utilizacao_pct, 0)}%</td>
+        </tr>`).join('') || `<tr><td colspan="9" class="empty"><b>Nenhum cilindro neste ranking</b></td></tr>`}</tbody>
+      </table></div>
+    </div>
+
+    <div class="grid g2">
+      <div class="card flush">
+        <div style="padding:12px 16px;border-bottom:1px solid var(--line)"><h3 class="card-t">Clientes com ativos acima do consumo (recuperar vs. comprar)</h3></div>
+        <div class="tbl-wrap"><table class="tbl">
+          <thead><tr><th>Cliente</th><th>Retidos</th><th>Consumo 90d</th><th>Giros/90d</th><th>Parado máx.</th></tr></thead>
+          <tbody>${(d.clientes_excesso_ativos || []).map((x) => `<tr class="click" onclick="abrirCliente360(${x.cliente_id})">
+            <td><b>${esc(x.cliente_nome)}</b></td><td class="num">${x.qtd_cilindros} (${numBR(x.m3_retido)}m³)</td>
+            <td class="num">${numBR(x.consumo_90d_m3)} m³</td><td class="num"><span class="badge err">${x.giros_90d}x</span></td><td class="num">${x.max_dias_parado}d</td>
+          </tr>`).join('') || `<tr><td colspan="5" class="empty" style="padding:20px">Nenhum excesso identificado.</td></tr>`}</tbody>
+        </table></div>
+      </div>
+      <div class="card flush">
+        <div style="padding:12px 16px;border-bottom:1px solid var(--line)"><h3 class="card-t">Procura & Ociosidade por Capacidade</h3></div>
+        <div class="tbl-wrap"><table class="tbl">
+          <thead><tr><th>Capacidade</th><th>Total</th><th>Em uso</th><th>Na Play</th><th>Ciclos</th><th>Utilização</th></tr></thead>
+          <tbody>${(d.por_capacidade || []).map((x) => `<tr>
+            <td><b>${esc(x.nome)}</b></td><td class="num">${x.total}</td><td class="num">${x.em_uso}</td><td class="num">${x.na_play}</td>
+            <td class="num">${x.ciclos}</td><td class="num"><span class="badge ${x.utilizacao_pct >= 65 ? 'ok' : x.utilizacao_pct >= 30 ? 'warn' : ''}">${numBR(x.utilizacao_pct, 0)}%</span></td>
+          </tr>`).join('')}</tbody>
+        </table></div>
+      </div>
+    </div>`;
+}
+
+function telaMeta200k() {
+  const m = S.metaData; if (!m) return `<div class="card"><div class="sub">Carregando planejador da meta...</div></div>`;
+  const mt = m.meta, rl = m.realizado, pr = m.projecao;
+  return `
+    <div class="grid g3" style="margin-bottom:14px">
+      <div class="card" style="border-top:4px solid var(--ok)">
+        <span class="badge ok">REALIZADO (${esc(m.mes)})</span>
+        <div style="font-size:26px;font-weight:800;margin-top:6px" class="num">${reais(rl.receita_mes)}</div>
+        <div class="sub">${numBR(rl.volume_m3_mes)} m³ · ${numBR(rl.pct_atingido, 1)}% da meta · frota própria: ${rl.frota_propria_qtd} cil (${numBR(rl.frota_propria_m3)} m³)</div>
+      </div>
+      <div class="card" style="border-top:4px solid var(--brand)">
+        <span class="badge brand">META CONFIGURADA</span>
+        <div style="font-size:26px;font-weight:800;margin-top:6px" class="num">${reais(mt.meta_receita)}</div>
+        <div class="sub">Volume necessário: <b>${numBR(pr.volume_necessario_m3)} m³/mês</b> · Faltam <b>${reais(pr.receita_faltante)}</b> (${numBR(pr.volume_faltante_m3)} m³)</div>
+      </div>
+      <div class="card" style="border-top:4px solid var(--acc)">
+        <span class="badge acc">PROJEÇÃO & EQUILÍBRIO</span>
+        <div style="font-size:26px;font-weight:800;margin-top:6px" class="num">${reais(pr.margem_contrib_projetada)}</div>
+        <div class="sub">Margem contrib. (${numBR(pr.margem_contrib_pct, 1)}%) · Equilíbrio: <b>${pr.ponto_equilibrio_receita ? reais(pr.ponto_equilibrio_receita) : '—'}</b> · +${pr.novos_clientes_necessarios} clientes est.</div>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <form class="card" onsubmit="event.preventDefault();salvarMetaForm(this)">
+        <div class="card-h"><h3 class="card-t">Premissas da Expansão (editável)</h3></div>
+        <div class="grid g2" style="gap:8px">
+          <div class="field"><label>Meta mensal (R$)</label><input class="input num" name="meta_receita" type="number" step="1000" value="${mt.meta_receita}"></div>
+          <div class="field"><label>Preço médio (R$/m³)</label><input class="input num" name="preco_medio_m3" type="number" step="1" value="${mt.preco_medio_m3}"></div>
+          <div class="field"><label>Custo médio (R$/m³)</label><input class="input num" name="custo_medio_m3" type="number" step="1" value="${mt.custo_medio_m3}"></div>
+          <div class="field"><label>Tributação estimada (%)</label><input class="input num" name="tributacao_pct" type="number" step="0.5" value="${mt.tributacao_pct}"></div>
+          <div class="field"><label>Despesas variáveis (%)</label><input class="input num" name="despesas_variaveis_pct" type="number" step="0.5" value="${mt.despesas_variaveis_pct}"></div>
+          <div class="field"><label>Custos fixos mensais (R$)</label><input class="input num" name="custos_fixos" type="number" step="500" value="${mt.custos_fixos}"></div>
+          <div class="field"><label>Volume médio por cliente (m³/mês)</label><input class="input num" name="volume_medio_cliente" type="number" step="0.5" value="${mt.volume_medio_cliente}"></div>
+          <div class="field"><label>Ciclo médio de retorno (dias)</label><input class="input num" name="ciclo_medio_dias" type="number" value="${mt.ciclo_medio_dias}"></div>
+        </div>
+        <div class="notice ${pr.cilindros_extras_estimados > 0 ? 'warn' : 'ok'}" style="margin:10px 0">
+          <span>Capacidade mensal da frota atual (${pr.giros_mes_estimados} giros/mês): <b>${numBR(pr.capacidade_mensal_frota_m3)} m³</b>.${pr.cilindros_extras_estimados > 0 ? ` Déficit de ${numBR(pr.deficit_capacidade_m3)} m³ (≈ +${pr.cilindros_extras_estimados} cilindros ou aumentar giro).` : ' Frota atual suporta a meta com este giro!'}</span>
+        </div>
+        <button class="btn pri">Recalcular e Salvar Premissas</button>
+      </form>
+
+      <div class="card flush">
+        <div style="padding:12px 16px;border-bottom:1px solid var(--line)"><h3 class="card-t">Equivalente em Recargas por Capacidade</h3><div class="sub">Quantas recargas mensais equivalem à meta total e ao volume faltante</div></div>
+        <div class="tbl-wrap"><table class="tbl">
+          <thead><tr><th>Capacidade</th><th style="text-align:right">Meta Total (recargas)</th><th style="text-align:right">Faltante (recargas)</th></tr></thead>
+          <tbody>${(pr.equivalente_recargas || []).map((e) => `<tr>
+            <td><b>${esc(e.nome)}</b> <span class="sub">(${numBR(e.m3)} m³)</span></td>
+            <td class="num" style="text-align:right"><b>${e.recargas_meta_total}</b></td>
+            <td class="num" style="text-align:right"><span class="badge brand">${e.recargas_faltantes}</span></td>
+          </tr>`).join('')}</tbody>
+        </table></div>
+      </div>
+    </div>`;
+}
+async function salvarMetaForm(f) { try { S.metaData = await api('/api/gestao/meta', { method: 'POST', body: Object.fromEntries(new FormData(f).entries()) }); render(); toast('Planejamento atualizado!', 'ok'); } catch (e) { toast(e.message, 'err'); } }
+
+function telaRelatorios() {
+  const itens = [
+    ['cilindros', 'Inventário de Cilindros (3D)', 'Todos os ativos com série, capacidade, 3 dimensões, custódia e validade de teste.'],
+    ['operacoes', 'Histórico de Operações de Gás', 'Entregas, trocas, retiradas, envases, transferências, volumes, perdas e receitas.'],
+    ['clientes', 'Carteira de Clientes & CRM Hélio', 'Dados cadastrais, segmento, etapa do funil, potencial em m³ e concorrente.'],
+    ['produtividade', 'Produtividade Patrimonial dos Ativos', 'Ciclos, dias parado, receita por cilindro, payback e taxa de utilização.'],
+    ['contratos', 'Base de Contratos', 'Comodatos, locações, custódias, status de assinatura, vencimentos e renovações.'],
+    ['auditoria', 'Trilha de Auditoria Completa', 'Usuário, data/hora, ação, estado anterior, estado posterior e motivo.'],
+  ];
+  return `<div class="grid g3">${itens.map(([k, t, d]) => `<div class="card"><b>${t}</b><p class="sub" style="margin:6px 0 12px">${d}</p><a class="btn pri sm" href="/api/exportar/${k}">${IC.dl} Baixar CSV (Excel)</a></div>`).join('')}</div>`;
+}
+
+function telaConfigGestao() {
+  return `<div class="grid g2">
+    <div class="card">
+      <div class="card-h"><h3 class="card-t">Capacidades de Cilindros</h3><button class="btn xs pri" onclick="abrirModalNovaCapacidade()">+ Nova Capacidade</button></div>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Cód.</th><th>Identificação</th><th>m³</th><th>Final / Especial</th></tr></thead>
+        <tbody>${(S.tipos || []).map((t) => `<tr><td class="mono"><b>${esc(t.codigo)}</b></td><td>${esc(t.nome)}</td><td class="num">${numBR(t.m3)}</td><td class="num small">${reais(t.preco_final)} / ${reais(t.preco_especial)}</td></tr>`).join('')}</tbody>
+      </table></div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h3 class="card-t">Equipe & Permissões (RBAC)</h3><button class="btn xs pri" onclick="abrirModalNovoUsuario()">+ Convidar</button></div>
+      ${(S.cfgUsers || []).map((u) => `<div class="between" style="padding:7px 0;border-bottom:1px solid #f1f5f9"><span><b>${esc(u.nome)}</b> <span class="badge brand">${esc(u.funcao)}</span><div class="small">${esc(u.email)}</div></span><span class="badge ${u.ativo ? 'ok' : ''}">${u.ativo ? 'Ativo' : 'Inativo'}</span></div>`).join('')}
+    </div>
+
+    <div class="card flush" style="grid-column:1/-1">
+      <div style="padding:12px 16px;border-bottom:1px solid var(--line)" class="between"><h3 class="card-t">Trilha de Auditoria (últimas ações)</h3><a class="btn xs" href="/api/exportar/auditoria">${IC.dl} CSV</a></div>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Data/Hora</th><th>Usuário</th><th>Ação</th><th>Alvo</th><th>Motivo / Detalhe</th></tr></thead>
+        <tbody>${(S.auditLista || []).slice(0, 40).map((a) => `<tr><td class="small num">${esc(String(a.em || '').slice(0, 16))}</td><td>${esc(a.usuario_nome || 'Sistema')}</td><td><span class="badge">${esc(a.acao)}</span></td><td class="mono small">${esc(a.alvo || '—')}</td><td class="small">${esc(a.motivo || a.detalhe || '—')}</td></tr>`).join('')}</tbody>
+      </table></div>
+    </div>
+  </div>`;
+}
+function abrirModalNovaCapacidade() {
+  abrirModal(`<div class="dh"><h3>Cadastrar Nova Capacidade</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" id="f-cap" onsubmit="event.preventDefault();api('/api/capacidades',{method:'POST',body:Object.fromEntries(new FormData(this).entries())}).then(()=>{fecharModal();carregarRota('gestao');toast('Capacidade salva!','ok')}).catch(e=>toast(e.message,'err'))">
+      <div class="grid g2"><div class="field"><label>Código (ex.: M10)</label><input class="input mono" name="codigo" required></div><div class="field"><label>Identificação</label><input class="input" name="nome" required></div>
+      <div class="field"><label>Capacidade (m³)</label><input class="input num" name="m3" type="number" step="0.01" required></div><div class="field"><label>Preço Cliente Final (R$)</label><input class="input num" name="preco_final" type="number" step="0.01"></div></div>
+    </form><div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-cap').requestSubmit()">Salvar</button></div>`);
+}
+function abrirModalNovoUsuario() {
+  abrirModal(`<div class="dh"><h3>Convidar Membro da Equipe</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" id="f-usr" onsubmit="event.preventDefault();api('/api/usuarios/convite',{method:'POST',body:Object.fromEntries(new FormData(this).entries())}).then((r)=>{fecharModal();copiar(location.origin+'/convite/'+r.convite,'Link de convite copiado!');carregarRota('gestao')}).catch(e=>toast(e.message,'err'))">
+      <div class="field"><label>Nome</label><input class="input" name="nome" required></div>
+      <div class="field"><label>Função (RBAC)</label><select class="input" name="funcao"><option value="admin">Administrador</option><option value="gestao">Gestor</option><option value="comercial">Comercial</option><option value="estoque">Estoque e Envase</option><option value="motorista">Motorista / Logística</option><option value="financeiro">Financeiro (Gerencial)</option><option value="montagem">Montagem (Decorações)</option></select></div>
+    </form><div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-usr').requestSubmit()">Gerar Convite</button></div>`);
+}
+
+// ======================== ÁREA SEPARADA: DECORAÇÕES (PRESERVADA 100% INTACTA) ========================
+function resumirMats(l, max = 4) { const a = (l || []).filter((x) => x.categoria !== 'gas'); if (!a.length) return ''; const t = a.slice(0, max).map((x) => `${Number(x.quantidade)}× ${x.nome}${x.cor ? ` (${x.cor})` : ''}`).join(' · '); return a.length > max ? `${t} +${a.length - max}` : t; }
+function telaDecoracoes() {
+  if (S.orcId && S.orc) return telaEditorOrc();
+  return `<div class="between" style="margin-bottom:14px">
+    <div class="seg"><button class="${S.orcTab === 'lista' ? 'on' : ''}" onclick="S.orcTab='lista';render()">Orçamentos (${S.orcLista.length})</button><button class="${S.orcTab === 'catalogo' ? 'on' : ''}" onclick="S.orcTab='catalogo';render()">Catálogo Oficial (${S.modelosDeco.length})</button></div>
+    <button class="btn pri sm" onclick="novoOrcDeco()">${IC.plus} Novo Orçamento</button>
+  </div>
+  ${S.orcTab === 'catalogo' ? `<div class="cat-grid">${(S.modelosDeco || []).map((m) => `<div class="cat-card"><div class="cat-img">${m.foto ? `<img src="${esc(m.foto)}">` : ''}</div><div class="cat-b"><b>${esc(m.nome)}</b><div class="small">${esc(resumirMats(m.itens, 3))}</div><b class="num" style="color:var(--brand)">${reais(m.preco_calculado)}</b></div><div class="cat-f"><button class="btn sm pri" style="width:100%" onclick="criarOrcDoModeloDeco(${m.id})">Usar c/ ficha</button></div></div>`).join('')}</div>`
+    : `<div class="card flush"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Orçamento</th><th>Evento</th><th>Status</th><th style="text-align:right">Total</th></tr></thead>
+    <tbody>${(S.orcLista || []).map((c) => `<tr class="click" onclick="abrirOrcDeco(${c.id})"><td><b>${esc(c.nome)}</b><div class="small">${esc(c.cliente_nome || '')} · ${c.arranjos} peça(s)</div></td><td class="num">${dataBR(c.data_evento)}</td><td><span class="badge ${c.aprovado_em ? 'ok' : 'warn'}">${c.aprovado_em ? 'Aprovado' : 'Aberto'}</span></td><td class="num" style="text-align:right"><b>${reais(c.total)}</b></td></tr>`).join('') || `<tr><td colspan="4" class="empty">Nenhum orçamento.</td></tr>`}</tbody></table></div></div>`}`;
+}
+async function novoOrcDeco() { const r = await api('/api/cotacoes', { method: 'POST', body: { nome: 'Novo Orçamento' } }); abrirOrcDeco(r.id); }
+async function abrirOrcDeco(id) { S.orcId = id; S.rota = 'decoracoes'; location.hash = `#/decoracoes/${id}`; await carregarRota('decoracoes'); }
+async function criarOrcDoModeloDeco(id) { const r = await api('/api/cotacoes/do-modelo', { method: 'POST', body: { modelo_id: id } }); abrirOrcDeco(r.cotacao_id); }
+async function carregarOrcamento(id, selUlt = false) {
+  const det = await api(`/api/cotacoes/${id}`); S.orc = det; S.orcId = id; const arr = det.arranjos || [];
+  if (!arr.length) { S.ed = { id: null, nome: det.cotacao.nome || 'Decoração', tipo: 'arranjo', minutos: 30, entrega_id: '', personalizar: '', valor_final: '', itens: [] }; return; }
+  S.pecaIdx = selUlt ? arr.length - 1 : Math.min(S.pecaIdx, arr.length - 1);
+  const fdet = await api(`/api/fichas/${arr[S.pecaIdx].id}`); const f = fdet.ficha; const ls = fdet.calculo?.linhas || [];
+  for (const l of ls) S.edMatMap.set(Number(l.material_id), l);
+  S.ed = { id: f.id, nome: f.nome, tipo: f.tipo, minutos: f.minutos || 0, entrega_id: f.entrega_id || '', personalizar: f.personalizar || '', valor_final: f.valor_final ?? '', itens: ls.map((l) => ({ material_id: l.material_id, quantidade: l.quantidade, cor: l.cor || '' })) };
+}
+function telaEditorOrc() {
+  const o = S.orc, c = o.cotacao, ed = S.ed;
+  return `<div class="between" style="margin-bottom:12px"><button class="btn sm ghost" onclick="ir('decoracoes')">← Orçamentos</button><button class="btn sm pri" onclick="api('/api/cotacoes/${c.id}/aprovar',{method:'POST',body:{}}).then(()=>ir('montagem','${c.id}'))">Aprovar p/ Montagem</button></div>
+  <div class="orc-grid">
+    <div class="card">
+      <div class="grid g3" style="gap:8px;margin-bottom:10px"><div class="field" style="margin:0"><label>Título</label><input class="input" id="d-nome" value="${esc(c.nome)}" onchange="api('/api/cotacoes/${c.id}',{method:'POST',body:{nome:this.value,cliente_nome:document.getElementById('d-cli').value,data_evento:document.getElementById('d-dt').value||null}})"></div><div class="field" style="margin:0"><label>Cliente</label><input class="input" id="d-cli" value="${esc(c.cliente_nome || '')}"></div><div class="field" style="margin:0"><label>Evento</label><input class="input" id="d-dt" type="date" value="${esc(c.data_evento || '')}"></div></div>
+      ${ed ? `<div class="busca-box" style="margin-bottom:8px"><input class="busca-inp" id="ed-busca" placeholder="Buscar material (balões, números, taça, espumante)..." oninput="buscarMatDeco(this.value)"><div id="ed-drop"></div></div>
+      <div id="ed-lista" style="border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:10px">${renderMatsDeco()}</div>
+      <div class="between"><span id="ed-calc-txt" class="sub"></span><button class="btn pri sm" onclick="salvarPecaDeco()">Salvar Peça</button></div>` : ''}
+    </div>
+    <div class="card"><b>Total: <span class="num" style="font-size:22px;color:var(--brand)">${reais(o.total)}</span></b><div class="sep"></div><button class="btn acc" style="width:100%" onclick="window.open('/p/${esc(c.proposta_token)}','_blank')">Ver Proposta Pública</button></div>
+  </div>`;
+}
+function renderMatsDeco() { return (S.ed?.itens || []).map((it, i) => { const m = S.edMatMap.get(Number(it.material_id)); return `<div class="mat-row"><div style="flex:1;font-size:13px"><b>${esc(m?.nome || '#' + it.material_id)}</b></div><input class="input num" style="width:64px;padding:4px" type="number" value="${it.quantidade}" oninput="S.ed.itens[${i}].quantidade=Number(this.value)"><button class="btn xs ghost" onclick="S.ed.itens.splice(${i},1);document.getElementById('ed-lista').innerHTML=renderMatsDeco()">×</button></div>`; }).join('') || `<div class="sub" style="padding:12px">Busque os materiais acima.</div>`; }
+let _mdT = null;
+function buscarMatDeco(q) { clearTimeout(_mdT); if (q.trim().length < 2) { document.getElementById('ed-drop').innerHTML = ''; return; } _mdT = setTimeout(async () => { const l = await api('/api/materiais?limit=15&q=' + encodeURIComponent(q.trim())); for (const m of l) S.edMatMap.set(Number(m.id), m); document.getElementById('ed-drop').innerHTML = `<div class="busca-drop">${l.map((m) => `<div class="busca-it" onclick="S.ed.itens.push({material_id:${m.id},quantidade:1,cor:''});document.getElementById('ed-drop').innerHTML='';document.getElementById('ed-lista').innerHTML=renderMatsDeco()"><span>${esc(m.nome)}</span><b>${reais(m.preco_unit)}</b></div>`).join('')}</div>`; }, 150); }
+function atualizarCalcPecaDOM() {}
+async function salvarPecaDeco() { const ed = S.ed; await api(ed.id ? `/api/fichas/${ed.id}` : '/api/fichas', { method: 'POST', body: { ...ed, natureza: 'orcamento', cotacao_id: S.orcId } }); await carregarOrcamento(S.orcId, false); render(); toast('Peça salva!', 'ok'); }
+
+function telaMontagem() {
+  const d = S.montDados; if (!d) return `<div class="card"><div class="sub">Carregando montagem...</div></div>`;
+  if (S.montId) {
+    const c = (d.fila || []).find((x) => x.id === S.montId);
+    if (c) return `<div class="between" style="margin-bottom:12px"><button class="btn sm ghost" onclick="ir('montagem')">← Voltar para Montagem</button><span class="badge brand">Evento ${dataBR(c.data_evento)}</span></div>
+      <div class="grid">${(c.pecas || []).map((p) => `<div class="card"><div class="between"><b>${esc(p.nome)}</b><button class="btn xs ok" onclick="api('/api/fichas/${p.id}/producao',{method:'POST',body:{etapa:'pronta'}}).then(()=>carregarRota('montagem'))">${p.producao === 'pronta' ? 'Pronta ✓' : 'Marcar Pronta'}</button></div>${(p.materiais || []).map((m) => `<div class="small" style="padding:3px 0">• ${m.quantidade}× ${esc(m.nome)} ${m.cor ? '(' + esc(m.cor) + ')' : ''}</div>`).join('')}</div>`).join('')}</div>`;
+  }
+  return `<div class="card flush"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Decoração</th><th>Evento</th><th>Peças</th><th>Status</th></tr></thead>
+    <tbody>${(d.fila || []).map((c) => `<tr class="click" onclick="ir('montagem','${c.id}')"><td><b>${esc(c.nome)}</b></td><td>${dataBR(c.data_evento)}</td><td>${c.prontas}/${c.total_pecas}</td><td><span class="badge">${esc(c.situacao)}</span></td></tr>`).join('') || `<tr><td colspan="4" class="empty">Nenhuma montagem pendente.</td></tr>`}</tbody></table></div></div>`;
+}
+
+window.addEventListener('hashchange', aplicarHash);
+boot();
+</script>
+</body>
+</html>
