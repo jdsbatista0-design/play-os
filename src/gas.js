@@ -1,376 +1,232 @@
-// Conciliação de Gás Hélio: garante que a quantidade de gás nos cilindros físicos da loja
-// bata com a quantidade total de gás no estoque do Olist (suporta produto único em m³, produtos
-// por tamanho de cilindro K50/G/PC/PP/Q/R/T, ou híbrido).
+// Gás hélio: entrada do fornecedor, envase (do cilindro grande para os menores), remessa ao fornecedor e saldo em m³.
+import { Erro, params, limpo, gravar, stmtChave } from './util.js';
+import { exigir, stmtAuditoria } from './acesso.js';
+import { agoraBR, hojeBR, dataDe, num, round2, round3, pressaoValida, nivelGas, situacaoTeste } from './regras.js';
+import { tipos, mapaTipos, acharVarios, stmtEvento, medir, proximosCodigos, normalizarCodigo } from './comum.js';
 
-import { Erro, params, limparCacheParams } from './util.js';
-import { registrar } from './acesso.js';
-import { num, round2, volumeCilindro } from './regras.js';
-import * as Olist from './olist.js';
-
-const round3 = (n) => Math.round((n + Number.EPSILON) * 1000) / 1000;
-
-// Resumo completo em 1 único db.batch: físico por tamanho e total em m³ × saldo no Olist × diferença.
 export async function resumo(env, u) {
-  const db = env.DB;
-  const lote = await db.batch([
-    db.prepare(`SELECT codigo, nome, m3, ordem FROM cilindro_tipos ORDER BY ordem`),
-    db.prepare(`SELECT id, codigo, tipo, propriedade, local, gas, gas_m3, validade_teste FROM cilindros WHERE local != 'baixado'`),
-    db.prepare(`SELECT pc.cilindro_id FROM pedido_cilindros pc JOIN pedidos pe ON pe.id = pc.pedido_id
-      WHERE pc.cilindro_id IS NOT NULL AND pc.entregue_em IS NULL AND pe.status IN ('separacao','montagem','pronto','em_rota')`),
-    db.prepare(`SELECT * FROM gas_produtos ORDER BY COALESCE(modo, 'cilindro'), cilindro_tipo, olist_produto_id`),
-    db.prepare(`SELECT g.*, us.nome usuario_nome FROM gas_conciliacoes g LEFT JOIN usuarios us ON us.id = g.usuario_id ORDER BY g.id DESC LIMIT 15`),
-    db.prepare(`SELECT chave, valor FROM parametros WHERE chave IN ('gas_sync_modo','gas_contar_reservado','olist_token')`),
+  exigir(u, 'ver');
+  const [porTipo, ult] = await env.DB.batch([
+    env.DB.prepare(`SELECT f.tipo, f.dono, t.nome tipo_nome, t.m3 tipo_m3, t.ordem,
+        count(*) n,
+        sum(CASE WHEN f.saida_id IS NULL THEN 1 ELSE 0 END) livres,
+        sum(CASE WHEN f.gas_m3 >= t.m3 * 0.95 AND f.saida_id IS NULL THEN 1 ELSE 0 END) cheios,
+        sum(CASE WHEN f.gas_m3 > t.m3 * 0.03 AND f.gas_m3 < t.m3 * 0.95 AND f.saida_id IS NULL THEN 1 ELSE 0 END) parciais,
+        sum(CASE WHEN f.gas_m3 <= t.m3 * 0.03 AND f.saida_id IS NULL THEN 1 ELSE 0 END) vazios,
+        sum(CASE WHEN f.saida_id IS NOT NULL THEN 1 ELSE 0 END) separados,
+        round(sum(f.gas_m3), 3) m3
+      FROM frota f JOIN cilindro_tipos t ON t.codigo = f.tipo
+      WHERE f.onde = 'play' GROUP BY f.tipo, f.dono ORDER BY t.ordem, f.dono`),
+    env.DB.prepare(`SELECT 'recebimento' tipo, id, data, fornecedor, nota, cilindros, m3, custo, NULL m3_cheios, em FROM recebimentos
+      UNION ALL SELECT 'envase', id, data, NULL, NULL, cilindros, m3_fontes, NULL, m3_cheios, em FROM envases
+      UNION ALL SELECT 'remessa', id, data, fornecedor, nota, cilindros, m3_residuo, NULL, NULL, em FROM remessas
+      ORDER BY em DESC LIMIT 15`),
   ]);
-
-  const tipos = lote[0].results;
-  const cils = lote[1].results;
-  const reserv = new Set(lote[2].results.map((x) => x.cilindro_id));
-  const prods = lote[3].results;
-  const hist = lote[4].results;
-  const p = Object.fromEntries(lote[5].results.map((x) => [x.chave, x.valor]));
-
-  const contarReservado = (p.gas_contar_reservado || 'sim') !== 'nao';
-  const m3PorTipo = new Map(tipos.map((t) => [t.codigo, num(t.m3)]));
-
-  const porTipo = tipos.map((t) => ({
-    tipo: t.codigo,
-    nome: t.nome,
-    m3_unit: num(t.m3),
-    cheios_livres: 0,
-    parciais_livres: 0,
-    reservados: 0,
-    vazios: 0,
-    na_rua: 0,
-    cascos_loja: 0,
-    parciais_sem_medida: 0,
-    m3_livres: 0,
-    m3_reservados: 0,
-    m3_loja: 0,
-    m3_base: 0,
-    un_fisico_equiv: 0,
-    olist_produtos: [],
-    un_olist: 0,
-    m3_olist: 0,
-    dif_un: 0,
-    dif_m3: 0,
-  }));
-  const mapaTipo = new Map(porTipo.map((x) => [x.tipo, x]));
-
-  let totalLivresM3 = 0, totalReservadosM3 = 0, totalParciaisSemMedida = 0;
-
-  for (const c of cils) {
-    const row = mapaTipo.get(c.tipo);
-    if (!row) continue;
-    if (c.propriedade !== 'play') {
-      if (c.local === 'loja') row.cascos_loja++;
-      continue;
-    }
-    if (c.local === 'cliente') { row.na_rua++; continue; }
-    if (c.local !== 'loja') continue;
-
-    const vol = volumeCilindro(c, row.m3_unit);
-    if (c.gas === 'parcial' && (c.gas_m3 == null || c.gas_m3 === '')) {
-      row.parciais_sem_medida++;
-      totalParciaisSemMedida++;
-    }
-    if (reserv.has(c.id)) {
-      row.reservados++;
-      row.m3_reservados = round3(row.m3_reservados + vol);
-      totalReservadosM3 = round3(totalReservadosM3 + vol);
-    } else if (c.gas === 'cheio') {
-      row.cheios_livres++;
-      row.m3_livres = round3(row.m3_livres + vol);
-      totalLivresM3 = round3(totalLivresM3 + vol);
-    } else if (c.gas === 'parcial') {
-      row.parciais_livres++;
-      row.m3_livres = round3(row.m3_livres + vol);
-      totalLivresM3 = round3(totalLivresM3 + vol);
-    } else {
-      row.vazios++;
-    }
-  }
-
-  for (const r of porTipo) {
-    r.m3_loja = round3(r.m3_livres + r.m3_reservados);
-    r.m3_base = contarReservado ? r.m3_loja : r.m3_livres;
-    r.un_fisico_equiv = r.m3_unit > 0 ? round3(r.m3_base / r.m3_unit) : 0;
-  }
-
-  // Produtos de gás mapeados no Olist (modo 'm3' = produto único em m³; modo 'cilindro' = 1 produto por tamanho).
-  let totalOlistM3 = 0;
-  const produtosM3 = [];
-  const produtosMapeados = [];
-
-  for (const pr of prods) {
-    const modo = pr.modo === 'm3' ? 'm3' : 'cilindro';
-    const saldo = pr.saldo_olist != null ? num(pr.saldo_olist) : null;
-    const item = {
-      olist_produto_id: pr.olist_produto_id,
-      nome: pr.nome || (modo === 'm3' ? 'Gás Hélio (m³)' : `Gás ${pr.cilindro_tipo || 'sem tamanho'}`),
-      modo,
-      cilindro_tipo: pr.cilindro_tipo || null,
-      saldo_olist: saldo,
-      saldo_em: pr.saldo_em || null,
-      m3_olist: 0,
-    };
-    if (modo === 'm3') {
-      item.m3_olist = saldo != null ? round3(saldo) : 0;
-      totalOlistM3 = round3(totalOlistM3 + item.m3_olist);
-      produtosM3.push(item);
-      produtosMapeados.push(item);
-    } else if (pr.cilindro_tipo && mapaTipo.has(pr.cilindro_tipo)) {
-      const row = mapaTipo.get(pr.cilindro_tipo);
-      item.m3_olist = saldo != null ? round3(saldo * row.m3_unit) : 0;
-      row.olist_produtos.push(item);
-      if (saldo != null) {
-        row.un_olist = round3(row.un_olist + saldo);
-        row.m3_olist = round3(row.m3_olist + item.m3_olist);
-        totalOlistM3 = round3(totalOlistM3 + item.m3_olist);
-      }
-      produtosMapeados.push(item);
-    } else {
-      produtosMapeados.push(item);
-    }
-  }
-
-  for (const r of porTipo) {
-    r.dif_un = round3(r.un_fisico_equiv - r.un_olist);
-    r.dif_m3 = round3(r.m3_base - r.m3_olist);
-  }
-
-  const m3LojaTotal = round3(totalLivresM3 + totalReservadosM3);
-  const m3BaseOlist = contarReservado ? m3LojaTotal : totalLivresM3;
-  const diferencaM3 = round3(m3BaseOlist - totalOlistM3);
-  const temMapeado = produtosMapeados.some((x) => x.modo === 'm3' || x.cilindro_tipo);
-  const temSaldoLido = produtosMapeados.some((x) => x.saldo_olist != null);
-  const batendo = temMapeado && temSaldoLido && Math.abs(diferencaM3) < 0.05;
-
-  const alertas = [];
-  if (!temMapeado) alertas.push({ nivel: 'alerta', texto: 'Vincule o(s) produto(s) de gás hélio do Olist para comparar e bater o estoque automaticamente.' });
-  else if (!temSaldoLido) alertas.push({ nivel: 'alerta', texto: 'Toque em "Ler estoque do Olist" para conferir se os cilindros estão batendo com o Olist.' });
-  else if (!batendo) {
-    alertas.push({
-      nivel: 'erro',
-      texto: diferencaM3 > 0
-        ? `Diferença de +${round2(diferencaM3)} m³: há MAIS gás nos cilindros físicos (${round2(m3BaseOlist)} m³) do que no Olist (${round2(totalOlistM3)} m³).`
-        : `Diferença de ${round2(diferencaM3)} m³: o Olist mostra MAIS gás (${round2(totalOlistM3)} m³) do que existe nos cilindros físicos (${round2(m3BaseOlist)} m³).`,
-    });
-  }
-  if (totalParciaisSemMedida > 0) {
-    alertas.push({ nivel: 'alerta', texto: `${totalParciaisSemMedida} cilindro(s) parcial(is) sem medição de m³ (estimados em 50%). Informe o nível real para precisão exata.` });
-  }
-
+  const linhas = porTipo.results;
+  const play = linhas.filter((l) => l.dono === 'play');
+  const fornecedor = linhas.filter((l) => l.dono === 'fornecedor');
+  const m3Play = round3(play.reduce((s, l) => s + num(l.m3), 0));
+  const m3Fornecedor = round3(fornecedor.reduce((s, l) => s + num(l.m3), 0));
+  const p = await params(env);
   return {
-    olist_ligado: !!(p.olist_token || env.OLIST_TOKEN),
-    sync_modo: p.gas_sync_modo || 'manual',
-    contar_reservado: contarReservado,
-    tem_mapeado: temMapeado,
-    tem_saldo_lido: temSaldoLido,
-    batendo,
-    totais: {
-      m3_livres: round2(totalLivresM3),
-      m3_reservados: round2(totalReservadosM3),
-      m3_loja_total: round2(m3LojaTotal),
-      m3_base_olist: round2(m3BaseOlist),
-      m3_olist: round2(totalOlistM3),
-      diferenca_m3: round2(diferencaM3),
-      parciais_sem_medida: totalParciaisSemMedida,
-    },
-    por_tipo: porTipo,
-    produtos_m3: produtosM3,
-    produtos: produtosMapeados,
-    alertas,
-    historico: u && u.precos ? hist : [],
+    m3_total: round3(m3Play + m3Fornecedor),
+    m3_cilindros_play: m3Play,
+    m3_cilindros_fornecedor: m3Fornecedor,
+    minimo_m3: num(p.gas_minimo_m3),
+    por_tipo: linhas,
+    ultimos: ult.results,
+    fornecedores: String(p.fornecedores || '').split(/[\n;]+/).map((x) => x.trim()).filter(Boolean),
   };
 }
 
-// Vincula um produto do Olist à conciliação de gás (modo 'm3' = estoque unificado em m³, ou modo 'cilindro' = por tamanho).
-export async function salvarProduto(env, u, b) {
-  if (!u.gestao) throw new Erro(403, 'Só a gestão configura os produtos de gás do Olist.');
-  const olistId = String(b.olist_produto_id || '').trim();
-  if (!olistId) throw new Erro(400, 'Informe o produto do Olist.');
-  const modo = b.modo === 'm3' ? 'm3' : 'cilindro';
-  const tipo = modo === 'm3' ? null : String(b.cilindro_tipo || '').trim().toUpperCase() || null;
-  if (modo === 'cilindro') {
-    const ok = await env.DB.prepare(`SELECT codigo FROM cilindro_tipos WHERE codigo = ?`).bind(tipo).first();
-    if (!ok) throw new Erro(400, 'Escolha o tamanho do cilindro (ou marque como produto em m³).');
+// Entrada de gás: cilindros que chegaram cheios do fornecedor (dele ou nossos que foram encher).
+export async function recebimento(env, u, b) {
+  exigir(u, 'gas');
+  const itens = Array.isArray(b.itens) ? b.itens : [];
+  if (!itens.length) throw new Erro(400, 'Informe os cilindros que chegaram.');
+  if (itens.length > 60) throw new Erro(400, 'No máximo 60 cilindros por entrada.');
+  const fornecedor = limpo(b.fornecedor, 80);
+  if (!fornecedor) throw new Erro(400, 'Diga o fornecedor.');
+  const lt = mapaTipos(await tipos(env));
+  const data = dataDe(b.data) || hojeBR();
+  const agora = agoraBR();
+  const vistos = new Set();
+  const novos = [];
+  const linhas = [];
+  const achados = await acharVarios(env, itens.map((it) => it.codigo), { obrigatorio: false });
+  const codsNovos = new Set();
+  for (const [n, it] of itens.entries()) {
+    const cod = normalizarCodigo(it.codigo);
+    if (cod && !/^[A-Z0-9._-]{1,30}$/.test(cod)) throw new Erro(400, `Código "${cod}" inválido: use só letras, números, ponto e traço.`);
+    const c = cod ? achados.get(cod) || null : null;
+    if (!c && cod) { if (codsNovos.has(cod)) throw new Erro(400, `${cod} está repetido na lista.`); codsNovos.add(cod); }
+    let t;
+    if (c) {
+      if (vistos.has(c.id)) throw new Erro(400, `${c.codigo} está repetido na lista.`);
+      if (c.dono === 'cliente') throw new Erro(409, `${c.codigo} é casco de cliente, não entra como gás do fornecedor.`);
+      if (c.onde === 'cliente' || c.saida_id) throw new Erro(409, `${c.codigo} está numa saída de cliente. Não pode entrar como gás novo.`);
+      if (c.onde === 'play' && num(c.gas_m3) > 0.01 && !b.sobrescrever) throw new Erro(409, `${c.codigo} já está na Play com ${round2(c.gas_m3)} m³. Se ele foi encher e voltou, registre a remessa antes; para corrigir a leitura, use "Medir".`);
+      t = lt[c.tipo];
+      vistos.add(c.id);
+    } else {
+      t = lt[it.tipo];
+      if (!t) throw new Erro(400, `Linha ${n + 1}: escolha o tamanho do cilindro${cod ? ` ${cod}` : ''}.`);
+    }
+    const pz = String(it.pressao ?? '').trim() === '' ? t.pressao_cheio : it.pressao;
+    const erro = pressaoValida(pz, t.pressao_cheio);
+    if (erro) throw new Erro(400, `${cod || `Linha ${n + 1}`}: ${erro}`);
+    const pressao = num(pz);
+    const m3 = medir({ tipo_m3: t.m3, pressao_cheio: t.pressao_cheio }, pressao);
+    if (!c) novos.push({ idx: linhas.length, cod, tipo: t.codigo });
+    linhas.push({ c, cod, tipo: t.codigo, pressao, m3, m3Antes: c && c.onde === 'play' ? num(c.gas_m3) : 0 });
   }
-  let nome = String(b.nome || '').trim() || null;
-  let saldo = b.saldo_olist != null && b.saldo_olist !== '' ? num(b.saldo_olist) : null;
-  let saldoEm = saldo != null ? new Date().toISOString().slice(0, 19).replace('T', ' ') : null;
-
-  if (await Olist.ligado(env)) {
-    try {
-      const est = await Olist.obterEstoque(env, olistId);
-      if (!nome && est.nome) nome = est.nome;
-      saldo = est.saldo;
-      saldoEm = new Date().toISOString().slice(0, 19).replace('T', ' ');
-    } catch { /* mantém dados enviados se Olist falhar agora */ }
-  }
-
-  await env.DB.prepare(`INSERT INTO gas_produtos (olist_produto_id, cilindro_tipo, nome, modo, saldo_olist, saldo_em)
-    VALUES (?,?,?,?,?,?)
-    ON CONFLICT(olist_produto_id) DO UPDATE SET cilindro_tipo = excluded.cilindro_tipo, nome = COALESCE(excluded.nome, gas_produtos.nome),
-      modo = excluded.modo, saldo_olist = COALESCE(excluded.saldo_olist, gas_produtos.saldo_olist), saldo_em = COALESCE(excluded.saldo_em, gas_produtos.saldo_em)`)
-    .bind(olistId, tipo, nome, modo, saldo, saldoEm).run();
-
-  await registrar(env, u.id, 'gas_produto_vinculado', olistId, `${modo}${tipo ? ' ' + tipo : ''} · ${nome || ''}`);
-  return resumo(env, u);
-}
-
-export async function removerProduto(env, u, olistId) {
-  if (!u.gestao) throw new Erro(403, 'Só a gestão altera produtos de gás.');
-  await env.DB.prepare(`DELETE FROM gas_produtos WHERE olist_produto_id = ?`).bind(olistId).run();
-  await registrar(env, u.id, 'gas_produto_removido', olistId, null);
-  return resumo(env, u);
-}
-
-export async function salvarConfig(env, u, b) {
-  if (!u.gestao) throw new Erro(403, 'Só a gestão altera a conciliação de gás.');
-  const ops = [];
-  if (['manual', 'auto'].includes(b.sync_modo)) {
-    ops.push(env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES ('gas_sync_modo', ?)`).bind(b.sync_modo));
-  }
-  if (b.contar_reservado !== undefined) {
-    ops.push(env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES ('gas_contar_reservado', ?)`).bind(b.contar_reservado ? 'sim' : 'nao'));
-  }
-  if (ops.length) {
-    await env.DB.batch(ops);
-    limparCacheParams();
-  }
-  return resumo(env, u);
-}
-
-// Consulta o saldo atual no Olist para todos os produtos de gás mapeados.
-export async function consultarOlist(env, u) {
-  if (!u.precos && u.funcao !== 'estoque') throw new Erro(403, 'Sem acesso.');
-  if (!(await Olist.ligado(env))) throw new Erro(400, 'O Olist não está ligado.');
-  const prods = (await env.DB.prepare(`SELECT olist_produto_id FROM gas_produtos`).all()).results;
-  if (!prods.length) throw new Erro(400, 'Nenhum produto de gás do Olist está vinculado ainda.');
-
-  const atualizados = [];
-  const erros = [];
-  for (const pr of prods) {
-    try {
-      const est = await Olist.obterEstoque(env, pr.olist_produto_id);
-      await env.DB.prepare(`UPDATE gas_produtos SET nome = COALESCE(NULLIF(?, ''), nome), saldo_olist = ?, saldo_em = datetime('now') WHERE olist_produto_id = ?`)
-        .bind(est.nome, est.saldo, pr.olist_produto_id).run();
-      atualizados.push(est);
-    } catch (e) {
-      erros.push({ olist_produto_id: pr.olist_produto_id, erro: e.message });
-      if (e.status === 429 || e.status === 400) break;
+  // códigos para os cilindros novos do fornecedor sem número
+  const semCodigo = novos.filter((x) => !x.cod);
+  const gerados = semCodigo.length ? await proximosCodigos(env, 'F', semCodigo.length) : [];
+  semCodigo.forEach((x, i) => { linhas[x.idx].cod = gerados[i]; });
+  const m3Total = round3(linhas.reduce((s, l) => s + (l.m3 - l.m3Antes), 0));
+  const custo = String(b.custo ?? '').trim() === '' ? null : round2(num(b.custo));
+  const insRec = env.DB.prepare('INSERT INTO recebimentos (data, fornecedor, nota, cilindros, m3, custo, obs, usuario_id, em) VALUES (?,?,?,?,?,?,?,?,?)')
+    .bind(data, fornecedor, limpo(b.nota, 40), linhas.length, m3Total, custo, limpo(b.obs), u.id, agora);
+  const stmts = [stmtChave(env, b.chave), insRec].filter(Boolean);
+  for (const l of linhas) {
+    if (!l.c) {
+      stmts.push(env.DB.prepare(`INSERT INTO frota (codigo, tipo, dono, dono_nome, onde, pressao, gas_m3, medido_em, criado_em, atualizado_em)
+        VALUES (?, ?, 'fornecedor', ?, 'play', ?, ?, ?, ?, ?)`).bind(l.cod, l.tipo, fornecedor, l.pressao, l.m3, agora, agora, agora));
+      stmts.push(env.DB.prepare(`INSERT INTO eventos (cilindro_id, tipo, onde_antes, onde_depois, pressao_depois, m3_antes, m3_depois, recebimento_id, usuario_id, obs, em)
+        SELECT id, 'recebimento', 'fornecedor', 'play', ?, 0, ?, (SELECT max(id) FROM recebimentos), ?, ?, ? FROM frota WHERE codigo = ?`)
+        .bind(l.pressao, l.m3, u.id, `chegou de ${fornecedor}`, agora, l.cod));
+    } else {
+      stmts.push(env.DB.prepare(`UPDATE frota SET onde = 'play', motivo_fora = NULL, pressao = ?, gas_m3 = ?, medido_em = ?, atualizado_em = ? WHERE id = ?`)
+        .bind(l.pressao, l.m3, agora, agora, l.c.id));
+      stmts.push(env.DB.prepare(`INSERT INTO eventos (cilindro_id, tipo, onde_antes, onde_depois, pressao_antes, pressao_depois, m3_antes, m3_depois, recebimento_id, usuario_id, obs, em)
+        VALUES (?, 'recebimento', ?, 'play', ?, ?, ?, ?, (SELECT max(id) FROM recebimentos), ?, ?, ?)`)
+        .bind(l.c.id, l.c.onde, l.c.pressao, l.pressao, l.m3Antes, l.m3, u.id, `chegou de ${fornecedor}`, agora));
     }
   }
-  const r = await resumo(env, u);
-  await env.DB.prepare(`INSERT INTO gas_conciliacoes (acao, m3_fisico, m3_reservado, m3_disponivel, m3_olist, diferenca_m3, detalhe, usuario_id)
-    VALUES ('consulta', ?,?,?,?,?,?,?)`)
-    .bind(r.totais.m3_loja_total, r.totais.m3_reservados, r.totais.m3_livres, r.totais.m3_olist, r.totais.diferenca_m3,
-      `${atualizados.length} produto(s) lido(s)${erros.length ? `, ${erros.length} erro(s)` : ''}`, u?.id || null).run();
-  return { ...r, atualizados: atualizados.length, erros };
+  stmts.push(stmtAuditoria(env, u.id, 'gas_recebido', fornecedor, `${linhas.length} cilindros, ${m3Total} m³`));
+  const r = await gravar(env, stmts, [[/UNIQUE constraint failed: frota\.codigo/, 'Um código de cilindro novo já existe. Confira a lista.']]);
+  return { id: r[stmts.indexOf(insRec)].meta.last_row_id, m3: m3Total, cilindros: linhas.length, codigos: linhas.map((l) => l.cod), custo_m3: custo && m3Total > 0 ? round2(custo / m3Total) : null };
 }
 
-// Igualar o estoque de gás no Olist ao gás físico real dos cilindros no Play OS (balanço 'B').
-export async function sincronizarComOlist(env, u, b = {}) {
-  if (u && !['gestao', 'estoque'].includes(u.funcao)) throw new Erro(403, 'Só gestão ou estoque sincroniza o gás no Olist.');
-  if (!(await Olist.ligado(env))) throw new Erro(400, 'O Olist não está ligado.');
-
-  const rAntes = await resumo(env, u || { precos: true, gestao: true });
-  if (!rAntes.tem_mapeado) throw new Erro(400, 'Vincule primeiro o(s) produto(s) de gás do Olist.');
-
-  const motivo = String(b.motivo || 'Conciliação cilindros Play OS').trim().slice(0, 70);
-  const enviados = [];
-  const erros = [];
-
-  // Caso 1: Existe produto único em m³ (modo 'm3') → ajusta esse produto para o total m³ físico da loja
-  // (descontando eventual m³ já controlado por produtos específicos de cilindro, se houver híbrido).
-  const prodsCil = rAntes.produtos.filter((p) => p.modo === 'cilindro' && p.cilindro_tipo);
-  const prodsM3 = rAntes.produtos.filter((p) => p.modo === 'm3');
-
-  let m3JaSincronizadoEmCilindro = 0;
-
-  // Primeiro sincroniza produtos mapeados por tamanho de cilindro (1 produto por tamanho).
-  for (const row of rAntes.por_tipo) {
-    if (!row.olist_produtos.length) continue;
-    // Se houver 1 produto para este tamanho, ajusta para o equivalente físico (ex.: 4 cheios + 1 meio = 4,5).
-    const alvoProd = row.olist_produtos[0];
-    const alvoQtd = round3(row.un_fisico_equiv);
-    m3JaSincronizadoEmCilindro = round3(m3JaSincronizadoEmCilindro + row.m3_base);
-    if (alvoProd.saldo_olist != null && Math.abs(alvoProd.saldo_olist - alvoQtd) < 0.001 && !b.forcar) {
-      continue;
-    }
-    try {
-      const res = await Olist.lancarEstoque(env, alvoProd.olist_produto_id, 'B', alvoQtd, `Play OS (${row.tipo}): ${motivo}`);
-      const saldoFinal = res.saldo != null ? res.saldo : alvoQtd;
-      await env.DB.prepare(`UPDATE gas_produtos SET saldo_olist = ?, saldo_em = datetime('now') WHERE olist_produto_id = ?`).bind(saldoFinal, alvoProd.olist_produto_id).run();
-      enviados.push({ olist_produto_id: alvoProd.olist_produto_id, nome: alvoProd.nome, antes: alvoProd.saldo_olist, depois: saldoFinal, unidade: 'cil' });
-    } catch (e) {
-      erros.push({ olist_produto_id: alvoProd.olist_produto_id, nome: alvoProd.nome, erro: e.message });
-      if (e.status === 429 || e.status === 400) break;
-    }
-  }
-
-  // Se houver produto único de Gás Hélio em m³, ajusta para o total m³ físico restante (ou total completo se só usar produto m³).
-  if (prodsM3.length && !erros.some((e) => /Limite|Token/i.test(e.erro))) {
-    const alvoProd = prodsM3[0];
-    const alvoM3 = round3(Math.max(0, rAntes.totais.m3_base_olist - m3JaSincronizadoEmCilindro));
-    if (alvoProd.saldo_olist == null || Math.abs(alvoProd.saldo_olist - alvoM3) >= 0.001 || b.forcar) {
-      try {
-        const res = await Olist.lancarEstoque(env, alvoProd.olist_produto_id, 'B', alvoM3, `Play OS (m³): ${motivo}`);
-        const saldoFinal = res.saldo != null ? res.saldo : alvoM3;
-        await env.DB.prepare(`UPDATE gas_produtos SET saldo_olist = ?, saldo_em = datetime('now') WHERE olist_produto_id = ?`).bind(saldoFinal, alvoProd.olist_produto_id).run();
-        enviados.push({ olist_produto_id: alvoProd.olist_produto_id, nome: alvoProd.nome, antes: alvoProd.saldo_olist, depois: saldoFinal, unidade: 'm³' });
-      } catch (e) {
-        erros.push({ olist_produto_id: alvoProd.olist_produto_id, nome: alvoProd.nome, erro: e.message });
-      }
-    }
-  }
-
-  const rDepois = await resumo(env, u || { precos: true, gestao: true });
-  await env.DB.prepare(`INSERT INTO gas_conciliacoes (acao, m3_fisico, m3_reservado, m3_disponivel, m3_olist, diferenca_m3, detalhe, usuario_id)
-    VALUES ('sincronizar', ?,?,?,?,?,?,?)`)
-    .bind(rDepois.totais.m3_loja_total, rDepois.totais.m3_reservados, rDepois.totais.m3_livres, rDepois.totais.m3_olist, rDepois.totais.diferenca_m3,
-      `${motivo} · ${enviados.length} atualizado(s)${erros.length ? `, ${erros.length} erro(s)` : ''}`, u?.id || null).run();
-  if (u) await registrar(env, u.id, 'gas_sincronizado_olist', `${rDepois.totais.m3_base_olist} m³`, JSON.stringify({ enviados, erros }).slice(0, 1000));
-
-  return { ...rDepois, enviados, erros };
-}
-
-// Ajusta o nível real de gás (cheio / parcial em m³ ou % / vazio) de um cilindro na loja (ex.: após encher balões na loja).
-export async function ajustarGasCilindro(env, u, codigo, b) {
-  if (!['gestao', 'estoque', 'montagem'].includes(u.funcao)) throw new Erro(403, 'Sem acesso para ajustar gás do cilindro.');
-  const c = await env.DB.prepare(`SELECT c.*, t.m3 FROM cilindros c JOIN cilindro_tipos t ON t.codigo = c.tipo WHERE c.codigo = ?`)
-    .bind(String(codigo || '').toUpperCase()).first();
-  if (!c) throw new Erro(404, `Cilindro ${codigo} não encontrado.`);
-  if (c.local !== 'loja') throw new Erro(400, 'Só dá para ajustar o gás de cilindro que está na loja.');
-
-  const cap = num(c.m3);
-  let novoM3;
-  if (b.gas_m3 !== undefined && b.gas_m3 !== '' && b.gas_m3 !== null) {
-    novoM3 = round2(Math.min(cap, Math.max(0, num(b.gas_m3))));
-  } else if (b.pct !== undefined && b.pct !== '' && b.pct !== null) {
-    const pct = Math.min(100, Math.max(0, num(b.pct)));
-    novoM3 = round2((cap * pct) / 100);
-  } else if (b.gas === 'cheio') novoM3 = cap;
-  else if (b.gas === 'vazio') novoM3 = 0;
-  else if (b.gas === 'parcial') novoM3 = round2(cap * 0.5);
-  else throw new Erro(400, 'Informe o nível de gás (m³ ou percentual).');
-
-  const novoGas = novoM3 <= 0.01 ? 'vazio' : novoM3 >= cap - 0.01 ? 'cheio' : 'parcial';
-  const antesM3 = volumeCilindro(c, cap);
-  const motivo = String(b.motivo || '').trim() || `Ajuste de gás: ${antesM3} → ${novoM3} m³`;
-
-  await env.DB.batch([
-    env.DB.prepare(`UPDATE cilindros SET gas = ?, gas_m3 = ? WHERE id = ?`).bind(novoGas, novoM3, c.id),
-    env.DB.prepare(`INSERT INTO movimentos (cilindro_id, tipo, local_antes, local_depois, gas_antes, gas_depois, usuario_id, obs)
-      VALUES (?, 'ajuste_gas', 'loja', 'loja', ?, ?, ?, ?)`).bind(c.id, c.gas, novoGas, u.id, `${antesM3} m³ → ${novoM3} m³ · ${motivo}`),
-  ]);
-
-  // Se o modo automático estiver ligado, sincroniza silenciosamente com o Olist.
+// Envase: passa gás de uma ou mais fontes (cilindros grandes) para os cilindros menores.
+// Mede antes e depois: o que saiu das fontes menos o que entrou nos cilindros é a perda do envase.
+export async function envase(env, u, b) {
+  exigir(u, 'gas');
+  const fontesIn = Array.isArray(b.fontes) ? b.fontes : [];
+  const alvosIn = Array.isArray(b.alvos) ? b.alvos : [];
+  if (!fontesIn.length) throw new Erro(400, 'Informe o cilindro de onde sai o gás (fonte).');
+  if (!alvosIn.length) throw new Erro(400, 'Informe os cilindros que foram enchidos.');
+  if (fontesIn.length > 6 || alvosIn.length > 60) throw new Erro(400, 'Lista grande demais para um envase.');
   const p = await params(env);
-  let sync = null;
-  if (p.gas_sync_modo === 'auto' && await Olist.ligado(env)) {
-    try { sync = await sincronizarComOlist(env, u, { motivo: `${c.codigo}: ${antesM3}→${novoM3} m³` }); } catch {}
+  const hoje = hojeBR();
+  const aviso = num(p.aviso_teste_dias) || 90;
+  const vistos = new Set();
+  const fontes = [];
+  const achados = await acharVarios(env, [...fontesIn, ...alvosIn].map((x) => x.codigo));
+  for (const f of fontesIn) {
+    const c = achados.get(normalizarCodigo(f.codigo));
+    if (vistos.has(c.id)) throw new Erro(400, `${c.codigo} está repetido.`);
+    vistos.add(c.id);
+    if (c.onde !== 'play') throw new Erro(409, `Fonte ${c.codigo} não está na Play.`);
+    if (c.dono === 'cliente') throw new Erro(409, `${c.codigo} é casco de cliente: o gás dele não é da Play.`);
+    if (c.saida_id) throw new Erro(409, `Fonte ${c.codigo} está separada para a saída S-${c.saida_id}.`);
+    const pa = String(f.pressao_antes ?? '').trim() === '' ? c.pressao : f.pressao_antes;
+    let e = pressaoValida(pa, c.pressao_cheio); if (e) throw new Erro(400, `Fonte ${c.codigo} (antes): ${e}`);
+    e = pressaoValida(f.pressao_depois, c.pressao_cheio); if (e) throw new Erro(400, `Fonte ${c.codigo} (depois): ${e}`);
+    const antes = num(pa); const depois = num(f.pressao_depois);
+    if (depois > antes) throw new Erro(400, `Fonte ${c.codigo}: a pressão depois (${depois}) não pode ser maior que antes (${antes}).`);
+    fontes.push({ c, antes, depois, m3a: medir(c, antes), m3d: medir(c, depois) });
   }
+  const alvos = [];
+  for (const a of alvosIn) {
+    const c = achados.get(normalizarCodigo(a.codigo));
+    if (vistos.has(c.id)) throw new Erro(400, `${c.codigo} está repetido ou é fonte e alvo ao mesmo tempo.`);
+    vistos.add(c.id);
+    if (c.onde !== 'play') throw new Erro(409, `${c.codigo} não está na Play${c.onde === 'conferir' ? ' (ainda a conferir)' : ''}.`);
+    if (c.dono === 'fornecedor') throw new Erro(409, `${c.codigo} é do fornecedor: não se enche cilindro do fornecedor.`);
+    if (situacaoTeste(c.validade_teste, hoje, aviso) === 'vencido') throw new Erro(409, `${c.codigo} está com o teste hidrostático vencido. Não pode ser enchido.`);
+    const pa = String(a.pressao_antes ?? '').trim() === '' ? (c.pressao ?? 0) : a.pressao_antes;
+    const pd = String(a.pressao_depois ?? '').trim() === '' ? c.pressao_cheio : a.pressao_depois;
+    let e = pressaoValida(pa, c.pressao_cheio); if (e) throw new Erro(400, `${c.codigo} (antes): ${e}`);
+    e = pressaoValida(pd, c.pressao_cheio); if (e) throw new Erro(400, `${c.codigo} (depois): ${e}`);
+    const antes = num(pa); const depois = num(pd);
+    if (depois < antes) throw new Erro(400, `${c.codigo}: a pressão depois (${depois}) é menor que antes (${antes}).`);
+    alvos.push({ c, antes, depois, m3a: medir(c, antes), m3d: medir(c, depois) });
+  }
+  const m3Fontes = round3(fontes.reduce((s, f) => s + (f.m3a - f.m3d), 0));
+  const m3Cheios = round3(alvos.reduce((s, a) => s + (a.m3d - a.m3a), 0));
+  // gás não aparece do nada: se os cilindros receberam bem mais do que a fonte perdeu, alguma leitura está errada
+  if (m3Cheios > m3Fontes * 1.1 + 0.05) {
+    throw new Erro(409, `As leituras não fecham: os cilindros receberam ${String(m3Cheios).replace('.', ',')} m³, mas a fonte só perdeu ${String(m3Fontes).replace('.', ',')} m³. Confira as pressões ou inclua a outra fonte usada.`);
+  }
+  const agora = agoraBR();
+  const data = hoje;
+  const ins = env.DB.prepare('INSERT INTO envases (data, m3_fontes, m3_cheios, cilindros, obs, usuario_id, em) VALUES (?,?,?,?,?,?,?)')
+    .bind(data, m3Fontes, m3Cheios, alvos.length, limpo(b.obs), u.id, agora);
+  const stmts = [stmtChave(env, b.chave), ins].filter(Boolean);
+  for (const f of fontes) {
+    stmts.push(env.DB.prepare('UPDATE frota SET pressao = ?, gas_m3 = ?, medido_em = ?, atualizado_em = ? WHERE id = ?').bind(f.depois, f.m3d, agora, agora, f.c.id));
+    stmts.push(env.DB.prepare(`INSERT INTO eventos (cilindro_id, tipo, onde_antes, onde_depois, pressao_antes, pressao_depois, m3_antes, m3_depois, envase_id, usuario_id, em)
+      VALUES (?, 'envase_fonte', 'play', 'play', ?, ?, ?, ?, (SELECT max(id) FROM envases), ?, ?)`).bind(f.c.id, f.antes, f.depois, f.m3a, f.m3d, u.id, agora));
+  }
+  for (const a of alvos) {
+    stmts.push(env.DB.prepare('UPDATE frota SET pressao = ?, gas_m3 = ?, medido_em = ?, atualizado_em = ? WHERE id = ?').bind(a.depois, a.m3d, agora, agora, a.c.id));
+    stmts.push(env.DB.prepare(`INSERT INTO eventos (cilindro_id, tipo, onde_antes, onde_depois, pressao_antes, pressao_depois, m3_antes, m3_depois, envase_id, usuario_id, em)
+      VALUES (?, 'envase_alvo', 'play', 'play', ?, ?, ?, ?, (SELECT max(id) FROM envases), ?, ?)`).bind(a.c.id, a.antes, a.depois, a.m3a, a.m3d, u.id, agora));
+  }
+  stmts.push(stmtAuditoria(env, u.id, 'envase', `${alvos.length} cilindros`, `fontes ${m3Fontes} m³ → cheios ${m3Cheios} m³`));
+  const r = await gravar(env, stmts);
+  const perda = round3(m3Fontes - m3Cheios);
+  return {
+    id: r[stmts.indexOf(ins)].meta.last_row_id,
+    m3_fontes: m3Fontes, m3_cheios: m3Cheios, perda_m3: perda,
+    perda_pct: m3Fontes > 0 ? Math.round((perda / m3Fontes) * 1000) / 10 : 0,
+    cheios: alvos.filter((a) => nivelGas(a.m3d, a.c.tipo_m3) === 'cheio').length,
+    fontes: fontes.map((f) => ({ codigo: f.c.codigo, sobra_m3: round3(f.m3d), pressao: f.depois })),
+  };
+}
 
-  return { ok: true, codigo: c.codigo, gas: novoGas, gas_m3: novoM3, antes_m3: antesM3, sincronizado: !!sync };
+// Remessa: cilindros que voltam para o fornecedor (vazios dele) ou vão encher lá (nossos).
+// O gás que ainda está dentro é resíduo devolvido: foi pago e não foi vendido.
+export async function remessa(env, u, b) {
+  exigir(u, 'gas');
+  const itens = Array.isArray(b.itens) ? b.itens : [];
+  if (!itens.length) throw new Erro(400, 'Informe os cilindros que vão para o fornecedor.');
+  if (itens.length > 60) throw new Erro(400, 'No máximo 60 cilindros por remessa.');
+  const fornecedor = limpo(b.fornecedor, 80);
+  if (!fornecedor) throw new Erro(400, 'Diga o fornecedor.');
+  const vistos = new Set();
+  const linhas = [];
+  const achados = await acharVarios(env, itens.map((it) => it.codigo));
+  for (const it of itens) {
+    const c = achados.get(normalizarCodigo(it.codigo));
+    if (vistos.has(c.id)) throw new Erro(400, `${c.codigo} está repetido.`);
+    vistos.add(c.id);
+    if (c.onde !== 'play') throw new Erro(409, `${c.codigo} não está na Play.`);
+    if (c.saida_id) throw new Erro(409, `${c.codigo} está separado para a saída S-${c.saida_id}.`);
+    if (c.dono === 'cliente') throw new Erro(409, `${c.codigo} é casco de cliente.`);
+    const pz = String(it.pressao ?? '').trim() === '' ? 0 : it.pressao;
+    const e = pressaoValida(pz, c.pressao_cheio);
+    if (e) throw new Erro(400, `${c.codigo}: ${e}`);
+    const pressao = num(pz);
+    linhas.push({ c, pressao, m3: medir(c, pressao) });
+  }
+  const residuo = round3(linhas.reduce((s, l) => s + l.m3, 0));
+  const agora = agoraBR();
+  const data = dataDe(b.data) || hojeBR();
+  const ins = env.DB.prepare('INSERT INTO remessas (data, fornecedor, nota, cilindros, m3_residuo, obs, usuario_id, em) VALUES (?,?,?,?,?,?,?,?)')
+    .bind(data, fornecedor, limpo(b.nota, 40), linhas.length, residuo, limpo(b.obs), u.id, agora);
+  const stmts = [stmtChave(env, b.chave), ins].filter(Boolean);
+  for (const l of linhas) {
+    const destino = l.c.dono === 'play' ? 'fornecedor' : 'fora';
+    stmts.push(env.DB.prepare(`UPDATE frota SET onde = ?, motivo_fora = ?, pressao = 0, gas_m3 = 0, medido_em = ?, atualizado_em = ? WHERE id = ?`)
+      .bind(destino, destino === 'fora' ? `devolvido a ${fornecedor}` : null, agora, agora, l.c.id));
+    stmts.push(env.DB.prepare(`INSERT INTO eventos (cilindro_id, tipo, onde_antes, onde_depois, pressao_antes, pressao_depois, m3_antes, m3_depois, remessa_id, usuario_id, obs, em)
+      VALUES (?, 'remessa_fornecedor', 'play', ?, ?, 0, ?, 0, (SELECT max(id) FROM remessas), ?, ?, ?)`)
+      .bind(l.c.id, destino, l.pressao, l.m3, u.id, l.c.dono === 'play' ? `foi encher em ${fornecedor}` : `devolvido a ${fornecedor}`, agora));
+  }
+  stmts.push(stmtAuditoria(env, u.id, 'remessa_fornecedor', fornecedor, `${linhas.length} cilindros, resíduo ${residuo} m³`));
+  const r = await gravar(env, stmts);
+  return { id: r[stmts.indexOf(ins)].meta.last_row_id, cilindros: linhas.length, residuo_m3: residuo };
 }
