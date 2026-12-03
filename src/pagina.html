@@ -692,7 +692,8 @@ async function telaSaida(id) {
     else if (i.situacao === 'devolvido') dir = `<span class="selo verde">voltou ${fmt.data(i.devolvido_em)}</span>`;
     else if (i.situacao === 'perdido') { dir = '<span class="selo vermelho">não devolvido</span>'; cls = 't-alerta'; }
     const gas = i.situacao === 'devolvido' && i.m3_volta != null ? `saiu com ${fmt.m3(i.m3_saida)}, voltou com ${fmt.m3(i.m3_volta)} (${pctDe(i.m3_volta, t.m3)}%)`
-      : i.situacao === 'separado' ? `separado com ${fmt.m3(i.gas_m3)} (${pctDe(i.gas_m3, t.m3)}%)` : i.m3_saida != null ? `saiu com ${fmt.m3(i.m3_saida)}` : t.nome;
+      : i.situacao === 'separado' ? `separado com ${fmt.m3(i.gas_m3)} (${pctDe(i.gas_m3, t.m3)}%)` : i.m3_saida != null ? `saiu com ${fmt.m3(i.m3_saida)}`
+      : ['na_rua', 'perdido'].includes(i.situacao) ? 'já estava com o cliente antes do sistema' : t.nome;
     const di = i.diarias && i.diarias.dias ? ` · ${i.diarias.dias} dia(s) de atraso` : '';
     return `<div class="linha ${cls}" ${i.codigo ? `onclick="if(event.target.tagName!=='BUTTON')location.hash='#/cil/${encodeURIComponent(i.codigo)}'"` : ''}><div class="meio"><div class="tit">${i.codigo ? `<span class="cod">${h(i.codigo)}</span>` : `<span class="fraco">cilindro ${h(i.tipo)}</span>`} <span class="fraco peq">${h(i.tipo)}</span></div><div class="sub">${h(gas)}${di}</div></div><div class="dir">${dir}</div></div>`;
   }).join('');
@@ -734,7 +735,7 @@ async function telaSaida(id) {
 
   moldura(`Saída S-${s.id}`, `
     <div class="ficha-cab"><span style="font-size:22px;font-weight:800">${h(s.cliente_nome)}</span><span class="selo ${{ atrasada: 'vermelho', vence_hoje: 'amarelo', vence_amanha: 'amarelo', sem_termo: 'amarelo', pronta: 'verde', cobrar: 'vermelho', encerrada: 'verde', cancelada: '' }[s.situacao] || 'azul'}">${h(s.situacao_rotulo)}</span></div>
-    <p class="fraco" style="margin:-4px 0 12px">${s.modo === 'entrega' ? `Entrega em ${h(s.endereco || '—')}` : 'Cliente retira na loja'} · ${h(quandoTxt(s.data_prevista))}${s.hora_prevista ? ` às ${h(s.hora_prevista)}` : ''} · <a href="#/cliente/${s.cliente_id}">ver cliente</a></p>
+    <p class="fraco" style="margin:-4px 0 12px">${s.modo === 'entrega' ? `Entrega em ${h(s.endereco || '—')}` : 'Cliente retira na loja'} · ${s.entregue_em ? `saiu ${fmt.data(s.entregue_em)}` : `${h(quandoTxt(s.data_prevista))}${s.hora_prevista ? ` às ${h(s.hora_prevista)}` : ''}`} · <a href="#/cliente/${s.cliente_id}">ver cliente</a></p>
     ${trilha}${termo}${prazo}
     <section class="bloco"><div class="cab"><h2>Cilindros</h2><span class="conta">${s.itens.length}</span></div><div class="lista">${itens}</div>
       ${pd.separar && s.itens.some((i) => i.situacao === 'pedido') ? `<div class="corpo" style="padding-top:10px"><button class="btn pri" style="width:100%" onclick="separarEmSequencia()">${IC.qr}Separar lendo os cilindros</button></div>` : ''}</section>

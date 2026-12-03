@@ -175,7 +175,8 @@ export async function indicadores(env, u, q) {
   const esvaziado = round3(Math.max(0, -cat.manutencao));
   const perdaTotal = round3(Math.max(0, perdaEnvase) + residuo + sumico + esvaziado);
   const consumido = round3(entregue - voltou);
-  const aproveitamento = consumido + perdaTotal > 0 ? Math.round((consumido / (consumido + perdaTotal)) * 1000) / 10 : null;
+  // só faz sentido quando saiu gás para cliente no período
+  const aproveitamento = entregue > 0.05 && consumido + perdaTotal > 0 ? Math.round((Math.max(0, consumido) / (Math.max(0, consumido) + perdaTotal)) * 1000) / 10 : null;
 
   // frota agora
   const fr = { ativos: 0, prontos: 0, parciais: 0, vazios: 0, separados: 0, com_cliente: 0, no_fornecedor: 0, manutencao: 0, conferir: 0, fora: 0, fornecedor_conosco: 0, teste_vencido: 0, teste_a_vencer: 0, teste_sem_registro: 0 };
