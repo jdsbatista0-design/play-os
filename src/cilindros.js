@@ -1,515 +1,276 @@
-// Cilindros: custódia exclusiva, comodato com termo, troca, prorrogação, casco do cliente,
-// envase (individual e em lote), devolução em lote, volume real em m³ e diárias a cobrar no Olist.
+// Frota de cilindros: lista, ficha, cadastro, conferência, medição, manutenção, cascos de cliente e baixa.
+import { Erro, params, limpo, gravar, stmtChave } from './util.js';
+import { exigir, stmtAuditoria } from './acesso.js';
+import { agoraBR, hojeBR, dataDe, num, pressaoValida, round3 } from './regras.js';
+import { tipos, mapaTipos, acharCilindro, stmtEvento, medir, enriquecer, proximosCodigos } from './comum.js';
 
-import { hojeBR, situacaoComodato, situacaoTeste, num, round2, volumeCilindro, diasEntre } from './regras.js';
-import { tokenAleatorio, registrar } from './acesso.js';
-import { Erro, params } from './util.js';
-import * as Ctr from './contratos.js';
-import { derivarEstado3D, paraCamposLegados, validarEstado3D, proximaAcaoCilindro, LABELS_LOCALIZACAO, LABELS_CONDICAO, LABELS_SITUACAO } from './regras_cilindros.js';
-
-const TIPOS_LOCAL = ['loja', 'manutencao', 'baixado'];
+const COLS = `f.id, f.codigo, f.tipo, f.dono, f.dono_nome, f.numero_gravado, f.validade_teste, f.onde, f.motivo_fora, f.pressao, f.gas_m3, f.medido_em,
+  f.saida_id, f.cliente_id, f.legado, f.obs, f.atualizado_em, t.nome tipo_nome, t.m3 tipo_m3, COALESCE(t.pressao_cheio, 200) pressao_cheio, c.nome cliente_nome`;
 
 export async function listar(env, u, q) {
-  const where = [];
-  const bind = [];
-  for (const campo of ['local', 'gas', 'tipo', 'propriedade']) {
-    if (q.get(campo)) { where.push(`c.${campo} = ?`); bind.push(q.get(campo)); }
-  }
-  if (q.get('q')) {
-    where.push(`(c.codigo LIKE ? OR c.numero_gravado LIKE ? OR cl.nome LIKE ? OR dono.nome LIKE ?)`);
-    const t = `%${q.get('q')}%`;
-    bind.push(t, t, t, t);
-  }
-  const sql = `
-    SELECT c.*, cl.nome cliente_nome, dono.nome dono_nome, t.nome tipo_nome, t.m3,
-      k.id comodato_id, k.entregue_em, k.dias_livres, k.diaria, k.prorrogacao_dias, k.termo_aceite_em,
-      k.diarias_lancadas, k.pedido_olist
-    FROM cilindros c
-    JOIN cilindro_tipos t ON t.codigo = c.tipo
-    LEFT JOIN clientes cl ON cl.id = c.cliente_id
-    LEFT JOIN clientes dono ON dono.id = c.dono_cliente_id
-    LEFT JOIN comodatos k ON k.cilindro_id = c.id AND k.status = 'aberto'
-    ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
-    ORDER BY t.ordem, c.codigo`;
-  const [r, p] = await Promise.all([env.DB.prepare(sql).bind(...bind).all(), params(env)]);
-  return r.results.map((c) => enriquecer(c, p, u));
-}
-
-export async function detalhe(env, u, codigo) {
-  const db = env.DB;
-  const cod = String(codigo || '').trim();
-  const c = await db.prepare(`
-    SELECT c.*, cl.nome cliente_nome, cl.telefone cliente_telefone, cl.whatsapp cliente_whatsapp, cl.endereco cliente_endereco, cl.bairro cliente_bairro, cl.cidade cliente_cidade,
-      dono.nome dono_nome, t.nome tipo_nome, t.m3, t.preco_final, t.preco_especial
-    FROM cilindros c JOIN cilindro_tipos t ON t.codigo = c.tipo
-    LEFT JOIN clientes cl ON cl.id = c.cliente_id
-    LEFT JOIN clientes dono ON dono.id = c.dono_cliente_id
-    WHERE upper(c.codigo) = upper(?) OR upper(trim(COALESCE(c.numero_gravado,''))) = upper(?)`).bind(cod, cod).first();
-  if (!c) throw new Erro(404, 'Cilindro não encontrado.');
-  const [p, lote] = await Promise.all([
-    params(env),
-    db.batch([
-      db.prepare(`SELECT k.*, cl.nome cliente_nome, cl.telefone cliente_telefone FROM comodatos k
-        JOIN clientes cl ON cl.id = k.cliente_id WHERE k.cilindro_id = ? AND k.status = 'aberto'`).bind(c.id),
-      db.prepare(`SELECT m.*, us.nome usuario_nome, cl.nome cliente_nome FROM movimentos m
-        LEFT JOIN usuarios us ON us.id = m.usuario_id LEFT JOIN clientes cl ON cl.id = m.cliente_id
-        WHERE m.cilindro_id = ? ORDER BY m.id DESC LIMIT 100`).bind(c.id),
-      db.prepare(`SELECT op.*, us.nome usuario_nome, cl.nome cliente_nome FROM cilindro_operacoes op
-        LEFT JOIN usuarios us ON us.id = op.usuario_id LEFT JOIN clientes cl ON cl.id = op.cliente_id
-        WHERE op.cilindro_saida_id = ? OR op.cilindro_retorno_id = ? OR op.cilindro_origem_id = ? OR op.cilindro_destino_id = ?
-        ORDER BY op.id DESC LIMIT 80`).bind(c.id, c.id, c.id, c.id),
-      db.prepare(`SELECT i.*, us.nome usuario_nome FROM cilindro_inspecoes i
-        LEFT JOIN usuarios us ON us.id = i.usuario_id
-        WHERE i.cilindro_id = ? ORDER BY i.data_realizacao DESC, i.id DESC LIMIT 30`).bind(c.id),
-      db.prepare(`SELECT ct.id, ct.codigo, ct.tipo, ct.titulo, ct.status, ct.data_retirada, ct.data_devolucao, ct.assinado_em, ct.token, cc.papel, cc.vinculado_em, cc.devolvido_em
-        FROM contrato_cilindros cc JOIN contratos ct ON ct.id = cc.contrato_id
-        WHERE cc.cilindro_id = ? ORDER BY cc.id DESC LIMIT 20`).bind(c.id),
-    ]),
-  ]);
-  const comodato = lote[0].results[0] || null;
-  const movimentos = lote[1].results;
-  const operacoes = lote[2].results;
-  const inspecoes = lote[3].results;
-  const contratos = lote[4].results;
-  const est = derivarEstado3D(c);
-  const hoje = hojeBR();
-  const diasNaSituacao = c.ultima_mov_em ? Math.max(0, diasEntre(String(c.ultima_mov_em).slice(0, 10), hoje)) : Math.max(0, diasEntre(String(c.criado_em || hoje).slice(0, 10), hoje));
-  const sitCom = comodato ? situacaoComodato(comodato) : null;
-  const cilEnr = {
-    ...c,
-    ...est,
-    localizacao_nome: LABELS_LOCALIZACAO[est.localizacao] || est.localizacao,
-    condicao_op_nome: LABELS_CONDICAO[est.condicao_op] || est.condicao_op,
-    situacao_com_nome: LABELS_SITUACAO[est.situacao_com] || est.situacao_com,
-    dias_na_situacao: diasNaSituacao,
-    diasAtraso: sitCom?.diasAtraso || 0,
-    gas_m3_real: volumeCilindro(c, c.m3),
-    teste: situacaoTeste(c.validade_teste, hoje, num(p.aviso_teste_dias)),
-  };
-  cilEnr.proxima_acao = proximaAcaoCilindro(cilEnr, hoje, num(p.aviso_teste_dias));
-  return {
-    cilindro: cilEnr,
-    comodato: comodato ? comodatoPublico({ ...comodato, ...sitCom }, u) : null,
-    contrato_ativo: contratos.find((ct) => ct.papel === 'ativo' && !['arquivado', 'cancelado'].includes(ct.status)) || null,
-    contratos,
-    operacoes,
-    inspecoes,
-    movimentos,
-  };
-}
-
-export async function criar(env, u, b) {
+  exigir(u, 'ver');
   const p = await params(env);
-  const tipo = await env.DB.prepare(`SELECT codigo, m3 FROM cilindro_tipos WHERE codigo = ?`).bind(b.tipo).first();
-  if (!tipo) throw new Erro(400, 'Escolha a capacidade do cilindro.');
-  const propriedade = ['play', 'cliente', 'terceiro'].includes(b.propriedade) ? b.propriedade : 'play';
-  if (propriedade !== 'play' && !b.dono_cliente_id) throw new Erro(400, 'Informe de quem é o cilindro.');
-  const qtd = propriedade === 'play' ? Math.min(Math.max(parseInt(b.quantidade || 1, 10), 1), 200) : 1;
+  const busca = String(q.get('q') || '').trim().toUpperCase();
+  const where = [];
+  const vals = [];
+  if (busca) { where.push(`(upper(f.codigo) LIKE ? OR upper(COALESCE(f.numero_gravado,'')) LIKE ? OR upper(COALESCE(c.nome,'')) LIKE ?)`); vals.push(`%${busca}%`, `%${busca}%`, `%${busca}%`); }
+  if (q.get('onde')) { where.push('f.onde = ?'); vals.push(q.get('onde')); }
+  if (q.get('tipo')) { where.push('f.tipo = ?'); vals.push(q.get('tipo')); }
+  if (q.get('fora') !== '1' && !q.get('onde')) where.push(`f.onde != 'fora'`);
+  const r = await env.DB.prepare(`SELECT ${COLS} FROM frota f LEFT JOIN cilindro_tipos t ON t.codigo = f.tipo LEFT JOIN clientes c ON c.id = f.cliente_id
+    ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY t.ordem, f.codigo LIMIT 2000`).bind(...vals).all();
+  const hoje = hojeBR();
+  const aviso = num(p.aviso_teste_dias) || 90;
+  return r.results.map((c) => enriquecer(c, aviso, hoje));
+}
 
-  const serie = qtd === 1 ? (String(b.numero_gravado || '').trim() || null) : null;
-  if (serie) {
-    const dup = await env.DB.prepare(`SELECT codigo FROM cilindros WHERE upper(trim(numero_gravado)) = upper(?)`).bind(serie).first();
-    if (dup) throw new Erro(409, `Número de série "${serie}" já está cadastrado no cilindro ${dup.codigo}.`);
+export async function ficha(env, u, codigo) {
+  exigir(u, 'ver');
+  const c0 = await acharCilindro(env, codigo);
+  const p = await params(env);
+  const [cil, evs, saida] = await env.DB.batch([
+    env.DB.prepare(`SELECT ${COLS} FROM frota f LEFT JOIN cilindro_tipos t ON t.codigo = f.tipo LEFT JOIN clientes c ON c.id = f.cliente_id WHERE f.id = ?`).bind(c0.id),
+    env.DB.prepare(`SELECT e.*, us.nome usuario_nome, cl.nome cliente_nome FROM eventos e LEFT JOIN usuarios us ON us.id = e.usuario_id
+      LEFT JOIN clientes cl ON cl.id = e.cliente_id WHERE e.cilindro_id = ? ORDER BY e.id DESC LIMIT 60`).bind(c0.id),
+    env.DB.prepare(`SELECT s.id, s.status, s.modo, s.data_prevista, s.entregue_em, cl.nome cliente_nome, cl.telefone
+      FROM saidas s JOIN clientes cl ON cl.id = s.cliente_id WHERE s.id = ?`).bind(c0.saida_id || 0),
+  ]);
+  return {
+    cilindro: enriquecer(cil.results[0], num(p.aviso_teste_dias) || 90),
+    eventos: evs.results,
+    saida: saida.results[0] || null,
+  };
+}
+
+// Cadastro em lote: tamanho + quantidade (ou lista de números gravados, um por linha).
+export async function cadastrar(env, u, b) {
+  exigir(u, 'cilindro_editar');
+  const lt = await tipos(env);
+  const t = mapaTipos(lt)[b.tipo];
+  if (!t) throw new Erro(400, 'Escolha o tamanho do cilindro.');
+  const dono = ['play', 'fornecedor', 'cliente'].includes(b.dono) ? b.dono : 'play';
+  const numeros = String(b.numeros || '').split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
+  const qtd = numeros.length || Math.floor(num(b.quantidade));
+  if (qtd < 1 || qtd > 100) throw new Erro(400, 'Cadastre de 1 a 100 cilindros por vez.');
+  let donoNome = limpo(b.dono_nome, 80);
+  let donoCliente = null;
+  if (dono === 'cliente') {
+    const cl = await env.DB.prepare('SELECT id, nome FROM clientes WHERE id = ?').bind(num(b.dono_cliente_id)).first();
+    if (!cl) throw new Erro(400, 'Escolha o cliente dono do casco.');
+    donoCliente = cl.id; donoNome = cl.nome;
   }
-
-  const condicaoOp = b.condicao_op || (['cheio', 'parcial', 'vazio'].includes(b.gas) ? b.gas : 'vazio');
-  const localizacao = b.localizacao || 'na_play';
-  const situacaoCom = b.situacao_com || (propriedade === 'play' && localizacao === 'na_play' && ['cheio', 'parcial', 'vazio', 'aguardando_envase'].includes(condicaoOp) ? 'disponivel' : 'sem_vinculo');
-  const val3d = validarEstado3D(localizacao, condicaoOp, situacaoCom, { cliente_id: b.cliente_id || null });
-  if (!val3d.ok) throw new Erro(400, val3d.erro);
-
-  const leg = paraCamposLegados(localizacao, condicaoOp);
-  const gasM3 = condicaoOp === 'cheio' ? num(tipo.m3)
-    : condicaoOp === 'parcial' ? (b.gas_m3 != null && b.gas_m3 !== '' ? round2(Math.min(num(tipo.m3), Math.max(0, num(b.gas_m3)))) : round2(num(tipo.m3) * 0.5))
-    : 0;
-  const foto = b.foto && (String(b.foto).startsWith('data:image/') || String(b.foto).startsWith('/')) ? String(b.foto).slice(0, 420000) : null;
-  const prefixo = (p.prefixo_cilindro || 'PB').toUpperCase();
-  const ultimo = await env.DB.prepare(`SELECT codigo FROM cilindros WHERE codigo LIKE ? ORDER BY length(codigo) DESC, codigo DESC LIMIT 1`).bind(`${prefixo}-%`).first('codigo');
-  let seq = ultimo ? parseInt(ultimo.split('-').pop(), 10) || 0 : 0;
-  const criados = [];
+  if (dono === 'fornecedor' && !donoNome) throw new Erro(400, 'Diga de qual fornecedor é o cilindro.');
+  let pressao = null;
+  let m3 = 0;
+  if (String(b.pressao ?? '').trim() !== '') {
+    const erro = pressaoValida(b.pressao, t.pressao_cheio);
+    if (erro) throw new Erro(400, erro);
+    pressao = num(b.pressao);
+    m3 = medir({ tipo_m3: t.m3, pressao_cheio: t.pressao_cheio }, pressao);
+  }
+  const validade = dataDe(b.validade_teste);
+  const p = await params(env);
+  const prefixo = dono === 'fornecedor' ? 'F' : dono === 'cliente' ? 'C' : (p.prefixo_cilindro || 'PB');
+  if (numeros.length) {
+    const ja = await env.DB.prepare(`SELECT numero_gravado FROM frota WHERE upper(trim(numero_gravado)) IN (${numeros.map(() => '?').join(',')})`).bind(...numeros.map((x) => x.toUpperCase())).all();
+    if (ja.results.length) throw new Erro(409, `Já cadastrado: ${ja.results.map((x) => x.numero_gravado).join(', ')}.`);
+  }
+  const codigos = await proximosCodigos(env, prefixo, qtd);
+  const agora = agoraBR();
+  const stmts = [stmtChave(env, b.chave)];
   for (let i = 0; i < qtd; i++) {
-    seq += 1;
-    const codigo = `${prefixo}-${String(seq).padStart(4, '0')}`;
-    const r = await env.DB.prepare(`
-      INSERT INTO cilindros (
-        codigo, tipo, propriedade, dono_cliente_id, numero_gravado, fabricante, data_aquisicao, valor_aquisicao,
-        foto, condicao_fisica, validade_teste, local, gas, gas_m3, localizacao, condicao_op, situacao_com, ultima_mov_em, obs
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,datetime('now'),?)`)
-      .bind(
-        codigo, b.tipo, propriedade, propriedade === 'play' ? null : b.dono_cliente_id,
-        serie, limpo(b.fabricante), limpo(b.data_aquisicao), b.valor_aquisicao != null && b.valor_aquisicao !== '' ? round2(num(b.valor_aquisicao)) : null,
-        foto, b.condicao_fisica || 'boa', limpo(b.validade_teste),
-        leg.local, leg.gas, gasM3, localizacao, condicaoOp, situacaoCom, limpo(b.obs)
-      ).run();
-    await mov(env, u, { cilindro_id: r.meta.last_row_id, tipo: propriedade === 'cliente' ? 'casco_recebido' : 'cadastro', local_depois: leg.local, gas_depois: leg.gas, cliente_id: propriedade === 'play' ? null : b.dono_cliente_id });
-    criados.push(codigo);
+    stmts.push(env.DB.prepare(`INSERT INTO frota (codigo, tipo, dono, dono_nome, dono_cliente_id, numero_gravado, validade_teste, onde, pressao, gas_m3, medido_em, obs, criado_em, atualizado_em)
+      VALUES (?,?,?,?,?,?,?, 'play', ?,?,?,?,?,?)`).bind(codigos[i], t.codigo, dono, donoNome, donoCliente, numeros[i] || null, validade,
+      pressao, m3, pressao != null ? agora : null, limpo(b.obs), agora, agora));
+    stmts.push(env.DB.prepare(`INSERT INTO eventos (cilindro_id, tipo, onde_antes, onde_depois, pressao_depois, m3_antes, m3_depois, usuario_id, obs, em)
+      SELECT id, 'cadastro', NULL, 'play', ?, 0, ?, ?, ?, ? FROM frota WHERE codigo = ?`).bind(pressao, m3, u.id, limpo(b.obs), agora, codigos[i]));
   }
-  await registrar(env, u.id, 'cilindro_cadastrado', criados.join(','), `${qtd}x ${b.tipo}`, { depois: { criados, tipo: b.tipo, propriedade, localizacao, condicaoOp, situacaoCom } });
-  return { criados };
+  stmts.push(stmtAuditoria(env, u.id, 'cilindros_cadastrados', `${qtd} ${t.codigo}`, codigos.join(', ')));
+  await gravar(env, stmts, [[/UNIQUE constraint failed: frota\.codigo/, 'Outro cadastro foi feito ao mesmo tempo. Tente de novo.']]);
+  return { codigos };
 }
 
 export async function editar(env, u, codigo, b) {
-  const c = await pegar(env, codigo);
-  const serieNova = b.numero_gravado !== undefined ? (String(b.numero_gravado || '').trim() || null) : c.numero_gravado;
-  if (serieNova && serieNova.toUpperCase() !== String(c.numero_gravado || '').trim().toUpperCase()) {
-    const dup = await env.DB.prepare(`SELECT codigo FROM cilindros WHERE upper(trim(numero_gravado)) = upper(?) AND id != ?`).bind(serieNova, c.id).first();
-    if (dup) throw new Erro(409, `Número de série "${serieNova}" já pertence ao cilindro ${dup.codigo}.`);
+  exigir(u, 'cilindro_editar');
+  const c = await acharCilindro(env, codigo);
+  const lt = mapaTipos(await tipos(env));
+  const sets = [];
+  const vals = [];
+  let tipoNovo = null;
+  if (b.tipo != null && b.tipo !== c.tipo) {
+    if (!lt[b.tipo]) throw new Erro(400, 'Tamanho inválido.');
+    if (c.saida_id) throw new Erro(409, 'Este cilindro está numa saída. Desfaça a separação antes de trocar o tamanho.');
+    tipoNovo = lt[b.tipo];
+    sets.push('tipo = ?'); vals.push(b.tipo);
+    if (c.pressao != null) { sets.push('gas_m3 = ?'); vals.push(medir({ tipo_m3: tipoNovo.m3, pressao_cheio: tipoNovo.pressao_cheio }, c.pressao)); }
   }
-  const fotoNova = b.foto !== undefined ? (b.foto && (String(b.foto).startsWith('data:image/') || String(b.foto).startsWith('/')) ? String(b.foto).slice(0, 420000) : null) : c.foto;
-  const valAq = b.valor_aquisicao !== undefined ? (b.valor_aquisicao === '' || b.valor_aquisicao === null ? null : round2(num(b.valor_aquisicao))) : c.valor_aquisicao;
-  await env.DB.prepare(`
-    UPDATE cilindros SET
-      numero_gravado = ?, validade_teste = ?, obs = ?, tipo = COALESCE(?, tipo),
-      fabricante = ?, data_aquisicao = ?, valor_aquisicao = ?, condicao_fisica = ?, foto = ?,
-      propriedade = COALESCE(?, propriedade)
-    WHERE id = ?
-  `).bind(
-    serieNova, b.validade_teste !== undefined ? limpo(b.validade_teste) : c.validade_teste,
-    b.obs !== undefined ? limpo(b.obs) : c.obs, b.tipo || null,
-    b.fabricante !== undefined ? limpo(b.fabricante) : c.fabricante,
-    b.data_aquisicao !== undefined ? limpo(b.data_aquisicao) : c.data_aquisicao,
-    valAq, b.condicao_fisica || c.condicao_fisica || 'boa', fotoNova,
-    ['play', 'cliente', 'terceiro'].includes(b.propriedade) ? b.propriedade : null,
-    c.id
-  ).run();
-  await registrar(env, u.id, 'cilindro_editado', c.codigo, b.motivo || 'Cadastro atualizado', {
-    antes: { numero_gravado: c.numero_gravado, tipo: c.tipo, validade_teste: c.validade_teste, fabricante: c.fabricante, valor_aquisicao: c.valor_aquisicao },
-    depois: { numero_gravado: serieNova, tipo: b.tipo || c.tipo, validade_teste: b.validade_teste ?? c.validade_teste, fabricante: b.fabricante ?? c.fabricante, valor_aquisicao: valAq },
-    motivo: b.motivo || 'Edição cadastral',
-  });
-  return { ok: true };
-}
-
-export async function salvarCapacidade(env, u, b) {
-  const codigo = String(b.codigo || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
-  const nome = String(b.nome || '').trim();
-  const m3 = round2(num(b.m3));
-  if (!codigo || !nome || !(m3 > 0)) throw new Erro(400, 'Informe código, identificação e capacidade em m³ maior que zero.');
-  const ordem = parseInt(b.ordem, 10) || Math.round(m3 * 10);
-  await env.DB.prepare(`
-    INSERT INTO cilindro_tipos (codigo, nome, m3, ordem, preco_final, preco_especial, ativo)
-    VALUES (?,?,?,?,?,?,1)
-    ON CONFLICT(codigo) DO UPDATE SET nome = excluded.nome, m3 = excluded.m3, ordem = excluded.ordem, preco_final = excluded.preco_final, preco_especial = excluded.preco_especial, ativo = 1
-  `).bind(codigo, nome, m3, ordem, b.preco_final != null && b.preco_final !== '' ? round2(num(b.preco_final)) : null, b.preco_especial != null && b.preco_especial !== '' ? round2(num(b.preco_especial)) : null).run();
-  await registrar(env, u.id, 'capacidade_salva', codigo, `${nome} (${m3} m³)`);
-  return { ok: true, codigo };
-}
-
-export async function entregar(env, u, codigo, b, opc = {}) {
-  const c = await pegar(env, codigo);
-  const p = await params(env);
-  if (c.propriedade !== 'play') throw new Erro(400, 'Este cilindro não é da Play Balão. Use "Devolver ao dono".');
-  if (c.local !== 'loja') throw new Erro(400, `O cilindro não está na loja (está em: ${c.local}).`);
-  if (c.gas === 'vazio') throw new Erro(400, 'O cilindro está vazio. Encha antes de entregar.');
-  if (!opc.inventario && situacaoTeste(c.validade_teste) === 'vencido') throw new Erro(400, 'Teste hidrostático vencido: o cilindro não pode sair.');
-  const cliente = await env.DB.prepare(`SELECT id, nome, documento, telefone FROM clientes WHERE id = ?`).bind(b.cliente_id).first();
-  if (!cliente) throw new Erro(400, 'Escolha o cliente.');
-  const tipoInfo = await env.DB.prepare(`SELECT nome FROM cilindro_tipos WHERE codigo = ?`).bind(c.tipo).first();
-  if (!opc.pedido && !opc.inventario) {
-    const reservado = await env.DB.prepare(`SELECT pe.numero FROM pedido_cilindros pc JOIN pedidos pe ON pe.id = pc.pedido_id
-      WHERE pc.cilindro_id = ? AND pc.entregue_em IS NULL AND pe.status IN ('separacao','montagem','pronto','em_rota')`).bind(c.id).first('numero');
-    if (reservado) throw new Erro(409, `Este cilindro está separado para o pedido ${reservado}. Entregue pelo pedido.`);
-  }
-  const entregue = b.entregue_em || hojeBR();
-  const token = tokenAleatorio(16);
-  const dias = Number.isFinite(parseInt(b.dias_livres, 10)) && u.gestao ? parseInt(b.dias_livres, 10) : num(p.dias_livres);
-  const r = await env.DB.batch([
-    env.DB.prepare(`INSERT INTO comodatos (cilindro_id, cliente_id, pedido_olist, entregue_em, dias_livres, diaria, termo_token, troca_de, entregue_por, obs)
-      SELECT ?,?,?,?,?,?,?,?,?,? FROM cilindros WHERE id = ? AND local = 'loja'`)
-      .bind(c.id, cliente.id, limpo(b.pedido_olist), entregue, dias, num(p.diaria), token, b.troca_de || null, u.id, b.obs || null, c.id),
-    env.DB.prepare(`UPDATE cilindros SET local = 'cliente', cliente_id = ?, localizacao = 'no_cliente', situacao_com = ?, ultima_mov_em = datetime('now') WHERE id = ? AND local = 'loja'`).bind(cliente.id, b.situacao_com || 'em_comodato', c.id),
-  ]).catch((e) => { throw traduzir(e); });
-  if (r[0].meta.changes !== 1 || r[1].meta.changes !== 1) throw new Erro(409, 'O cilindro mudou de lugar enquanto você registrava. Abra de novo.');
-  const comodatoId = r[0].meta.last_row_id;
-  if (!opc.inventario) await mov(env, u, { cilindro_id: c.id, tipo: b.troca_de ? 'troca_saida' : 'entrega', local_antes: 'loja', local_depois: 'cliente', gas_antes: c.gas, gas_depois: c.gas, cliente_id: cliente.id, comodato_id: comodatoId, pedido_olist: limpo(b.pedido_olist) });
-  // Registra automaticamente na Central de Contratos (com o mesmo token)
-  let contratoId = null;
-  try {
-    contratoId = await Ctr.criarDoComodato(env, u, {
-      comodatoId,
-      cilindro: { ...c, tipo_nome: tipoInfo?.nome || c.tipo },
-      cliente,
-      pedidoOlist: limpo(b.pedido_olist),
-      entregueEm: entregue,
-      diasLivres: dias,
-      diaria: num(p.diaria),
-      token,
-      origin: opc.origin || '',
-    });
-  } catch (e) { console.error('contrato do comodato', e?.message || e); }
-  return { comodato_id: comodatoId, contrato_id: contratoId, termo_token: token };
-}
-
-export async function devolver(env, u, codigo, b) {
-  const c = await pegarComTipo(env, codigo);
-  const k = await env.DB.prepare(`SELECT * FROM comodatos WHERE cilindro_id = ? AND status = 'aberto'`).bind(c.id).first();
-  if (!k) throw new Erro(400, 'Este cilindro não tem comodato aberto.');
-  const data = b.devolvido_em || hojeBR();
-  if (data < k.entregue_em) throw new Erro(400, 'A devolução não pode ser antes da entrega.');
-  const gas = ['vazio', 'parcial', 'cheio'].includes(b.gas) ? b.gas : 'vazio';
-  const gasM3 = gas === 'cheio' ? num(c.m3) : gas === 'vazio' ? 0 : (b.gas_m3 != null && b.gas_m3 !== '' ? round2(Math.min(num(c.m3), Math.max(0, num(b.gas_m3)))) : round2(num(c.m3) * 0.5));
-  const fechou = await env.DB.prepare(`UPDATE comodatos SET status = 'encerrado', devolvido_em = ?, recebido_por = ? WHERE id = ? AND status = 'aberto'`).bind(data, u.id, k.id).run();
-  if (fechou.meta.changes !== 1) throw new Erro(409, 'Esta devolução já foi registrada por outra pessoa.');
-  await env.DB.prepare(`UPDATE cilindros SET local = 'loja', cliente_id = NULL, gas = ?, gas_m3 = ?, localizacao = 'na_play', condicao_op = ?, situacao_com = 'disponivel', contrato_ativo_id = NULL, ultima_mov_em = datetime('now') WHERE id = ?`).bind(gas, gasM3, gas, c.id).run();
-  await mov(env, u, { cilindro_id: c.id, tipo: b.troca ? 'troca_volta' : 'devolucao', local_antes: 'cliente', local_depois: 'loja', gas_antes: c.gas, gas_depois: gas, cliente_id: k.cliente_id, comodato_id: k.id, pedido_olist: k.pedido_olist, obs: b.obs || (gas === 'parcial' ? `Voltou com ${gasM3} m³` : null) });
-  try { await Ctr.arquivarPorComodato(env, u, k.id, data, b.obs || ''); } catch (e) { console.error('arquivar contrato comodato', e?.message || e); }
-  const s = situacaoComodato({ ...k, devolvido_em: data });
-  return { codigo: c.codigo, comodato_id: k.id, cliente_id: k.cliente_id, ...(u.precos ? { valorDiarias: s.valorDiarias, aLancar: s.aLancar } : {}), diasAtraso: s.diasAtraso };
-}
-
-// Devolução em lote (bipagem contínua no galpão ou volta de rota).
-export async function devolverLote(env, u, b) {
-  const lista = Array.isArray(b.itens) ? b.itens : (Array.isArray(b.codigos) ? b.codigos.map((codigo) => ({ codigo, gas: b.gas || 'vazio' })) : []);
-  if (!lista.length) throw new Erro(400, 'Adicione ao menos um cilindro para devolver.');
-  const ok = [], erros = [];
-  for (const it of lista.slice(0, 60)) {
-    const cod = String(it.codigo || '').trim().toUpperCase();
-    if (!cod) continue;
-    try {
-      const r = await devolver(env, u, cod, { devolvido_em: b.devolvido_em || hojeBR(), gas: it.gas || 'vazio', gas_m3: it.gas_m3, obs: b.obs });
-      ok.push(r);
-    } catch (e) {
-      erros.push({ codigo: cod, erro: e.message });
+  if (b.numero_gravado !== undefined) {
+    const n = limpo(b.numero_gravado, 40);
+    if (n) {
+      const ja = await env.DB.prepare('SELECT codigo FROM frota WHERE upper(trim(numero_gravado)) = ? AND id != ?').bind(n.toUpperCase(), c.id).first('codigo');
+      if (ja) throw new Erro(409, `Este número gravado já está no cilindro ${ja}.`);
     }
+    sets.push('numero_gravado = ?'); vals.push(n);
   }
-  return { ok, erros };
-}
-
-export async function trocar(env, u, b) {
-  if (!b.volta || !b.sai) throw new Erro(400, 'Informe o cilindro que volta e o que sai.');
-  if (b.volta === b.sai) throw new Erro(400, 'O cilindro que volta e o que sai não podem ser o mesmo.');
-  const sai = await pegar(env, b.sai);
-  if (sai.propriedade !== 'play' || sai.local !== 'loja' || sai.gas === 'vazio' || situacaoTeste(sai.validade_teste) === 'vencido') {
-    throw new Erro(400, `O cilindro ${b.sai} precisa estar na loja, cheio e com teste em dia.`);
+  if (b.validade_teste !== undefined) { sets.push('validade_teste = ?'); vals.push(dataDe(b.validade_teste)); }
+  if (b.obs !== undefined) { sets.push('obs = ?'); vals.push(limpo(b.obs)); }
+  if (b.dono != null && ['play', 'fornecedor', 'cliente'].includes(b.dono) && b.dono !== c.dono) {
+    if (!u.gestao) throw new Erro(403, 'Só a gestão muda o dono do cilindro.');
+    sets.push('dono = ?', 'dono_nome = ?'); vals.push(b.dono, limpo(b.dono_nome, 80));
+  } else if (b.dono_nome !== undefined) { sets.push('dono_nome = ?'); vals.push(limpo(b.dono_nome, 80)); }
+  if (!sets.length) return { codigo: c.codigo };
+  const agora = agoraBR();
+  sets.push('atualizado_em = ?'); vals.push(agora);
+  const stmts = [env.DB.prepare(`UPDATE frota SET ${sets.join(', ')} WHERE id = ?`).bind(...vals, c.id)];
+  if (tipoNovo && c.onde === 'play') {
+    const m3n = c.pressao != null ? medir({ tipo_m3: tipoNovo.m3, pressao_cheio: tipoNovo.pressao_cheio }, c.pressao) : num(c.gas_m3);
+    stmts.push(stmtEvento(env, { cilindro_id: c.id, tipo: 'ajuste', onde_antes: 'play', onde_depois: 'play', pressao_antes: c.pressao, pressao_depois: c.pressao, m3_antes: c.gas_m3, m3_depois: m3n, usuario_id: u.id, obs: `tamanho corrigido de ${c.tipo} para ${tipoNovo.codigo}`, em: agora }));
   }
-  const voltou = await devolver(env, u, b.volta, { devolvido_em: b.data, gas: b.gas_volta || 'vazio', troca: true });
-  try {
-    const saiu = await entregar(env, u, b.sai, { cliente_id: voltou.cliente_id, pedido_olist: b.pedido_olist, entregue_em: b.data, troca_de: voltou.comodato_id });
-    return { volta: voltou, sai: saiu };
-  } catch (e) {
-    await desfazerDevolucao(env, u, b.volta, voltou.comodato_id);
-    throw e;
-  }
+  stmts.push(stmtAuditoria(env, u.id, 'cilindro_editado', c.codigo, JSON.stringify(b)));
+  await env.DB.batch(stmts);
+  return { codigo: c.codigo };
 }
 
-async function desfazerDevolucao(env, u, codigo, comodatoId) {
-  const c = await pegar(env, codigo);
-  const k = await env.DB.prepare(`SELECT * FROM comodatos WHERE id = ?`).bind(comodatoId).first();
-  await env.DB.batch([
-    env.DB.prepare(`UPDATE comodatos SET status = 'aberto', devolvido_em = NULL, recebido_por = NULL WHERE id = ?`).bind(comodatoId),
-    env.DB.prepare(`UPDATE cilindros SET local = 'cliente', cliente_id = ? WHERE id = ?`).bind(k.cliente_id, c.id),
-  ]);
-  await mov(env, u, { cilindro_id: c.id, tipo: 'estorno_troca', local_antes: 'loja', local_depois: 'cliente', cliente_id: k.cliente_id, comodato_id: comodatoId, obs: 'Troca não concluída; devolução desfeita.' });
-}
-
-export async function encher(env, u, codigo, b = {}) {
-  const c = await pegarComTipo(env, codigo);
-  if (c.local !== 'loja') throw new Erro(400, 'Só dá para encher cilindro que está na loja.');
-  const teste = situacaoTeste(c.validade_teste);
-  if (teste === 'vencido') throw new Erro(400, 'Teste hidrostático vencido: não encher. Separe para requalificação.');
-  if (teste === 'sem_registro' && !b.confirmo_teste) throw new Erro(428, 'Validade do teste não registrada. Confira o cilindro e confirme.');
-  const cap = num(c.m3);
-  await env.DB.prepare(`UPDATE cilindros SET gas = 'cheio', gas_m3 = ?, condicao_op = 'cheio', situacao_com = CASE WHEN propriedade = 'play' AND localizacao = 'na_play' THEN 'disponivel' ELSE situacao_com END, ultima_mov_em = datetime('now') WHERE id = ?`).bind(cap, c.id).run();
-  await mov(env, u, { cilindro_id: c.id, tipo: 'envase', local_antes: 'loja', local_depois: 'loja', gas_antes: c.gas, gas_depois: 'cheio', cliente_id: c.dono_cliente_id, pedido_olist: limpo(b.pedido_olist), obs: teste === 'sem_registro' ? 'Enchido sem validade registrada (confirmado pelo operador).' : null });
-  return { ok: true, codigo: c.codigo, gas_m3: cap };
-}
-
-// Envase em lote: o operador bipa vários cilindros e confirma todos de uma vez (bloqueando vencidos).
-export async function encherLote(env, u, b) {
-  const codigos = [...new Set((Array.isArray(b.codigos) ? b.codigos : []).map((x) => String(x || '').trim().toUpperCase()).filter(Boolean))];
-  if (!codigos.length) throw new Erro(400, 'Adicione ao menos um cilindro para encher.');
-  const ok = [], erros = [];
-  for (const cod of codigos.slice(0, 60)) {
-    try {
-      const r = await encher(env, u, cod, { confirmo_teste: !!b.confirmo_teste, pedido_olist: b.pedido_olist });
-      ok.push(r);
-    } catch (e) {
-      erros.push({ codigo: cod, erro: e.message, status: e.status || 400 });
-    }
-  }
-  return { ok, erros };
-}
-
-export async function casco(env, u, codigo, b) {
-  const c = await pegarComTipo(env, codigo);
-  if (c.propriedade === 'play') throw new Erro(400, 'Este cilindro é da Play Balão: use Entregar e Devolver.');
-  if (b.acao === 'devolver') {
-    if (c.local !== 'loja') throw new Erro(400, 'O casco não está na loja.');
-    await env.DB.prepare(`UPDATE cilindros SET local = 'cliente', cliente_id = ? WHERE id = ?`).bind(c.dono_cliente_id, c.id).run();
-    await mov(env, u, { cilindro_id: c.id, tipo: 'casco_devolvido', local_antes: 'loja', local_depois: 'cliente', gas_antes: c.gas, gas_depois: c.gas, cliente_id: c.dono_cliente_id, pedido_olist: limpo(b.pedido_olist) });
-  } else if (b.acao === 'receber') {
-    if (c.local !== 'cliente') throw new Erro(400, 'O casco já está na loja.');
-    const gas = ['vazio', 'parcial', 'cheio'].includes(b.gas) ? b.gas : 'vazio';
-    const gasM3 = gas === 'cheio' ? num(c.m3) : gas === 'vazio' ? 0 : round2(num(c.m3) * 0.5);
-    await env.DB.prepare(`UPDATE cilindros SET local = 'loja', cliente_id = NULL, gas = ?, gas_m3 = ?, localizacao = 'na_play', condicao_op = ?, situacao_com = 'disponivel', contrato_ativo_id = NULL, ultima_mov_em = datetime('now') WHERE id = ?`).bind(gas, gasM3, gas, c.id).run();
-    await mov(env, u, { cilindro_id: c.id, tipo: 'casco_recebido', local_antes: 'cliente', local_depois: 'loja', gas_antes: c.gas, gas_depois: gas, cliente_id: c.dono_cliente_id, pedido_olist: limpo(b.pedido_olist) });
-  } else throw new Erro(400, 'Ação inválida.');
-  return { ok: true };
-}
-
+// Conferência (inventário): confirma onde está, mede o gás e anota o teste.
+// No primeiro registro de um cilindro "a conferir", o gás medido vira saldo de abertura (não é perda).
 export async function conferir(env, u, codigo, b) {
-  const c = await pegarComTipo(env, codigo);
-  if (c.local !== 'conferir') throw new Erro(400, 'Este cilindro já foi conferido.');
-  const numero = String(b.numero_gravado ?? c.numero_gravado ?? '').trim() || null;
-  const validade = b.validade_teste || c.validade_teste || null;
-  if (b.resultado === 'loja') {
-    const gas = ['cheio', 'parcial', 'vazio'].includes(b.gas) ? b.gas : 'vazio';
-    const gasM3 = gas === 'cheio' ? num(c.m3) : gas === 'vazio' ? 0 : (b.gas_m3 != null && b.gas_m3 !== '' ? round2(num(b.gas_m3)) : round2(num(c.m3) * 0.5));
-    await env.DB.prepare(`UPDATE cilindros SET local='loja', gas=?, gas_m3=?, numero_gravado=?, validade_teste=? WHERE id=? AND local='conferir'`).bind(gas, gasM3, numero, validade, c.id).run();
-    await mov(env, u, { cilindro_id: c.id, tipo: 'conferido_loja', local_antes: 'conferir', local_depois: 'loja', gas_depois: gas });
-    return { ok: true };
+  exigir(u, 'cilindro_editar');
+  const c = await acharCilindro(env, codigo);
+  if (c.onde === 'cliente') throw new Erro(409, `${c.codigo} está numa saída com cliente. Use "Voltou do cliente" para receber.`);
+  if (c.saida_id) throw new Erro(409, `${c.codigo} está separado para a saída S-${c.saida_id}. Desfaça a separação antes.`);
+  if (c.onde === 'fornecedor') throw new Erro(409, `${c.codigo} foi encher no fornecedor. Quando voltar, registre em "Chegou gás".`);
+  const onde = ['play', 'manutencao', 'fora'].includes(b.onde) ? b.onde : 'play';
+  const agora = agoraBR();
+  let pressao = c.pressao;
+  let m3 = num(c.gas_m3);
+  if (onde === 'play') {
+    const erro = pressaoValida(b.pressao, c.pressao_cheio);
+    if (erro) throw new Erro(400, erro);
+    pressao = num(b.pressao);
+    m3 = medir(c, pressao);
+  } else {
+    pressao = null; m3 = 0;
   }
-  if (b.resultado === 'cliente') {
-    if (!b.cliente_id) throw new Erro(400, 'Escolha o cliente que está com o cilindro.');
-    if (!b.entregue_em) throw new Erro(400, 'Informe a data em que o cilindro saiu (pode ser aproximada).');
-    await env.DB.prepare(`UPDATE cilindros SET local='loja', gas='cheio', gas_m3=?, numero_gravado=?, validade_teste=? WHERE id=? AND local='conferir'`).bind(num(c.m3), numero, validade, c.id).run();
-    await mov(env, u, { cilindro_id: c.id, tipo: 'conferido_cliente', local_antes: 'conferir', local_depois: 'cliente', cliente_id: b.cliente_id, obs: 'Encontrado com cliente no inventário' });
-    try {
-      return await entregar(env, u, codigo, { cliente_id: b.cliente_id, pedido_olist: b.pedido_olist, entregue_em: b.entregue_em, obs: 'Registrado no inventário' }, { inventario: true });
-    } catch (e) {
-      await env.DB.prepare(`UPDATE cilindros SET local='conferir' WHERE id=? AND local='loja'`).bind(c.id).run();
-      throw e;
-    }
-  }
-  if (b.resultado === 'nao_encontrado') {
-    await env.DB.prepare(`UPDATE cilindros SET local='baixado', obs=? WHERE id=? AND local='conferir'`).bind(`Não encontrado no inventário${b.obs ? ': ' + b.obs : ''}`, c.id).run();
-    await mov(env, u, { cilindro_id: c.id, tipo: 'nao_encontrado', local_antes: 'conferir', local_depois: 'baixado', obs: b.obs || null });
-    return { ok: true };
-  }
-  throw new Erro(400, 'Diga onde o cilindro está.');
+  if (onde === 'fora' && !u.gestao && !limpo(b.motivo)) throw new Erro(400, 'Diga o motivo (ex.: não encontrado).');
+  const validade = b.validade_teste !== undefined ? dataDe(b.validade_teste) : c.validade_teste;
+  const numero = b.numero_gravado !== undefined ? limpo(b.numero_gravado, 40) : c.numero_gravado;
+  const tipoEv = c.onde === 'conferir' ? 'abertura' : 'conferencia';
+  const stmts = [
+    stmtChave(env, b.chave),
+    env.DB.prepare(`UPDATE frota SET onde = ?, motivo_fora = ?, pressao = ?, gas_m3 = ?, medido_em = ?, validade_teste = ?, numero_gravado = ?, obs = COALESCE(?, obs), atualizado_em = ? WHERE id = ? AND onde = ?`)
+      .bind(onde, onde === 'fora' ? (limpo(b.motivo, 80) || 'não encontrado') : null, pressao, m3, onde === 'play' ? agora : c.medido_em, validade, numero, limpo(b.obs), agora, c.id, c.onde),
+    stmtEvento(env, {
+      cilindro_id: c.id, tipo: tipoEv, onde_antes: c.onde, onde_depois: onde, pressao_antes: c.pressao, pressao_depois: pressao,
+      m3_antes: c.gas_m3, m3_depois: m3, usuario_id: u.id, obs: limpo(b.obs) || (onde === 'fora' ? limpo(b.motivo) : null), em: agora,
+    }),
+  ];
+  await gravar(env, stmts);
+  return { codigo: c.codigo, onde, m3: round3(m3) };
 }
 
-export async function mudarLocal(env, u, codigo, b) {
-  const c = await pegar(env, codigo);
-  if (!TIPOS_LOCAL.includes(b.local)) throw new Erro(400, 'Local inválido.');
-  if (c.local === 'cliente') throw new Erro(400, 'O cilindro está com cliente. Registre a devolução primeiro.');
-  if (c.local === 'conferir') throw new Erro(400, 'Confira o cilindro primeiro (inventário).');
-  if (b.local === 'baixado' && !b.obs) throw new Erro(400, 'Diga o motivo da baixa (perda, venda, sucata).');
-  const est3d = b.local === 'baixado'
-    ? ['na_play', 'baixado', 'sem_vinculo']
-    : b.local === 'manutencao'
-      ? ['em_manutencao', 'em_manutencao', 'sem_vinculo']
-      : ['na_play', c.gas || 'vazio', c.propriedade === 'play' ? 'disponivel' : 'sem_vinculo'];
-  await env.DB.prepare(`UPDATE cilindros SET local = ?, localizacao = ?, condicao_op = ?, situacao_com = ?, ultima_mov_em = datetime('now') WHERE id = ?`).bind(b.local, est3d[0], est3d[1], est3d[2], c.id).run();
-  await mov(env, u, { cilindro_id: c.id, tipo: b.local === 'baixado' ? 'baixa' : b.local === 'manutencao' ? 'manutencao' : 'retorno_loja', local_antes: c.local, local_depois: b.local, gas_antes: c.gas, gas_depois: c.gas, obs: b.obs });
-  return { ok: true };
-}
-
-export async function prorrogar(env, u, id, b) {
-  const dias = parseInt(b.dias, 10);
-  if (!(dias >= 1 && dias <= 60)) throw new Erro(400, 'Prorrogue de 1 a 60 dias.');
-  if (!b.motivo || String(b.motivo).trim().length < 3) throw new Erro(400, 'Escreva o motivo da prorrogação.');
-  const k = await env.DB.prepare(`SELECT * FROM comodatos WHERE id = ? AND status = 'aberto'`).bind(id).first();
-  if (!k) throw new Erro(404, 'Comodato aberto não encontrado.');
-  await env.DB.batch([
-    env.DB.prepare(`UPDATE comodatos SET prorrogacao_dias = prorrogacao_dias + ? WHERE id = ?`).bind(dias, id),
-    env.DB.prepare(`INSERT INTO prorrogacoes (comodato_id, dias, motivo, usuario_id) VALUES (?,?,?,?)`).bind(id, dias, String(b.motivo).trim(), u.id),
+// Nova leitura do manômetro de um cilindro parado na Play (achou vazamento, corrigiu leitura…).
+export async function medirCilindro(env, u, codigo, b) {
+  exigir(u, 'cilindro_editar');
+  const c = await acharCilindro(env, codigo);
+  if (c.onde !== 'play') throw new Erro(409, 'Só dá para medir aqui cilindro que está na Play. Para outros casos use conferência ou retorno.');
+  const erro = pressaoValida(b.pressao, c.pressao_cheio);
+  if (erro) throw new Erro(400, erro);
+  const pressao = num(b.pressao);
+  const m3 = medir(c, pressao);
+  const agora = agoraBR();
+  await gravar(env, [
+    stmtChave(env, b.chave),
+    env.DB.prepare('UPDATE frota SET pressao = ?, gas_m3 = ?, medido_em = ?, atualizado_em = ? WHERE id = ?').bind(pressao, m3, agora, agora, c.id),
+    stmtEvento(env, { cilindro_id: c.id, tipo: 'ajuste', onde_antes: 'play', onde_depois: 'play', pressao_antes: c.pressao, pressao_depois: pressao, m3_antes: c.gas_m3, m3_depois: m3, usuario_id: u.id, obs: limpo(b.obs) || 'nova leitura do manômetro', em: agora }),
   ]);
-  await mov(env, u, { cilindro_id: k.cilindro_id, tipo: 'prorrogacao', cliente_id: k.cliente_id, comodato_id: id, obs: `+${dias} dias: ${String(b.motivo).trim()}` });
-  return { ok: true };
+  return { codigo: c.codigo, m3: round3(m3), diferenca: round3(m3 - num(c.gas_m3)) };
 }
 
-export async function diariasALancar(env) {
-  const r = await env.DB.prepare(`
-    SELECT k.*, c.codigo, c.tipo, cl.nome cliente_nome, cl.telefone cliente_telefone FROM comodatos k
-    JOIN cilindros c ON c.id = k.cilindro_id JOIN clientes cl ON cl.id = k.cliente_id
-    ORDER BY k.entregue_em`).all();
-  const hoje = hojeBR();
-  return r.results.map((k) => ({ ...k, ...situacaoComodato(k, hoje) })).filter((k) => k.aLancar > 0)
-    .sort((a, b) => (a.situacao === 'encerrado') - (b.situacao === 'encerrado') || b.aLancar - a.aLancar);
-}
-
-export async function lancarDiarias(env, u, id, b) {
-  const valor = round2(num(b.valor));
-  if (!(valor > 0)) throw new Erro(400, 'Informe o valor lançado.');
-  if (!b.pedido_olist) throw new Erro(400, 'Informe o nº do pedido de cobrança no Olist.');
-  const k = await env.DB.prepare(`SELECT * FROM comodatos WHERE id = ?`).bind(id).first();
-  if (!k) throw new Erro(404, 'Comodato não encontrado.');
-  const s = situacaoComodato(k);
-  if (valor > s.aLancar + 0.001) throw new Erro(400, `O valor passa do que está em aberto (R$ ${s.aLancar.toFixed(2)}).`);
-  await env.DB.batch([
-    env.DB.prepare(`UPDATE comodatos SET diarias_lancadas = diarias_lancadas + ? WHERE id = ?`).bind(valor, id),
-    env.DB.prepare(`INSERT INTO diarias_lancamentos (comodato_id, valor, pedido_olist, usuario_id) VALUES (?,?,?,?)`).bind(id, valor, limpo(b.pedido_olist), u.id),
-  ]);
-  await registrar(env, u.id, 'diarias_lancadas', `comodato ${id}`, `${valor} no pedido ${b.pedido_olist}`);
-  return { ok: true };
-}
-
-export async function termoDados(env, token) {
-  const k = await env.DB.prepare(`
-    SELECT k.*, c.codigo, t.nome tipo_nome, cl.nome cliente_nome, cl.documento FROM comodatos k
-    JOIN cilindros c ON c.id = k.cilindro_id JOIN cilindro_tipos t ON t.codigo = c.tipo
-    JOIN clientes cl ON cl.id = k.cliente_id WHERE k.termo_token = ?`).bind(token).first();
-  if (!k) return null;
-  const p = await params(env);
-  const s = situacaoComodato(k);
-  const br = (d) => d ? d.split('-').reverse().join('/') : '';
-  const texto = (p.termo_texto || '').replace(/\{(\w+)\}/g, (_, chave) => ({
-    cliente: k.cliente_nome, documento: k.documento || 'documento não informado', codigo: k.codigo,
-    tipo: k.tipo_nome, pedido: k.pedido_olist || '—', entregue_em: br(k.entregue_em),
-    dias_livres: k.dias_livres, limite: br(s.limite), diaria: Number(k.diaria).toFixed(2).replace('.', ','),
-  })[chave] ?? '');
-  return { k, texto: k.termo_texto || texto };
-}
-
-export async function aceitarTermo(env, token, b, ip) {
-  const nome = String(b.nome || '').trim();
-  if (nome.length < 3 || !b.aceito) throw new Erro(400, 'Escreva seu nome completo e marque que leu e concorda.');
-  const d = await termoDados(env, token);
-  if (!d) throw new Erro(409, 'Este termo não existe.');
-  const r = await env.DB.prepare(`UPDATE comodatos SET termo_aceite_em = datetime('now'), termo_aceite_nome = ?, termo_aceite_doc = ?, termo_aceite_ip = ?, termo_texto = ?
-    WHERE termo_token = ? AND termo_aceite_em IS NULL`).bind(nome, String(b.documento || '').trim() || null, ip, d.texto, token).run();
-  if (r.meta.changes !== 1) throw new Erro(409, 'Este termo já foi aceito ou não existe.');
-  const k = await env.DB.prepare(`SELECT id, cilindro_id, cliente_id FROM comodatos WHERE termo_token = ?`).bind(token).first();
-  await env.DB.prepare(`UPDATE contratos SET status = CASE WHEN status IN ('arquivado','cancelado') THEN status ELSE 'ativo' END, assinado_em = COALESCE(assinado_em, datetime('now')), assinado_nome = COALESCE(assinado_nome, ?), assinado_doc = COALESCE(assinado_doc, ?), assinado_ip = COALESCE(assinado_ip, ?) WHERE comodato_id = ?`)
-    .bind(nome, String(b.documento || '').trim() || null, ip, k.id).run().catch(() => {});
-  await mov(env, null, { cilindro_id: k.cilindro_id, tipo: 'termo_aceito', cliente_id: k.cliente_id, comodato_id: k.id, obs: `Aceito por ${nome}` });
-  return { ok: true };
-}
-
-export function enriquecer(c, p, u) {
-  const out = { ...c, gas_m3_real: volumeCilindro(c, c.m3), teste: situacaoTeste(c.validade_teste, hojeBR(), num(p.aviso_teste_dias)) };
-  if (c.comodato_id) {
-    const s = situacaoComodato(c);
-    out.contrato = s.situacao;
-    out.limite = s.limite;
-    out.diasAtraso = s.diasAtraso;
-    out.diasParaVencer = s.diasParaVencer;
-    if (u.precos) out.aLancar = s.aLancar;
-  } else out.contrato = c.local === 'cliente' && c.propriedade !== 'play' ? 'casco_do_cliente' : 'sem_contrato';
-  if (!u.precos) { delete out.diaria; delete out.diarias_lancadas; }
-  return out;
-}
-
-function comodatoPublico(k, u) {
-  if (u.precos) return k;
-  const { diaria, diarias_lancadas, valorDiarias, aLancar, ...resto } = k;
-  return resto;
-}
-
-async function pegar(env, codigo) {
-  const c = await env.DB.prepare(`SELECT * FROM cilindros WHERE codigo = ?`).bind(String(codigo || '').toUpperCase()).first();
-  if (!c) throw new Erro(404, `Cilindro ${codigo} não encontrado.`);
-  return c;
-}
-
-async function pegarComTipo(env, codigo) {
-  const c = await env.DB.prepare(`SELECT c.*, t.m3 FROM cilindros c JOIN cilindro_tipos t ON t.codigo = c.tipo WHERE c.codigo = ?`).bind(String(codigo || '').toUpperCase()).first();
-  if (!c) throw new Erro(404, `Cilindro ${codigo} não encontrado.`);
-  return c;
-}
-
-async function mov(env, u, m) {
-  await env.DB.prepare(`INSERT INTO movimentos (cilindro_id, tipo, local_antes, local_depois, gas_antes, gas_depois, cliente_id, comodato_id, pedido_olist, usuario_id, obs)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?)`).bind(m.cilindro_id, m.tipo, m.local_antes ?? null, m.local_depois ?? null, m.gas_antes ?? null, m.gas_depois ?? null,
-    m.cliente_id ?? null, m.comodato_id ?? null, m.pedido_olist ?? null, u ? u.id : null, m.obs ?? null).run();
-}
-
-function limpo(v) { const s = String(v ?? '').trim(); return s || null; }
-
-function traduzir(e) {
-  if (/UNIQUE constraint failed: comodatos\.cilindro_id|comodato_um_aberto/.test(String(e.message))) {
-    return new Erro(409, 'Este cilindro já está com um cliente. Um cilindro não pode estar em dois lugares.');
+export async function manutencao(env, u, codigo, b) {
+  exigir(u, 'cilindro_editar');
+  const c = await acharCilindro(env, codigo);
+  const agora = agoraBR();
+  if (b.acao === 'enviar') {
+    if (c.onde !== 'play' || c.saida_id) throw new Erro(409, 'Só vai para manutenção cilindro livre na Play.');
+    await gravar(env, [
+      stmtChave(env, b.chave),
+      env.DB.prepare(`UPDATE frota SET onde = 'manutencao', pressao = 0, gas_m3 = 0, atualizado_em = ? WHERE id = ?`).bind(agora, c.id),
+      stmtEvento(env, { cilindro_id: c.id, tipo: 'manutencao', onde_antes: 'play', onde_depois: 'manutencao', pressao_antes: c.pressao, pressao_depois: 0, m3_antes: c.gas_m3, m3_depois: 0, usuario_id: u.id, obs: limpo(b.obs) || 'enviado para manutenção/teste', em: agora }),
+    ]);
+    return { codigo: c.codigo, onde: 'manutencao' };
   }
-  return e;
+  if (b.acao === 'voltar') {
+    if (c.onde !== 'manutencao') throw new Erro(409, 'Este cilindro não está em manutenção.');
+    const validade = dataDe(b.validade_teste) || c.validade_teste;
+    await gravar(env, [
+      stmtChave(env, b.chave),
+      env.DB.prepare(`UPDATE frota SET onde = 'play', pressao = 0, gas_m3 = 0, medido_em = ?, validade_teste = ?, atualizado_em = ? WHERE id = ?`).bind(agora, validade, agora, c.id),
+      stmtEvento(env, { cilindro_id: c.id, tipo: 'manutencao_fim', onde_antes: 'manutencao', onde_depois: 'play', pressao_depois: 0, m3_antes: 0, m3_depois: 0, usuario_id: u.id, obs: limpo(b.obs) || (validade ? `teste válido até ${validade}` : 'voltou da manutenção'), em: agora }),
+    ]);
+    return { codigo: c.codigo, onde: 'play' };
+  }
+  throw new Erro(400, 'Ação inválida.');
+}
+
+// Casco do cliente: ele traz o cilindro dele para encher e leva de volta.
+export async function casco(env, u, codigo, b) {
+  exigir(u, 'cilindro_editar');
+  const c = await acharCilindro(env, codigo);
+  if (c.dono !== 'cliente') throw new Erro(409, 'Este cilindro não é de cliente.');
+  const agora = agoraBR();
+  const erro = pressaoValida(b.pressao, c.pressao_cheio);
+  if (erro) throw new Erro(400, erro);
+  const pressao = num(b.pressao);
+  const m3 = medir(c, pressao);
+  if (b.acao === 'receber') {
+    if (c.onde === 'play') throw new Erro(409, 'Este casco já está na Play.');
+    await gravar(env, [
+      stmtChave(env, b.chave),
+      env.DB.prepare(`UPDATE frota SET onde = 'play', motivo_fora = NULL, pressao = ?, gas_m3 = ?, medido_em = ?, atualizado_em = ? WHERE id = ?`).bind(pressao, m3, agora, agora, c.id),
+      stmtEvento(env, { cilindro_id: c.id, tipo: 'casco_recebido', onde_antes: c.onde, onde_depois: 'play', pressao_depois: pressao, m3_antes: 0, m3_depois: m3, usuario_id: u.id, obs: limpo(b.obs), em: agora }),
+    ]);
+    return { codigo: c.codigo, onde: 'play' };
+  }
+  if (b.acao === 'devolver') {
+    if (c.onde !== 'play') throw new Erro(409, 'Este casco não está na Play.');
+    await gravar(env, [
+      stmtChave(env, b.chave),
+      env.DB.prepare(`UPDATE frota SET onde = 'fora', motivo_fora = 'com o dono', pressao = ?, gas_m3 = ?, medido_em = ?, atualizado_em = ? WHERE id = ?`).bind(pressao, m3, agora, agora, c.id),
+      stmtEvento(env, { cilindro_id: c.id, tipo: 'casco_devolvido', onde_antes: 'play', onde_depois: 'fora', pressao_antes: pressao, m3_antes: m3, m3_depois: m3, usuario_id: u.id, obs: limpo(b.obs), em: agora }),
+    ]);
+    return { codigo: c.codigo, onde: 'fora' };
+  }
+  throw new Erro(400, 'Ação inválida.');
+}
+
+// Baixa (gestão): perdido fora de saída, sucata, vendido…
+export async function baixar(env, u, codigo, b) {
+  exigir(u, 'baixa');
+  const c = await acharCilindro(env, codigo);
+  if (c.saida_id || c.onde === 'cliente') throw new Erro(409, 'Este cilindro está numa saída. Se o cliente não devolveu, use "Não devolvido" na saída.');
+  if (c.onde === 'fora') throw new Erro(409, 'Este cilindro já está fora da frota.');
+  const motivo = limpo(b.motivo, 80);
+  if (!motivo) throw new Erro(400, 'Diga o motivo da baixa.');
+  const agora = agoraBR();
+  await gravar(env, [
+    stmtChave(env, b.chave),
+    env.DB.prepare(`UPDATE frota SET onde = 'fora', motivo_fora = ?, pressao = 0, gas_m3 = 0, atualizado_em = ? WHERE id = ?`).bind(motivo, agora, c.id),
+    stmtEvento(env, { cilindro_id: c.id, tipo: 'baixa', onde_antes: c.onde, onde_depois: 'fora', pressao_antes: c.pressao, m3_antes: c.gas_m3, m3_depois: 0, usuario_id: u.id, obs: motivo, em: agora }),
+    stmtAuditoria(env, u.id, 'cilindro_baixado', c.codigo, motivo),
+  ]);
+  return { codigo: c.codigo, onde: 'fora' };
+}
+
+// Volta um cilindro que estava fora (achado, devolvido pelo fornecedor errado…) para conferência.
+export async function reativar(env, u, codigo, b) {
+  exigir(u, 'cilindro_editar');
+  const c = await acharCilindro(env, codigo);
+  if (c.onde !== 'fora') throw new Erro(409, 'Este cilindro não está fora da frota.');
+  const agora = agoraBR();
+  await gravar(env, [
+    stmtChave(env, b.chave),
+    env.DB.prepare(`UPDATE frota SET onde = 'conferir', motivo_fora = NULL, pressao = NULL, gas_m3 = 0, atualizado_em = ? WHERE id = ?`).bind(agora, c.id),
+    stmtEvento(env, { cilindro_id: c.id, tipo: 'reativado', onde_antes: 'fora', onde_depois: 'conferir', m3_antes: 0, m3_depois: 0, usuario_id: u.id, obs: limpo(b.obs) || 'voltou para a frota', em: agora }),
+  ]);
+  return { codigo: c.codigo, onde: 'conferir' };
 }

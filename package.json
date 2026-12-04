@@ -1,15 +1,16 @@
 {
   "name": "play-os",
-  "version": "5.0.0",
+  "version": "6.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "deploy": "wrangler deploy",
     "dev": "wrangler dev",
     "start": "wrangler dev",
-    "test": "node --test teste/*.test.mjs"
+    "test": "node --import ./teste/registrar.mjs --test teste/*.test.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.169.1"
-  }
+  },
+  "description": "Play Balão · Cilindros e Gás — sistema de um setor só (sem Olist, sem decoração)"
 }
