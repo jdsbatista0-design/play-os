@@ -1,7 +1,7 @@
-// Esquema do banco D1 do Play OS — v18 (Gestão Patrimonial e Operacional de Cilindros).
+// Esquema do banco D1 do Play OS — v19 (Gestão Patrimonial e Operacional de Cilindros).
 // 100% independente de ERP/Olist · Migrações estritamente aditivas (nunca apaga tabelas ou dados existentes).
 
-const VERSAO = '18';
+const VERSAO = '19';
 
 const SQL = `
 CREATE TABLE IF NOT EXISTS meta (chave TEXT PRIMARY KEY, valor TEXT);
@@ -423,9 +423,10 @@ export async function garantirEsquema(env) {
     try { await db.prepare(sql).run(); } catch {}
   }
 
-  // Migrações aditivas para bancos vindos de versões anteriores (v14/v15/v16/v17)
+  // Migrações aditivas para bancos vindos de versões anteriores (v14/v15/v16/v17/v18)
   await addCols('cilindro_tipos', [['ativo', 'INTEGER NOT NULL DEFAULT 1']]);
   await addCols('cilindros', [
+    ['gas_m3', 'REAL'],
     ['localizacao', "TEXT NOT NULL DEFAULT 'na_play'"],
     ['condicao_op', "TEXT NOT NULL DEFAULT 'vazio'"],
     ['situacao_com', "TEXT NOT NULL DEFAULT 'disponivel'"],
@@ -437,6 +438,12 @@ export async function garantirEsquema(env) {
     ['ultima_inspecao', 'TEXT'],
     ['condicao_fisica', "TEXT DEFAULT 'boa'"],
     ['ultima_mov_em', 'TEXT'],
+  ]);
+  await addCols('contratos', [
+    ['endereco_evento', 'TEXT'],
+  ]);
+  await addCols('comodatos', [
+    ['termo_texto', 'TEXT'],
   ]);
   await addCols('clientes', [
     ['nome_fantasia', 'TEXT'],
@@ -460,14 +467,16 @@ export async function garantirEsquema(env) {
     ['motivo', 'TEXT'],
   ]);
 
-  // Normaliza 3D e documentos limpos sem sobrescrever estados já migrados
-  await db.batch([
-    db.prepare(`UPDATE clientes SET whatsapp = COALESCE(whatsapp, telefone) WHERE whatsapp IS NULL AND telefone IS NOT NULL`),
-    db.prepare(`UPDATE clientes SET documento_limpo = replace(replace(replace(replace(documento,'.',''),'-',''),'/',''),' ','') WHERE documento IS NOT NULL AND (documento_limpo IS NULL OR documento_limpo = '')`),
-    db.prepare(`UPDATE cilindros SET localizacao = CASE local WHEN 'cliente' THEN 'no_cliente' WHEN 'manutencao' THEN 'em_manutencao' WHEN 'conferir' THEN 'desconhecida' ELSE 'na_play' END WHERE localizacao = 'na_play' AND local != 'loja'`),
-    db.prepare(`UPDATE cilindros SET condicao_op = CASE WHEN local = 'baixado' THEN 'baixado' WHEN local = 'manutencao' THEN 'em_manutencao' WHEN gas = 'cheio' THEN 'cheio' WHEN gas = 'parcial' THEN 'parcial' ELSE 'vazio' END WHERE condicao_op = 'vazio' AND (local IN ('baixado','manutencao') OR gas IN ('cheio','parcial'))`),
-    db.prepare(`UPDATE cilindros SET situacao_com = CASE WHEN local = 'cliente' THEN 'em_comodato' WHEN local IN ('manutencao','baixado','conferir') THEN 'sem_vinculo' ELSE 'disponivel' END WHERE situacao_com = 'disponivel' AND local != 'loja'`),
-  ]);
+  // Normaliza 3D e documentos limpos sem sobrescrever estados já migrados (tolerante a dados legados)
+  for (const sqlNorm of [
+    `UPDATE clientes SET whatsapp = COALESCE(whatsapp, telefone) WHERE whatsapp IS NULL AND telefone IS NOT NULL`,
+    `UPDATE clientes SET documento_limpo = replace(replace(replace(replace(documento,'.',''),'-',''),'/',''),' ','') WHERE documento IS NOT NULL AND (documento_limpo IS NULL OR documento_limpo = '')`,
+    `UPDATE cilindros SET localizacao = CASE local WHEN 'cliente' THEN 'no_cliente' WHEN 'manutencao' THEN 'em_manutencao' WHEN 'conferir' THEN 'desconhecida' ELSE 'na_play' END WHERE localizacao = 'na_play' AND local != 'loja'`,
+    `UPDATE cilindros SET condicao_op = CASE WHEN local = 'baixado' THEN 'baixado' WHEN local = 'manutencao' THEN 'em_manutencao' WHEN gas = 'cheio' THEN 'cheio' WHEN gas = 'parcial' THEN 'parcial' ELSE 'vazio' END WHERE condicao_op = 'vazio' AND (local IN ('baixado','manutencao') OR gas IN ('cheio','parcial'))`,
+    `UPDATE cilindros SET situacao_com = CASE WHEN local = 'cliente' THEN 'em_comodato' WHEN local IN ('manutencao','baixado','conferir') THEN 'sem_vinculo' ELSE 'disponivel' END WHERE situacao_com = 'disponivel' AND local != 'loja'`,
+  ]) {
+    try { await db.prepare(sqlNorm).run(); } catch {}
+  }
 
   await semear(db);
   await db.prepare(`INSERT OR REPLACE INTO meta (chave, valor) VALUES ('versao', ?)`).bind(VERSAO).run();
