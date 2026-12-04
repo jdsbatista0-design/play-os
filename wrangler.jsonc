@@ -11,6 +11,9 @@
       "fallthrough": true
     }
   ],
+  "triggers": {
+    "crons": []
+  },
   "placement": {
     "mode": "smart"
   },
@@ -33,6 +36,7 @@
   "d1_databases": [
     {
       "binding": "DB",
+      "database_name": "play-os",
       "database_id": "2e86d975-12ce-4ae7-a5c2-908fa860778b"
     }
   ]
