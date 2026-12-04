@@ -1,5 +1,4 @@
-// Cilindros: custódia exclusiva, comodato com termo, troca, prorrogação, casco do cliente,
-// envase (individual e em lote), devolução em lote, volume real em m³ e diárias a cobrar no Olist.
+// Cilindros: cadastro individual, custódia, comodato/locação com termo, prorrogação e capacidades em m³.
 
 import { hojeBR, situacaoComodato, situacaoTeste, num, round2, volumeCilindro, diasEntre } from './regras.js';
 import { tokenAleatorio, registrar } from './acesso.js';
@@ -22,8 +21,7 @@ export async function listar(env, u, q) {
   }
   const sql = `
     SELECT c.*, cl.nome cliente_nome, dono.nome dono_nome, t.nome tipo_nome, t.m3,
-      k.id comodato_id, k.entregue_em, k.dias_livres, k.diaria, k.prorrogacao_dias, k.termo_aceite_em,
-      k.diarias_lancadas, k.pedido_olist
+      k.id comodato_id, k.entregue_em, k.dias_livres, k.diaria, k.prorrogacao_dias, k.termo_aceite_em
     FROM cilindros c
     JOIN cilindro_tipos t ON t.codigo = c.tipo
     LEFT JOIN clientes cl ON cl.id = c.cliente_id
@@ -500,9 +498,9 @@ async function pegarComTipo(env, codigo) {
 }
 
 async function mov(env, u, m) {
-  await env.DB.prepare(`INSERT INTO movimentos (cilindro_id, tipo, local_antes, local_depois, gas_antes, gas_depois, cliente_id, comodato_id, pedido_olist, usuario_id, obs)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?)`).bind(m.cilindro_id, m.tipo, m.local_antes ?? null, m.local_depois ?? null, m.gas_antes ?? null, m.gas_depois ?? null,
-    m.cliente_id ?? null, m.comodato_id ?? null, m.pedido_olist ?? null, u ? u.id : null, m.obs ?? null).run();
+  await env.DB.prepare(`INSERT INTO movimentos (cilindro_id, tipo, local_antes, local_depois, gas_antes, gas_depois, cliente_id, comodato_id, usuario_id, obs)
+    VALUES (?,?,?,?,?,?,?,?,?,?)`).bind(m.cilindro_id, m.tipo, m.local_antes ?? null, m.local_depois ?? null, m.gas_antes ?? null, m.gas_depois ?? null,
+    m.cliente_id ?? null, m.comodato_id ?? null, u ? u.id : null, m.obs ?? null).run();
 }
 
 function limpo(v) { const s = String(v ?? '').trim(); return s || null; }

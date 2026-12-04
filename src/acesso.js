@@ -1,39 +1,36 @@
-// Autenticação, sessões, RBAC real no backend (6 funções especialistas + legado) e auditoria completa.
+// Autenticação, sessões, RBAC para gestão patrimonial de cilindros e auditoria completa.
 
 const COOKIE = 'pbos';
 const DIAS_SESSAO = 30;
 
 export const FUNCOES = {
   admin: { nome: 'Administrador', perfil: 'gestao' },
-  gestao: { nome: 'Gestor', perfil: 'gestao' },
-  comercial: { nome: 'Comercial', perfil: 'vendas' },
-  vendas: { nome: 'Comercial / Vendas', perfil: 'vendas' },
-  estoque: { nome: 'Estoque e Envase', perfil: 'operacao' },
-  motorista: { nome: 'Motorista / Logística', perfil: 'operacao' },
+  gestao: { nome: 'Gestor Patrimonial', perfil: 'gestao' },
+  estoque: { nome: 'Operação / Estoque', perfil: 'operacao' },
+  operacao: { nome: 'Operação / Estoque', perfil: 'operacao' },
+  motorista: { nome: 'Motorista / Coleta e Entrega', perfil: 'operacao' },
+  // Retrocompatibilidade para usuários já existentes no D1
   entrega: { nome: 'Motorista / Entrega', perfil: 'operacao' },
-  financeiro: { nome: 'Financeiro (Gerencial)', perfil: 'vendas' },
-  montagem: { nome: 'Montagem (Decorações)', perfil: 'operacao' },
-  personalizacao: { nome: 'Personalização (Decorações)', perfil: 'operacao' },
+  comercial: { nome: 'Atendimento / Contratos', perfil: 'operacao' },
+  vendas: { nome: 'Atendimento / Contratos', perfil: 'operacao' },
+  financeiro: { nome: 'Auditoria / Consulta', perfil: 'operacao' },
 };
 
 export const PERFIS = {
-  gestao: { nome: 'Gestão', precos: true, gestao: true },
-  vendas: { nome: 'Comercial', precos: true, gestao: false },
-  operacao: { nome: 'Operação', precos: false, gestao: false },
+  gestao: { nome: 'Gestão', gestao: true },
+  operacao: { nome: 'Operação', gestao: false },
 };
 
-// Matriz de permissões reais no backend por função (Seção 17)
 export const PERMISSOES = {
   admin: ['*'],
-  gestao: ['visao', 'cilindros', 'cilindros_criar', 'operacoes', 'estorno', 'clientes', 'crm', 'contratos', 'contratos_modelos', 'logistica', 'inventario', 'inventario_aprovar', 'gestao', 'meta', 'exportar', 'auditoria', 'decoracao'],
-  comercial: ['visao', 'cilindros', 'clientes', 'crm', 'contratos', 'logistica_solicitar', 'decoracao'],
-  vendas: ['visao', 'cilindros', 'clientes', 'crm', 'contratos', 'logistica_solicitar', 'decoracao'],
-  estoque: ['visao', 'cilindros', 'cilindros_criar', 'operacoes', 'logistica', 'inventario'],
+  gestao: ['visao', 'cilindros', 'cilindros_criar', 'operacoes', 'estorno', 'clientes', 'contratos', 'contratos_modelos', 'logistica', 'inventario', 'inventario_aprovar', 'gestao', 'exportar', 'auditoria'],
+  estoque: ['visao', 'cilindros', 'cilindros_criar', 'operacoes', 'clientes', 'contratos', 'logistica', 'inventario'],
+  operacao: ['visao', 'cilindros', 'cilindros_criar', 'operacoes', 'clientes', 'contratos', 'logistica', 'inventario'],
   motorista: ['logistica', 'operacoes_externas', 'cilindros'],
   entrega: ['logistica', 'operacoes_externas', 'cilindros'],
-  financeiro: ['visao', 'cilindros', 'clientes', 'contratos', 'gestao', 'meta', 'exportar', 'auditoria'],
-  montagem: ['decoracao_montagem', 'cilindros'],
-  personalizacao: ['decoracao_montagem', 'cilindros'],
+  comercial: ['visao', 'cilindros', 'clientes', 'contratos', 'logistica_solicitar'],
+  vendas: ['visao', 'cilindros', 'clientes', 'contratos', 'logistica_solicitar'],
+  financeiro: ['visao', 'cilindros', 'clientes', 'contratos', 'gestao', 'exportar', 'auditoria'],
 };
 
 export function pode(u, perm) {
@@ -97,7 +94,7 @@ export async function usuarioDaRequisicao(env, req) {
      WHERE s.token = ? AND s.expira > datetime('now') AND u.ativo = 1`).bind(token).first();
   if (!u) return null;
   const p = PERFIS[u.perfil] || PERFIS.operacao;
-  return { ...u, perfil_nome: p.nome, precos: p.precos, gestao: p.gestao || u.funcao === 'admin', token };
+  return { ...u, perfil_nome: p.nome, gestao: p.gestao || u.funcao === 'admin', token };
 }
 
 export async function sair(env, req) {

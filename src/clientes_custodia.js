@@ -1,0 +1,217 @@
+// Cadastro Independente de Clientes e Controle de Custódia de Cilindros.
+// 100% independente de ERP/Olist · Foco exclusivo em custódia, prazos, contratos e histórico de movimentações.
+
+import { Erro } from './util.js';
+import { registrar, pode } from './acesso.js';
+import { hojeBR, num, round2, semAcento, diasEntre } from './regras.js';
+
+const limpo = (v) => { const s = String(v ?? '').trim(); return s || null; };
+const soDigitos = (v) => String(v || '').replace(/\D+/g, '') || null;
+
+// Carrega base de clientes e custódia em 1 batch (ZERO N+1)
+async function carregarCustodia(env) {
+  const [cls, cils, ops, ctrs] = await env.DB.batch([
+    env.DB.prepare(`SELECT id, nome, nome_fantasia, documento, documento_limpo, telefone, whatsapp, endereco, bairro, cidade, regiao, rota, segmento, responsavel_compras, obs, criado_em FROM clientes ORDER BY nome`),
+    env.DB.prepare(`
+      SELECT c.id, c.codigo, c.tipo, c.numero_gravado, c.cliente_id, c.localizacao, c.condicao_op, c.situacao_com,
+        c.ultima_mov_em, c.contrato_ativo_id, t.m3, t.nome tipo_nome, ct.data_devolucao contrato_devolucao
+      FROM cilindros c
+      JOIN cilindro_tipos t ON t.codigo = c.tipo
+      LEFT JOIN contratos ct ON ct.id = c.contrato_ativo_id
+      WHERE c.cliente_id IS NOT NULL AND c.condicao_op != 'baixado'
+    `),
+    env.DB.prepare(`
+      SELECT cliente_id, count(*) total_movs, max(substr(em,1,10)) ultima_mov
+      FROM cilindro_operacoes
+      WHERE cliente_id IS NOT NULL AND status != 'cancelado'
+      GROUP BY cliente_id
+    `),
+    env.DB.prepare(`
+      SELECT id, cliente_id, codigo, tipo, status, data_retirada, data_devolucao, assinado_em
+      FROM contratos
+      WHERE cliente_id IS NOT NULL AND status NOT IN ('arquivado','cancelado')
+    `),
+  ]);
+
+  const hoje = hojeBR();
+  const cilsPorCli = new Map();
+  for (const c of cils.results) {
+    const arr = cilsPorCli.get(c.cliente_id) || [];
+    const diasPosse = c.ultima_mov_em ? Math.max(0, diasEntre(String(c.ultima_mov_em).slice(0, 10), hoje)) : 0;
+    const vencido = !!(c.contrato_devolucao && c.contrato_devolucao < hoje);
+    arr.push({ ...c, dias_posse: diasPosse, vencido });
+    cilsPorCli.set(c.cliente_id, arr);
+  }
+  const opsPorCli = new Map(ops.results.map((o) => [o.cliente_id, o]));
+  const ctrsPorCli = new Map();
+  for (const ct of ctrs.results) {
+    const arr = ctrsPorCli.get(ct.cliente_id) || []; arr.push(ct); ctrsPorCli.set(ct.cliente_id, arr);
+  }
+
+  const clientes = cls.results.map((cl) => {
+    const meusCils = cilsPorCli.get(cl.id) || [];
+    const meusCtrs = ctrsPorCli.get(cl.id) || [];
+    const mov = opsPorCli.get(cl.id);
+    const capTotal = round2(meusCils.reduce((s, c) => s + num(c.m3), 0));
+    const ctrsVencidos = meusCtrs.filter((ct) => ct.data_devolucao && ct.data_devolucao < hoje).length;
+    const cilsVencidos = meusCils.filter((c) => c.vencido).length;
+    const maxDiasPosse = meusCils.reduce((m, c) => Math.max(m, c.dias_posse || 0), 0);
+    return {
+      ...cl,
+      cilindros_posse: meusCils.length,
+      cilindros_lista: meusCils,
+      capacidade_posse_m3: capTotal,
+      contratos_ativos: meusCtrs.length,
+      contratos_vencidos: Math.max(ctrsVencidos, cilsVencidos),
+      max_dias_posse: maxDiasPosse,
+      total_movimentacoes: mov?.total_movs || 0,
+      ultima_movimentacao: mov?.ultima_mov || null,
+    };
+  });
+  return { clientes, hoje };
+}
+
+export async function listarClientesCustodia(env, u, q) {
+  const { clientes } = await carregarCustodia(env);
+  const filtro = q?.get('filtro') || '';
+  const termo = semAcento(q?.get('q') || '');
+
+  const filtrados = clientes.filter((c) => {
+    if (filtro === 'com_cilindros' && c.cilindros_posse <= 0) return false;
+    if (filtro === 'vencidos' && c.contratos_vencidos <= 0) return false;
+    if (filtro === 'parados' && !(c.cilindros_posse > 0 && c.max_dias_posse >= 30)) return false;
+    if (termo && !semAcento(`${c.nome} ${c.nome_fantasia || ''} ${c.documento || ''} ${c.telefone || ''} ${c.whatsapp || ''} ${c.bairro || ''} ${c.cidade || ''}`).includes(termo)) return false;
+    return true;
+  });
+
+  const resumo = {
+    total_clientes: clientes.length,
+    clientes_com_cilindros: clientes.filter((c) => c.cilindros_posse > 0).length,
+    clientes_com_prazo_vencido: clientes.filter((c) => c.contratos_vencidos > 0).length,
+    cilindros_sob_custodia: clientes.reduce((s, c) => s + c.cilindros_posse, 0),
+    capacidade_sob_custodia_m3: round2(clientes.reduce((s, c) => s + c.capacidade_posse_m3, 0)),
+  };
+
+  return { clientes: filtrados, resumo };
+}
+
+export async function detalheClienteCustodia(env, u, id) {
+  const { clientes } = await carregarCustodia(env);
+  const cliente = clientes.find((c) => c.id === Number(id));
+  if (!cliente) throw new Erro(404, 'Cliente não encontrado.');
+  const [ops, ctrs] = await env.DB.batch([
+    env.DB.prepare(`
+      SELECT op.id, op.tipo, op.status, op.obs, op.evidencia, op.em,
+        cs.codigo cil_saida_codigo, cr.codigo cil_retorno_codigo, us.nome usuario_nome
+      FROM cilindro_operacoes op
+      LEFT JOIN cilindros cs ON cs.id = op.cilindro_saida_id
+      LEFT JOIN cilindros cr ON cr.id = op.cilindro_retorno_id
+      LEFT JOIN usuarios us ON us.id = op.usuario_id
+      WHERE op.cliente_id = ? ORDER BY op.id DESC LIMIT 80
+    `).bind(cliente.id),
+    env.DB.prepare(`SELECT id, codigo, tipo, titulo, status, data_retirada, data_devolucao, assinado_em, token FROM contratos WHERE cliente_id = ? ORDER BY id DESC LIMIT 40`).bind(cliente.id),
+  ]);
+  return {
+    cliente,
+    movimentacoes: ops.results,
+    contratos: ctrs.results,
+  };
+}
+
+export async function salvarClienteCustodia(env, u, id, b) {
+  if (!pode(u, 'clientes') && !u.gestao) throw new Erro(403, 'Sem permissão para cadastrar/editar clientes.');
+  const nome = String(b.nome || '').trim();
+  if (!nome) throw new Erro(400, 'Informe o nome ou razão social do cliente.');
+
+  const doc = limpo(b.documento);
+  const docLimpo = soDigitos(doc);
+  if (docLimpo) {
+    const dup = await env.DB.prepare(`SELECT id, nome FROM clientes WHERE documento_limpo = ? AND id != ?`).bind(docLimpo, id ? Number(id) : 0).first();
+    if (dup) throw new Erro(409, `Já existe um cliente cadastrado com este CPF/CNPJ: ${dup.nome} (#${dup.id}).`);
+  }
+
+  const telDig = soDigitos(b.whatsapp || b.telefone);
+  if (!id) {
+    const cand = (await env.DB.prepare(`
+      SELECT id, nome, telefone, whatsapp, documento FROM clientes
+      WHERE lower(nome) LIKE ?
+        OR (? IS NOT NULL AND (replace(replace(replace(replace(COALESCE(telefone,''),'-',''),' ',''),'(',''),')','') LIKE ?
+        OR replace(replace(replace(replace(COALESCE(whatsapp,''),'-',''),' ',''),'(',''),')','') LIKE ?))
+      LIMIT 5
+    `).bind(`%${nome.toLowerCase()}%`, telDig, telDig ? `%${telDig.slice(-8)}%` : '', telDig ? `%${telDig.slice(-8)}%` : '').all()).results;
+    if (cand.length && !b.ignorar_duplicidade) {
+      throw new Erro(409, `Possível cliente duplicado: ${cand.map((x) => `${x.nome} (${x.whatsapp || x.telefone || x.documento || '#' + x.id})`).join(', ')}. Confirme se deseja cadastrar mesmo assim.`);
+    }
+  }
+
+  const tel = limpo(b.telefone) || limpo(b.whatsapp);
+  const wa = limpo(b.whatsapp) || limpo(b.telefone);
+  const vals = [
+    nome, limpo(b.nome_fantasia), doc, docLimpo, tel, wa,
+    limpo(b.endereco), limpo(b.bairro), limpo(b.cidade) || 'Curitiba',
+    limpo(b.regiao), limpo(b.rota), limpo(b.responsavel_compras), limpo(b.obs),
+  ];
+
+  if (id) {
+    await env.DB.prepare(`
+      UPDATE clientes SET
+        nome=?, nome_fantasia=?, documento=?, documento_limpo=?, telefone=?, whatsapp=?,
+        endereco=?, bairro=?, cidade=?, regiao=?, rota=?, responsavel_compras=?, obs=?
+      WHERE id = ?
+    `).bind(...vals, Number(id)).run();
+    await registrar(env, u.id, 'cliente_atualizado', `cliente #${id}`, nome);
+    return { id: Number(id) };
+  }
+  const r = await env.DB.prepare(`
+    INSERT INTO clientes (nome, nome_fantasia, documento, documento_limpo, telefone, whatsapp, endereco, bairro, cidade, regiao, rota, responsavel_compras, obs, tipo)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'empresa')
+  `).bind(...vals).run();
+  await registrar(env, u.id, 'cliente_criado', `cliente #${r.meta.last_row_id}`, nome);
+  return { id: r.meta.last_row_id };
+}
+
+export async function importarClientesCustodia(env, u, b) {
+  if (!pode(u, 'clientes') && !u.gestao) throw new Erro(403, 'Sem permissão para importar clientes.');
+  const linhas = Array.isArray(b.linhas) ? b.linhas : [];
+  if (!linhas.length) throw new Erro(400, 'Envie ao menos uma linha para importar.');
+  const existentes = (await env.DB.prepare(`SELECT id, nome, documento_limpo, telefone, whatsapp FROM clientes`).all()).results;
+  const docsSet = new Set(existentes.map((x) => x.documento_limpo).filter(Boolean));
+  const nomesMap = new Map(existentes.map((x) => [semAcento(x.nome), x]));
+  const telsMap = new Map();
+  for (const x of existentes) {
+    const t = soDigitos(x.whatsapp || x.telefone);
+    if (t && t.length >= 8) telsMap.set(t.slice(-8), x);
+  }
+
+  let importados = 0, ignoradosCnpj = 0;
+  const alertasDuplicidade = [];
+  for (const raw of linhas.slice(0, 500)) {
+    const nome = String(raw.nome || raw.razao_social || raw.empresa || '').trim();
+    if (!nome) continue;
+    const doc = limpo(raw.documento || raw.cnpj || raw.cpf);
+    const docLimpo = soDigitos(doc);
+    if (docLimpo && docsSet.has(docLimpo)) { ignoradosCnpj++; continue; }
+    const tel = limpo(raw.whatsapp || raw.telefone);
+    const tel8 = soDigitos(tel)?.slice(-8);
+    const dupNome = nomesMap.get(semAcento(nome));
+    const dupTel = tel8 ? telsMap.get(tel8) : null;
+    if (dupNome || dupTel) {
+      alertasDuplicidade.push({ nome, motivo: dupNome ? `Nome parecido com "${dupNome.nome}"` : `Telefone parecido com "${dupTel.nome}"` });
+      if (!b.permitir_nome_parecido) continue;
+    }
+    await env.DB.prepare(`
+      INSERT INTO clientes (nome, nome_fantasia, documento, documento_limpo, telefone, whatsapp, endereco, bairro, cidade, regiao, responsavel_compras, obs, tipo)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'empresa')
+    `).bind(
+      nome, limpo(raw.nome_fantasia), doc, docLimpo, tel, tel,
+      limpo(raw.endereco), limpo(raw.bairro), limpo(raw.cidade) || 'Curitiba',
+      limpo(raw.regiao), limpo(raw.responsavel_compras), limpo(raw.obs),
+    ).run();
+    if (docLimpo) docsSet.add(docLimpo);
+    nomesMap.set(semAcento(nome), { nome });
+    if (tel8) telsMap.set(tel8, { nome });
+    importados++;
+  }
+  await registrar(env, u.id, 'clientes_importados', 'importacao_csv', `${importados} importados, ${ignoradosCnpj} duplicados CNPJ`);
+  return { importados, ignorados_cnpj: ignoradosCnpj, alertas_duplicidade: alertasDuplicidade };
+}

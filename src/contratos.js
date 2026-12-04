@@ -9,26 +9,50 @@ import { hojeBR, somarDias, diasEntre, num, round2 } from './regras.js';
 
 export const TIPOS_CONTRATO = {
   cilindro: 'Comodato de Cilindro + Regulador',
+  locacao_cilindro: 'Locação de Cilindro de Gás',
+  custodia: 'Termo de Custódia de Cilindro',
   pegue_monte: 'Locação Pegue e Monte',
   cubo_acrilico: 'Locação Kit Cubos de Acrílico',
   tubo_biruta: 'Termo Tubo Biruta',
   caixa_revelacao: 'Termo Caixa de Revelação',
   equipamento: 'Locação Compressor / Máquina de Fumaça',
-  estrutura: 'Locação de Estrutura (Arco / Torre / Painel)',
-  decoracao: 'Contrato de Decoração / Locação',
+  estrutura: 'Locação de Estrutura',
+  decoracao: 'Contrato de Decoração',
 };
 
 export const PRESETS_CONTRATO = {
   cilindro: {
-    titulo: 'Comodato de Cilindro de Gás Hélio + Regulador',
+    titulo: 'Comodato de Cilindro + Regulador',
     dias: 5,
     diaria_atraso: 100,
     valor_locacao: 0,
     valor_caucao: 0,
     valor_reposicao: 3000,
     itens: [
-      { codigo: 'CIL', nome: 'Cilindro de Gás Hélio (informar capacidade m³ e nº de série)', qtd: 1, valor_locacao: 0, valor_reposicao: 2500, obs: 'Perfeito estado de funcionamento' },
-      { codigo: 'REG', nome: 'Regulador de Pressão para Gás Hélio', qtd: 1, valor_locacao: 0, valor_reposicao: 500, obs: 'Perfeito estado de funcionamento' },
+      { codigo: 'CIL', nome: 'Cilindro de Gás (informar capacidade m³ e nº de série)', qtd: 1, valor_locacao: 0, valor_reposicao: 2500, obs: 'Perfeito estado de funcionamento' },
+      { codigo: 'REG', nome: 'Regulador de Pressão', qtd: 1, valor_locacao: 0, valor_reposicao: 500, obs: 'Perfeito estado de funcionamento' },
+    ],
+  },
+  locacao_cilindro: {
+    titulo: 'Locação de Cilindro de Gás',
+    dias: 30,
+    diaria_atraso: 100,
+    valor_locacao: 0,
+    valor_caucao: 0,
+    valor_reposicao: 3000,
+    itens: [
+      { codigo: 'CIL', nome: 'Cilindro de Gás em Locação (informar capacidade m³ e nº de série)', qtd: 1, valor_locacao: 0, valor_reposicao: 2500, obs: 'Perfeito estado de funcionamento' },
+    ],
+  },
+  custodia: {
+    titulo: 'Termo de Custódia de Cilindro',
+    dias: 15,
+    diaria_atraso: 100,
+    valor_locacao: 0,
+    valor_caucao: 0,
+    valor_reposicao: 3000,
+    itens: [
+      { codigo: 'CIL', nome: 'Cilindro sob custódia', qtd: 1, valor_locacao: 0, valor_reposicao: 2500, obs: '' },
     ],
   },
   pegue_monte: {
@@ -241,24 +265,43 @@ export async function listar(env, u, q) {
     const t = `%${busca}%`;
     bind.push(t, t, t, t, t, t);
   }
-  const rows = (await env.DB.prepare(`
-    SELECT ct.*, ci.codigo cilindro_codigo, ci.tipo cilindro_tipo, us.nome criado_por_nome
-    FROM contratos ct
-    LEFT JOIN cilindros ci ON ci.id = ct.cilindro_id
-    LEFT JOIN usuarios us ON us.id = ct.criado_por
-    ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
-    ORDER BY
-      CASE WHEN ct.status IN ('arquivado','cancelado') THEN 1 ELSE 0 END,
-      ct.data_devolucao ASC, ct.id DESC
-    LIMIT 250
-  `).bind(...bind).all()).results;
+  const [rowsRes, cilsLinkRes] = await Promise.all([
+    env.DB.prepare(`
+      SELECT ct.*, ci.codigo cilindro_codigo, ci.tipo cilindro_tipo, us.nome criado_por_nome
+      FROM contratos ct
+      LEFT JOIN cilindros ci ON ci.id = ct.cilindro_id
+      LEFT JOIN usuarios us ON us.id = ct.criado_por
+      ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
+      ORDER BY
+        CASE WHEN ct.status IN ('arquivado','cancelado') THEN 1 ELSE 0 END,
+        ct.data_devolucao ASC, ct.id DESC
+      LIMIT 250
+    `).bind(...bind).all(),
+    env.DB.prepare(`
+      SELECT cc.contrato_id, c.codigo, c.tipo
+      FROM contrato_cilindros cc JOIN cilindros c ON c.id = cc.cilindro_id
+      WHERE cc.papel = 'ativo'
+    `).all(),
+  ]);
+  const rows = rowsRes.results;
+  const cilsPorCtr = new Map();
+  for (const x of cilsLinkRes.results) {
+    const arr = cilsPorCtr.get(x.contrato_id) || [];
+    arr.push({ codigo: x.codigo, tipo: x.tipo });
+    cilsPorCtr.set(x.contrato_id, arr);
+  }
 
   const hoje = hojeBR();
-  let lista = rows.map((r) => enriquecer(r, hoje));
+  const enr = rows.map((r) => {
+    const x = enriquecer(r, hoje);
+    const linked = cilsPorCtr.get(r.id) || [];
+    x.cilindros_ativos = linked.length ? linked : (r.cilindro_codigo ? [{ codigo: r.cilindro_codigo, tipo: r.cilindro_tipo }] : []);
+    return x;
+  });
+  let lista = enr;
   if (situacao === 'atrasado') lista = lista.filter((x) => x.vencido);
   else if (situacao === 'vencendo') lista = lista.filter((x) => x.vencendo || x.vencido);
 
-  // Resumo rápido para os cards da Central de Contratos
   const contadores = {
     aguardando_assinatura: 0,
     ativos: 0,
@@ -267,7 +310,7 @@ export async function listar(env, u, q) {
     arquivados: 0,
     total_abertos: 0,
   };
-  for (const x of rows.map((r) => enriquecer(r, hoje))) {
+  for (const x of enr) {
     if (x.status === 'arquivado' || x.status === 'cancelado') contadores.arquivados++;
     else {
       contadores.total_abertos++;

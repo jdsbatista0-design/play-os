@@ -1,9 +1,6 @@
 {
   "name": "play-os",
   "main": "src/index.js",
-  "assets": {
-    "directory": "./public"
-  },
   "workers_dev": true,
   "preview_urls": true,
   "compatibility_date": "2026-08-01",
@@ -16,11 +13,6 @@
   ],
   "placement": {
     "mode": "smart"
-  },
-  "triggers": {
-    "crons": [
-      "* * * * *"
-    ]
   },
   "observability": {
     "enabled": true,

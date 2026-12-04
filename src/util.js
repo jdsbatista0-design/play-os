@@ -9,7 +9,6 @@ export function json(dados, status = 200, extra = {}) {
   });
 }
 
-// Cache leve em memória por isolate (evita ida extra ao D1 em toda requisição; invalidado a cada escrita).
 let _paramsCache = null;
 let _paramsExp = 0;
 
@@ -27,8 +26,7 @@ export async function params(env, { forcar = false } = {}) {
   return { ..._paramsCache };
 }
 
-// Parâmetros que podem ir para a tela (o token do Olist nunca sai do servidor).
 export function paramsPublicos(p) {
-  const { olist_token, ...resto } = p;
-  return { ...resto, olist_ligado: !!olist_token };
+  const { olist_token, contrato_webhook_token, ...resto } = p;
+  return resto;
 }

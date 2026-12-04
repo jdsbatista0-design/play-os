@@ -1,32 +1,35 @@
-// Inteligência Gerencial do Play OS Especialista em Cilindros de Gás Hélio:
-// - Visão Geral (entender a operação em < 30 segundos — todos os KPIs clicáveis)
-// - Matriz Consolidada por Capacidade + Lista/Kanban/Mapa
-// - Produtividade Patrimonial (rankings + alertas 30/60/90/180d)
-// - Planejamento da Meta de R$ 200.000/mês (Realizado vs. Meta vs. Projeção)
-// - Exportação CSV compatível com Excel (UTF-8 BOM + ;) e Trilha de Auditoria
+// Inteligência Patrimonial e Operacional de Cilindros — Play OS:
+// - Matriz Consolidada por Capacidade (m³), Localização, Disponibilidade, Custódia, Manutenção e Extravios
+// - Avisos de Recolhimento (prazos vencidos, vencendo hoje/3d e cilindros parados >=30d em clientes)
+// - Indicadores de Utilização dos Ativos (giro, ociosidade 30/60/90/180d, tempo médio de retorno, extraviados, inspeções)
+// - Painel Executivo Patrimonial (ZERO faturamento, ZERO meta comercial, ZERO CRM)
+// - Exportação CSV (UTF-8 BOM + ;) e Trilha de Auditoria
 
 import { Erro, params } from './util.js';
-import { pode, registrar } from './acesso.js';
-import { hojeBR, num, round2, situacaoTeste, volumeCilindro, diasEntre, somarDias, prazoComodato } from './regras.js';
+import { pode } from './acesso.js';
+import { hojeBR, num, round2, situacaoTeste, diasEntre, somarDias, prazoComodato } from './regras.js';
 import {
   derivarEstado3D, proximaAcaoCilindro, calcularMatrizCapacidades,
-  calcularProdutividadeCilindro, calcularMeta200k, CONDICOES_BLOQUEADAS,
+  calcularUtilizacaoCilindro, CONDICOES_BLOQUEADAS,
   LABELS_LOCALIZACAO, LABELS_CONDICAO, LABELS_SITUACAO,
 } from './regras_cilindros.js';
-import { filaRecargasPreditivas } from './crm_helio.js';
 
-// ---------- 1. MATRIZ CONSOLIDADA + TELA DE CILINDROS (Seção 6) ----------
+// ---------- 1. MATRIZ CONSOLIDADA & CONSULTA DE CILINDROS ----------
 export async function matrizCilindros(env, u, q) {
   const [p, lote] = await Promise.all([
     params(env),
     env.DB.batch([
-      env.DB.prepare(`SELECT * FROM cilindro_tipos WHERE COALESCE(ativo, 1) = 1 ORDER BY ordem, m3`),
+      env.DB.prepare(`SELECT codigo, nome, m3, ordem, ativo FROM cilindro_tipos WHERE COALESCE(ativo, 1) = 1 ORDER BY ordem, m3`),
       env.DB.prepare(`
-        SELECT c.*, t.nome tipo_nome, t.m3, t.preco_final, t.preco_especial,
+        SELECT c.id, c.codigo, c.tipo, c.numero_gravado, c.propriedade, c.dono_cliente_id, c.cliente_id,
+          c.contrato_ativo_id, c.local, c.gas, c.gas_m3, c.localizacao, c.condicao_op, c.situacao_com,
+          c.fabricante, c.data_aquisicao, c.foto, c.validade_teste, c.ultima_inspecao, c.condicao_fisica,
+          c.ultima_mov_em, c.criado_em, c.obs,
+          t.nome tipo_nome, t.m3,
           cl.nome cliente_nome, cl.telefone cliente_telefone, cl.whatsapp cliente_whatsapp,
-          cl.endereco cliente_endereco, cl.bairro cliente_bairro, cl.cidade cliente_cidade, cl.lat cliente_lat, cl.lng cliente_lng,
+          cl.endereco cliente_endereco, cl.bairro cliente_bairro, cl.cidade cliente_cidade,
           dono.nome dono_nome,
-          k.id comodato_id, k.entregue_em, k.dias_livres, k.diaria, k.prorrogacao_dias, k.termo_aceite_em,
+          k.id comodato_id, k.entregue_em, k.dias_livres, k.prorrogacao_dias, k.termo_aceite_em,
           ct.codigo contrato_codigo, ct.status contrato_status, ct.data_devolucao contrato_devolucao
         FROM cilindros c
         JOIN cilindro_tipos t ON t.codigo = c.tipo
@@ -48,28 +51,31 @@ export async function matrizCilindros(env, u, q) {
     const teste = situacaoTeste(c.validade_teste, hoje, avisoDias);
     const refDt = String(c.ultima_mov_em || c.criado_em || hoje).slice(0, 10);
     const diasSituacao = Math.max(0, diasEntre(refDt, hoje));
-    const diasAtraso = c.contrato_devolucao && est.localizacao === 'no_cliente' && c.contrato_devolucao < hoje
-      ? Math.max(0, diasEntre(c.contrato_devolucao, hoje)) : 0;
+    const limite = c.contrato_devolucao || (c.entregue_em ? prazoComodato(c) : null);
+    const diasAtraso = limite && est.localizacao === 'no_cliente' && limite < hoje
+      ? Math.max(0, diasEntre(limite, hoje)) : 0;
+    const extraviado = est.condicao_op === 'extraviado' || est.localizacao === 'desconhecida';
+    const emManutencao = est.localizacao === 'em_manutencao' || ['em_manutencao', 'bloqueado_inspecao', 'inapto'].includes(est.condicao_op);
     const item = {
       ...c,
       ...est,
       localizacao_nome: LABELS_LOCALIZACAO[est.localizacao] || est.localizacao,
       condicao_op_nome: LABELS_CONDICAO[est.condicao_op] || est.condicao_op,
       situacao_com_nome: LABELS_SITUACAO[est.situacao_com] || est.situacao_com,
-      gas_m3_real: volumeCilindro(c, c.m3),
       teste,
+      limite,
       dias_na_situacao: diasSituacao,
       diasAtraso,
-      bloqueado: CONDICOES_BLOQUEADAS.has(est.condicao_op) || est.localizacao === 'em_manutencao' || est.localizacao === 'desconhecida',
+      extraviado,
+      em_manutencao: emManutencao,
+      bloqueado: extraviado || emManutencao || CONDICOES_BLOQUEADAS.has(est.condicao_op),
     };
     item.proxima_acao = proximaAcaoCilindro(item, hoje, avisoDias);
-    if (!u.precos) { delete item.valor_aquisicao; delete item.diaria; delete item.preco_final; delete item.preco_especial; }
     return item;
   });
 
   const matriz = calcularMatrizCapacidades(tipos, todos);
 
-  // Filtros opcionais vindos dos cliques na matriz ou busca
   const cap = q?.get('capacidade') || q?.get('tipo') || '';
   const bucket = q?.get('bucket') || '';
   const loc = q?.get('localizacao') || '';
@@ -88,177 +94,36 @@ export async function matrizCilindros(env, u, q) {
     if (bucket === 'vazios_na_play' && !(c.localizacao === 'na_play' && ['vazio', 'aguardando_envase'].includes(c.condicao_op))) return false;
     if (bucket === 'nos_clientes' && c.localizacao !== 'no_cliente') return false;
     if (bucket === 'em_transporte' && c.localizacao !== 'em_transporte') return false;
+    if (bucket === 'no_fornecedor' && c.localizacao !== 'no_fornecedor') return false;
+    if (bucket === 'em_manutencao' && !c.em_manutencao) return false;
+    if (bucket === 'extraviados' && !c.extraviado) return false;
     if (bucket === 'bloqueados' && !c.bloqueado) return false;
+    if (bucket === 'inspecao' && !['vencido', 'a_vencer'].includes(c.teste)) return false;
     if (bucket === 'ativos' && c.condicao_op === 'baixado') return false;
     if (termo && !`${c.codigo} ${c.numero_gravado || ''} ${c.tipo} ${c.tipo_nome} ${c.cliente_nome || ''} ${c.fabricante || ''}`.toLowerCase().includes(termo)) return false;
     return true;
   });
 
-  // Agrupamento de pontos com endereço válido para visualização de Mapa
-  const pontosMapa = [];
+  // Agrupamento de custódia por endereço do cliente
+  const pontosCustodia = [];
   const porCli = new Map();
   for (const c of cilindros.filter((x) => x.localizacao === 'no_cliente' && x.cliente_id)) {
     const entry = porCli.get(c.cliente_id) || {
       cliente_id: c.cliente_id, cliente_nome: c.cliente_nome,
       endereco: [c.cliente_endereco, c.cliente_bairro, c.cliente_cidade].filter(Boolean).join(', '),
       bairro: c.cliente_bairro, cidade: c.cliente_cidade,
-      lat: c.cliente_lat, lng: c.cliente_lng, cilindros: [], m3_total: 0,
+      cilindros: [], m3_total: 0,
     };
-    entry.cilindros.push({ codigo: c.codigo, tipo: c.tipo, m3: c.m3, dias: c.dias_na_situacao });
+    entry.cilindros.push({ codigo: c.codigo, tipo: c.tipo, tipo_nome: c.tipo_nome, m3: c.m3, dias: c.dias_na_situacao, atraso: c.diasAtraso });
     entry.m3_total = round2(entry.m3_total + num(c.m3));
     porCli.set(c.cliente_id, entry);
   }
-  for (const v of porCli.values()) if (v.endereco) pontosMapa.push(v);
+  for (const v of porCli.values()) pontosCustodia.push(v);
 
-  return { tipos, matriz, cilindros, mapa: pontosMapa };
+  return { tipos, matriz, cilindros, custodia_locais: pontosCustodia };
 }
 
-// ---------- 2. PRODUTIVIDADE PATRIMONIAL DOS CILINDROS (Seção 11) ----------
-export async function produtividadePatrimonial(env, u, q) {
-  const diasAlerta = Math.max(1, parseInt(q?.get('dias_parado') || '30', 10));
-  const hoje = hojeBR();
-  const [cilsRes, opsRes, movsRes, tiposRes] = await env.DB.batch([
-    env.DB.prepare(`SELECT c.*, t.m3, t.nome tipo_nome, cl.nome cliente_nome FROM cilindros c JOIN cilindro_tipos t ON t.codigo = c.tipo LEFT JOIN clientes cl ON cl.id = c.cliente_id WHERE c.condicao_op != 'baixado'`),
-    env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE status != 'cancelado' ORDER BY em ASC`),
-    env.DB.prepare(`SELECT cilindro_id, tipo, local_depois, em FROM movimentos ORDER BY id ASC`),
-    env.DB.prepare(`SELECT * FROM cilindro_tipos WHERE COALESCE(ativo, 1) = 1 ORDER BY ordem`),
-  ]);
-
-  const opsPorCil = new Map();
-  for (const op of opsRes.results) {
-    const ids = new Set([op.cilindro_saida_id, op.cilindro_retorno_id, op.cilindro_origem_id, op.cilindro_destino_id].filter(Boolean));
-    for (const cid of ids) {
-      const arr = opsPorCil.get(cid) || []; arr.push(op); opsPorCil.set(cid, arr);
-    }
-  }
-  const movsPorCil = new Map();
-  for (const m of movsRes.results) {
-    const arr = movsPorCil.get(m.cilindro_id) || []; arr.push(m); movsPorCil.set(m.cilindro_id, arr);
-  }
-
-  const proprios = cilsRes.results
-    .filter((c) => c.propriedade === 'play')
-    .map((c) => calcularProdutividadeCilindro(c, opsPorCil.get(c.id) || [], movsPorCil.get(c.id) || [], hoje));
-
-  const maisProdutivos = [...proprios].sort((a, b) => b.receita_total - a.receita_total || b.ciclos - a.ciclos).slice(0, 15);
-  const menosProdutivos = [...proprios].sort((a, b) => a.receita_total - b.receita_total || b.dias_sem_mov - a.dias_sem_mov).slice(0, 15);
-  const paradosNaPlay = proprios.filter((c) => c.localizacao === 'na_play' && c.dias_sem_mov >= diasAlerta).sort((a, b) => b.dias_sem_mov - a.dias_sem_mov);
-  const paradosEmClientes = proprios.filter((c) => c.localizacao === 'no_cliente' && c.dias_sem_mov >= diasAlerta).sort((a, b) => b.dias_sem_mov - a.dias_sem_mov);
-
-  // Clientes que retêm mais ativos do que o consumo justifica (razão m³ alocado vs. consumo nos últimos 90d)
-  const porCli = new Map();
-  const cut90 = somarDias(hoje, -90);
-  const vol90Cli = new Map();
-  for (const op of opsRes.results) {
-    if (op.cliente_id && ['entrega', 'troca'].includes(op.tipo) && String(op.em).slice(0, 10) >= cut90) {
-      vol90Cli.set(op.cliente_id, round2((vol90Cli.get(op.cliente_id) || 0) + num(op.volume_comercializado)));
-    }
-  }
-  for (const c of proprios.filter((x) => x.localizacao === 'no_cliente' && x.cliente_id)) {
-    const x = porCli.get(c.cliente_id) || { cliente_id: c.cliente_id, cliente_nome: c.cliente_nome, qtd_cilindros: 0, m3_retido: 0, max_dias_parado: 0 };
-    x.qtd_cilindros++;
-    x.m3_retido = round2(x.m3_retido + c.m3);
-    if (c.dias_sem_mov > x.max_dias_parado) x.max_dias_parado = c.dias_sem_mov;
-    porCli.set(c.cliente_id, x);
-  }
-  const clientesExcessoAtivos = [...porCli.values()]
-    .map((x) => {
-      const m3_90d = vol90Cli.get(x.cliente_id) || 0;
-      const giros90d = x.m3_retido > 0 ? round2(m3_90d / x.m3_retido) : 0;
-      return { ...x, consumo_90d_m3: m3_90d, giros_90d: giros90d };
-    })
-    .filter((x) => x.giros_90d < 1.5 || x.max_dias_parado >= 45)
-    .sort((a, b) => a.giros_90d - b.giros_90d || b.m3_retido - a.m3_retido);
-
-  // Capacidades por procura e ociosidade
-  const porCap = tiposRes.results.map((t) => {
-    const lista = proprios.filter((c) => c.tipo === t.codigo);
-    const total = lista.length;
-    const emUso = lista.filter((c) => c.localizacao === 'no_cliente').length;
-    const parados = lista.filter((c) => c.localizacao === 'na_play').length;
-    const ciclos = lista.reduce((s, c) => s + c.ciclos, 0);
-    const receita = round2(lista.reduce((s, c) => s + c.receita_total, 0));
-    const utilizacao = total > 0 ? round2((emUso / total) * 100) : 0;
-    return { codigo: t.codigo, nome: t.nome, m3: num(t.m3), total, em_uso: emUso, na_play: parados, ciclos, receita, utilizacao_pct: utilizacao };
-  });
-
-  // Alertas configuráveis (30 / 60 / 90 / 180 dias)
-  const alertasParados = {
-    d30: proprios.filter((c) => c.dias_sem_mov >= 30).length,
-    d60: proprios.filter((c) => c.dias_sem_mov >= 60).length,
-    d90: proprios.filter((c) => c.dias_sem_mov >= 90).length,
-    d180: proprios.filter((c) => c.dias_sem_mov >= 180).length,
-  };
-
-  const capitalConhecido = round2(proprios.reduce((s, c) => s + num(c.valor_aquisicao), 0));
-  const receitaTotalFrota = round2(proprios.reduce((s, c) => s + c.receita_total, 0));
-
-  return {
-    resumo: {
-      total_proprios: proprios.length,
-      capital_investido: u.precos ? capitalConhecido : undefined,
-      receita_total: u.precos ? receitaTotalFrota : undefined,
-      parados_na_play_qtd: paradosNaPlay.length,
-      parados_em_clientes_qtd: paradosEmClientes.length,
-      alertas_parados: alertasParados,
-    },
-    mais_produtivos: maisProdutivos,
-    menos_produtivos: menosProdutivos,
-    parados_na_play: paradosNaPlay,
-    parados_em_clientes: paradosEmClientes,
-    clientes_excesso_ativos: clientesExcessoAtivos,
-    por_capacidade: porCap,
-    todos: proprios,
-  };
-}
-
-// ---------- 3. GESTÃO DA META DE R$ 200 MIL (Seção 15) ----------
-export async function obterMeta200k(env, u) {
-  if (!pode(u, 'meta') && !u.precos) throw new Erro(403, 'Sem acesso ao planejamento da meta.');
-  const mesAtual = hojeBR().slice(0, 7);
-  const [cfgRes, realRes, tiposRes, frotaRes] = await env.DB.batch([
-    env.DB.prepare(`SELECT * FROM metas_helio WHERE chave = 'padrao'`),
-    env.DB.prepare(`
-      SELECT COALESCE(sum(receita), 0) receita_mes, COALESCE(sum(volume_comercializado), 0) volume_m3_mes, count(*) operacoes_mes
-      FROM cilindro_operacoes WHERE status != 'cancelado' AND tipo IN ('entrega','troca') AND substr(em, 1, 7) = ?
-    `).bind(mesAtual),
-    env.DB.prepare(`SELECT * FROM cilindro_tipos WHERE COALESCE(ativo, 1) = 1 ORDER BY ordem`),
-    env.DB.prepare(`
-      SELECT count(*) qtd, COALESCE(sum(t.m3), 0) m3_total
-      FROM cilindros c JOIN cilindro_tipos t ON t.codigo = c.tipo
-      WHERE c.propriedade = 'play' AND c.condicao_op NOT IN ('baixado','extraviado','inapto')
-    `),
-  ]);
-  const cfg = cfgRes.results[0] || {};
-  const real = realRes.results[0] || { receita_mes: 0, volume_m3_mes: 0, operacoes_mes: 0 };
-  const frota = frotaRes.results[0] || { qtd: 0, m3_total: 0 };
-  return {
-    mes: mesAtual,
-    ...calcularMeta200k(cfg, real, tiposRes.results, frota),
-  };
-}
-
-export async function salvarMeta200k(env, u, b) {
-  if (!pode(u, 'meta') && !u.gestao) throw new Erro(403, 'Somente Gestor/Admin/Financeiro altera parâmetros da meta.');
-  await env.DB.prepare(`
-    INSERT INTO metas_helio (chave, meta_receita, preco_medio_m3, custo_medio_m3, tributacao_pct, despesas_variaveis_pct, custos_fixos, volume_medio_cliente, ciclo_medio_dias, atualizado_por, atualizado_em)
-    VALUES ('padrao',?,?,?,?,?,?,?,?,?,datetime('now'))
-    ON CONFLICT(chave) DO UPDATE SET
-      meta_receita=excluded.meta_receita, preco_medio_m3=excluded.preco_medio_m3, custo_medio_m3=excluded.custo_medio_m3,
-      tributacao_pct=excluded.tributacao_pct, despesas_variaveis_pct=excluded.despesas_variaveis_pct, custos_fixos=excluded.custos_fixos,
-      volume_medio_cliente=excluded.volume_medio_cliente, ciclo_medio_dias=excluded.ciclo_medio_dias, atualizado_por=excluded.atualizado_por, atualizado_em=datetime('now')
-  `).bind(
-    Math.max(1, num(b.meta_receita || 200000)), Math.max(1, num(b.preco_medio_m3 || 340)),
-    Math.max(0, num(b.custo_medio_m3 || 145)), Math.max(0, num(b.tributacao_pct ?? 10)),
-    Math.max(0, num(b.despesas_variaveis_pct ?? 6)), Math.max(0, num(b.custos_fixos || 38000)),
-    Math.max(0.5, num(b.volume_medio_cliente || 7.8)), Math.max(1, parseInt(b.ciclo_medio_dias || 15, 10)),
-    u.id
-  ).run();
-  await registrar(env, u.id, 'meta_atualizada', 'meta_200k', `Meta R$ ${num(b.meta_receita || 200000)}`);
-  return obterMeta200k(env, u);
-}
-
-// Calcula lista priorizada de avisos de recolhimento (vencidos, vence hoje, próximos 3 dias, ou parados >=30d no cliente)
+// ---------- 2. AVISOS DE RECOLHIMENTO (PRAZOS VENCIDOS, HOJE, 3 DIAS OU PARADO >=30D) ----------
 export async function calcularAvisosRecolhimento(env, cilsEnriquecidos = null, hoje = hojeBR()) {
   const [paradasAbertas, cilsRaw] = await Promise.all([
     env.DB.prepare(`SELECT cilindro_recolha_id, tipo, status FROM rotas_paradas WHERE status IN ('pendente','programado','em_rota','reagendado') AND cilindro_recolha_id IS NOT NULL`).all(),
@@ -268,8 +133,8 @@ export async function calcularAvisosRecolhimento(env, cilsEnriquecidos = null, h
           SELECT c.*, t.nome tipo_nome, t.m3,
             cl.nome cliente_nome, cl.telefone cliente_telefone, cl.whatsapp cliente_whatsapp,
             cl.endereco cliente_endereco, cl.bairro cliente_bairro, cl.cidade cliente_cidade,
-            k.id comodato_id, k.entregue_em, k.dias_livres, k.diaria, k.prorrogacao_dias,
-            ct.id contrato_id_ref, ct.codigo contrato_codigo, ct.data_devolucao contrato_devolucao
+            k.id comodato_id, k.entregue_em, k.dias_livres, k.prorrogacao_dias,
+            ct.codigo contrato_codigo, ct.data_devolucao contrato_devolucao
           FROM cilindros c
           JOIN cilindro_tipos t ON t.codigo = c.tipo
           LEFT JOIN clientes cl ON cl.id = c.cliente_id
@@ -283,7 +148,7 @@ export async function calcularAvisosRecolhimento(env, cilsEnriquecidos = null, h
 
   const avisos = [];
   for (const c of fonte) {
-    const limite = c.contrato_devolucao || (c.entregue_em ? prazoComodato(c) : null);
+    const limite = c.limite || c.contrato_devolucao || (c.entregue_em ? prazoComodato(c) : null);
     const diasParaVencer = limite ? diasEntre(hoje, limite) : null;
     const diasAtraso = diasParaVencer != null && diasParaVencer < 0 ? Math.abs(diasParaVencer) : 0;
     const refDt = String(c.ultima_mov_em || c.entregue_em || c.criado_em || hoje).slice(0, 10);
@@ -299,12 +164,12 @@ export async function calcularAvisosRecolhimento(env, cilsEnriquecidos = null, h
     const est = naEsteira.get(Number(c.id)) || null;
     const dataLimBR = limite ? limite.split('-').reverse().join('/') : '';
     const msg = urgencia === 'atrasado'
-      ? `Olá ${c.cliente_nome || ''}! O prazo do cilindro ${c.codigo} (${c.tipo_nome || c.tipo}) venceu em ${dataLimBR} (${diasAtraso} dia(s) de atraso). Podemos agendar o recolhimento ou uma troca hoje?`
+      ? `Olá ${c.cliente_nome || ''}! O prazo de comodato/locação do cilindro ${c.codigo} (${c.tipo_nome || c.tipo}) venceu em ${dataLimBR} (${diasAtraso} dia(s) de atraso). Podemos agendar a retirada ou troca hoje?`
       : urgencia === 'hoje'
-        ? `Olá ${c.cliente_nome || ''}! Hoje (${dataLimBR}) é a data combinada para devolução/recolhimento do cilindro ${c.codigo} (${c.tipo_nome || c.tipo}). Já podemos passar para retirar ou prefere trocar por um cheio?`
+        ? `Olá ${c.cliente_nome || ''}! Hoje (${dataLimBR}) vence o prazo do cilindro ${c.codigo} (${c.tipo_nome || c.tipo}). Podemos agendar a devolução, retirada ou prorrogação?`
         : urgencia === 'em_breve'
           ? `Olá ${c.cliente_nome || ''}! Lembrando que o prazo do cilindro ${c.codigo} (${c.tipo_nome || c.tipo}) vence em ${dataLimBR}. Deseja agendar a retirada, troca ou prorrogação?`
-          : `Olá ${c.cliente_nome || ''}! O cilindro ${c.codigo} (${c.tipo_nome || c.tipo}) está com vocês há ${diasNoCliente} dias. Já utilizaram o gás? Podemos agendar a troca ou recolhimento!`;
+          : `Olá ${c.cliente_nome || ''}! O cilindro ${c.codigo} (${c.tipo_nome || c.tipo}) está sob sua custódia há ${diasNoCliente} dias. Podemos agendar a devolução ou troca?`;
 
     avisos.push({
       cilindro_id: c.id,
@@ -318,12 +183,10 @@ export async function calcularAvisosRecolhimento(env, cilsEnriquecidos = null, h
       endereco: [c.cliente_endereco, c.cliente_bairro, c.cliente_cidade].filter(Boolean).join(', '),
       bairro: c.cliente_bairro || '',
       contrato_codigo: c.contrato_codigo || null,
-      comodato_id: c.comodato_id || null,
       limite,
       dias_para_vencer: diasParaVencer,
       dias_atraso: diasAtraso,
       dias_no_cliente: diasNoCliente,
-      diaria_estimada: diasAtraso > 0 ? round2(diasAtraso * num(c.diaria || 100)) : 0,
       urgencia,
       ja_na_esteira: !!est,
       esteira_status: est?.status || null,
@@ -337,60 +200,275 @@ export async function calcularAvisosRecolhimento(env, cilsEnriquecidos = null, h
   return avisos;
 }
 
-// ---------- 4. DASHBOARD GERENCIAL / VISÃO GERAL EM 30 SEGUNDOS (Seção 14) ----------
+// ---------- 3. INDICADORES DE UTILIZAÇÃO DOS ATIVOS (100% PATRIMONIAL & GESTÃO) ----------
+export async function utilizacaoAtivos(env, u, q) {
+  const diasAlerta = Math.max(1, parseInt(q?.get('dias_parado') || '30', 10));
+  const hoje = hojeBR();
+  const [cilsRes, opsRes, movsRes, tiposRes, retRes, ctrsRes] = await env.DB.batch([
+    env.DB.prepare(`
+      SELECT c.*, t.m3, t.nome tipo_nome,
+        cl.nome cliente_nome, cl.whatsapp cliente_whatsapp, cl.telefone cliente_telefone,
+        ct.codigo contrato_codigo, ct.assinado_em contrato_assinado_em, ct.data_devolucao contrato_devolucao
+      FROM cilindros c
+      JOIN cilindro_tipos t ON t.codigo = c.tipo
+      LEFT JOIN clientes cl ON cl.id = c.cliente_id
+      LEFT JOIN contratos ct ON ct.id = c.contrato_ativo_id
+      WHERE c.condicao_op != 'baixado'
+    `),
+    env.DB.prepare(`SELECT id, tipo, status, cliente_id, cilindro_saida_id, cilindro_retorno_id, cilindro_destino_id, em FROM cilindro_operacoes WHERE status != 'cancelado' ORDER BY em ASC`),
+    env.DB.prepare(`SELECT cilindro_id, tipo, local_depois, em FROM movimentos ORDER BY id ASC`),
+    env.DB.prepare(`SELECT codigo, nome, m3, ordem FROM cilindro_tipos WHERE COALESCE(ativo, 1) = 1 ORDER BY ordem`),
+    env.DB.prepare(`SELECT AVG(julianday(devolvido_em) - julianday(entregue_em)) media FROM comodatos WHERE devolvido_em IS NOT NULL AND entregue_em IS NOT NULL`),
+    env.DB.prepare(`SELECT id, codigo, cliente_id, cliente_nome, data_devolucao, assinado_em, status FROM contratos WHERE status NOT IN ('arquivado','cancelado')`),
+  ]);
+
+  const opsPorCil = new Map();
+  for (const op of opsRes.results) {
+    const ids = new Set([op.cilindro_saida_id, op.cilindro_retorno_id, op.cilindro_destino_id].filter(Boolean));
+    for (const cid of ids) {
+      const arr = opsPorCil.get(cid) || []; arr.push(op); opsPorCil.set(cid, arr);
+    }
+  }
+  const movsPorCil = new Map();
+  for (const m of movsRes.results) {
+    const arr = movsPorCil.get(m.cilindro_id) || []; arr.push(m); movsPorCil.set(m.cilindro_id, arr);
+  }
+
+  const cilsBrutos = new Map(cilsRes.results.map((c) => [c.id, c]));
+  const ativos = cilsRes.results
+    .filter((c) => c.propriedade === 'play')
+    .map((c) => {
+      const uCil = calcularUtilizacaoCilindro(c, opsPorCil.get(c.id) || [], movsPorCil.get(c.id) || [], hoje);
+      const teste = situacaoTeste(c.validade_teste, hoje, 90);
+      const vencido = uCil.localizacao === 'no_cliente' && c.contrato_devolucao && String(c.contrato_devolucao).slice(0, 10) < hoje;
+      const semAssinatura = uCil.localizacao === 'no_cliente' && !c.contrato_assinado_em;
+      return {
+        ...uCil,
+        teste,
+        contrato_codigo: c.contrato_codigo || null,
+        contrato_devolucao: c.contrato_devolucao || null,
+        contrato_assinado: !!c.contrato_assinado_em,
+        vencido: !!vencido,
+        sem_assinatura: !!semAssinatura,
+        cliente_whatsapp: c.cliente_whatsapp || c.cliente_telefone || '',
+      };
+    });
+
+  const maisUtilizados = [...ativos].sort((a, b) => b.ciclos - a.ciclos || b.utilizacao_pct - a.utilizacao_pct).slice(0, 15);
+  const menosUtilizados = [...ativos].sort((a, b) => a.ciclos - b.ciclos || b.dias_sem_mov - a.dias_sem_mov).slice(0, 15);
+  const paradosNaPlay = ativos.filter((c) => c.localizacao === 'na_play' && c.dias_sem_mov >= diasAlerta).sort((a, b) => b.dias_sem_mov - a.dias_sem_mov);
+  const paradosEmClientes = ativos.filter((c) => c.localizacao === 'no_cliente' && c.dias_sem_mov >= diasAlerta).sort((a, b) => b.dias_sem_mov - a.dias_sem_mov);
+  const extraviados = ativos.filter((c) => c.extraviado);
+
+  // Ritmo operacional dos últimos 30 dias (saídas vs retornos de cascos)
+  const cut30 = somarDias(hoje, -30);
+  const cut90 = somarDias(hoje, -90);
+  let entregas30 = 0, trocas30 = 0, devolucoes30 = 0, manutencoes30 = 0;
+  const movs90Cli = new Map();
+  for (const op of opsRes.results) {
+    const dt = String(op.em || '').slice(0, 10);
+    if (dt >= cut30) {
+      if (op.tipo === 'entrega') entregas30++;
+      else if (op.tipo === 'troca') trocas30++;
+      else if (op.tipo === 'retirada' || op.tipo === 'devolucao') devolucoes30++;
+      else if (op.tipo === 'manutencao' || op.tipo === 'inspecao') manutencoes30++;
+    }
+    if (op.cliente_id && ['entrega', 'troca'].includes(op.tipo) && dt >= cut90) {
+      movs90Cli.set(op.cliente_id, (movs90Cli.get(op.cliente_id) || 0) + 1);
+    }
+  }
+  const ritmo30d = {
+    entregas_30d: entregas30,
+    trocas_30d: trocas30,
+    devolucoes_30d: devolucoes30,
+    manutencoes_30d: manutencoes30,
+    saidas_30d: entregas30 + trocas30,
+    retornos_30d: devolucoes30 + trocas30,
+    saldo_fluxo_30d: (entregas30 + trocas30) - (devolucoes30 + trocas30),
+  };
+
+  // Concentração de custódia por cliente (quem concentra frota: alto giro vs estocando parado)
+  const porCli = new Map();
+  for (const c of ativos.filter((x) => x.localizacao === 'no_cliente' && x.cliente_id)) {
+    const x = porCli.get(c.cliente_id) || {
+      cliente_id: c.cliente_id,
+      cliente_nome: c.cliente_nome,
+      whatsapp: c.cliente_whatsapp || '',
+      qtd_cilindros: 0,
+      m3_alocado: 0,
+      max_dias_parado: 0,
+      vencidos_qtd: 0,
+      sem_assinatura_qtd: 0,
+    };
+    x.qtd_cilindros++;
+    x.m3_alocado = round2(x.m3_alocado + c.m3);
+    if (c.dias_sem_mov > x.max_dias_parado) x.max_dias_parado = c.dias_sem_mov;
+    if (c.vencido) x.vencidos_qtd++;
+    if (c.sem_assinatura) x.sem_assinatura_qtd++;
+    porCli.set(c.cliente_id, x);
+  }
+  const topCustodiaClientes = [...porCli.values()]
+    .map((x) => {
+      const m90 = movs90Cli.get(x.cliente_id) || 0;
+      const perfil = (x.max_dias_parado >= 30 || x.vencidos_qtd > 0) ? 'parado' : m90 >= 3 ? 'alto_giro' : 'normal';
+      return { ...x, movimentacoes_90d: m90, perfil };
+    })
+    .sort((a, b) => b.qtd_cilindros - a.qtd_cilindros || b.m3_alocado - a.m3_alocado);
+
+  const clientesCilindrosParados = topCustodiaClientes
+    .filter((x) => x.max_dias_parado >= 30 || x.movimentacoes_90d <= 1)
+    .sort((a, b) => b.max_dias_parado - a.max_dias_parado || b.qtd_cilindros - a.qtd_cilindros);
+
+  // Análise de pressão e saúde por capacidade (m³)
+  const porCap = tiposRes.results.map((t) => {
+    const lista = ativos.filter((c) => c.tipo === t.codigo);
+    const total = lista.length;
+    const emUso = lista.filter((c) => c.localizacao === 'no_cliente').length;
+    const disponiveis = lista.filter((c) => c.localizacao === 'na_play' && c.condicao_op === 'cheio' && !CONDICOES_BLOQUEADAS.has(c.condicao_op) && c.teste !== 'vencido').length;
+    const vaziosNaPlay = lista.filter((c) => c.localizacao === 'na_play' && ['vazio', 'aguardando_envase'].includes(c.condicao_op)).length;
+    const naPlay = lista.filter((c) => c.localizacao === 'na_play').length;
+    const noForn = lista.filter((c) => c.localizacao === 'no_fornecedor').length;
+    const manut = lista.filter((c) => c.localizacao === 'em_manutencao' || c.condicao_op === 'em_manutencao').length;
+    const ext = lista.filter((c) => c.extraviado).length;
+    const parados30 = lista.filter((c) => c.dias_sem_mov >= 30).length;
+    const ciclos = lista.reduce((s, c) => s + c.ciclos, 0);
+    const usoPct = total > 0 ? round2((emUso / total) * 100) : 0;
+
+    let statusDemanda = 'saudavel', recomendacao = 'Frota equilibrada';
+    if (total === 0) { statusDemanda = 'sem_frota'; recomendacao = 'Sem cilindros cadastrados'; }
+    else if (disponiveis === 0 && (emUso > 0 || vaziosNaPlay > 0)) {
+      statusDemanda = 'critico';
+      recomendacao = vaziosNaPlay > 0 ? `0 prontos — envasar ${vaziosNaPlay} vazio(s)` : '0 prontos — recolher vencidos ou reforçar frota';
+    } else if (usoPct >= 65) { statusDemanda = 'alto_giro'; recomendacao = 'Alta demanda — monitorar reposição'; }
+    else if (usoPct < 30 && disponiveis >= 2) { statusDemanda = 'ocioso'; recomendacao = 'Frota ociosa na Play'; }
+
+    return {
+      codigo: t.codigo, nome: t.nome, m3: num(t.m3),
+      total, em_uso: emUso, disponiveis, vazios_na_play: vaziosNaPlay, na_play: naPlay,
+      no_fornecedor: noForn, em_manutencao: manut, extraviados: ext, parados_30d: parados30,
+      ciclos, utilizacao_pct: usoPct, status_demanda: statusDemanda, recomendacao,
+    };
+  });
+
+  // Riscos patrimoniais imediatos
+  const ctrsAbertos = ctrsRes.results || [];
+  const ctrsAssinados = ctrsAbertos.filter((c) => !!c.assinado_em).length;
+  const ctrsVencidos = ctrsAbertos.filter((c) => c.data_devolucao && String(c.data_devolucao).slice(0, 10) < hoje).length;
+  const cilsSemAssinaturaNaRua = ativos.filter((c) => c.sem_assinatura);
+  const inspecoesVencidas = ativos.filter((c) => c.teste === 'vencido').length;
+  const inspecoesAVencer = ativos.filter((c) => c.teste === 'a_vencer').length;
+
+  const riscosPatrimoniais = {
+    sem_assinatura_na_rua: cilsSemAssinaturaNaRua.length,
+    contratos_abertos: ctrsAbertos.length,
+    contratos_sem_assinatura: ctrsAbertos.length - ctrsAssinados,
+    taxa_assinatura_pct: ctrsAbertos.length ? round2((ctrsAssinados / ctrsAbertos.length) * 100) : 100,
+    contratos_vencidos: ctrsVencidos,
+    extraviados_qtd: extraviados.length,
+    inspecoes_vencidas: inspecoesVencidas,
+    inspecoes_a_vencer: inspecoesAVencer,
+  };
+
+  const alertasParados = {
+    d30: ativos.filter((c) => c.dias_sem_mov >= 30).length,
+    d60: ativos.filter((c) => c.dias_sem_mov >= 60).length,
+    d90: ativos.filter((c) => c.dias_sem_mov >= 90).length,
+    d180: ativos.filter((c) => c.dias_sem_mov >= 180).length,
+  };
+
+  const taxaMediaUtilizacao = ativos.length
+    ? round2(ativos.reduce((s, c) => s + c.utilizacao_pct, 0) / ativos.length) : 0;
+  const ciclosMedios = ativos.length
+    ? round2(ativos.reduce((s, c) => s + c.ciclos, 0) / ativos.length) : 0;
+
+  return {
+    resumo: {
+      total_proprios: ativos.length,
+      taxa_utilizacao_media_pct: taxaMediaUtilizacao,
+      ciclos_medios_cilindro: ciclosMedios,
+      tempo_medio_retorno_dias: retRes.results[0]?.media ? round2(retRes.results[0].media) : 0,
+      parados_na_play_qtd: paradosNaPlay.length,
+      parados_em_clientes_qtd: paradosEmClientes.length,
+      extraviados_qtd: extraviados.length,
+      alertas_parados: alertasParados,
+    },
+    ritmo_30d: ritmo30d,
+    riscos_patrimoniais: riscosPatrimoniais,
+    mais_utilizados: maisUtilizados,
+    menos_utilizados: menosUtilizados,
+    parados_na_play: paradosNaPlay,
+    parados_em_clientes: paradosEmClientes,
+    extraviados,
+    sem_assinatura_na_rua: cilsSemAssinaturaNaRua.slice(0, 20),
+    top_custodia_clientes: topCustodiaClientes,
+    clientes_cilindros_parados: clientesCilindrosParados,
+    por_capacidade: porCap,
+  };
+}
+
+// ---------- 4. PAINEL EXECUTIVO PATRIMONIAL (VISÃO GERAL EM SEGUNDOS) ----------
 export async function visaoGeral(env, u) {
   const hoje = hojeBR();
-  const mes = hoje.slice(0, 7);
-  const [matData, prodData, recData, metaData, extra] = await Promise.all([
+  const [matData, utilData, extra] = await Promise.all([
     matrizCilindros(env, u, new URLSearchParams()),
-    produtividadePatrimonial(env, u, new URLSearchParams('dias_parado=30')),
-    filaRecargasPreditivas(env, u),
-    u.precos ? obterMeta200k(env, u) : Promise.resolve(null),
+    utilizacaoAtivos(env, u, new URLSearchParams('dias_parado=30')),
     env.DB.batch([
       env.DB.prepare(`SELECT status, tipo, count(*) n FROM rotas_paradas WHERE status IN ('pendente','programado','em_rota') GROUP BY status, tipo`),
       env.DB.prepare(`SELECT count(*) n FROM contratos WHERE status NOT IN ('arquivado','cancelado') AND data_devolucao < ?`).bind(hoje),
-      env.DB.prepare(`SELECT count(*) n FROM inventario_itens i JOIN inventario_sessoes s ON s.id = i.sessao_id WHERE s.status = 'aberta' AND i.divergencia IS NOT NULL AND i.aprovado_em IS NULL`),
-      env.DB.prepare(`SELECT count(*) n, COALESCE(sum(potencial_reais_mes), 0) pot_reais, COALESCE(sum(potencial_m3_mes), 0) pot_m3 FROM clientes WHERE etapa_funil IN ('prospect','qualificado','proposta') AND situacao_comercial != 'perdido'`),
-      env.DB.prepare(`SELECT situacao_comercial, etapa_funil, count(*) n FROM clientes GROUP BY situacao_comercial, etapa_funil`),
-      env.DB.prepare(`SELECT COALESCE(cl.bairro, cl.cidade, 'Sem região') regiao, COALESCE(sum(op.volume_comercializado), 0) m3, COALESCE(sum(op.receita), 0) receita
-        FROM cilindro_operacoes op JOIN clientes cl ON cl.id = op.cliente_id
-        WHERE op.status != 'cancelado' AND op.tipo IN ('entrega','troca') AND substr(op.em,1,10) >= ?
-        GROUP BY COALESCE(cl.bairro, cl.cidade, 'Sem região') ORDER BY m3 DESC LIMIT 8`).bind(somarDias(hoje, -90)),
-      env.DB.prepare(`SELECT substr(em,1,7) mes, COALESCE(sum(volume_comercializado), 0) m3, COALESCE(sum(receita), 0) receita, count(*) ops
-        FROM cilindro_operacoes WHERE status != 'cancelado' AND tipo IN ('entrega','troca')
-        GROUP BY substr(em,1,7) ORDER BY mes DESC LIMIT 6`),
-      env.DB.prepare(`SELECT round(avg(julianday(devolvido_em) - julianday(entregue_em)), 1) media FROM comodatos WHERE devolvido_em IS NOT NULL`),
+      env.DB.prepare(`SELECT count(*) n FROM contratos WHERE status NOT IN ('arquivado','cancelado') AND assinado_em IS NULL`),
+      env.DB.prepare(`SELECT count(*) n FROM inventario_itens WHERE divergencia IS NOT NULL AND aprovado_em IS NULL`),
     ]),
   ]);
 
-  const cils = matData.cilindros;
-  const proprios = cils.filter((c) => c.propriedade === 'play' && c.condicao_op !== 'baixado');
-  const clientesCils = cils.filter((c) => c.propriedade !== 'play' && c.condicao_op !== 'baixado');
-  const inspecoesVencendo = cils.filter((c) => c.condicao_op !== 'baixado' && (c.teste === 'vencido' || c.teste === 'a_vencer')).length;
-  const extraviados = cils.filter((c) => c.condicao_op === 'extraviado').length;
+  const cils = matData.cilindros.filter((c) => c.condicao_op !== 'baixado');
+  const proprios = cils.filter((c) => c.propriedade === 'play');
+  const deClientes = cils.filter((c) => c.propriedade !== 'play');
+  const inspecoesVencendo = cils.filter((c) => ['vencido', 'a_vencer'].includes(c.teste)).length;
+  const inspecoesVencidas = cils.filter((c) => c.teste === 'vencido').length;
+  const extraviados = cils.filter((c) => c.extraviado);
 
-  let opPendentes = 0, entProgramadas = 0, trocasPend = 0, retPend = 0;
+  let entregasProg = 0, trocasPend = 0, retiradasPend = 0;
   for (const r of extra[0].results) {
-    opPendentes += r.n;
-    if (r.tipo === 'entrega') entProgramadas += r.n;
-    if (r.tipo === 'troca') trocasPend += r.n;
-    if (r.tipo === 'retirada') retPend += r.n;
+    if (r.tipo === 'entrega') entregasProg += r.n;
+    else if (r.tipo === 'troca') trocasPend += r.n;
+    else if (r.tipo === 'retirada' || r.tipo === 'devolucao') retiradasPend += r.n;
   }
 
-  let cliAtivos = 0, cliNovos = 0, cliRecuperados = 0, cliPerdidos = 0;
-  for (const r of extra[4].results) {
-    if (r.situacao_comercial === 'ativo') cliAtivos += r.n;
-    if (r.etapa_funil === 'primeira_compra') cliNovos += r.n;
-    if (r.situacao_comercial === 'em_recuperacao') cliRecuperados += r.n;
-    if (r.situacao_comercial === 'perdido') cliPerdidos += r.n;
-  }
-
-  const funilStats = extra[3].results[0] || { n: 0, pot_reais: 0, pot_m3: 0 };
   const avisosRecolhimento = await calcularAvisosRecolhimento(env, matData.cilindros, hoje);
 
   return {
     hoje,
-    mes,
+    patrimonial: {
+      total_ativos: cils.length,
+      total_proprios: proprios.length,
+      total_terceiros: deClientes.length,
+      disponiveis: matData.matriz.totais.cheios_disponiveis,
+      vazios_na_play: matData.matriz.totais.vazios_na_play,
+      em_clientes: matData.matriz.totais.nos_clientes,
+      em_transporte: matData.matriz.totais.em_transporte,
+      no_fornecedor: matData.matriz.totais.no_fornecedor,
+      em_manutencao: matData.matriz.totais.em_manutencao,
+      extraviados: extraviados.length,
+      bloqueados: matData.matriz.totais.bloqueados,
+      m3_total_frota: matData.matriz.totais.m3_total_frota,
+      m3_disponivel: matData.matriz.totais.m3_disponivel,
+      m3_em_clientes: matData.matriz.totais.m3_em_clientes,
+      ociosos_30d: utilData.resumo.parados_na_play_qtd + utilData.resumo.parados_em_clientes_qtd,
+      taxa_utilizacao_media_pct: utilData.resumo.taxa_utilizacao_media_pct,
+    },
+    operacional: {
+      esteira_aberta: entregasProg + trocasPend + retiradasPend,
+      entregas_programadas: entregasProg,
+      trocas_pendentes: trocasPend,
+      retiradas_pendentes: retiradasPend,
+      contratos_vencidos: extra[1].results[0]?.n || 0,
+      contratos_sem_assinatura: extra[2].results[0]?.n || 0,
+      inspecoes_vencendo: inspecoesVencendo,
+      inspecoes_vencidas: inspecoesVencidas,
+      tempo_medio_retorno_dias: utilData.resumo.tempo_medio_retorno_dias,
+      divergencias_inventario: extra[3].results[0]?.n || 0,
+    },
+    matriz: matData.matriz,
     avisos_recolhimento: avisosRecolhimento,
     recolhimentos_contadores: {
       total: avisosRecolhimento.length,
@@ -398,149 +476,115 @@ export async function visaoGeral(env, u) {
       hoje: avisosRecolhimento.filter((x) => x.urgencia === 'hoje').length,
       em_breve: avisosRecolhimento.filter((x) => x.urgencia === 'em_breve').length,
       parados: avisosRecolhimento.filter((x) => x.urgencia === 'parado').length,
+      fora_esteira: avisosRecolhimento.filter((x) => !x.ja_na_esteira).length,
     },
-    comercial: {
-      meta_mensal: metaData ? metaData.meta.meta_receita : undefined,
-      receita_mes: metaData ? metaData.realizado.receita_mes : undefined,
-      pct_meta: metaData ? metaData.realizado.pct_atingido : undefined,
-      volume_m3_mes: metaData ? metaData.realizado.volume_m3_mes : 0,
-      preco_medio_m3: metaData ? metaData.realizado.preco_realizado_m3 : undefined,
-      clientes_ativos: cliAtivos,
-      clientes_novos: cliNovos,
-      clientes_recuperacao: cliRecuperados,
-      clientes_perdidos: cliPerdidos,
-      potencial_funil_reais: u.precos ? round2(funilStats.pot_reais) : undefined,
-      potencial_funil_m3: round2(funilStats.pot_m3),
-    },
-    patrimonial: {
-      total_proprios: proprios.length,
-      total_clientes: clientesCils.length,
-      disponiveis: matData.matriz.totais.cheios_disponiveis,
-      em_circulacao: matData.matriz.totais.nos_clientes,
-      ociosos_30d: prodData.resumo.parados_na_play_qtd,
-      bloqueados: matData.matriz.totais.bloqueados,
-      extraviados,
-      capital_investido: u.precos ? prodData.resumo.capital_investido : undefined,
-      utilizacao_por_capacidade: prodData.por_capacidade,
-    },
-    operacional: {
-      operacoes_pendentes: opPendentes,
-      entregas_programadas: entProgramadas,
-      trocas_pendentes: trocasPend,
-      retiradas_pendentes: retPend,
-      contratos_vencidos: extra[1].results[0]?.n || 0,
-      inspecoes_vencendo: inspecoesVencendo,
-      tempo_medio_retorno_dias: extra[7].results[0]?.media || 0,
-      divergencias_inventario: extra[2].results[0]?.n || 0,
-    },
-    inteligencia: {
-      recargas_previstas: recData.contadores.hoje + recData.contadores.amanha + recData.contadores.proximos_7d + recData.contadores.atrasada,
-      volume_potencial_7d_m3: recData.contadores.volume_potencial_7d_m3,
-      clientes_queda: recData.contadores.queda_consumo,
-      clientes_inativos: recData.contadores.inativo,
-      cilindros_improdutivos_clientes: prodData.resumo.parados_em_clientes_qtd,
-      regioes_top: extra[5].results,
-      evolucao_mensal: [...extra[6].results].reverse(),
-    },
-    matriz: matData.matriz,
-    recargas_urgentes: [...recData.grupos.atrasada, ...recData.grupos.hoje, ...recData.grupos.amanha].slice(0, 8),
+    extraviados_lista: extraviados.slice(0, 10).map((c) => ({
+      codigo: c.codigo, tipo_nome: c.tipo_nome, m3: c.m3,
+      cliente_nome: c.cliente_nome, dias: c.dias_na_situacao, obs: c.obs,
+    })),
   };
 }
 
-// ---------- 5. EXPORTAÇÃO REAL CSV / EXCEL (UTF-8 BOM + ponto-e-vírgula pt-BR) ----------
-function gerarCSV(colunas, linhas) {
-  const escCsv = (v) => {
-    const s = String(v ?? '').replace(/\r?\n/g, ' ');
-    return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  const head = colunas.map((c) => escCsv(c[1])).join(';');
-  const body = linhas.map((row) => colunas.map((c) => escCsv(typeof c[0] === 'function' ? c[0](row) : row[c[0]])).join(';')).join('\r\n');
-  return '\uFEFF' + head + '\r\n' + body;
+// ---------- 5. EXPORTAÇÃO CSV PATRIMONIAL (UTF-8 BOM + ;) ----------
+function csvCel(v) {
+  const s = v == null ? '' : String(v).replace(/\r?\n/g, ' ');
+  return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+function gerarCSV(cabecalho, linhas) {
+  return '\uFEFF' + [cabecalho.map(csvCel).join(';'), ...linhas.map((l) => l.map(csvCel).join(';'))].join('\r\n');
 }
 
 export async function exportarCSV(env, u, tipo) {
-  if (!pode(u, 'exportar') && !u.gestao && !u.precos) throw new Erro(403, 'Sem permissão para exportar relatórios.');
+  if (!pode(u, 'exportar') && !u.gestao) throw new Erro(403, 'Sem permissão para exportar relatórios.');
+  const data = hojeBR();
+
   if (tipo === 'cilindros') {
-    const d = await matrizCilindros(env, u, new URLSearchParams());
+    const m = await matrizCilindros(env, u, new URLSearchParams());
     return {
-      nome: `play-cilindros-${hojeBR()}.csv`,
-      csv: gerarCSV([
-        ['codigo', 'Codigo'], ['numero_gravado', 'Numero Serie'], ['tipo_nome', 'Capacidade'], ['m3', 'm3'],
-        ['propriedade', 'Propriedade'], ['localizacao_nome', 'Localizacao'], ['condicao_op_nome', 'Condicao'],
-        ['situacao_com_nome', 'Situacao Comercial'], ['gas_m3_real', 'Gas m3'], ['cliente_nome', 'Cliente'],
-        ['contrato_codigo', 'Contrato'], ['validade_teste', 'Validade Teste'], ['dias_na_situacao', 'Dias na Situacao'],
-        ['fabricante', 'Fabricante'], ['valor_aquisicao', 'Valor Aquisicao'],
-      ], d.cilindros),
+      nome: `cilindros-patrimonio-${data}.csv`,
+      csv: gerarCSV(
+        ['Código', 'Nº Série', 'Capacidade', 'm³', 'Propriedade', 'Fabricante', 'Localização', 'Condição', 'Custódia/Vínculo', 'Cliente', 'Contrato', 'Prazo', 'Dias na Situação', 'Validade Teste', 'Status Teste', 'Próxima Ação'],
+        m.cilindros.map((c) => [c.codigo, c.numero_gravado, c.tipo_nome, c.m3, c.propriedade, c.fabricante, c.localizacao_nome, c.condicao_op_nome, c.situacao_com_nome, c.cliente_nome, c.contrato_codigo, c.limite, c.dias_na_situacao, c.validade_teste, c.teste, c.proxima_acao?.label]),
+      ),
     };
   }
-  if (tipo === 'operacoes') {
+  if (tipo === 'operacoes' || tipo === 'movimentacoes') {
     const rows = (await env.DB.prepare(`
-      SELECT op.*, cl.nome cliente_nome, us.nome usuario_nome, cs.codigo cil_saida, cr.codigo cil_retorno
-      FROM cilindro_operacoes op LEFT JOIN clientes cl ON cl.id = op.cliente_id LEFT JOIN usuarios us ON us.id = op.usuario_id
-      LEFT JOIN cilindros cs ON cs.id = op.cilindro_saida_id LEFT JOIN cilindros cr ON cr.id = op.cilindro_retorno_id
+      SELECT op.id, op.em, op.tipo, op.status, cl.nome cliente, cs.codigo sai, cr.codigo ret, cd.codigo dest, us.nome operador, op.evidencia, op.obs
+      FROM cilindro_operacoes op
+      LEFT JOIN clientes cl ON cl.id = op.cliente_id
+      LEFT JOIN cilindros cs ON cs.id = op.cilindro_saida_id
+      LEFT JOIN cilindros cr ON cr.id = op.cilindro_retorno_id
+      LEFT JOIN cilindros cd ON cd.id = op.cilindro_destino_id
+      LEFT JOIN usuarios us ON us.id = op.usuario_id
       ORDER BY op.id DESC LIMIT 2000
     `).all()).results;
     return {
-      nome: `play-operacoes-${hojeBR()}.csv`,
-      csv: gerarCSV([
-        ['id', 'ID'], ['em', 'Data Hora'], ['tipo', 'Operacao'], ['status', 'Status'], ['cliente_nome', 'Cliente'],
-        ['cil_saida', 'Cilindro Saida'], ['cil_retorno', 'Cilindro Retorno'], ['volume_comercializado', 'Volume Com. m3'],
-        ['receita', 'Receita R$'], ['preco_m3', 'Preco m3'], ['perda_m3', 'Perda m3'], ['usuario_nome', 'Operador'], ['obs', 'Observacoes'],
-      ], rows),
+      nome: `movimentacoes-cilindros-${data}.csv`,
+      csv: gerarCSV(
+        ['ID', 'Data/Hora', 'Tipo', 'Status', 'Cliente', 'Cilindro Saída', 'Cilindro Retorno', 'Cilindro Alvo', 'Operador', 'Evidência', 'Observações'],
+        rows.map((r) => [r.id, r.em, r.tipo, r.status, r.cliente, r.sai, r.ret, r.dest, r.operador, r.evidencia, r.obs]),
+      ),
     };
   }
   if (tipo === 'clientes') {
-    const rows = (await env.DB.prepare(`SELECT * FROM clientes ORDER BY nome`).all()).results;
+    const rows = (await env.DB.prepare(`
+      SELECT cl.id, cl.nome, cl.nome_fantasia, cl.documento, cl.whatsapp, cl.endereco, cl.bairro, cl.cidade, cl.responsavel_compras,
+        (SELECT count(*) FROM cilindros c WHERE c.cliente_id = cl.id AND c.localizacao = 'no_cliente' AND c.condicao_op != 'baixado') cils_posse
+      FROM clientes cl ORDER BY cl.nome
+    `).all()).results;
     return {
-      nome: `play-clientes-helio-${hojeBR()}.csv`,
-      csv: gerarCSV([
-        ['id', 'ID'], ['nome', 'Nome/Razao Social'], ['nome_fantasia', 'Fantasia'], ['documento', 'CPF/CNPJ'],
-        ['whatsapp', 'WhatsApp'], ['endereco', 'Endereco'], ['bairro', 'Bairro'], ['cidade', 'Cidade'],
-        ['segmento', 'Segmento'], ['etapa_funil', 'Etapa Funil'], ['situacao_comercial', 'Situacao'],
-        ['potencial_m3_mes', 'Potencial m3/mes'], ['fornecedor_atual', 'Fornecedor Atual'], ['preco_m3', 'Preco m3'],
-      ], rows),
+      nome: `clientes-custodia-${data}.csv`,
+      csv: gerarCSV(
+        ['ID', 'Nome/Razão Social', 'Nome Fantasia', 'CPF/CNPJ', 'WhatsApp', 'Endereço', 'Bairro', 'Cidade', 'Responsável', 'Cilindros em Posse'],
+        rows.map((r) => [r.id, r.nome, r.nome_fantasia, r.documento, r.whatsapp, r.endereco, r.bairro, r.cidade, r.responsavel_compras, r.cils_posse]),
+      ),
     };
   }
-  if (tipo === 'produtividade') {
-    const d = await produtividadePatrimonial(env, u, new URLSearchParams());
+  if (tipo === 'utilizacao' || tipo === 'produtividade') {
+    const p = await utilizacaoAtivos(env, u, new URLSearchParams());
     return {
-      nome: `play-produtividade-ativos-${hojeBR()}.csv`,
-      csv: gerarCSV([
-        ['codigo', 'Codigo'], ['numero_gravado', 'Serie'], ['tipo', 'Capacidade'], ['m3', 'm3'],
-        ['localizacao', 'Localizacao'], ['cliente_nome', 'Cliente'], ['ciclos', 'Ciclos'], ['recargas', 'Recargas'],
-        ['dias_play', 'Dias Play'], ['dias_cliente', 'Dias Cliente'], ['dias_sem_mov', 'Dias Parado'],
-        ['receita_total', 'Receita Total'], ['receita_mes', 'Receita/Mes'], ['receita_ciclo', 'Receita/Ciclo'],
-        ['utilizacao_pct', 'Utilizacao %'], ['payback_meses', 'Payback Meses'],
-      ], d.todos),
+      nome: `utilizacao-ativos-${data}.csv`,
+      csv: gerarCSV(
+        ['Código', 'Capacidade', 'm³', 'Localização', 'Cliente', 'Ciclos', 'Dias na Play', 'Dias em Clientes', 'Dias em Manutenção', 'Dias Sem Mov.', 'Taxa Utilização %', 'Manutenções', 'Extraviado'],
+        [...p.mais_utilizados, ...p.menos_utilizados.filter((x) => !p.mais_utilizados.some((y) => y.id === x.id))].map((c) => [c.codigo, c.tipo, c.m3, c.localizacao, c.cliente_nome, c.ciclos, c.dias_play, c.dias_cliente, c.dias_manutencao, c.dias_sem_mov, c.utilizacao_pct, c.manutencoes, c.extraviado ? 'SIM' : 'NÃO']),
+      ),
     };
   }
   if (tipo === 'contratos') {
-    const rows = (await env.DB.prepare(`SELECT * FROM contratos ORDER BY id DESC LIMIT 2000`).all()).results;
+    const rows = (await env.DB.prepare(`SELECT codigo, tipo, titulo, cliente_nome, cliente_doc, data_retirada, data_devolucao, status, assinado_em, renovacoes FROM contratos ORDER BY id DESC LIMIT 2000`).all()).results;
     return {
-      nome: `play-contratos-${hojeBR()}.csv`,
-      csv: gerarCSV([
-        ['codigo', 'Codigo'], ['tipo', 'Tipo'], ['status', 'Status'], ['cliente_nome', 'Cliente'], ['cliente_doc', 'CPF/CNPJ'],
-        ['data_retirada', 'Retirada'], ['data_devolucao', 'Devolucao'], ['assinado_em', 'Assinado Em'],
-        ['valor_locacao', 'Valor Locacao'], ['diaria_atraso', 'Diaria Atraso'], ['renovacoes', 'Renovacoes'],
-      ], rows),
+      nome: `contratos-cilindros-${data}.csv`,
+      csv: gerarCSV(
+        ['Código', 'Tipo', 'Título', 'Cliente', 'CPF/CNPJ', 'Retirada', 'Devolução', 'Status', 'Assinado Em', 'Renovações'],
+        rows.map((r) => [r.codigo, r.tipo, r.titulo, r.cliente_nome, r.cliente_doc, r.data_retirada, r.data_devolucao, r.status, r.assinado_em, r.renovacoes]),
+      ),
     };
   }
   if (tipo === 'auditoria') {
-    const rows = (await env.DB.prepare(`SELECT a.*, u.nome usuario_nome FROM auditoria a LEFT JOIN usuarios u ON u.id = a.usuario_id ORDER BY a.id DESC LIMIT 1000`).all()).results;
+    const rows = (await env.DB.prepare(`SELECT a.id, a.em, u.nome usuario, a.acao, a.alvo, a.detalhe, a.motivo, a.estado_antes, a.estado_depois FROM auditoria a LEFT JOIN usuarios u ON u.id = a.usuario_id ORDER BY a.id DESC LIMIT 2000`).all()).results;
     return {
-      nome: `play-auditoria-${hojeBR()}.csv`,
-      csv: gerarCSV([
-        ['id', 'ID'], ['em', 'Data Hora'], ['usuario_nome', 'Usuario'], ['acao', 'Acao'], ['alvo', 'Alvo'],
-        ['detalhe', 'Detalhe'], ['motivo', 'Motivo'], ['estado_antes', 'Antes'], ['estado_depois', 'Depois'],
-      ], rows),
+      nome: `auditoria-patrimonio-${data}.csv`,
+      csv: gerarCSV(
+        ['ID', 'Data/Hora', 'Usuário', 'Ação', 'Alvo', 'Detalhe', 'Motivo', 'Estado Antes', 'Estado Depois'],
+        rows.map((r) => [r.id, r.em, r.usuario, r.acao, r.alvo, r.detalhe, r.motivo, r.estado_antes, r.estado_depois]),
+      ),
     };
   }
   throw new Erro(400, 'Tipo de exportação inválido.');
 }
 
+// ---------- 6. TRILHA DE AUDITORIA ----------
 export async function listarAuditoria(env, u, q) {
-  if (!pode(u, 'auditoria') && !u.gestao) throw new Erro(403, 'Sem acesso à auditoria.');
-  const lim = Math.min(200, Math.max(20, parseInt(q?.get('limit') || '80', 10)));
-  const rows = (await env.DB.prepare(`SELECT a.*, us.nome usuario_nome FROM auditoria a LEFT JOIN usuarios us ON us.id = a.usuario_id ORDER BY a.id DESC LIMIT ?`).bind(lim).all()).results;
-  return rows;
+  if (!pode(u, 'auditoria') && !u.gestao) throw new Erro(403, 'Sem acesso à trilha de auditoria.');
+  const lim = Math.min(200, Math.max(20, parseInt(q?.get('limit') || '100', 10)));
+  const acao = q?.get('acao') || '';
+  const where = acao ? 'WHERE a.acao LIKE ?' : '';
+  const stmt = env.DB.prepare(`
+    SELECT a.*, u.nome usuario_nome
+    FROM auditoria a LEFT JOIN usuarios u ON u.id = a.usuario_id
+    ${where} ORDER BY a.id DESC LIMIT ?
+  `);
+  const res = acao ? await stmt.bind(`%${acao}%`, lim).all() : await stmt.bind(lim).all();
+  return res.results;
 }
