@@ -380,9 +380,9 @@ function modeloPorTipo(p, tipo) {
 
 export async function criar(env, u, b, origin = '') {
   const p = await params(env);
-  const tiposValidos = Object.keys(TIPOS_CONTRATO);
-  const tipo = tiposValidos.includes(b.tipo) ? b.tipo : 'estrutura';
-  const preset = PRESETS_CONTRATO[tipo] || PRESETS_CONTRATO.estrutura;
+  const tiposCil = ['cilindro', 'contrato_mae', 'locacao_cilindro', 'custodia'];
+  const tipo = tiposCil.includes(b.tipo) ? b.tipo : 'cilindro';
+  const preset = PRESETS_CONTRATO[tipo] || PRESETS_CONTRATO.cilindro;
   let clienteId = b.cliente_id ? Number(b.cliente_id) : null;
   let clienteNome = String(b.cliente_nome || '').trim();
   let clienteDoc = String(b.cliente_doc || '').trim() || null;
@@ -709,6 +709,7 @@ export async function listarModelos(env) {
       FROM contrato_modelos m
       LEFT JOIN usuarios uv ON uv.id = m.validado_por
       LEFT JOIN usuarios uc ON uc.id = m.criado_por
+      WHERE m.tipo IN ('cilindro', 'contrato_mae', 'locacao_cilindro', 'custodia')
       ORDER BY m.tipo, m.versao DESC
     `).all()).results;
   } catch {
@@ -716,6 +717,7 @@ export async function listarModelos(env) {
       SELECT m.*, NULL validado_por_nome, uc.nome criado_por_nome
       FROM contrato_modelos m
       LEFT JOIN usuarios uc ON uc.id = m.criado_por
+      WHERE m.tipo IN ('cilindro', 'contrato_mae', 'locacao_cilindro', 'custodia')
       ORDER BY m.tipo, m.versao DESC
     `).all()).results;
   }

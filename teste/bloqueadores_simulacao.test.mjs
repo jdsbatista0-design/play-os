@@ -336,3 +336,11 @@ test('U4: importação de clientes aceita homônimos com CPF diferente e classif
   assert.equal(rows.length, 2);
   assert.ok(rows.every((r) => r.tipo === 'pessoa_fisica'), 'clientes com CPF devem ser classificados como pessoa_fisica');
 });
+
+test('U5: contrato novo sem tipo sai por padrão como comodato de cilindro (nunca estrutura/decoração) e modelos excluem decoração', async () => {
+  const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente U5', documento: cpfValido(55), whatsapp: '41999990016' });
+  const r = await Ctr.criar(env, jow, { cliente_id: cli.id, cliente_nome: 'Cliente U5' });
+  assert.equal(r.contrato.tipo, 'cilindro', 'tipo padrão de contrato deve ser cilindro');
+  const mods = await Ctr.listarModelos(env);
+  assert.ok(mods.every((m) => ['cilindro', 'contrato_mae', 'locacao_cilindro', 'custodia'].includes(m.tipo)), 'não pode retornar modelos de decoração');
+});
