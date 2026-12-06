@@ -936,7 +936,6 @@ export async function paginaPublica(env, token) {
       <div class="kv"><span>Prazo de Devolução</span><b>${esc(dataBR(c.data_devolucao))}${c.renovacoes ? ` (Renov. #${c.renovacoes})` : ''}</b></div>
       ${c.valor_locacao > 0 ? `<div class="kv"><span>Valor</span><b>${esc(reais(c.valor_locacao))}</b></div>` : ''}
       ${c.diaria_atraso > 0 ? `<div class="kv"><span>Diária após prazo</span><b>${esc(reais(c.diaria_atraso))}/dia</b></div>` : ''}
-      ${c.pedido_olist ? `<div class="kv"><span>Pedido Olist</span><b>#${esc(c.pedido_olist)}</b></div>` : ''}
     </div>
     ${itensHtml}
     <div class="card"><h2>Termos e Cláusulas</h2><pre>${esc(c.texto)}</pre></div>

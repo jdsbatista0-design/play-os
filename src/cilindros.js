@@ -420,16 +420,16 @@ export async function diariasALancar(env) {
 export async function lancarDiarias(env, u, id, b) {
   const valor = round2(num(b.valor));
   if (!(valor > 0)) throw new Erro(400, 'Informe o valor lançado.');
-  if (!b.pedido_olist) throw new Erro(400, 'Informe o nº do pedido de cobrança no Olist.');
+  const ref = limpo(b.referencia || b.obs) || 'cobranca-direta';
   const k = await env.DB.prepare(`SELECT * FROM comodatos WHERE id = ?`).bind(id).first();
   if (!k) throw new Erro(404, 'Comodato não encontrado.');
   const s = situacaoComodato(k);
   if (valor > s.aLancar + 0.001) throw new Erro(400, `O valor passa do que está em aberto (R$ ${s.aLancar.toFixed(2)}).`);
   await env.DB.batch([
     env.DB.prepare(`UPDATE comodatos SET diarias_lancadas = diarias_lancadas + ? WHERE id = ?`).bind(valor, id),
-    env.DB.prepare(`INSERT INTO diarias_lancamentos (comodato_id, valor, pedido_olist, usuario_id) VALUES (?,?,?,?)`).bind(id, valor, limpo(b.pedido_olist), u.id),
+    env.DB.prepare(`INSERT INTO diarias_lancamentos (comodato_id, valor, pedido_olist, usuario_id) VALUES (?,?,?,?)`).bind(id, valor, ref, u.id),
   ]);
-  await registrar(env, u.id, 'diarias_lancadas', `comodato ${id}`, `${valor} no pedido ${b.pedido_olist}`);
+  await registrar(env, u.id, 'diarias_lancadas', `comodato ${id}`, `R$ ${valor} (${ref})`);
   return { ok: true };
 }
 

@@ -455,7 +455,20 @@ export async function garantirEsquema(env) {
   ]);
   await addCols('comodatos', [
     ['termo_texto', 'TEXT'],
+    ['diarias_lancadas', 'REAL NOT NULL DEFAULT 0'],
   ]);
+  try {
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS diarias_lancamentos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        comodato_id INTEGER NOT NULL REFERENCES comodatos(id),
+        valor REAL NOT NULL,
+        pedido_olist TEXT,
+        usuario_id INTEGER REFERENCES usuarios(id),
+        em TEXT NOT NULL DEFAULT (datetime('now'))
+      )
+    `).run();
+  } catch {}
   await addCols('cilindro_operacoes', [
     ['categoria_mov', "TEXT NOT NULL DEFAULT 'fisica'"],
     ['destino_uso', 'TEXT'],
