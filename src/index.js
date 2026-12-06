@@ -249,12 +249,12 @@ async function buscarGlobal(env, q) {
   const raw = String(q.get('q') || '').trim();
   if (raw.length < 2) return { cilindros: [], clientes: [], contratos: [] };
   const t = `%${raw}%`;
-  const [cils, clis, ctrs] = await env.DB.batch([
-    env.DB.prepare(`SELECT c.codigo, c.tipo, c.numero_gravado, c.localizacao, cl.nome cliente_nome FROM cilindros c LEFT JOIN clientes cl ON cl.id = c.cliente_id WHERE c.codigo LIKE ? OR COALESCE(c.numero_gravado,'') LIKE ? OR COALESCE(cl.nome,'') LIKE ? LIMIT 10`).bind(t, t, t),
-    env.DB.prepare(`SELECT id, nome, telefone, whatsapp, bairro FROM clientes WHERE nome LIKE ? OR COALESCE(documento,'') LIKE ? OR COALESCE(whatsapp,'') LIKE ? LIMIT 10`).bind(t, t, t),
-    env.DB.prepare(`SELECT id, codigo, cliente_nome, status FROM contratos WHERE codigo LIKE ? OR cliente_nome LIKE ? ORDER BY id DESC LIMIT 10`).bind(t, t),
+  const [cils, clis, ctrs] = await Promise.all([
+    env.DB.prepare(`SELECT c.codigo, c.tipo, c.numero_gravado, c.localizacao, cl.nome cliente_nome FROM cilindros c LEFT JOIN clientes cl ON cl.id = c.cliente_id WHERE c.codigo LIKE ? OR COALESCE(c.numero_gravado,'') LIKE ? OR COALESCE(cl.nome,'') LIKE ? LIMIT 10`).bind(t, t, t).all(),
+    Cli.listarClientesSimples(env, new URLSearchParams(`q=${encodeURIComponent(raw)}&limit=10`)),
+    env.DB.prepare(`SELECT id, codigo, cliente_nome, status FROM contratos WHERE codigo LIKE ? OR cliente_nome LIKE ? ORDER BY id DESC LIMIT 10`).bind(t, t).all(),
   ]);
-  return { cilindros: cils.results, clientes: clis.results, contratos: ctrs.results };
+  return { cilindros: cils.results, clientes: clis, contratos: ctrs.results };
 }
 
 async function trocarSenha(env, u, b) {

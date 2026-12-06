@@ -313,3 +313,11 @@ test('C5: prorrogar comodato atualiza contrato e renovar contrato atualiza comod
   const comDepois = await env.DB.prepare(`SELECT prorrogacao_dias FROM comodatos WHERE id = ?`).bind(ent.comodato_id).first('prorrogacao_dias');
   assert.ok(comDepois > comAntes, 'renovar contrato deve aumentar prorrogacao_dias no comodato');
 });
+
+test('U1: busca sem acento ("natalia") e CNPJ sem pontuação encontra cliente em Clientes e Custódia', async () => {
+  await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Natália Decorações', documento: '11.222.333/0001-81', whatsapp: '41999990015' });
+  const rAcento = await Cli.listarClientesCustodia(env, jow, new URLSearchParams('q=natalia'));
+  assert.ok(rAcento.clientes.some((c) => c.nome === 'Natália Decorações'), 'busca sem acento deve achar Natália');
+  const rCnpj = await Cli.listarClientesCustodia(env, jow, new URLSearchParams('q=11222333000181'));
+  assert.ok(rCnpj.clientes.some((c) => c.nome === 'Natália Decorações'), 'busca por CNPJ sem pontuação deve achar o cliente');
+});

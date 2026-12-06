@@ -106,7 +106,13 @@ export async function listarClientesCustodia(env, u, q) {
     if (filtro === 'com_cilindros' && c.cilindros_posse <= 0) return false;
     if (filtro === 'vencidos' && c.contratos_vencidos <= 0) return false;
     if (filtro === 'parados' && !(c.cilindros_posse > 0 && c.max_dias_posse >= 30)) return false;
-    if (termo && !semAcento(`${c.nome} ${c.nome_fantasia || ''} ${c.documento || ''} ${c.telefone || ''} ${c.whatsapp || ''} ${c.bairro || ''} ${c.cidade || ''}`).includes(termo)) return false;
+    if (termo) {
+      const dig = String(q?.get('q') || '').replace(/\D+/g, '');
+      const docLimpo = c.documento_limpo || String(c.documento || '').replace(/\D+/g, '');
+      const telLimpo = `${c.whatsapp || ''} ${c.telefone || ''}`.replace(/\D+/g, '');
+      if (dig.length >= 3 && (docLimpo.includes(dig) || telLimpo.includes(dig))) return true;
+      if (!semAcento(`${c.nome} ${c.nome_fantasia || ''} ${c.documento || ''} ${c.telefone || ''} ${c.whatsapp || ''} ${c.bairro || ''} ${c.cidade || ''}`).includes(termo)) return false;
+    }
     return true;
   });
 
