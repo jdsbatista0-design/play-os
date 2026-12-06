@@ -335,7 +335,8 @@ export async function registrarOperacao(env, u, b, opc = {}) {
       depois: { retorno: { localizacao: 'na_play', condicao_op: condRet }, saida: { localizacao: 'no_cliente', condicao_op: estSai.condicao_op, situacao_com: sitSai } },
       motivo: obs,
     });
-    return { operacao: await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first() };
+    const opRow = await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first();
+    return { operacao: opRow };
   }
 
   // 3) RETIRADA / DEVOLUÇÃO DO CLIENTE
@@ -401,7 +402,8 @@ export async function registrarOperacao(env, u, b, opc = {}) {
 
     await env.DB.batch([await movSql(env, u, { cilindro_id: cil.id, tipo, local_antes: cil.local, local_depois: leg.local, gas_antes: cil.gas, gas_depois: leg.gas, cliente_id: clienteId, comodato_id: kAberto?.id || null, obs: obs || LABELS_CONDICAO[condRet] })]);
     await registrar(env, u.id, `mov_${tipo}`, cil.codigo, LABELS_CONDICAO[condRet], { antes: est, depois: { localizacao: locDest, condicao_op: condRet, situacao_com: sitDest }, motivo: obs });
-    return { operacao: await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first() };
+    const opRow = await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first();
+    return { operacao: opRow };
   }
 
   if (tipo === 'recebimento') {
@@ -430,7 +432,8 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     `).bind(idem, tipo, 'concluido', cil.id, vol, leitura.aferido ? 'manometro' : 'nao_aferido', obsFinal, u.id, tsNow).run();
     await env.DB.batch([await movSql(env, u, { cilindro_id: cil.id, tipo, local_antes: cil.local, local_depois: leg.local, gas_antes: cil.gas, gas_depois: leg.gas, obs: obsFinal })]);
     await registrar(env, u.id, `mov_${tipo}`, cil.codigo, LABELS_CONDICAO[cond], { antes: est, depois: { localizacao: 'na_play', condicao_op: cond, situacao_com: sit, gas_m3: vol }, motivo: obsFinal });
-    return { operacao: await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first() };
+    const opRow = await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first();
+    return { operacao: opRow };
   }
 
   // 4B) ENCHIMENTO NA PLAY: sempre a partir de um cilindro de origem (REGRAS.md, regra 4)
@@ -477,7 +480,8 @@ export async function registrarOperacao(env, u, b, opc = {}) {
       await movSql(env, u, { cilindro_id: orig.id, tipo: 'origem_envase', local_antes: orig.local, local_depois: legO.local, gas_antes: orig.gas, gas_depois: legO.gas, obs: `Encheu ${dest.codigo}: -${saiu} m³` }),
     ]);
     await registrar(env, u.id, 'mov_preparacao', `${orig.codigo}->${dest.codigo}`, `saiu ${saiu} · entrou ${entrou} · perda ${perda} m³`);
-    return { operacao: await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first() };
+    const opRow = await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first();
+    return { operacao: opRow };
   }
 
   // 4C) RETORNO / ENTRADA DO FORNECEDOR (exige nº da nota fiscal + leitura do manômetro + custo por m³)
@@ -487,7 +491,7 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     const nota = limpo(b.nota);
     if (!nota) throw new Erro(400, 'Informe o nº da nota fiscal do fornecedor.');
     const fornecedor = limpo(b.fornecedor);
-    const precoM3 = num(b.custo_m3) || num(p.custo_m3) || 165;
+    const precoM3 = (u?.gestao && num(b.custo_m3) > 0) ? num(b.custo_m3) : (num(p.custo_m3) || 165);
     const leitura = await lerManometro(env, cil, b);
     const vol = leitura.m3;
     const cond = condicaoPorVolume(vol, cil.m3, b.condicao_op);
@@ -504,7 +508,8 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     `).bind(idem, 'retorno_fornecedor', 'concluido', cil.id, vol, precoM3, nota, fornecedor, leitura.aferido ? 'manometro' : 'nao_aferido', obsFinal, u.id, tsNow).run();
     await env.DB.batch([await movSql(env, u, { cilindro_id: cil.id, tipo: 'retorno_fornecedor', local_antes: cil.local, local_depois: leg.local, gas_antes: cil.gas, gas_depois: leg.gas, obs: obsFinal })]);
     await registrar(env, u.id, 'mov_retorno_fornecedor', cil.codigo, `${fornecedor || 'Fornecedor'} · ${nota} · ${vol ?? 0} m³ (R$ ${precoM3}/m³)`, { antes: est, depois: { localizacao: 'na_play', condicao_op: cond, gas_m3: vol, nota, fornecedor, preco_m3: precoM3 }, motivo: obsFinal });
-    return { operacao: await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first() };
+    const opRow = await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first();
+    return { operacao: opRow };
   }
 
   // 5) ENVIO AO FORNECEDOR
@@ -520,7 +525,8 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     ]);
     const rOp = await env.DB.prepare(`INSERT INTO cilindro_operacoes (idempotency_key, tipo, status, cilindro_saida_id, obs, usuario_id, em) VALUES (?,?,?,?,?,?,?)`).bind(idem, 'envio_fornecedor', 'concluido', cil.id, obs, u.id, tsNow).run();
     await registrar(env, u.id, 'mov_envio_fornecedor', cil.codigo, obs || 'Enviado ao fornecedor', { antes: est, depois: { localizacao: 'no_fornecedor', condicao_op: condNova } });
-    return { operacao: await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first() };
+    const opRow = await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first();
+    return { operacao: opRow };
   }
 
   // 6) MANUTENÇÃO / INSPEÇÃO (Teste Hidrostático, Válvula, Pintura, Visual)
@@ -552,7 +558,8 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     ]);
     const rOp = await env.DB.prepare(`INSERT INTO cilindro_operacoes (idempotency_key, tipo, status, cilindro_destino_id, obs, usuario_id, em) VALUES (?,?,?,?,?,?,?)`).bind(idem, tipo, 'concluido', cil.id, obs || resultado, u.id, tsNow).run();
     await registrar(env, u.id, `mov_${tipo}`, cil.codigo, resultado, { antes: est, depois: { localizacao: locNova, condicao_op: condNova, validade_teste: novaVal || cil.validade_teste }, motivo: obs });
-    return { operacao: await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first() };
+    const opRow = await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first();
+    return { operacao: opRow };
   }
 
   // 7) EXTRAVIO (Registro formal de cilindro extraviado com rastreabilidade do último responsável)
@@ -575,7 +582,8 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     await registrar(env, u.id, 'mov_extravio', cil.codigo, obs, {
       antes: { ...est, cliente_id: cil.cliente_id }, depois: { localizacao: 'desconhecida', condicao_op: 'extraviado', situacao_com: 'sem_vinculo' }, motivo: obs,
     });
-    return { operacao: await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first() };
+    const opRow = await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first();
+    return { operacao: opRow };
   }
 
   // 8) AJUSTE DE INVENTÁRIO / BAIXA PATRIMONIAL
@@ -607,7 +615,8 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     await registrar(env, u.id, `mov_${tipo}`, cil.codigo, obs, {
       antes: est, depois: { localizacao: locNova, condicao_op: condNova, situacao_com: sitNova }, motivo: obs,
     });
-    return { operacao: await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first() };
+    const opRow = await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first();
+    return { operacao: opRow };
   }
 
   // 8.5) USO INTERNO (LOJA / DECORAÇÃO — sem pedido comercial nem contrato fictício)
@@ -651,7 +660,8 @@ export async function registrarOperacao(env, u, b, opc = {}) {
       VALUES (?,?,?,?,?,?,?,?,?,?,?)
     `).bind(idem, 'uso_interno', 'em_andamento', cil.id, volAntes, 'fisica', 'loja_decoracao', finalidade, limpo(b.responsavel) || u.nome, u.id, tsNow).run();
     await registrar(env, u.id, 'mov_uso_interno', cil.codigo, `Iniciado: ${finalidade}`, { antes: est, depois: { localizacao: 'na_play', situacao_com: 'uso_interno', gas_m3: volAntes }, motivo: finalidade });
-    return { operacao: await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first() };
+    const opRow = await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first();
+    return { operacao: opRow };
   }
 
   if (tipo === 'encerrar_uso_interno') {
@@ -1653,7 +1663,7 @@ export async function registrarEntradaFornecedor(env, u, b) {
   if (!nota) throw new Erro(400, 'Informe o nº da nota fiscal do fornecedor.');
   const fornecedor = limpo(b.fornecedor);
   if (!fornecedor) throw new Erro(400, 'Informe o nome do fornecedor.');
-  const itens = Array.isArray(b.itens) ? b.itens : [];
+  const itens = Array.isArray(b.itens) ? b.itens : (Array.isArray(b.cilindros) ? b.cilindros : []);
   if (!itens.length) throw new Erro(400, 'Informe os cilindros que chegaram do fornecedor.');
   const p = await params(env);
   const custoM3 = num(b.custo_m3) || num(p.custo_m3) || 165;
@@ -1675,5 +1685,16 @@ export async function registrarEntradaFornecedor(env, u, b) {
     operacoes.push(r.operacao);
     totalM3 = round2(totalM3 + num(r.operacao?.volume_depois));
   }
-  return { lote_id: loteId, fornecedor, nota, custo_m3: custoM3, total_m3: totalM3, valor_total: round2(totalM3 * custoM3), operacoes };
+  const valorTotal = round2(totalM3 * custoM3);
+  return {
+    lote_id: loteId,
+    fornecedor,
+    nota,
+    custo_m3: custoM3,
+    total_m3: totalM3,
+    valor_total: valorTotal,
+    custo_total: valorTotal,
+    cilindros: operacoes.map((o) => o?.cilindro_destino_id),
+    operacoes,
+  };
 }

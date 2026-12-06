@@ -10,6 +10,7 @@ import * as Cli from '../src/clientes_custodia.js';
 import * as Ctr from '../src/contratos.js';
 import * as Intel from '../src/inteligencia.js';
 import * as Usu from '../src/usuarios.js';
+import { permissoesEfetivas } from '../src/acesso.js';
 
 function criarEnvMemoria() {
   const raw = new DatabaseSync(':memory:');
@@ -65,6 +66,7 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
 
   const env = criarEnvMemoria();
   await garantirEsquema(env);
+  await env.DB.prepare(`UPDATE cilindro_tipos SET bar_cheio = 200`).run();
   await env.DB.prepare(`INSERT INTO usuarios (nome, email, senha_hash, sal, perfil, funcao, ativo) VALUES ('Jow','jow@play.test','x','y','gestao','gestao',1)`).run();
   const u = { id: 1, nome: 'Jow', email: 'jow@play.test', perfil: 'gestao', funcao: 'gestao', gestao: true, permissoes: ['*'] };
 
@@ -164,10 +166,15 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
     assert.ok(!/>\s*undefined\s*</.test(out), `${nome}: contém undefined visível no HTML`);
   }
 
-  // Testa navegação nas 5 áreas diretas e compatibilidade com atalhos legados
+  // Testa navegação nas 5 áreas diretas, menu recolhível e compatibilidade com atalhos legados
   vm.runInContext(`
     ir('inicio');
     if (S.aba !== 'inicio') throw new Error('ir inicio falhou');
+    S.sbFechado = false;
+    window.innerWidth = 1200;
+    alternarMenuLateral();
+    if (!S.sbFechado) throw new Error('fechar menu desktop falhou');
+    toggleMenuGrp('cilindros');
     ir('rotas');
     if (S.aba !== 'rotas') throw new Error('ir rotas falhou');
     ir('fluxo', 'rotas');
@@ -183,4 +190,40 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
     ir('config', 'auditoria');
     if (S.aba !== 'gestao' || S.cfgSub !== 'auditoria') throw new Error('atalho legado config/auditoria falhou');
   `, ctx);
+
+  // Testa blindagem de custos para a equipe (Álvaro / estoque) tanto na camada HTTP quanto nos modais
+  await env.DB.prepare(`INSERT INTO usuarios (id, nome, email, senha_hash, sal, perfil, funcao, ativo) VALUES (2,'Álvaro','alvaro@play.test','x','y','operacao','estoque',1)`).run();
+  const uAlvaro = { id: 2, nome: 'Álvaro', email: 'alvaro@play.test', perfil: 'operacao', funcao: 'estoque', gestao: false, permissoes_efetivas: permissoesEfetivas('estoque', 'operacao', null) };
+  const entAlvaroBruto = await Ops.registrarEntradaFornecedor(env, uAlvaro, {
+    fornecedor: 'White Martins',
+    nota: 'NF-WM-99',
+    itens: [{ codigo: 'PB-0001', bar: 200 }],
+  });
+  // Valida que o detalhe do cilindro oculta valor_aquisicao e preco_m3 para não-gestão
+  const detAlvaro = await Cil.detalhe(env, uAlvaro, 'PB-0001');
+  assert.equal(detAlvaro.cilindro.valor_aquisicao, null, 'não-gestão não pode ver valor_aquisicao do cilindro');
+  assert.ok(detAlvaro.operacoes.every((o) => o.preco_m3 == null), 'não-gestão não pode ver preco_m3 no histórico do cilindro');
+  // E o Balanço de Gás oculta todos os campos em R$ para o estoque
+  const balAlvaro = await Intel.balancoGas(env, uAlvaro, new URLSearchParams('dias=7'));
+  assert.equal(balAlvaro.custo_m3_referencia, undefined, 'não-gestão não pode ver custo_m3 no balanço');
+  assert.equal(balAlvaro.valor_notas_reais, undefined, 'não-gestão não pode ver valor das notas no balanço');
+  assert.equal(balAlvaro.custo_diferenca_reais, undefined, 'não-gestão não pode ver custo da diferença no balanço');
+  assert.ok(entAlvaroBruto.operacoes.length === 1);
+
+  // Modais de Carga White Martins e Encher Pequenos para Álvaro (sem custo) vs Jow (com custo)
+  ctx.__uAlvaro = uAlvaro;
+  vm.runInContext(`
+    S.eu = __uAlvaro;
+    _CF = { fornecedor: 'White Martins', nota: 'NF-1', barPadrao: 200, custo_m3: 165, obs: '', cap: '', busca: '', itens: [{ codigo: 'PB-0001', tipo: 'G', tipo_nome: 'G', m3: 1, bar: 200 }] };
+    renderCargaFornecedor();
+  `, ctx);
+  const modalFornAlvaro = els.get('modal-root').innerHTML;
+  assert.ok(!modalFornAlvaro.includes('Custo por m³') && !modalFornAlvaro.includes('R$'), 'Álvaro não pode ver custo no modal Carga White Martins');
+
+  vm.runInContext(`
+    _EP = { origem: 'PB-0002', bar_origem_antes: 200, bar_origem_depois: 180, destino: 'PB-0001', bar_destino: 200, obs: '', feitos: 0 };
+    renderEncherPequenos();
+  `, ctx);
+  const modalEncherAlvaro = els.get('modal-root').innerHTML;
+  assert.ok(modalEncherAlvaro.includes('Salvar e encher próximo') && !modalEncherAlvaro.includes('R$'), 'Encher Pequenos deve ter fluxo em sequência e sem R$ para o time');
 });

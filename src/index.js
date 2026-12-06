@@ -126,6 +126,12 @@ async function rotear(req, env) {
 
   const q = url.searchParams;
   const b = metodo === 'POST' ? await corpo(req) : {};
+  // Equipe (não-gestão) nunca pode enviar nem visualizar custos financeiros do gás/fornecedor
+  if (!u.gestao && b && typeof b === 'object') {
+    delete b.custo_m3;
+    delete b.preco_m3;
+    delete b.valor_aquisicao;
+  }
   const euObj = () => ({ id: u.id, nome: u.nome, email: u.email, perfil: u.perfil, funcao: u.funcao, funcao_nome: (FUNCOES[u.funcao] || {}).nome, gestao: u.gestao, permissoes: u.permissoes_efetivas || [] });
 
   // Exportação CSV patrimonial (UTF-8 BOM + ;)
@@ -233,9 +239,33 @@ async function rotear(req, env) {
   for (const [mt, re, fn] of rotas) {
     if (mt !== metodo) continue;
     const mm = caminho.match(re);
-    if (mm) return json(await fn(...mm.slice(1)));
+    if (mm) return json(sanitizarCustosHttp(u, caminho, await fn(...mm.slice(1))));
   }
   return json({ erro: 'Rota não encontrada.' }, 404);
+}
+
+const CAMPOS_CUSTO_GESTAO = new Set([
+  'custo_m3', 'preco_m3', 'custo_total', 'custo_perda', 'valor_aquisicao',
+  'custo_m3_referencia', 'valor_notas_reais', 'custo_perda_enchimento_reais',
+  'custo_diferenca_reais', 'perda_total_reais', 'custo',
+]);
+export function sanitizarCustosHttp(u, caminho, dado) {
+  if (u?.gestao || dado == null || typeof dado !== 'object') return dado;
+  const ocultarValorTotal = caminho.startsWith('/api/operacoes');
+  const limpar = (v) => {
+    if (Array.isArray(v)) return v.map(limpar);
+    if (v && typeof v === 'object') {
+      const out = {};
+      for (const [k, val] of Object.entries(v)) {
+        if (CAMPOS_CUSTO_GESTAO.has(k)) continue;
+        if (ocultarValorTotal && k === 'valor_total') continue;
+        out[k] = limpar(val);
+      }
+      return out;
+    }
+    return v;
+  };
+  return limpar(dado);
 }
 
 async function referencias(env) {

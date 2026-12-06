@@ -76,6 +76,7 @@ export async function detalhe(env, u, codigo) {
   const cilEnr = {
     ...c,
     ...est,
+    valor_aquisicao: u?.gestao ? c.valor_aquisicao : null,
     localizacao_nome: LABELS_LOCALIZACAO[est.localizacao] || est.localizacao,
     condicao_op_nome: LABELS_CONDICAO[est.condicao_op] || est.condicao_op,
     situacao_com_nome: LABELS_SITUACAO[est.situacao_com] || est.situacao_com,
@@ -85,13 +86,15 @@ export async function detalhe(env, u, codigo) {
     teste: situacaoTeste(c.validade_teste, hoje, num(p.aviso_teste_dias)),
   };
   cilEnr.proxima_acao = proximaAcaoCilindro(cilEnr, hoje, num(p.aviso_teste_dias));
+  const opsSeguras = u?.gestao ? operacoes : operacoes.map((o) => ({ ...o, preco_m3: null }));
+  const inspSeguras = u?.gestao ? inspecoes : inspecoes.map((i) => ({ ...i, custo: null }));
   return {
     cilindro: cilEnr,
     comodato: comodato ? comodatoPublico({ ...comodato, ...sitCom }, u) : null,
     contrato_ativo: contratos.find((ct) => ct.papel === 'ativo' && !['arquivado', 'cancelado'].includes(ct.status)) || null,
     contratos,
-    operacoes,
-    inspecoes,
+    operacoes: opsSeguras,
+    inspecoes: inspSeguras,
     movimentos,
   };
 }

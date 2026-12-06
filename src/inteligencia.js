@@ -383,7 +383,7 @@ export async function utilizacaoAtivos(env, u, q) {
     qtd: enchOps,
     transferido_m3: enchTransf,
     perda_m3: enchPerda,
-    custo_perda: round2(enchPerda * custoM3),
+    custo_perda: u?.gestao ? round2(enchPerda * custoM3) : null,
   };
   const usoInternoPeriodo = {
     periodo_dias: periodoDias,
