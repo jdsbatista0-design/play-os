@@ -91,3 +91,32 @@ test('Nível 3 (Inventário cíclico): sorteia cilindros na Play priorizando os 
   assert.equal(codsCic2.has(alvo1.codigo), false, 'cilindro recém contado não deve voltar no sorteio seguinte antes dos não contados');
   assert.equal(codsCic2.has(alvo2.codigo), false);
 });
+
+test('Nível 3 (Balanço físico de gás): calcula saldo inicial + entradas − entregue + residual − uso interno − perda = esperado vs medido e oculta R$ do estoque', async () => {
+  // Cria inventário de abertura para fixar o saldo inicial
+  const invAb = await Ops.iniciarInventario(env, jow, { tipo: 'abertura', localizacao: 'na_play', obs: 'Abertura de saldo' });
+  const primeiroCod = invAb.itens[0].codigo;
+  await Ops.escanearInventario(env, jow, invAb.sessao.id, { codigo: primeiroCod, bar: 200 });
+  await Ops.fecharInventario(env, jow, invAb.sessao.id);
+
+  // Entrada do fornecedor com NF (7,8 m³ a R$ 165/m³)
+  const cVazio = (await Cil.criar(env, jow, { tipo: 'T', quantidade: 1, condicao_op: 'vazio', validade_teste: '2030-01-01' })).criados[0];
+  await Ops.registrarOperacao(env, alvaro, { tipo: 'retorno_fornecedor', cilindro_id: cVazio, fornecedor: 'White Martins', nota: 'NF-BAL-01', bar: 200 });
+
+  // Uso interno da loja (consome 1,0 m³)
+  await Ops.registrarOperacao(env, alvaro, { tipo: 'uso_interno', cilindro_id: cVazio, gas_antes: 7.8, gas_depois: 6.8, finalidade: 'Balões loja balanço' });
+
+  // Consulta balanço como Jow (vê m³ e R$) e como Álvaro (vê m³ mas NÃO vê R$!)
+  const balJow = await Intel.balancoGas(env, jow, new URLSearchParams('dias=7'));
+  assert.ok(balJow.entradas_fornecedor_m3 >= 7.8);
+  assert.ok(balJow.uso_interno_m3 >= 1.0);
+  assert.equal(typeof balJow.saldo_esperado_m3, 'number');
+  assert.equal(typeof balJow.saldo_medido_m3, 'number');
+  assert.equal(typeof balJow.diferenca_m3, 'number');
+  assert.equal(typeof balJow.custo_diferenca_reais, 'number', 'gestão vê valores em R$');
+
+  const balAlvaro = await Intel.balancoGas(env, alvaro, new URLSearchParams('dias=7'));
+  assert.equal(balAlvaro.entradas_fornecedor_m3, balJow.entradas_fornecedor_m3);
+  assert.equal(balAlvaro.custo_diferenca_reais, undefined, 'estoque não vê valores em R$ (Princípio 3 do GESTAO.md)');
+  assert.equal(balAlvaro.valor_notas_reais, undefined);
+});

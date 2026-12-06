@@ -843,3 +843,151 @@ export async function relatorioExcecoes(env, u, q = null) {
     alteracoes_sensiveis: sensiveis.results,
   };
 }
+
+// ---------- 8. NÍVEL 3 (GESTAO.md): BALANÇO FÍSICO DE GÁS (DIÁRIO / SEMANAL / MENSAL) ----------
+export async function balancoGas(env, u, q = null) {
+  if (!u?.gestao && !pode(u, 'operacoes') && !pode(u, 'inventario')) {
+    throw new Erro(403, 'Sem acesso ao balanço físico de gás.');
+  }
+  const dias = Math.min(365, Math.max(1, parseInt(q?.get('dias') || '7', 10)));
+  const hoje = hojeBR();
+  const desde = somarDias(hoje, -(dias - 1));
+  const p = await params(env);
+  const custoPadrao = num(p.custo_m3) || 165;
+
+  const [opsRes, cilsPlayRes, aberturaRes, invDivsRes] = await env.DB.batch([
+    env.DB.prepare(`
+      SELECT op.tipo, op.status, op.volume_antes, op.volume_depois, op.volume_transferido,
+        op.perda_m3, op.preco_m3, op.tipo_medicao, op.em,
+        cs.tipo tipo_saida, ts.m3 cap_saida
+      FROM cilindro_operacoes op
+      LEFT JOIN cilindros cs ON cs.id = op.cilindro_saida_id
+      LEFT JOIN cilindro_tipos ts ON ts.codigo = cs.tipo
+      WHERE op.status != 'cancelado' AND substr(op.em, 1, 10) >= ?
+      ORDER BY op.id ASC
+    `).bind(desde),
+    env.DB.prepare(`
+      SELECT c.id, c.codigo, c.gas_m3, c.condicao_op, t.m3
+      FROM cilindros c JOIN cilindro_tipos t ON t.codigo = c.tipo
+      WHERE c.localizacao = 'na_play' AND c.condicao_op != 'baixado'
+    `),
+    env.DB.prepare(`
+      SELECT id, tipo, saldo_gas_medido_m3, criado_em, fechado_em
+      FROM inventario_sessoes
+      WHERE COALESCE(excluido, 0) = 0 AND saldo_gas_medido_m3 IS NOT NULL
+        AND tipo IN ('abertura', 'completo')
+        AND substr(COALESCE(fechado_em, criado_em), 1, 10) <= ?
+      ORDER BY id DESC LIMIT 1
+    `).bind(desde),
+    env.DB.prepare(`
+      SELECT count(*) n FROM inventario_itens i
+      JOIN inventario_sessoes s ON s.id = i.sessao_id
+      WHERE COALESCE(s.excluido, 0) = 0 AND COALESCE(i.excluido, 0) = 0
+        AND i.divergencia IS NOT NULL AND i.aprovado_em IS NULL
+        AND substr(s.criado_em, 1, 10) >= ?
+    `).bind(desde),
+  ]);
+
+  let entradasFornM3 = 0, valorNotasReais = 0, entregueCliM3 = 0, residualRetM3 = 0;
+  let usoInternoM3 = 0, perdaEnchM3 = 0, saiuOrigensM3 = 0;
+  let devTotal = 0, devMedidas = 0, devNaoMedidas = 0;
+  let ajustesM3 = 0;
+
+  for (const op of opsRes.results) {
+    if (op.tipo === 'retorno_fornecedor') {
+      const v = num(op.volume_depois);
+      entradasFornM3 = round2(entradasFornM3 + v);
+      valorNotasReais = round2(valorNotasReais + v * (num(op.preco_m3) || custoPadrao));
+    } else if (op.tipo === 'entrega' || op.tipo === 'troca') {
+      const vEnt = op.volume_antes != null ? num(op.volume_antes) : num(op.cap_saida);
+      entregueCliM3 = round2(entregueCliM3 + vEnt);
+    }
+    if (op.tipo === 'retirada' || op.tipo === 'devolucao' || op.tipo === 'troca') {
+      devTotal++;
+      if (op.tipo_medicao === 'nao_aferido' || op.volume_depois == null) {
+        devNaoMedidas++;
+      } else {
+        devMedidas++;
+        residualRetM3 = round2(residualRetM3 + num(op.volume_depois));
+      }
+    }
+    if (op.tipo === 'uso_interno' || op.tipo === 'encerrar_uso_interno') {
+      if (op.status === 'concluido') {
+        const cons = op.volume_transferido != null ? num(op.volume_transferido) : Math.max(0, num(op.volume_antes) - num(op.volume_depois));
+        usoInternoM3 = round2(usoInternoM3 + cons);
+      }
+    }
+    if (op.tipo === 'preparacao' && op.status === 'concluido') {
+      const tr = num(op.volume_transferido);
+      const pe = num(op.perda_m3);
+      perdaEnchM3 = round2(perdaEnchM3 + pe);
+      saiuOrigensM3 = round2(saiuOrigensM3 + tr + pe);
+    }
+    if (op.tipo === 'ajuste_inventario') {
+      ajustesM3 = round2(ajustesM3 + num(op.volume_depois) - num(op.volume_antes));
+    }
+  }
+
+  let saldoMedidoM3 = 0, semMedicaoNaPlay = 0;
+  for (const c of cilsPlayRes.results) {
+    if (c.gas_m3 == null || c.gas_m3 === '') semMedicaoNaPlay++;
+    else saldoMedidoM3 = round2(saldoMedidoM3 + num(c.gas_m3));
+  }
+
+  const invRef = aberturaRes.results[0] || null;
+  const liquidoPeriodo = round2(entradasFornM3 - entregueCliM3 + residualRetM3 - usoInternoM3 - perdaEnchM3);
+  const saldoInicialEstimado = !invRef;
+  const saldoInicialM3 = invRef
+    ? round2(num(invRef.saldo_gas_medido_m3))
+    : round2(Math.max(0, saldoMedidoM3 - liquidoPeriodo - ajustesM3));
+
+  const saldoEsperadoM3 = round2(saldoInicialM3 + liquidoPeriodo);
+  const diferencaM3 = round2(saldoMedidoM3 - saldoEsperadoM3);
+  const perdaTotalM3 = round2(Math.max(0, -diferencaM3));
+  const perdaTotalPct = entradasFornM3 > 0 ? round2((perdaTotalM3 / entradasFornM3) * 100) : 0;
+  const perdaEnchPct = saiuOrigensM3 > 0 ? round2((perdaEnchM3 / saiuOrigensM3) * 100) : 0;
+  const devMedidasPct = devTotal > 0 ? round2((devMedidas / devTotal) * 100) : 100;
+  const custoRealM3 = entradasFornM3 > 0 ? round2(valorNotasReais / entradasFornM3) : custoPadrao;
+  const metaPerdaPct = 2;
+  const alertaPerda = perdaTotalPct > metaPerdaPct || perdaEnchPct > metaPerdaPct;
+
+  const out = {
+    periodo_dias: dias,
+    desde,
+    ate: hoje,
+    dono: 'Álvaro (Estoque)',
+    quem_decide: 'Jow (Gestão)',
+    meta_perda_pct: metaPerdaPct,
+    saldo_inicial_m3: saldoInicialM3,
+    saldo_inicial_estimado: saldoInicialEstimado,
+    inventario_referencia_id: invRef?.id || null,
+    entradas_fornecedor_m3: entradasFornM3,
+    entregue_clientes_m3: entregueCliM3,
+    residual_retornado_m3: residualRetM3,
+    uso_interno_m3: usoInternoM3,
+    perda_enchimento_m3: perdaEnchM3,
+    perda_enchimento_pct: perdaEnchPct,
+    saldo_esperado_m3: saldoEsperadoM3,
+    saldo_medido_m3: saldoMedidoM3,
+    diferenca_m3: diferencaM3,
+    perda_total_m3: perdaTotalM3,
+    perda_total_pct: perdaTotalPct,
+    sem_medicao_na_play_qtd: semMedicaoNaPlay,
+    devolucoes_total: devTotal,
+    devolucoes_medidas: devMedidas,
+    devolucoes_sem_leitura: devNaoMedidas,
+    devolucoes_medidas_pct: devMedidasPct,
+    divergencias_inventario_periodo: invDivsRes.results[0]?.n || 0,
+    alerta_perda: alertaPerda,
+    alerta_regra_zero_alvaro: devNaoMedidas > 0,
+  };
+
+  // Princípio 3 do GESTAO.md: valores em R$ só para a Gestão/Sócios
+  if (u.gestao) {
+    out.custo_m3_referencia = custoRealM3;
+    out.valor_notas_reais = valorNotasReais;
+    out.custo_perda_enchimento_reais = round2(perdaEnchM3 * custoRealM3);
+    out.custo_diferenca_reais = round2(diferencaM3 * custoRealM3);
+  }
+  return out;
+}
