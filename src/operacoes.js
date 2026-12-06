@@ -146,6 +146,9 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     const cil = await buscarCilindro(env, b.cilindro_saida || b.cilindro_id || b.codigo);
     const cliente = await env.DB.prepare(`SELECT * FROM clientes WHERE id = ?`).bind(b.cliente_id).first();
     if (!cliente) throw new Erro(400, 'Selecione o cliente responsável pela custódia.');
+    if (cil.propriedade !== 'play' && cil.dono_cliente_id && Number(cil.dono_cliente_id) !== Number(cliente.id)) {
+      throw new Erro(400, `O cilindro ${cil.codigo} pertence a outro cliente e só pode ser devolvido/entregue ao próprio dono.`);
+    }
     const est = derivarEstado3D(cil);
     if (!['na_play', 'em_transporte'].includes(est.localizacao)) {
       throw new Erro(400, `O cilindro ${cil.codigo} está em "${LABELS_LOCALIZACAO[est.localizacao]}" e não pode ser entregue.`);
@@ -251,6 +254,9 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     }
     const cliente = await env.DB.prepare(`SELECT * FROM clientes WHERE id = ?`).bind(clienteId).first();
     if (!cliente) throw new Erro(400, 'Cliente não encontrado.');
+    if (sai.propriedade !== 'play' && sai.dono_cliente_id && Number(sai.dono_cliente_id) !== Number(cliente.id)) {
+      throw new Erro(400, `O cilindro ${sai.codigo} pertence a outro cliente e só pode ser entregue ao próprio dono.`);
+    }
 
     const leituraRet = await lerManometro(env, ret, b);
     const volRet = leituraRet.m3;
@@ -780,6 +786,9 @@ export async function criarParada(env, u, b) {
   const cl = await env.DB.prepare(`SELECT * FROM clientes WHERE id = ?`).bind(b.cliente_id).first();
   if (!cl) throw new Erro(400, 'Selecione o cliente.');
   const cilEnt = b.cilindro_entrega ? await buscarCilindro(env, b.cilindro_entrega) : null;
+  if (cilEnt && cilEnt.propriedade !== 'play' && cilEnt.dono_cliente_id && Number(cilEnt.dono_cliente_id) !== Number(cl.id)) {
+    throw new Erro(400, `O cilindro ${cilEnt.codigo} pertence a outro cliente e só pode ser entregue ao próprio dono.`);
+  }
   const cilRec = b.cilindro_recolha ? await buscarCilindro(env, b.cilindro_recolha) : null;
   // B4: não agendar rota de entrega/troca para cliente sem contrato assinado (evita motorista descobrir na porta do cliente)
   let contratoId = b.contrato_id ? Number(b.contrato_id) : null;

@@ -816,7 +816,10 @@ function calcM3Bar(tipoCod, bar) {
 
 function elegivelFluxo(c, op) {
   if (!c || c.condicao_op === 'baixado') return false;
-  if (op === 'saida') return c.localizacao === 'na_play' && ['cheio', 'parcial'].includes(c.condicao_op) && !c.bloqueado && c.situacao_com !== 'uso_interno';
+  if (op === 'saida') {
+    if (c.propriedade && c.propriedade !== 'play' && c.dono_cliente_id && _W?.cliente_id && Number(c.dono_cliente_id) !== Number(_W.cliente_id)) return false;
+    return c.localizacao === 'na_play' && ['cheio', 'parcial'].includes(c.condicao_op) && !c.bloqueado && c.situacao_com !== 'uso_interno';
+  }
   if (op === 'entrada') return ['no_cliente', 'em_transporte'].includes(c.localizacao);
   return true;
 }

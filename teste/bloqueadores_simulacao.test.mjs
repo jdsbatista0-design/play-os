@@ -177,3 +177,17 @@ test('D1: Diárias a cobrar lista atrasos com WhatsApp pronto, permite marcar co
   assert.equal(pos.itens.find((x) => x.comodato_id === e1.comodato_id).status, 'abonado');
   assert.equal(pos.itens.find((x) => x.comodato_id === e2.comodato_id).status, 'pago');
 });
+
+test('D2: casco pertencente a um cliente nunca pode ser entregue a outro cliente', async () => {
+  const dono = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Dono Casco D2', documento: '27739434007', whatsapp: '41999990007' });
+  const outro = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Outro Cliente D2', documento: '93541134780', whatsapp: '41999990008' });
+  const cCasco = (await Cil.criar(env, jow, { tipo: 'T', quantidade: 1, propriedade: 'cliente', dono_cliente_id: dono.id, condicao_op: 'cheio', validade_teste: '2030-01-01', motivo: 'Cadastro casco cliente' })).criados[0];
+
+  // Tentar entregar para OUTRO cliente deve falhar
+  await assert.rejects(() => Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: outro.id, cilindro_saida: cCasco }), /outro cliente|próprio dono/i);
+  await assert.rejects(() => Ops.criarParada(env, jow, { tipo: 'entrega', cliente_id: outro.id, cilindro_entrega: cCasco }), /outro cliente|próprio dono/i);
+
+  // Entregar para o PRÓPRIO dono funciona
+  const ok = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: dono.id, cilindro_saida: cCasco });
+  assert.ok(ok.operacao.id > 0);
+});
