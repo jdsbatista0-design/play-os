@@ -4,7 +4,7 @@
 
 import { Erro, params } from './util.js';
 import { registrar, tokenAleatorio, pode } from './acesso.js';
-import { hojeBR, num, round2, situacaoTeste } from './regras.js';
+import { hojeBR, num, round2, situacaoTeste, m3PeloManometro } from './regras.js';
 import {
   validarEstado3D, paraCamposLegados, derivarEstado3D, CONDICOES_OP,
   LOCALIZACOES, SITUACOES_COM, LABELS_LOCALIZACAO, LABELS_CONDICAO,
@@ -44,6 +44,39 @@ async function movSql(env, u, m) {
   return env.DB.prepare(`INSERT INTO movimentos (cilindro_id, tipo, local_antes, local_depois, gas_antes, gas_depois, cliente_id, comodato_id, usuario_id, obs)
     VALUES (?,?,?,?,?,?,?,?,?,?)`)
     .bind(m.cilindro_id, m.tipo, m.local_antes ?? null, m.local_depois ?? null, m.gas_antes ?? null, m.gas_depois ?? null, m.cliente_id ?? null, m.comodato_id ?? null, u?.id ?? null, limpo(m.obs));
+}
+
+// ---------- MANÔMETRO EM BAR (REGRAS.md, regras 3 e 4) ----------
+async function barCheioDoTipo(env, tipoCodigo) {
+  const v = await env.DB.prepare(`SELECT bar_cheio FROM cilindro_tipos WHERE codigo = ?`).bind(tipoCodigo).first('bar_cheio');
+  const n = num(v);
+  if (!(n > 0)) throw new Erro(400, `Configure a pressão de cheio (bar) do tamanho ${tipoCodigo} em Configurações antes de registrar a leitura.`);
+  return n;
+}
+
+// Todo cilindro que volta exige leitura do manômetro (0 bar = vazio).
+// "Não medi" só com motivo (>= 4 chars) e vira pendência da gestão.
+async function lerManometro(env, cil, b, campo = 'bar') {
+  const bruto = b[campo];
+  if (bruto !== undefined && bruto !== null && bruto !== '') {
+    const bar = Number(bruto);
+    if (!Number.isFinite(bar) || bar < 0) throw new Erro(400, 'Leitura do manômetro inválida.');
+    return { m3: m3PeloManometro(num(cil.m3), bar, await barCheioDoTipo(env, cil.tipo)), bar, aferido: true };
+  }
+  if (b.nao_aferido === true && campo === 'bar') {
+    const mot = String(b.motivo || '').trim();
+    if (mot.length < 4) throw new Erro(400, 'Explique por que não mediu o gás (mínimo 4 caracteres).');
+    return { m3: null, bar: null, aferido: false, motivo: mot };
+  }
+  throw new Erro(400, `Leia o manômetro do cilindro ${cil.codigo} e informe a pressão em bar (0 bar = vazio).`);
+}
+
+function condicaoPorVolume(m3, cap, pedida) {
+  if (pedida === 'bloqueado_inspecao') return 'bloqueado_inspecao';
+  if (m3 == null) return 'parcial';
+  if (m3 <= 0) return 'vazio';
+  if (m3 >= num(cap)) return 'cheio';
+  return 'parcial';
 }
 
 // ---------- CENTRAL ÚNICA DE MOVIMENTAÇÕES PATRIMONIAIS ----------
@@ -177,9 +210,9 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     const cliente = await env.DB.prepare(`SELECT * FROM clientes WHERE id = ?`).bind(clienteId).first();
     if (!cliente) throw new Erro(400, 'Cliente não encontrado.');
 
-    const condRet = ['vazio', 'parcial', 'cheio', 'aguardando_envase', 'bloqueado_inspecao'].includes(b.condicao_retorno) ? b.condicao_retorno : 'vazio';
-    const naoAfRet = b.nao_aferido === true || b.gas_m3 === 'nao_aferido';
-    const volRet = naoAfRet ? null : (b.gas_m3 != null && b.gas_m3 !== '' ? round2(Math.min(num(ret.m3), Math.max(0, num(b.gas_m3)))) : calcVolumeRef(condRet, ret.m3));
+    const leituraRet = await lerManometro(env, ret, b);
+    const volRet = leituraRet.m3;
+    const condRet = condicaoPorVolume(volRet, ret.m3, b.condicao_retorno);
     const volSai = sai.gas_m3 != null && sai.gas_m3 !== '' ? round2(num(sai.gas_m3)) : calcVolumeRef(estSai.condicao_op, sai.m3);
     const sitRet = condRet === 'bloqueado_inspecao' ? 'sem_vinculo' : 'disponivel';
     const valRet3d = validarEstado3D('na_play', condRet, sitRet);
@@ -257,11 +290,20 @@ export async function registrarOperacao(env, u, b, opc = {}) {
       throw new Erro(400, `O cilindro ${cil.codigo} não está em cliente ou transporte (está em: ${LABELS_LOCALIZACAO[est.localizacao]}).`);
     }
     const concluirNaPlay = b.concluir_recebimento !== false;
-    const condRet = ['vazio', 'parcial', 'cheio', 'aguardando_envase', 'bloqueado_inspecao'].includes(b.condicao_op) ? b.condicao_op : 'vazio';
-    const naoAferidoRet = b.nao_aferido === true || b.gas_m3 === 'nao_aferido';
-    const volRet = naoAferidoRet
-      ? null
-      : (b.gas_m3 != null && b.gas_m3 !== '' ? round2(Math.min(num(cil.m3), Math.max(0, num(b.gas_m3)))) : calcVolumeRef(condRet, cil.m3));
+    let condRet;
+    let volRet;
+    let tipoMed = 'manometro';
+    if (concluirNaPlay) {
+      const leitura = await lerManometro(env, cil, b);
+      volRet = leitura.m3;
+      condRet = condicaoPorVolume(volRet, cil.m3, b.condicao_op);
+      tipoMed = leitura.aferido ? 'manometro' : 'nao_aferido';
+    } else {
+      // Motorista recolheu na rua: fica em transporte até o estoque receber e medir.
+      volRet = null;
+      condRet = 'parcial';
+      tipoMed = 'nao_aferido';
+    }
     const locDest = concluirNaPlay ? 'na_play' : 'em_transporte';
     const sitDest = concluirNaPlay && condRet !== 'bloqueado_inspecao' && cil.propriedade === 'play' ? 'disponivel' : (concluirNaPlay ? 'sem_vinculo' : 'aguardando_retirada');
     const val3d = validarEstado3D(locDest, condRet, sitDest);
@@ -289,17 +331,46 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     }
 
     const rOp = await env.DB.prepare(`
-      INSERT INTO cilindro_operacoes (idempotency_key, tipo, status, cliente_id, contrato_id, comodato_id, cilindro_retorno_id, volume_depois, obs, evidencia, usuario_id, em)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
-    `).bind(idem, tipo, concluirNaPlay ? 'concluido' : 'em_rota', clienteId, cil.contrato_ativo_id || null, kAberto?.id || null, cil.id, volRet, obs, ev, u.id, tsNow).run();
+      INSERT INTO cilindro_operacoes (idempotency_key, tipo, status, cliente_id, contrato_id, comodato_id, cilindro_retorno_id, volume_depois, tipo_medicao, obs, evidencia, usuario_id, em)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+    `).bind(idem, tipo, concluirNaPlay ? 'concluido' : 'em_rota', clienteId, cil.contrato_ativo_id || null, kAberto?.id || null, cil.id, volRet, tipoMed, obs || (b.motivo ? `Não medido: ${b.motivo}` : null), ev, u.id, tsNow).run();
 
     await env.DB.batch([await movSql(env, u, { cilindro_id: cil.id, tipo, local_antes: cil.local, local_depois: leg.local, gas_antes: cil.gas, gas_depois: leg.gas, cliente_id: clienteId, comodato_id: kAberto?.id || null, obs: obs || LABELS_CONDICAO[condRet] })]);
     await registrar(env, u.id, `mov_${tipo}`, cil.codigo, LABELS_CONDICAO[condRet], { antes: est, depois: { localizacao: locDest, condicao_op: condRet, situacao_com: sitDest }, motivo: obs });
     return { operacao: await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first() };
   }
 
-  // 4) RECEBIMENTO NA PLAY / LOCALIZAÇÃO / RETORNO DO FORNECEDOR / PREPARAÇÃO (ENCHIMENTO)
-  if (tipo === 'recebimento' || tipo === 'retorno_fornecedor' || tipo === 'preparacao') {
+  if (tipo === 'recebimento') {
+    const cil = await buscarCilindro(env, b.cilindro_destino || b.cilindro_id || b.codigo || b.cilindro_retorno);
+    const est = derivarEstado3D(cil);
+    const leitura = await lerManometro(env, cil, b);
+    const vol = leitura.m3;
+    const cond = condicaoPorVolume(vol, cil.m3, b.condicao_op);
+    const sit = ['cheio', 'parcial', 'vazio', 'aguardando_envase'].includes(cond) && cil.propriedade === 'play' ? 'disponivel' : 'sem_vinculo';
+    const val3d = validarEstado3D('na_play', cond, sit);
+    if (!val3d.ok) throw new Erro(400, val3d.erro);
+    const leg = paraCamposLegados('na_play', cond);
+    const kAberto = await env.DB.prepare(`SELECT id FROM comodatos WHERE cilindro_id = ? AND status = 'aberto'`).bind(cil.id).first();
+    const ops = [];
+    if (kAberto) ops.push(env.DB.prepare(`UPDATE comodatos SET status = 'encerrado', devolvido_em = ?, recebido_por = ? WHERE id = ?`).bind(hoje, u.id, kAberto.id));
+    const locInformada = limpo(b.localizacao_real);
+    ops.push(
+      env.DB.prepare(`UPDATE cilindros SET local = ?, gas = ?, gas_m3 = ?, gas_aferido_em = CASE WHEN ? IS NOT NULL THEN datetime('now') ELSE NULL END, ultima_localizacao = COALESCE(?, ultima_localizacao), localizacao = 'na_play', condicao_op = ?, situacao_com = ?, cliente_id = NULL, contrato_ativo_id = NULL, ultima_mov_em = datetime('now') WHERE id = ?`)
+        .bind(leg.local, leg.gas, vol, vol, locInformada, cond, sit, cil.id),
+    );
+    await env.DB.batch(ops);
+    const obsFinal = obs || (leitura.motivo ? `Não medido: ${leitura.motivo}` : `${LABELS_CONDICAO[cond]}${locInformada ? ' · ' + locInformada : ''}`);
+    const rOp = await env.DB.prepare(`
+      INSERT INTO cilindro_operacoes (idempotency_key, tipo, status, cilindro_destino_id, volume_depois, tipo_medicao, obs, usuario_id, em)
+      VALUES (?,?,?,?,?,?,?,?,?)
+    `).bind(idem, tipo, 'concluido', cil.id, vol, leitura.aferido ? 'manometro' : 'nao_aferido', obsFinal, u.id, tsNow).run();
+    await env.DB.batch([await movSql(env, u, { cilindro_id: cil.id, tipo, local_antes: cil.local, local_depois: leg.local, gas_antes: cil.gas, gas_depois: leg.gas, obs: obsFinal })]);
+    await registrar(env, u.id, `mov_${tipo}`, cil.codigo, LABELS_CONDICAO[cond], { antes: est, depois: { localizacao: 'na_play', condicao_op: cond, situacao_com: sit, gas_m3: vol }, motivo: obsFinal });
+    return { operacao: await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first() };
+  }
+
+  // 4B) RETORNO DO FORNECEDOR / PREPARAÇÃO (ENCHIMENTO)
+  if (tipo === 'retorno_fornecedor' || tipo === 'preparacao') {
     const cil = await buscarCilindro(env, b.cilindro_destino || b.cilindro_id || b.codigo || b.cilindro_retorno);
     const est = derivarEstado3D(cil);
     if (tipo === 'preparacao') {
@@ -693,7 +764,9 @@ export async function concluirParada(env, u, id, b, opc = {}) {
     condicao_retorno: condRet,
     condicao_op: condRet,
     gas_m3: b.nao_aferido ? 'nao_aferido' : (b.gas_m3 !== undefined && b.gas_m3 !== '' ? b.gas_m3 : undefined),
+    bar: b.bar,
     nao_aferido: !!b.nao_aferido,
+    motivo: b.motivo || b.obs,
     concluir_recebimento: true,
     contrato_id: p.contrato_id || undefined,
     obs: b.obs || p.obs || `Concluído na rota #${id}`,
@@ -982,8 +1055,10 @@ export async function registrarOperacaoLote(env, u, b, opc = {}) {
         tipo: 'retirada',
         cilindro_retorno: it.codigo || it.cilindro_id,
         condicao_op: it.condicao_op || 'vazio',
+        bar: it.bar,
         gas_m3: it.nao_aferido ? 'nao_aferido' : it.gas_m3,
         nao_aferido: !!it.nao_aferido,
+        motivo: it.motivo || it.obs || obsBase,
         concluir_recebimento: true,
         obs: `[${loteId}] ${it.obs || obsBase || (modo === 'troca' ? 'Entrada de troca' : 'Devolução')}`,
       }, opc);

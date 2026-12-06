@@ -40,6 +40,7 @@ function criarEnvMemoria() {
 test('fluxo patrimonial completo em D1 memória: esquema v18, cadastro, entrega, troca, extravio, inventário e indicadores', async () => {
   const env = criarEnvMemoria();
   await garantirEsquema(env);
+  await env.DB.prepare(`UPDATE cilindro_tipos SET bar_cheio = 200`).run();
 
   await env.DB.prepare(`INSERT INTO usuarios (nome, email, senha_hash, sal, perfil, funcao) VALUES ('Gestor', 'g@play.local', 'h', 's', 'gestao', 'admin')`).run();
   const u = { id: 1, nome: 'Gestor', email: 'g@play.local', perfil: 'gestao', funcao: 'admin', gestao: true };
@@ -60,7 +61,7 @@ test('fluxo patrimonial completo em D1 memória: esquema v18, cadastro, entrega,
   assert.equal(entDup.duplicada, true);
 
   // 4. Troca atômica (retorna c1, sai c2)
-  await Ops.registrarOperacao(env, u, { tipo: 'troca', cliente_id: cli.id, cilindro_retorno: c1.criados[0], cilindro_saida: c2.criados[0], condicao_retorno: 'vazio' });
+  await Ops.registrarOperacao(env, u, { tipo: 'troca', cliente_id: cli.id, cilindro_retorno: c1.criados[0], cilindro_saida: c2.criados[0], condicao_retorno: 'vazio', bar: 0 });
   const det1 = await Cil.detalhe(env, u, c1.criados[0]);
   const det2 = await Cil.detalhe(env, u, c2.criados[0]);
   assert.equal(det1.cilindro.localizacao, 'na_play');
@@ -73,7 +74,7 @@ test('fluxo patrimonial completo em D1 memória: esquema v18, cadastro, entrega,
   assert.equal(vg.extraviados_lista[0].codigo, c2.criados[0]);
 
   // 6. Recuperação via recebimento na Play
-  await Ops.registrarOperacao(env, u, { tipo: 'recebimento', cilindro_id: c2.criados[0], condicao_op: 'vazio', obs: 'Encontrado e devolvido' });
+  await Ops.registrarOperacao(env, u, { tipo: 'recebimento', cilindro_id: c2.criados[0], condicao_op: 'vazio', bar: 0, obs: 'Encontrado e devolvido' });
   const vg2 = await Intel.visaoGeral(env, u);
   assert.equal(vg2.patrimonial.extraviados, 0);
 

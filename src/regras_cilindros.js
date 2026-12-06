@@ -481,6 +481,9 @@ export function descreverEstadoCilindro(c, hoje = hojeBR(), avisoTesteDias = 90)
   }
   if (teste === 'vencido') pendencias.push({ codigo: 'teste_vencido', label: 'Teste hidrostático vencido', severidade: 'err' });
   else if (teste === 'a_vencer') pendencias.push({ codigo: 'teste_vencer', label: 'Teste vence em breve', severidade: 'warn' });
+  if (est.localizacao === 'na_play' && gas.gas_aferido_m3 == null) {
+    pendencias.push({ codigo: 'gas_nao_aferido', label: 'Gás não medido (pendência gestão)', severidade: 'warn' });
+  }
 
   let contratual_label = 'Livre';
   if (est.localizacao === 'no_cliente') {
