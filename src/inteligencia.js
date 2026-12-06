@@ -12,6 +12,7 @@ import {
   derivarEstado3D, proximaAcaoCilindro, calcularMatrizCapacidades,
   calcularUtilizacaoCilindro, CONDICOES_BLOQUEADAS,
   LABELS_LOCALIZACAO, LABELS_CONDICAO, LABELS_SITUACAO,
+  ETAPAS_GESTAO_VISTA, descreverEstadoCilindro, calcularGestaoVista,
 } from './regras_cilindros.js';
 
 // ---------- 1. MATRIZ CONSOLIDADA & CONSULTA DE CILINDROS ----------
@@ -22,7 +23,8 @@ export async function matrizCilindros(env, u, q) {
       env.DB.prepare(`SELECT codigo, nome, m3, ordem, ativo FROM cilindro_tipos WHERE COALESCE(ativo, 1) = 1 ORDER BY ordem, m3`),
       env.DB.prepare(`
         SELECT c.id, c.codigo, c.tipo, c.numero_gravado, c.propriedade, c.dono_cliente_id, c.cliente_id,
-          c.contrato_ativo_id, c.local, c.gas, c.gas_m3, c.localizacao, c.condicao_op, c.situacao_com,
+          c.contrato_ativo_id, c.local, c.gas, c.gas_m3, c.gas_aferido_em, c.ultima_localizacao,
+          c.localizacao, c.condicao_op, c.situacao_com,
           c.fabricante, c.data_aquisicao, c.foto, c.validade_teste, c.ultima_inspecao, c.condicao_fisica,
           c.ultima_mov_em, c.criado_em, c.obs,
           t.nome tipo_nome, t.m3,
@@ -30,7 +32,7 @@ export async function matrizCilindros(env, u, q) {
           cl.endereco cliente_endereco, cl.bairro cliente_bairro, cl.cidade cliente_cidade,
           dono.nome dono_nome,
           k.id comodato_id, k.entregue_em, k.dias_livres, k.prorrogacao_dias, k.termo_aceite_em,
-          ct.codigo contrato_codigo, ct.status contrato_status, ct.data_devolucao contrato_devolucao
+          ct.codigo contrato_codigo, ct.status contrato_status, ct.data_devolucao contrato_devolucao, ct.assinado_em contrato_assinado_em
         FROM cilindros c
         JOIN cilindro_tipos t ON t.codigo = c.tipo
         LEFT JOIN clientes cl ON cl.id = c.cliente_id
@@ -71,10 +73,26 @@ export async function matrizCilindros(env, u, q) {
       bloqueado: extraviado || emManutencao || CONDICOES_BLOQUEADAS.has(est.condicao_op),
     };
     item.proxima_acao = proximaAcaoCilindro(item, hoje, avisoDias);
+    const gv = descreverEstadoCilindro(item, hoje, avisoDias);
+    item.etapa = gv.etapa;
+    item.etapa_nome = gv.etapa_nome;
+    item.etapa_cor = gv.etapa_cor;
+    item.estado_atual_label = gv.estado_atual_label;
+    item.localizacao_label = gv.localizacao_label;
+    item.gas_info = gv.gas;
+    item.contratual_label = gv.contratual_label;
+    item.pendencias = gv.pendencias;
+    item.tem_pendencia = gv.tem_pendencia;
+    item.proxima_acao_gv = gv.proxima_acao;
     return item;
   });
 
   const matriz = calcularMatrizCapacidades(tipos, todos);
+
+  let provisorios = [];
+  try {
+    provisorios = (await env.DB.prepare(`SELECT * FROM cilindros_provisorios WHERE status = 'aguardando_identificacao' ORDER BY id DESC`).all()).results || [];
+  } catch {}
 
   const cap = q?.get('capacidade') || q?.get('tipo') || '';
   const bucket = q?.get('bucket') || '';
@@ -120,7 +138,38 @@ export async function matrizCilindros(env, u, q) {
   }
   for (const v of porCli.values()) pontosCustodia.push(v);
 
-  return { tipos, matriz, cilindros, custodia_locais: pontosCustodia };
+  const gestaoVistaDados = calcularGestaoVista(tipos, cilindros, provisorios);
+  return {
+    tipos,
+    matriz,
+    cilindros,
+    custodia_locais: pontosCustodia,
+    provisorios,
+    etapas_meta: ETAPAS_GESTAO_VISTA,
+    gestao_vista: gestaoVistaDados,
+  };
+}
+
+export async function gestaoVista(env, u, q) {
+  const [mat, parRes] = await Promise.all([
+    matrizCilindros(env, u, q),
+    env.DB.prepare(`
+      SELECT p.*, cl.nome cliente_nome, cl.telefone cliente_telefone, cl.whatsapp cliente_whatsapp,
+        cl.endereco cliente_endereco, cl.bairro cliente_bairro, cl.cidade cliente_cidade,
+        ce.codigo cil_entrega_codigo, ce.tipo cil_entrega_tipo,
+        cr.codigo cil_recolha_codigo, cr.tipo cil_recolha_tipo,
+        mot.nome motorista_nome
+      FROM rotas_paradas p
+      JOIN clientes cl ON cl.id = p.cliente_id
+      LEFT JOIN cilindros ce ON ce.id = p.cilindro_entrega_id
+      LEFT JOIN cilindros cr ON cr.id = p.cilindro_recolha_id
+      LEFT JOIN usuarios mot ON mot.id = p.motorista_id
+      ORDER BY CASE p.status WHEN 'em_rota' THEN 0 WHEN 'programado' THEN 1 WHEN 'pendente' THEN 2 WHEN 'frustrado' THEN 3 WHEN 'reagendado' THEN 4 ELSE 5 END, p.data_programada ASC, p.id DESC
+      LIMIT 150
+    `).all().catch(() => ({ results: [] })),
+  ]);
+  const avisos = await calcularAvisosRecolhimento(env, mat.cilindros, hojeBR());
+  return { ...mat, paradas: parRes.results || [], avisos_recolhimento: avisos };
 }
 
 // ---------- 2. AVISOS DE RECOLHIMENTO (PRAZOS VENCIDOS, HOJE, 3 DIAS OU PARADO >=30D) ----------
@@ -203,6 +252,8 @@ export async function calcularAvisosRecolhimento(env, cilsEnriquecidos = null, h
 // ---------- 3. INDICADORES DE UTILIZAÇÃO DOS ATIVOS (100% PATRIMONIAL & GESTÃO) ----------
 export async function utilizacaoAtivos(env, u, q) {
   const diasAlerta = Math.max(1, parseInt(q?.get('dias_parado') || '30', 10));
+  const perParam = q?.get('periodo') || '30';
+  const periodoDias = perParam === 'all' ? 0 : Math.max(1, parseInt(perParam, 10) || 30);
   const hoje = hojeBR();
   const [cilsRes, opsRes, movsRes, tiposRes, retRes, ctrsRes] = await env.DB.batch([
     env.DB.prepare(`
@@ -215,7 +266,7 @@ export async function utilizacaoAtivos(env, u, q) {
       LEFT JOIN contratos ct ON ct.id = c.contrato_ativo_id
       WHERE c.condicao_op != 'baixado'
     `),
-    env.DB.prepare(`SELECT id, tipo, status, cliente_id, cilindro_saida_id, cilindro_retorno_id, cilindro_destino_id, em FROM cilindro_operacoes WHERE status != 'cancelado' ORDER BY em ASC`),
+    env.DB.prepare(`SELECT id, tipo, status, cliente_id, cilindro_saida_id, cilindro_retorno_id, cilindro_destino_id, volume_antes, volume_depois, volume_transferido, destino_uso, obs, em FROM cilindro_operacoes WHERE status != 'cancelado' ORDER BY em ASC`),
     env.DB.prepare(`SELECT cilindro_id, tipo, local_depois, em FROM movimentos ORDER BY id ASC`),
     env.DB.prepare(`SELECT codigo, nome, m3, ordem FROM cilindro_tipos WHERE COALESCE(ativo, 1) = 1 ORDER BY ordem`),
     env.DB.prepare(`SELECT AVG(julianday(devolvido_em) - julianday(entregue_em)) media FROM comodatos WHERE devolvido_em IS NOT NULL AND entregue_em IS NOT NULL`),
@@ -260,10 +311,14 @@ export async function utilizacaoAtivos(env, u, q) {
   const paradosEmClientes = ativos.filter((c) => c.localizacao === 'no_cliente' && c.dias_sem_mov >= diasAlerta).sort((a, b) => b.dias_sem_mov - a.dias_sem_mov);
   const extraviados = ativos.filter((c) => c.extraviado);
 
-  // Ritmo operacional dos últimos 30 dias (saídas vs retornos de cascos)
+  // Ritmo operacional, Retornos de clientes (residual m³) e Uso Interno (Loja / Decoração) no período
   const cut30 = somarDias(hoje, -30);
+  const cutPer = periodoDias > 0 ? somarDias(hoje, -periodoDias) : '1900-01-01';
   const cut90 = somarDias(hoje, -90);
   let entregas30 = 0, trocas30 = 0, devolucoes30 = 0, manutencoes30 = 0;
+  let retTotal = 0, retVazios = 0, retComGas = 0, retSemAfer = 0, gasRetornado = 0, gasEntregue = 0;
+  let usoIntOps = 0, usoIntGas = 0;
+  const ultimosUsoInt = [];
   const movs90Cli = new Map();
   for (const op of opsRes.results) {
     const dt = String(op.em || '').slice(0, 10);
@@ -273,10 +328,55 @@ export async function utilizacaoAtivos(env, u, q) {
       else if (op.tipo === 'retirada' || op.tipo === 'devolucao') devolucoes30++;
       else if (op.tipo === 'manutencao' || op.tipo === 'inspecao') manutencoes30++;
     }
+    if (dt >= cutPer) {
+      if (op.tipo === 'entrega' || op.tipo === 'troca') {
+        const cSai = cilsBrutos.get(op.cilindro_saida_id);
+        const vEnt = op.volume_antes != null ? num(op.volume_antes) : (cSai ? num(cSai.m3) : 0);
+        gasEntregue = round2(gasEntregue + vEnt);
+      }
+      if (op.tipo === 'retirada' || op.tipo === 'devolucao' || op.tipo === 'troca') {
+        retTotal++;
+        if (op.volume_depois == null) retSemAfer++;
+        else if (num(op.volume_depois) > 0.01) {
+          retComGas++;
+          gasRetornado = round2(gasRetornado + num(op.volume_depois));
+        } else retVazios++;
+      }
+      if (op.tipo === 'uso_interno' || op.tipo === 'encerrar_uso_interno') {
+        if (op.status === 'concluido') {
+          usoIntOps++;
+          const cons = op.volume_transferido != null ? num(op.volume_transferido) : Math.max(0, num(op.volume_antes) - num(op.volume_depois));
+          usoIntGas = round2(usoIntGas + cons);
+          const cDst = cilsBrutos.get(op.cilindro_destino_id);
+          ultimosUsoInt.push({
+            id: op.id, codigo: cDst?.codigo || `#${op.cilindro_destino_id}`, tipo: cDst?.tipo || '',
+            consumo_m3: round2(cons), obs: op.obs || 'Uso interno', em: op.em,
+          });
+        }
+      }
+    }
     if (op.cliente_id && ['entrega', 'troca'].includes(op.tipo) && dt >= cut90) {
       movs90Cli.set(op.cliente_id, (movs90Cli.get(op.cliente_id) || 0) + 1);
     }
   }
+  const emUsoInternoAgora = ativos.filter((c) => c.situacao_com === 'uso_interno').length;
+  const retornosPeriodo = {
+    periodo_dias: periodoDias,
+    total_retornados: retTotal,
+    vazios_qtd: retVazios,
+    com_gas_qtd: retComGas,
+    sem_afericao_qtd: retSemAfer,
+    gas_retornado_m3: gasRetornado,
+    gas_entregue_m3: gasEntregue,
+    consumo_estimado_clientes_m3: retTotal > 0 && retSemAfer < retTotal ? round2(Math.max(0, gasEntregue - gasRetornado)) : null,
+  };
+  const usoInternoPeriodo = {
+    periodo_dias: periodoDias,
+    cilindros_usados: usoIntOps,
+    em_uso_agora: emUsoInternoAgora,
+    gas_consumido_m3: usoIntGas,
+    ultimos: ultimosUsoInt.slice(-10).reverse(),
+  };
   const ritmo30d = {
     entregas_30d: entregas30,
     trocas_30d: trocas30,
@@ -393,6 +493,8 @@ export async function utilizacaoAtivos(env, u, q) {
       alertas_parados: alertasParados,
     },
     ritmo_30d: ritmo30d,
+    retornos_periodo: retornosPeriodo,
+    uso_interno_periodo: usoInternoPeriodo,
     riscos_patrimoniais: riscosPatrimoniais,
     mais_utilizados: maisUtilizados,
     menos_utilizados: menosUtilizados,

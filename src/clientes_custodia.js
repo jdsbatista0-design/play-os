@@ -58,11 +58,14 @@ async function carregarCustodia(env) {
     const maxDiasPosse = meusCils.reduce((m, c) => Math.max(m, c.dias_posse || 0), 0);
     return {
       ...cl,
+      representante: cl.responsavel_compras || null,
       cilindros_posse: meusCils.length,
       cilindros_lista: meusCils,
       capacidade_posse_m3: capTotal,
       contratos_ativos: meusCtrs.length,
+      contratos_sem_assinatura: meusCtrs.filter((ct) => !ct.assinado_em).length,
       contratos_vencidos: Math.max(ctrsVencidos, cilsVencidos),
+      devolucoes_abertas: meusCils.length,
       max_dias_posse: maxDiasPosse,
       total_movimentacoes: mov?.total_movs || 0,
       ultima_movimentacao: mov?.ultima_mov || null,
@@ -146,10 +149,11 @@ export async function salvarClienteCustodia(env, u, id, b) {
 
   const tel = limpo(b.telefone) || limpo(b.whatsapp);
   const wa = limpo(b.whatsapp) || limpo(b.telefone);
+  const resp = limpo(b.representante) || limpo(b.responsavel_compras);
   const vals = [
     nome, limpo(b.nome_fantasia), doc, docLimpo, tel, wa,
     limpo(b.endereco), limpo(b.bairro), limpo(b.cidade) || 'Curitiba',
-    limpo(b.regiao), limpo(b.rota), limpo(b.responsavel_compras), limpo(b.obs),
+    limpo(b.regiao), limpo(b.rota), resp, limpo(b.obs),
   ];
 
   if (id) {

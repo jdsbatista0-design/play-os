@@ -146,8 +146,9 @@ async function rotear(req, env) {
     ['GET', /^\/api\/eu$/, () => euObj()],
     ['GET', /^\/api\/buscar$/, () => buscarGlobal(env, q)],
 
-    // 1. Painel patrimonial
+    // 1. Painel patrimonial & Gestão à Vista
     ['GET', /^\/api\/visao-geral$/, () => Intel.visaoGeral(env, u)],
+    ['GET', /^\/api\/gestao-vista$/, () => Intel.gestaoVista(env, u, q)],
 
     // 2. Cilindros (cadastro individual, matriz por capacidade m³, série única, QR Code)
     ['GET', /^\/api\/cilindros\/matriz$/, () => Intel.matrizCilindros(env, u, q)],
@@ -158,10 +159,14 @@ async function rotear(req, env) {
     ['POST', /^\/api\/capacidades$/, () => soGestao(u, () => Cil.salvarCapacidade(env, u, b))],
     ['POST', /^\/api\/comodatos\/(\d+)\/prorrogar$/, (id) => so(u, ESTOQUE, () => Cil.prorrogar(env, u, id, b))],
 
-    // 3. Movimentações patrimoniais, Esteira logística e Inventário físico QR Code
+    // 3. Movimentações patrimoniais, Operações em Lote, Provisórios, Rotas e Inventário QR
     ['GET', /^\/api\/operacoes$/, () => Ops.listarOperacoes(env, u, q)],
     ['POST', /^\/api\/operacoes$/, () => Ops.registrarOperacao(env, u, b, { origin: url.origin })],
+    ['POST', /^\/api\/operacoes\/lote$/, () => Ops.registrarOperacaoLote(env, u, b, { origin: url.origin })],
     ['POST', /^\/api\/operacoes\/(\d+)\/estornar$/, (id) => Ops.estornarOperacao(env, u, id, b)],
+    ['GET', /^\/api\/provisorios$/, () => Ops.listarProvisorios(env, q)],
+    ['POST', /^\/api\/provisorios$/, () => Ops.criarProvisorio(env, u, b)],
+    ['POST', /^\/api\/provisorios\/(\d+)\/regularizar$/, (id) => Ops.regularizarProvisorio(env, u, id, b)],
     ['GET', /^\/api\/logistica$/, () => Ops.listarLogistica(env, u, q)],
     ['POST', /^\/api\/logistica$/, () => Ops.criarParada(env, u, b)],
     ['POST', /^\/api\/logistica\/(\d+)$/, (id) => Ops.atualizarParada(env, u, id, b)],

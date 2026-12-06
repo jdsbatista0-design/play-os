@@ -656,13 +656,22 @@ export async function cancelar(env, u, id, b = {}) {
 
 // Modelos contratuais versionados com validação jurídica + devolução parcial/integral de cilindros
 export async function listarModelos(env) {
-  return (await env.DB.prepare(`
-    SELECT m.*, uv.nome validado_por_nome, uc.nome criado_por_nome
-    FROM contrato_modelos m
-    LEFT JOIN usuarios uv ON uv.id = m.validado_por
-    LEFT JOIN usuarios uc ON uc.id = m.criado_por
-    ORDER BY m.tipo, m.versao DESC
-  `).all()).results;
+  try {
+    return (await env.DB.prepare(`
+      SELECT m.*, uv.nome validado_por_nome, uc.nome criado_por_nome
+      FROM contrato_modelos m
+      LEFT JOIN usuarios uv ON uv.id = m.validado_por
+      LEFT JOIN usuarios uc ON uc.id = m.criado_por
+      ORDER BY m.tipo, m.versao DESC
+    `).all()).results;
+  } catch {
+    return (await env.DB.prepare(`
+      SELECT m.*, NULL validado_por_nome, uc.nome criado_por_nome
+      FROM contrato_modelos m
+      LEFT JOIN usuarios uc ON uc.id = m.criado_por
+      ORDER BY m.tipo, m.versao DESC
+    `).all()).results;
+  }
 }
 
 export async function salvarModelo(env, u, b) {

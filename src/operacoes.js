@@ -14,9 +14,12 @@ import { calcularAvisosRecolhimento } from './inteligencia.js';
 
 export const TIPOS_OPERACAO = [
   'entrega', 'troca', 'retirada', 'devolucao', 'recebimento', 'preparacao',
+  'uso_interno', 'encerrar_uso_interno',
   'envio_fornecedor', 'retorno_fornecedor', 'manutencao', 'inspecao',
   'extravio', 'ajuste_inventario', 'baixa',
 ];
+
+const TIPOS_FISICOS = new Set(['entrega', 'troca', 'retirada', 'devolucao', 'uso_interno', 'encerrar_uso_interno', 'envio_fornecedor', 'retorno_fornecedor']);
 
 const limpo = (v) => { const s = String(v ?? '').trim(); return s || null; };
 
@@ -135,14 +138,15 @@ export async function registrarOperacao(env, u, b, opc = {}) {
       }
     }
 
+    const volEntrega = cil.gas_m3 != null && cil.gas_m3 !== '' ? round2(num(cil.gas_m3)) : calcVolumeRef(est.condicao_op, cil.m3);
     const rOp = await env.DB.prepare(`
       INSERT INTO cilindro_operacoes (
         idempotency_key, tipo, status, cliente_id, contrato_id, comodato_id, cilindro_saida_id,
-        capacidade_solicitada, obs, evidencia, usuario_id, em
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+        capacidade_solicitada, volume_antes, categoria_mov, destino_uso, obs, evidencia, usuario_id, em
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     `).bind(
       idem, 'entrega', emTransito ? 'em_rota' : 'concluido', cliente.id, contratoId, comodatoId, cil.id,
-      b.capacidade_solicitada || cil.tipo, obs, ev, u.id, tsNow,
+      b.capacidade_solicitada || cil.tipo, volEntrega, 'fisica', 'cliente', obs, ev, u.id, tsNow,
     ).run();
 
     await env.DB.batch([
@@ -252,7 +256,10 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     }
     const concluirNaPlay = b.concluir_recebimento !== false;
     const condRet = ['vazio', 'parcial', 'cheio', 'aguardando_envase', 'bloqueado_inspecao'].includes(b.condicao_op) ? b.condicao_op : 'vazio';
-    const volRet = calcVolumeRef(condRet, cil.m3);
+    const naoAferidoRet = b.nao_aferido === true || b.gas_m3 === 'nao_aferido';
+    const volRet = naoAferidoRet
+      ? null
+      : (b.gas_m3 != null && b.gas_m3 !== '' ? round2(Math.min(num(cil.m3), Math.max(0, num(b.gas_m3)))) : calcVolumeRef(condRet, cil.m3));
     const locDest = concluirNaPlay ? 'na_play' : 'em_transporte';
     const sitDest = concluirNaPlay && condRet !== 'bloqueado_inspecao' && cil.propriedade === 'play' ? 'disponivel' : (concluirNaPlay ? 'sem_vinculo' : 'aguardando_retirada');
     const val3d = validarEstado3D(locDest, condRet, sitDest);
@@ -266,8 +273,8 @@ export async function registrarOperacao(env, u, b, opc = {}) {
       ops.push(env.DB.prepare(`UPDATE comodatos SET status = 'encerrado', devolvido_em = ?, recebido_por = ? WHERE id = ? AND status = 'aberto'`).bind(hoje, u.id, kAberto.id));
     }
     ops.push(
-      env.DB.prepare(`UPDATE cilindros SET local = ?, gas = ?, gas_m3 = ?, localizacao = ?, condicao_op = ?, situacao_com = ?, cliente_id = NULL, contrato_ativo_id = CASE WHEN ? THEN NULL ELSE contrato_ativo_id END, ultima_mov_em = datetime('now') WHERE id = ?`)
-        .bind(leg.local, leg.gas, volRet, locDest, condRet, sitDest, concluirNaPlay ? 1 : 0, cil.id),
+      env.DB.prepare(`UPDATE cilindros SET local = ?, gas = ?, gas_m3 = ?, gas_aferido_em = CASE WHEN ? IS NOT NULL THEN datetime('now') ELSE NULL END, localizacao = ?, condicao_op = ?, situacao_com = ?, cliente_id = NULL, contrato_ativo_id = CASE WHEN ? THEN NULL ELSE contrato_ativo_id END, ultima_mov_em = datetime('now') WHERE id = ?`)
+        .bind(leg.local, leg.gas, volRet, volRet, locDest, condRet, sitDest, concluirNaPlay ? 1 : 0, cil.id),
     );
     await env.DB.batch(ops);
 
@@ -280,44 +287,51 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     }
 
     const rOp = await env.DB.prepare(`
-      INSERT INTO cilindro_operacoes (idempotency_key, tipo, status, cliente_id, contrato_id, comodato_id, cilindro_retorno_id, obs, evidencia, usuario_id, em)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?)
-    `).bind(idem, tipo, concluirNaPlay ? 'concluido' : 'em_rota', clienteId, cil.contrato_ativo_id || null, kAberto?.id || null, cil.id, obs, ev, u.id, tsNow).run();
+      INSERT INTO cilindro_operacoes (idempotency_key, tipo, status, cliente_id, contrato_id, comodato_id, cilindro_retorno_id, volume_depois, obs, evidencia, usuario_id, em)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+    `).bind(idem, tipo, concluirNaPlay ? 'concluido' : 'em_rota', clienteId, cil.contrato_ativo_id || null, kAberto?.id || null, cil.id, volRet, obs, ev, u.id, tsNow).run();
 
     await env.DB.batch([await movSql(env, u, { cilindro_id: cil.id, tipo, local_antes: cil.local, local_depois: leg.local, gas_antes: cil.gas, gas_depois: leg.gas, cliente_id: clienteId, comodato_id: kAberto?.id || null, obs: obs || LABELS_CONDICAO[condRet] })]);
     await registrar(env, u.id, `mov_${tipo}`, cil.codigo, LABELS_CONDICAO[condRet], { antes: est, depois: { localizacao: locDest, condicao_op: condRet, situacao_com: sitDest }, motivo: obs });
     return { operacao: await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first() };
   }
 
-  // 4) RECEBIMENTO NA PLAY / RETORNO DO FORNECEDOR / PREPARAÇÃO (MARCAR PRONTO PARA SAÍDA)
+  // 4) RECEBIMENTO NA PLAY / LOCALIZAÇÃO / RETORNO DO FORNECEDOR / PREPARAÇÃO (ENCHIMENTO)
   if (tipo === 'recebimento' || tipo === 'retorno_fornecedor' || tipo === 'preparacao') {
     const cil = await buscarCilindro(env, b.cilindro_destino || b.cilindro_id || b.codigo || b.cilindro_retorno);
     const est = derivarEstado3D(cil);
     if (tipo === 'preparacao') {
-      if (est.localizacao !== 'na_play') throw new Erro(400, `O cilindro ${cil.codigo} precisa estar na Play.`);
+      if (est.localizacao !== 'na_play' && est.localizacao !== 'no_fornecedor') throw new Erro(400, `O cilindro ${cil.codigo} precisa estar na Play ou no fornecedor.`);
       if (situacaoTeste(cil.validade_teste, hoje) === 'vencido') throw new Erro(400, 'Teste hidrostático vencido: bloqueado até inspeção.');
     }
     const condPadrao = (tipo === 'retorno_fornecedor' || tipo === 'preparacao') ? 'cheio' : 'vazio';
     const cond = CONDICOES_OP.includes(b.condicao_op) ? b.condicao_op : condPadrao;
-    const vol = calcVolumeRef(cond, cil.m3);
+    const naoAferido = b.nao_aferido === true || b.gas_m3 === 'nao_aferido';
+    const vol = naoAferido
+      ? null
+      : (b.gas_m3 != null && b.gas_m3 !== '' ? round2(Math.min(num(cil.m3), Math.max(0, num(b.gas_m3)))) : calcVolumeRef(cond, cil.m3));
     const sit = ['cheio', 'parcial', 'vazio', 'aguardando_envase'].includes(cond) && cil.propriedade === 'play' ? 'disponivel' : 'sem_vinculo';
     const val3d = validarEstado3D('na_play', cond, sit);
     if (!val3d.ok) throw new Erro(400, val3d.erro);
     const leg = paraCamposLegados('na_play', cond);
+    const locInformada = limpo(b.localizacao_real) || 'Play';
 
     const kAberto = await env.DB.prepare(`SELECT id FROM comodatos WHERE cilindro_id = ? AND status = 'aberto'`).bind(cil.id).first();
     const ops = [];
     if (kAberto) ops.push(env.DB.prepare(`UPDATE comodatos SET status = 'encerrado', devolvido_em = ?, recebido_por = ? WHERE id = ?`).bind(hoje, u.id, kAberto.id));
-    ops.push(env.DB.prepare(`UPDATE cilindros SET local = ?, gas = ?, gas_m3 = ?, localizacao = 'na_play', condicao_op = ?, situacao_com = ?, cliente_id = NULL, contrato_ativo_id = NULL, ultima_mov_em = datetime('now') WHERE id = ?`).bind(leg.local, leg.gas, vol, cond, sit, cil.id));
+    ops.push(
+      env.DB.prepare(`UPDATE cilindros SET local = ?, gas = ?, gas_m3 = ?, gas_aferido_em = CASE WHEN ? IS NOT NULL THEN datetime('now') ELSE NULL END, ultima_localizacao = ?, localizacao = 'na_play', condicao_op = ?, situacao_com = ?, cliente_id = NULL, contrato_ativo_id = NULL, ultima_mov_em = datetime('now') WHERE id = ?`)
+        .bind(leg.local, leg.gas, vol, vol, locInformada, cond, sit, cil.id),
+    );
     await env.DB.batch(ops);
 
     const rOp = await env.DB.prepare(`
-      INSERT INTO cilindro_operacoes (idempotency_key, tipo, status, cilindro_destino_id, obs, usuario_id, em)
-      VALUES (?,?,?,?,?,?,?)
-    `).bind(idem, tipo, 'concluido', cil.id, obs || LABELS_CONDICAO[cond], u.id, tsNow).run();
+      INSERT INTO cilindro_operacoes (idempotency_key, tipo, status, cilindro_destino_id, volume_depois, obs, usuario_id, em)
+      VALUES (?,?,?,?,?,?,?,?)
+    `).bind(idem, tipo, 'concluido', cil.id, vol, obs || `${LABELS_CONDICAO[cond]}${locInformada ? ' · ' + locInformada : ''}`, u.id, tsNow).run();
 
     await env.DB.batch([await movSql(env, u, { cilindro_id: cil.id, tipo, local_antes: cil.local, local_depois: leg.local, gas_antes: cil.gas, gas_depois: leg.gas, obs: obs || LABELS_CONDICAO[cond] })]);
-    await registrar(env, u.id, `mov_${tipo}`, cil.codigo, LABELS_CONDICAO[cond], { antes: est, depois: { localizacao: 'na_play', condicao_op: cond, situacao_com: sit }, motivo: obs });
+    await registrar(env, u.id, `mov_${tipo}`, cil.codigo, LABELS_CONDICAO[cond], { antes: est, depois: { localizacao: 'na_play', condicao_op: cond, situacao_com: sit, gas_m3: vol }, motivo: obs });
     return { operacao: await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first() };
   }
 
@@ -376,10 +390,11 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     if (!obs || obs.length < 4) throw new Erro(400, 'Descreva o ocorrido (mínimo 4 caracteres) para registrar o extravio.');
     const leg = paraCamposLegados('desconhecida', 'extraviado');
     const cliResp = cil.cliente_id || (b.cliente_id ? Number(b.cliente_id) : null);
+    const ultLoc = limpo(b.ultima_localizacao) || LABELS_LOCALIZACAO[est.localizacao] || 'Play';
 
     await env.DB.batch([
-      env.DB.prepare(`UPDATE cilindros SET local = ?, gas = ?, localizacao = 'desconhecida', condicao_op = 'extraviado', situacao_com = 'sem_vinculo', cliente_id = NULL, contrato_ativo_id = NULL, ultima_mov_em = datetime('now') WHERE id = ?`)
-        .bind(leg.local, leg.gas, cil.id),
+      env.DB.prepare(`UPDATE cilindros SET local = ?, gas = ?, gas_m3 = NULL, gas_aferido_em = NULL, ultima_localizacao = ?, localizacao = 'desconhecida', condicao_op = 'extraviado', situacao_com = 'sem_vinculo', cliente_id = NULL, contrato_ativo_id = NULL, ultima_mov_em = datetime('now') WHERE id = ?`)
+        .bind(leg.local, leg.gas, ultLoc, cil.id),
       await movSql(env, u, { cilindro_id: cil.id, tipo: 'extravio', local_antes: cil.local, local_depois: leg.local, gas_antes: cil.gas, gas_depois: leg.gas, cliente_id: cliResp, obs }),
     ]);
     const rOp = await env.DB.prepare(`INSERT INTO cilindro_operacoes (idempotency_key, tipo, status, cliente_id, contrato_id, cilindro_destino_id, obs, usuario_id, em) VALUES (?,?,?,?,?,?,?,?,?)`)
@@ -415,6 +430,75 @@ export async function registrarOperacao(env, u, b, opc = {}) {
       antes: est, depois: { localizacao: locNova, condicao_op: condNova, situacao_com: sitNova }, motivo: obs,
     });
     return { operacao: await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first() };
+  }
+
+  // 8.5) USO INTERNO (LOJA / DECORAÇÃO — sem pedido comercial nem contrato fictício)
+  if (tipo === 'uso_interno') {
+    const cil = await buscarCilindro(env, b.cilindro_id || b.codigo || b.cilindro_destino);
+    const est = derivarEstado3D(cil);
+    if (est.localizacao !== 'na_play') throw new Erro(400, `O cilindro ${cil.codigo} precisa estar fisicamente na Play para uso interno.`);
+    if (!['cheio', 'parcial'].includes(est.condicao_op)) throw new Erro(400, `O cilindro ${cil.codigo} está "${LABELS_CONDICAO[est.condicao_op]}". Selecione um cilindro com gás.`);
+    if (est.situacao_com === 'uso_interno') throw new Erro(400, `O cilindro ${cil.codigo} já está em uso interno.`);
+    const finalidade = limpo(b.finalidade) || obs || 'Decoração / Uso interno Play Balão';
+    const volAntes = b.gas_antes != null && b.gas_antes !== ''
+      ? round2(Math.min(num(cil.m3), Math.max(0, num(b.gas_antes))))
+      : (cil.gas_m3 != null && cil.gas_m3 !== '' ? round2(num(cil.gas_m3)) : calcVolumeRef(est.condicao_op, cil.m3));
+
+    // Se o usuário já informou volume final no mesmo lançamento (registro direto concluído), já retorna ao ciclo!
+    const encerrarJa = b.encerrar_imediatamente === true || (b.gas_depois != null && b.gas_depois !== '');
+    if (encerrarJa) {
+      const volDepois = round2(Math.min(volAntes, Math.max(0, num(b.gas_depois))));
+      const consumo = round2(Math.max(0, volAntes - volDepois));
+      const condFinal = volDepois <= 0.01 ? 'vazio' : (volDepois >= num(cil.m3) * 0.98 ? 'cheio' : 'parcial');
+      const leg = paraCamposLegados('na_play', condFinal);
+      await env.DB.batch([
+        env.DB.prepare(`UPDATE cilindros SET local=?, gas=?, gas_m3=?, gas_aferido_em=datetime('now'), localizacao='na_play', condicao_op=?, situacao_com='disponivel', ultima_mov_em=datetime('now') WHERE id=?`)
+          .bind(leg.local, leg.gas, volDepois, condFinal, cil.id),
+        await movSql(env, u, { cilindro_id: cil.id, tipo: 'uso_interno', local_antes: cil.local, local_depois: leg.local, gas_antes: cil.gas, gas_depois: leg.gas, obs: `${finalidade} (consumo: ${consumo} m³)` }),
+      ]);
+      const rOp = await env.DB.prepare(`
+        INSERT INTO cilindro_operacoes (idempotency_key, tipo, status, cilindro_destino_id, volume_antes, volume_depois, volume_transferido, categoria_mov, destino_uso, obs, evidencia, usuario_id, em)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+      `).bind(idem, 'uso_interno', 'concluido', cil.id, volAntes, volDepois, consumo, 'fisica', 'loja_decoracao', finalidade, limpo(b.responsavel) || u.nome, u.id, tsNow).run();
+      await registrar(env, u.id, 'mov_uso_interno', cil.codigo, `${finalidade} · -${consumo} m³`, { antes: { ...est, gas_m3: volAntes }, depois: { localizacao: 'na_play', condicao_op: condFinal, gas_m3: volDepois }, motivo: finalidade });
+      return { operacao: await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first(), consumo_m3: consumo };
+    }
+
+    await env.DB.batch([
+      env.DB.prepare(`UPDATE cilindros SET gas_m3=?, gas_aferido_em=datetime('now'), localizacao='na_play', situacao_com='uso_interno', ultima_mov_em=datetime('now') WHERE id=?`).bind(volAntes, cil.id),
+      await movSql(env, u, { cilindro_id: cil.id, tipo: 'uso_interno', local_antes: cil.local, local_depois: 'loja', gas_antes: cil.gas, gas_depois: cil.gas, obs: `Início uso interno: ${finalidade}` }),
+    ]);
+    const rOp = await env.DB.prepare(`
+      INSERT INTO cilindro_operacoes (idempotency_key, tipo, status, cilindro_destino_id, volume_antes, categoria_mov, destino_uso, obs, evidencia, usuario_id, em)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)
+    `).bind(idem, 'uso_interno', 'em_andamento', cil.id, volAntes, 'fisica', 'loja_decoracao', finalidade, limpo(b.responsavel) || u.nome, u.id, tsNow).run();
+    await registrar(env, u.id, 'mov_uso_interno', cil.codigo, `Iniciado: ${finalidade}`, { antes: est, depois: { localizacao: 'na_play', situacao_com: 'uso_interno', gas_m3: volAntes }, motivo: finalidade });
+    return { operacao: await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first() };
+  }
+
+  if (tipo === 'encerrar_uso_interno') {
+    const cil = await buscarCilindro(env, b.cilindro_id || b.codigo || b.cilindro_destino);
+    const est = derivarEstado3D(cil);
+    if (est.situacao_com !== 'uso_interno') throw new Erro(400, `O cilindro ${cil.codigo} não está em uso interno.`);
+    const volAntes = cil.gas_m3 != null && cil.gas_m3 !== '' ? round2(num(cil.gas_m3)) : calcVolumeRef(est.condicao_op, cil.m3);
+    const condInf = ['vazio', 'parcial', 'cheio', 'bloqueado_inspecao'].includes(b.condicao_op) ? b.condicao_op : 'vazio';
+    const volDepois = condInf === 'vazio' || condInf === 'bloqueado_inspecao'
+      ? 0
+      : (b.gas_depois != null && b.gas_depois !== '' ? round2(Math.min(num(cil.m3), Math.max(0, num(b.gas_depois)))) : calcVolumeRef(condInf, cil.m3));
+    const consumo = round2(Math.max(0, volAntes - volDepois));
+    const sitFinal = condInf === 'bloqueado_inspecao' ? 'sem_vinculo' : 'disponivel';
+    const leg = paraCamposLegados('na_play', condInf);
+    await env.DB.batch([
+      env.DB.prepare(`UPDATE cilindros SET local=?, gas=?, gas_m3=?, gas_aferido_em=datetime('now'), localizacao='na_play', condicao_op=?, situacao_com=?, ultima_mov_em=datetime('now') WHERE id=?`)
+        .bind(leg.local, leg.gas, volDepois, condInf, sitFinal, cil.id),
+      await movSql(env, u, { cilindro_id: cil.id, tipo: 'encerrar_uso_interno', local_antes: cil.local, local_depois: leg.local, gas_antes: cil.gas, gas_depois: leg.gas, obs: obs || `Fim uso interno (consumo: ${consumo} m³)` }),
+    ]);
+    const rOp = await env.DB.prepare(`
+      INSERT INTO cilindro_operacoes (idempotency_key, tipo, status, cilindro_destino_id, volume_antes, volume_depois, volume_transferido, categoria_mov, destino_uso, obs, evidencia, usuario_id, em)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+    `).bind(idem, 'encerrar_uso_interno', 'concluido', cil.id, volAntes, volDepois, consumo, 'fisica', 'loja_decoracao', obs || 'Retorno de uso interno', u.nome, u.id, tsNow).run();
+    await registrar(env, u.id, 'mov_encerrar_uso_interno', cil.codigo, `Consumo ${consumo} m³ · restou ${volDepois} m³`, { antes: { ...est, gas_m3: volAntes }, depois: { localizacao: 'na_play', condicao_op: condInf, gas_m3: volDepois }, motivo: obs });
+    return { operacao: await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first(), consumo_m3: consumo };
   }
 
   throw new Erro(400, 'Tipo de movimentação não suportado.');
@@ -469,7 +553,8 @@ export async function listarOperacoes(env, u, q) {
   const r = await env.DB.prepare(`
     SELECT op.id, op.tipo, op.status, op.cliente_id, op.contrato_id, op.comodato_id,
       op.cilindro_saida_id, op.cilindro_retorno_id, op.cilindro_origem_id, op.cilindro_destino_id,
-      op.capacidade_solicitada, op.estorno_de, op.obs, op.evidencia, op.usuario_id, op.em,
+      op.capacidade_solicitada, op.volume_antes, op.volume_depois, op.volume_transferido,
+      op.categoria_mov, op.destino_uso, op.estorno_de, op.obs, op.evidencia, op.usuario_id, op.em,
       cl.nome cliente_nome, us.nome usuario_nome,
       cs.codigo cil_saida_codigo, cs.tipo cil_saida_tipo,
       cr.codigo cil_retorno_codigo, cr.tipo cil_retorno_tipo,
@@ -484,7 +569,10 @@ export async function listarOperacoes(env, u, q) {
     WHERE ${where.join(' AND ')}
     ORDER BY op.id DESC LIMIT ?
   `).bind(...bind, lim).all();
-  return r.results;
+  return r.results.map((x) => ({
+    ...x,
+    categoria_mov: x.categoria_mov || (TIPOS_FISICOS.has(x.tipo) ? 'fisica' : 'status'),
+  }));
 }
 
 // ---------- ESTEIRA LOGÍSTICA PATRIMONIAL (Entregas, Trocas e Retiradas + Modo Motorista) ----------
@@ -722,4 +810,190 @@ export async function detalheInventario(env, sessId) {
   ]);
   if (!s.results[0]) throw new Erro(404, 'Inventário não encontrado.');
   return { sessao: s.results[0], itens: itens.results };
+}
+
+// ---------- REGISTROS PROVISÓRIOS (AGUARDANDO IDENTIFICAÇÃO — RECEBER SEM ETIQUETA/CADASTRO) ----------
+export async function listarProvisorios(env, q) {
+  const status = q?.get('status') || 'aguardando_identificacao';
+  const where = status === 'todos' ? '1=1' : 'p.status = ?';
+  const bind = status === 'todos' ? [] : [status];
+  return (await env.DB.prepare(`
+    SELECT p.*, ur.nome recebido_por_nome, ug.nome regularizado_por_nome, c.codigo cil_vinculado_codigo
+    FROM cilindros_provisorios p
+    LEFT JOIN usuarios ur ON ur.id = p.recebido_por
+    LEFT JOIN usuarios ug ON ug.id = p.regularizado_por
+    LEFT JOIN cilindros c ON c.id = p.cilindro_vinculado_id
+    WHERE ${where}
+    ORDER BY p.id DESC LIMIT 100
+  `).bind(...bind).all()).results;
+}
+
+export async function criarProvisorio(env, u, b) {
+  if (!pode(u, 'operacoes') && !pode(u, 'operacoes_externas') && !pode(u, 'logistica') && !u.gestao) {
+    throw new Erro(403, 'Sem permissão para registrar recebimento provisório.');
+  }
+  const ult = await env.DB.prepare(`SELECT COALESCE(max(id), 0) m FROM cilindros_provisorios`).first('m');
+  const codTemp = `PROV-${String(Number(ult || 0) + 1).padStart(4, '0')}`;
+  let cliNome = limpo(b.cliente_nome);
+  const cliId = b.cliente_id ? Number(b.cliente_id) : null;
+  if (cliId && !cliNome) {
+    cliNome = await env.DB.prepare(`SELECT nome FROM clientes WHERE id = ?`).bind(cliId).first('nome');
+  }
+  const gasSit = ['vazio', 'residual', 'cheio', 'nao_aferido'].includes(b.gas_situacao) ? b.gas_situacao : 'nao_aferido';
+  const gasM3 = gasSit === 'nao_aferido' ? null : (gasSit === 'vazio' ? 0 : (b.gas_m3_aferido != null && b.gas_m3_aferido !== '' ? round2(Math.max(0, num(b.gas_m3_aferido))) : null));
+  const condFis = ['boa', 'avaria', 'manutencao'].includes(b.condicao_fisica) ? b.condicao_fisica : 'boa';
+
+  const r = await env.DB.prepare(`
+    INSERT INTO cilindros_provisorios (
+      codigo_temp, status, tipo_estimado, numero_serie_informado, cliente_id, cliente_nome,
+      condicao_fisica, gas_situacao, gas_m3_aferido, operacao_origem_id, recebido_por, obs
+    ) VALUES (?, 'aguardando_identificacao', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).bind(
+    codTemp, limpo(b.tipo_estimado), limpo(b.numero_serie_informado), cliId, cliNome,
+    condFis, gasSit, gasM3, b.operacao_origem_id ? Number(b.operacao_origem_id) : null, u.id, limpo(b.obs),
+  ).run();
+
+  await registrar(env, u.id, 'provisorio_recebido', codTemp, `${cliNome || 'Origem não informada'} · ${b.tipo_estimado || 'Cap. indefinida'} · ${gasSit}`, {
+    depois: { codigo_temp: codTemp, tipo_estimado: b.tipo_estimado, gas_situacao: gasSit, gas_m3: gasM3 }, motivo: limpo(b.obs),
+  });
+  return await env.DB.prepare(`SELECT * FROM cilindros_provisorios WHERE id = ?`).bind(r.meta.last_row_id).first();
+}
+
+export async function regularizarProvisorio(env, u, id, b) {
+  const pr = await env.DB.prepare(`SELECT * FROM cilindros_provisorios WHERE id = ? AND status = 'aguardando_identificacao'`).bind(Number(id)).first();
+  if (!pr) throw new Erro(404, 'Registro provisório pendente não encontrado.');
+  const acao = String(b.acao || '').trim(); // 'vincular' | 'novo_patrimonio' | 'terceiro' | 'divergencia'
+  const obs = limpo(b.obs) || `Regularizado a partir de ${pr.codigo_temp}`;
+
+  if (acao === 'vincular') {
+    const cil = await buscarCilindro(env, b.cilindro_id || b.codigo);
+    const condOp = pr.condicao_fisica === 'avaria' || pr.condicao_fisica === 'manutencao'
+      ? 'bloqueado_inspecao'
+      : (pr.gas_situacao === 'cheio' ? 'cheio' : pr.gas_situacao === 'residual' ? 'parcial' : 'vazio');
+    const naoAf = pr.gas_situacao === 'nao_aferido';
+    await registrarOperacao(env, u, {
+      idempotency_key: `reg-${pr.id}-${cil.id}`,
+      tipo: 'recebimento',
+      cilindro_id: cil.id,
+      condicao_op: condOp,
+      gas_m3: naoAf ? 'nao_aferido' : pr.gas_m3_aferido,
+      nao_aferido: naoAf,
+      localizacao_real: 'Play Balão (regularização de provisório)',
+      obs: `${pr.codigo_temp} vinculado a ${cil.codigo}${pr.cliente_nome ? ' · origem: ' + pr.cliente_nome : ''}. ${obs}`,
+    });
+    await env.DB.prepare(`UPDATE cilindros_provisorios SET status = 'vinculado', cilindro_vinculado_id = ?, regularizado_por = ?, regularizado_em = datetime('now'), obs = COALESCE(obs || ' | ', '') || ? WHERE id = ?`)
+      .bind(cil.id, u.id, obs, pr.id).run();
+    await registrar(env, u.id, 'provisorio_vinculado', pr.codigo_temp, `Vinculado ao patrimônio ${cil.codigo}`);
+    return { ok: true, status: 'vinculado', codigo: cil.codigo };
+  }
+
+  if (acao === 'novo_patrimonio' || acao === 'terceiro') {
+    if (acao === 'novo_patrimonio' && !u.gestao) throw new Erro(403, 'Somente Gestor/Admin aprova cadastro de novo patrimônio.');
+    const tipo = limpo(b.tipo) || pr.tipo_estimado;
+    if (!tipo) throw new Erro(400, 'Informe a capacidade (m³) do cilindro.');
+    const tipoRow = await env.DB.prepare(`SELECT codigo, m3 FROM cilindro_tipos WHERE codigo = ?`).bind(tipo).first();
+    if (!tipoRow) throw new Erro(400, `Capacidade "${tipo}" inválida.`);
+    const serie = limpo(b.numero_gravado) || pr.numero_serie_informado;
+    if (serie) {
+      const dup = await env.DB.prepare(`SELECT codigo FROM cilindros WHERE upper(trim(numero_gravado)) = upper(?)`).bind(serie).first();
+      if (dup) throw new Erro(409, `Já existe um cilindro cadastrado com a série "${serie}" (${dup.codigo}). Use "Vincular a cilindro existente".`);
+    }
+    const p = await params(env);
+    const pref = (p.prefixo_cilindro || 'PB').toUpperCase();
+    const ult = await env.DB.prepare(`SELECT codigo FROM cilindros WHERE codigo LIKE ? ORDER BY length(codigo) DESC, codigo DESC LIMIT 1`).bind(`${pref}-%`).first('codigo');
+    const seq = ult ? (parseInt(ult.split('-').pop(), 10) || 0) + 1 : 1;
+    const novoCod = `${pref}-${String(seq).padStart(4, '0')}`;
+    const prop = acao === 'terceiro' ? 'terceiro' : 'play';
+    const condOp = pr.condicao_fisica === 'avaria' ? 'bloqueado_inspecao' : (pr.gas_situacao === 'cheio' ? 'cheio' : pr.gas_situacao === 'residual' ? 'parcial' : 'vazio');
+    const leg = paraCamposLegados('na_play', condOp);
+    const rCil = await env.DB.prepare(`
+      INSERT INTO cilindros (codigo, tipo, numero_gravado, propriedade, dono_cliente_id, local, gas, gas_m3, gas_aferido_em, localizacao, condicao_op, situacao_com, ultima_mov_em, obs)
+      VALUES (?,?,?,?,?,?,?,?,CASE WHEN ? IS NOT NULL THEN datetime('now') ELSE NULL END,'na_play',?,?,datetime('now'),?)
+    `).bind(
+      novoCod, tipo, serie, prop, acao === 'terceiro' ? pr.cliente_id : null,
+      leg.local, leg.gas, pr.gas_m3_aferido, pr.gas_m3_aferido, condOp, prop === 'play' && condOp !== 'bloqueado_inspecao' ? 'disponivel' : 'sem_vinculo',
+      `Regularizado de ${pr.codigo_temp}. ${obs}`,
+    ).run();
+    const novoId = rCil.meta.last_row_id;
+    await env.DB.prepare(`UPDATE cilindros_provisorios SET status = ?, cilindro_vinculado_id = ?, regularizado_por = ?, regularizado_em = datetime('now'), obs = COALESCE(obs || ' | ', '') || ? WHERE id = ?`)
+      .bind(acao, novoId, u.id, obs, pr.id).run();
+    await registrar(env, u.id, `provisorio_${acao}`, pr.codigo_temp, `Gerou ${novoCod} (${tipo})`);
+    return { ok: true, status: acao, codigo: novoCod };
+  }
+
+  if (acao === 'divergencia') {
+    await env.DB.prepare(`UPDATE cilindros_provisorios SET status = 'divergencia', regularizado_por = ?, regularizado_em = datetime('now'), obs = COALESCE(obs || ' | ', '') || ? WHERE id = ?`)
+      .bind(u.id, obs, pr.id).run();
+    await registrar(env, u.id, 'provisorio_divergencia', pr.codigo_temp, obs);
+    return { ok: true, status: 'divergencia' };
+  }
+
+  throw new Erro(400, 'Ação de regularização inválida.');
+}
+
+// ---------- OPERAÇÃO EM LOTE (MÚLTIPLOS CILINDROS: ENTREGA, DEVOLUÇÃO COM/SEM ID, TROCA ENTRADA × SAÍDA) ----------
+export async function registrarOperacaoLote(env, u, b, opc = {}) {
+  const modo = String(b.modo || '').trim(); // 'entrega' | 'retirada' | 'troca'
+  if (!['entrega', 'retirada', 'troca'].includes(modo)) throw new Erro(400, 'Modo de operação inválido.');
+  const entradas = Array.isArray(b.entradas) ? b.entradas : [];
+  const saidas = Array.isArray(b.saidas) ? b.saidas : [];
+  const loteId = `OP-${Date.now().toString(36).toUpperCase()}`;
+  const obsBase = limpo(b.obs);
+  const clienteId = b.cliente_id ? Number(b.cliente_id) : null;
+
+  if (modo === 'entrega' && !saidas.length) throw new Erro(400, 'Selecione ao menos 1 cilindro para entrega.');
+  if (modo === 'retirada' && !entradas.length) throw new Erro(400, 'Informe ao menos 1 cilindro entrando (cadastrado ou sem identificação).');
+  if (modo === 'troca' && (!entradas.length || !saidas.length)) throw new Erro(400, 'Na troca, informe ao menos 1 cilindro na Entrada e 1 cilindro identificado na Saída.');
+
+  const resultados = { lote_id: loteId, modo, entradas: [], provisorios: [], saidas: [], contrato_id: null };
+
+  // 1) Processa todas as ENTRADAS (cadastradas ou provisórias sem identificação)
+  for (let i = 0; i < entradas.length; i++) {
+    const it = entradas[i];
+    if (it.sem_identificacao) {
+      const pr = await criarProvisorio(env, u, {
+        tipo_estimado: it.tipo_estimado || it.tipo,
+        numero_serie_informado: it.numero_serie,
+        cliente_id: clienteId,
+        cliente_nome: b.cliente_nome,
+        condicao_fisica: it.condicao_fisica || 'boa',
+        gas_situacao: it.gas_situacao || 'nao_aferido',
+        gas_m3_aferido: it.gas_m3,
+        obs: `[${loteId}] ${it.obs || obsBase || 'Recebido sem identificação'}`,
+      });
+      resultados.provisorios.push(pr);
+    } else {
+      const rEnt = await registrarOperacao(env, u, {
+        idempotency_key: b.idempotency_key ? `${b.idempotency_key}-in-${i}` : `${loteId}-in-${i}`,
+        tipo: 'retirada',
+        cilindro_retorno: it.codigo || it.cilindro_id,
+        condicao_op: it.condicao_op || 'vazio',
+        gas_m3: it.nao_aferido ? 'nao_aferido' : it.gas_m3,
+        nao_aferido: !!it.nao_aferido,
+        concluir_recebimento: true,
+        obs: `[${loteId}] ${it.obs || obsBase || (modo === 'troca' ? 'Entrada de troca' : 'Devolução')}`,
+      }, opc);
+      resultados.entradas.push(rEnt.operacao);
+    }
+  }
+
+  // 2) Processa todas as SAÍDAS (sempre cilindros identificados, prontos e disponíveis na Play)
+  let contratoCompartilhado = b.contrato_id ? Number(b.contrato_id) : null;
+  for (let i = 0; i < saidas.length; i++) {
+    const it = saidas[i];
+    const rSai = await registrarOperacao(env, u, {
+      idempotency_key: b.idempotency_key ? `${b.idempotency_key}-out-${i}` : `${loteId}-out-${i}`,
+      tipo: 'entrega',
+      cliente_id: clienteId,
+      cilindro_saida: it.codigo || it.cilindro_id,
+      contrato_id: contratoCompartilhado || undefined,
+      gerar_contrato: !contratoCompartilhado,
+      dias_livres: b.dias_livres,
+      obs: `[${loteId}] ${it.obs || obsBase || (modo === 'troca' ? 'Saída de troca' : 'Entrega')}`,
+    }, opc);
+    if (!contratoCompartilhado && rSai.contrato_id) contratoCompartilhado = rSai.contrato_id;
+    resultados.saidas.push(rSai.operacao);
+  }
+  resultados.contrato_id = contratoCompartilhado;
+  return resultados;
 }

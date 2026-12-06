@@ -1,7 +1,7 @@
-// Esquema do banco D1 do Play OS — v19 (Gestão Patrimonial e Operacional de Cilindros).
+// Esquema do banco D1 do Play OS — v20 (Gestão à Vista, Controle Real de Gás e Blindagem de Custódia).
 // 100% independente de ERP/Olist · Migrações estritamente aditivas (nunca apaga tabelas ou dados existentes).
 
-const VERSAO = '19';
+const VERSAO = '20';
 
 const SQL = `
 CREATE TABLE IF NOT EXISTS meta (chave TEXT PRIMARY KEY, valor TEXT);
@@ -423,10 +423,12 @@ export async function garantirEsquema(env) {
     try { await db.prepare(sql).run(); } catch {}
   }
 
-  // Migrações aditivas para bancos vindos de versões anteriores (v14/v15/v16/v17/v18)
+  // Migrações aditivas para bancos vindos de versões anteriores (v14–v19)
   await addCols('cilindro_tipos', [['ativo', 'INTEGER NOT NULL DEFAULT 1']]);
   await addCols('cilindros', [
     ['gas_m3', 'REAL'],
+    ['gas_aferido_em', 'TEXT'],
+    ['ultima_localizacao', 'TEXT'],
     ['localizacao', "TEXT NOT NULL DEFAULT 'na_play'"],
     ['condicao_op', "TEXT NOT NULL DEFAULT 'vazio'"],
     ['situacao_com', "TEXT NOT NULL DEFAULT 'disponivel'"],
@@ -441,10 +443,49 @@ export async function garantirEsquema(env) {
   ]);
   await addCols('contratos', [
     ['endereco_evento', 'TEXT'],
+    ['arquivado_em', 'TEXT'],
+    ['arquivado_motivo', 'TEXT'],
+  ]);
+  await addCols('contrato_modelos', [
+    ['validado_por', 'INTEGER'],
+    ['validado_em', 'TEXT'],
   ]);
   await addCols('comodatos', [
     ['termo_texto', 'TEXT'],
   ]);
+  await addCols('cilindro_operacoes', [
+    ['categoria_mov', "TEXT NOT NULL DEFAULT 'fisica'"],
+    ['destino_uso', 'TEXT'],
+  ]);
+  await addCols('movimentos', [
+    ['categoria_mov', "TEXT NOT NULL DEFAULT 'fisica'"],
+    ['gas_m3_antes', 'REAL'],
+    ['gas_m3_depois', 'REAL'],
+  ]);
+  try {
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS cilindros_provisorios (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        codigo_temp TEXT NOT NULL UNIQUE,
+        status TEXT NOT NULL DEFAULT 'aguardando_identificacao' CHECK (status IN ('aguardando_identificacao','vinculado','novo_patrimonio','terceiro','divergencia')),
+        tipo_estimado TEXT,
+        numero_serie_informado TEXT,
+        cliente_id INTEGER REFERENCES clientes(id),
+        cliente_nome TEXT,
+        condicao_fisica TEXT DEFAULT 'boa',
+        gas_situacao TEXT DEFAULT 'nao_aferido',
+        gas_m3_aferido REAL,
+        foto TEXT,
+        operacao_origem_id INTEGER,
+        cilindro_vinculado_id INTEGER REFERENCES cilindros(id),
+        recebido_por INTEGER REFERENCES usuarios(id),
+        regularizado_por INTEGER REFERENCES usuarios(id),
+        regularizado_em TEXT,
+        obs TEXT,
+        criado_em TEXT NOT NULL DEFAULT (datetime('now'))
+      )
+    `).run();
+  } catch {}
   await addCols('clientes', [
     ['nome_fantasia', 'TEXT'],
     ['documento_limpo', 'TEXT'],

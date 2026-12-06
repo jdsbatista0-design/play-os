@@ -12,6 +12,7 @@ export const LOCALIZACOES = [
   'em_transporte',
   'no_fornecedor',
   'em_manutencao',
+  'em_conferencia',
   'desconhecida',
 ];
 
@@ -30,6 +31,7 @@ export const CONDICOES_OP = [
 export const SITUACOES_COM = [
   'disponivel',
   'reservado',
+  'uso_interno',
   'em_comodato',
   'em_locacao',
   'aguardando_troca',
@@ -44,12 +46,13 @@ export const LABELS_LOCALIZACAO = {
   em_transporte: 'Em transporte',
   no_fornecedor: 'No fornecedor',
   em_manutencao: 'Em manutenção',
+  em_conferencia: 'Em conferência',
   desconhecida: 'Desconhecida',
 };
 
 export const LABELS_CONDICAO = {
   cheio: 'Pronto (cheio)',
-  parcial: 'Parcial',
+  parcial: 'Com gás residual',
   vazio: 'Vazio',
   aguardando_envase: 'Aguardando recarga',
   bloqueado_inspecao: 'Bloqueado p/ inspeção',
@@ -62,6 +65,7 @@ export const LABELS_CONDICAO = {
 export const LABELS_SITUACAO = {
   disponivel: 'Disponível',
   reservado: 'Reservado',
+  uso_interno: 'Uso interno (Decoração)',
   em_comodato: 'Em comodato',
   em_locacao: 'Em locação',
   aguardando_troca: 'Aguardando troca',
@@ -388,3 +392,256 @@ export function calcularUtilizacaoCilindro(cil, opsDoCilindro, movsDoCilindro, h
 
 // Alias retrocompatível para testes existentes
 export const calcularProdutividadeCilindro = calcularUtilizacaoCilindro;
+
+// ---------- 5. MOTOR UNIFICADO DA GESTÃO À VISTA (KANBAN + MATRIZ + GÁS REAL + STATUS ≠ AÇÃO) ----------
+export const ETAPAS_GESTAO_VISTA = [
+  { id: 'vazios', nome: 'Vazios', grupo: 'ciclo', cor: '#64748b' },
+  { id: 'preparacao', nome: 'Em preparação / enchimento', grupo: 'ciclo', cor: '#0284c7' },
+  { id: 'prontos', nome: 'Prontos', grupo: 'ciclo', cor: '#047857' },
+  { id: 'reservados', nome: 'Reservados', grupo: 'ciclo', cor: '#2563eb' },
+  { id: 'em_entrega', nome: 'Em entrega', grupo: 'ciclo', cor: '#d97706' },
+  { id: 'nos_clientes', nome: 'Nos clientes', grupo: 'ciclo', cor: '#0B3D52' },
+  { id: 'em_retorno', nome: 'Em retorno', grupo: 'ciclo', cor: '#ea580c' },
+  { id: 'em_conferencia', nome: 'Em conferência', grupo: 'ciclo', cor: '#b45309' },
+  { id: 'aguardando_id', nome: 'Aguardando identificação', grupo: 'ramificacao', cor: '#7c3aed' },
+  { id: 'residual', nome: 'Com gás residual', grupo: 'ciclo', cor: '#0891b2' },
+  { id: 'uso_interno', nome: 'Uso interno', grupo: 'ramificacao', cor: '#6d28d9' },
+  { id: 'manutencao', nome: 'Em manutenção', grupo: 'ramificacao', cor: '#c2410c' },
+  { id: 'extraviados', nome: 'Extraviados', grupo: 'ramificacao', cor: '#b91c1c' },
+];
+
+export const MAPA_ETAPAS_GV = Object.fromEntries(ETAPAS_GESTAO_VISTA.map((e) => [e.id, e]));
+
+// Separa estritamente capacidade nominal (m³) × gás efetivamente aferido (m³) × não aferido (null).
+// Regra: ausência de aferição NUNCA vira 0 e cilindro no cliente NUNCA é presumido cheio.
+export function aferirGasCilindro(c) {
+  const est = derivarEstado3D(c);
+  const nominal = round2(num(c.m3));
+  const aferidoEm = c.gas_aferido_em || c.ultima_mov_em || null;
+
+  if (est.condicao_op === 'extraviado' || est.localizacao === 'desconhecida') {
+    return { capacidade_nominal_m3: nominal, gas_aferido_m3: null, gas_situacao: 'nao_aferido', gas_label: 'Não aferido', aferido_em: null };
+  }
+  if (est.localizacao === 'no_cliente') {
+    return { capacidade_nominal_m3: nominal, gas_aferido_m3: null, gas_situacao: 'nao_aferido', gas_label: 'No cliente (não aferido)', aferido_em: aferidoEm };
+  }
+  if (est.condicao_op === 'cheio') {
+    const vol = c.gas_m3 != null && c.gas_m3 !== '' ? round2(Math.min(nominal, Math.max(0, num(c.gas_m3)))) : nominal;
+    return { capacidade_nominal_m3: nominal, gas_aferido_m3: vol, gas_situacao: 'cheio', gas_label: `Cheio (${vol.toFixed(2).replace('.', ',')} m³)`, aferido_em: aferidoEm };
+  }
+  if (est.condicao_op === 'parcial') {
+    if (c.gas_m3 != null && c.gas_m3 !== '') {
+      const vol = round2(Math.min(nominal, Math.max(0, num(c.gas_m3))));
+      return { capacidade_nominal_m3: nominal, gas_aferido_m3: vol, gas_situacao: 'residual', gas_label: `Residual (${vol.toFixed(2).replace('.', ',')} m³)`, aferido_em: aferidoEm };
+    }
+    return { capacidade_nominal_m3: nominal, gas_aferido_m3: null, gas_situacao: 'nao_aferido', gas_label: 'Residual (não aferido)', aferido_em: null };
+  }
+  if (est.condicao_op === 'vazio' || est.condicao_op === 'aguardando_envase') {
+    if (['na_play', 'no_fornecedor', 'em_manutencao', 'em_conferencia'].includes(est.localizacao)) {
+      return { capacidade_nominal_m3: nominal, gas_aferido_m3: 0, gas_situacao: 'vazio', gas_label: 'Vazio (0,00 m³)', aferido_em: aferidoEm };
+    }
+  }
+  return { capacidade_nominal_m3: nominal, gas_aferido_m3: null, gas_situacao: 'nao_aferido', gas_label: 'Não aferido', aferido_em: null };
+}
+
+// Cada cilindro ativo pertence a EXATAMENTE 1 etapa principal (sem duplicidade na Gestão à Vista).
+export function classificarEtapaCilindro(c) {
+  const est = derivarEstado3D(c);
+  if (est.condicao_op === 'baixado') return null;
+  if (est.condicao_op === 'extraviado' || est.localizacao === 'desconhecida') return 'extraviados';
+  if (est.localizacao === 'em_manutencao' || ['em_manutencao', 'bloqueado_inspecao', 'inapto'].includes(est.condicao_op)) return 'manutencao';
+  if (est.situacao_com === 'uso_interno' || est.condicao_op === 'uso_interno') return 'uso_interno';
+  if (est.localizacao === 'em_conferencia' || est.condicao_op === 'em_conferencia') return 'em_conferencia';
+  if (est.localizacao === 'no_cliente') return 'nos_clientes';
+  if (est.localizacao === 'em_transporte') {
+    return est.situacao_com === 'aguardando_retirada' ? 'em_retorno' : 'em_entrega';
+  }
+  if (est.localizacao === 'no_fornecedor' || est.condicao_op === 'aguardando_envase') return 'preparacao';
+  if (est.situacao_com === 'reservado') return 'reservados';
+  if (est.condicao_op === 'cheio') return 'prontos';
+  if (est.condicao_op === 'parcial') return 'residual';
+  return 'vazios';
+}
+
+// Separa estritamente ESTADO ATUAL × LOCALIZAÇÃO × GÁS × CONTRATO × PENDÊNCIAS × PRÓXIMA AÇÃO.
+export function descreverEstadoCilindro(c, hoje = hojeBR(), avisoTesteDias = 90) {
+  const est = derivarEstado3D(c);
+  const etapa = classificarEtapaCilindro(c);
+  const metaEtapa = MAPA_ETAPAS_GV[etapa] || { id: 'vazios', nome: 'Baixado', cor: '#64748b' };
+  const gas = aferirGasCilindro(c);
+  const teste = c.teste || situacaoTeste(c.validade_teste, hoje, avisoTesteDias);
+  const diasAtraso = Number(c.diasAtraso || 0);
+
+  const pendencias = [];
+  if (diasAtraso > 0) pendencias.push({ codigo: 'atraso', label: `Devolução atrasada ${diasAtraso}d`, severidade: 'err' });
+  if (est.localizacao === 'no_cliente' && !c.contrato_assinado_em && c.contrato_ativo_id) {
+    pendencias.push({ codigo: 'sem_assinatura', label: 'Contrato sem assinatura', severidade: 'warn' });
+  } else if (est.localizacao === 'no_cliente' && !c.contrato_ativo_id) {
+    pendencias.push({ codigo: 'sem_contrato', label: 'Sem contrato vinculado', severidade: 'warn' });
+  }
+  if (teste === 'vencido') pendencias.push({ codigo: 'teste_vencido', label: 'Teste hidrostático vencido', severidade: 'err' });
+  else if (teste === 'a_vencer') pendencias.push({ codigo: 'teste_vencer', label: 'Teste vence em breve', severidade: 'warn' });
+
+  let contratual_label = 'Livre';
+  if (est.localizacao === 'no_cliente') {
+    if (diasAtraso > 0) contratual_label = `Atrasado ${diasAtraso}d`;
+    else if (c.contrato_codigo && c.contrato_assinado_em) contratual_label = `${c.contrato_codigo} · Assinado`;
+    else if (c.contrato_codigo) contratual_label = `${c.contrato_codigo} · Sem assinatura`;
+    else contratual_label = 'Em custódia (sem contrato)';
+  } else if (est.situacao_com === 'reservado') contratual_label = 'Reservado';
+  else if (['extraviados', 'manutencao', 'uso_interno'].includes(etapa)) contratual_label = 'Sem vínculo';
+
+  // Próxima ação: SEMPRE verbo explícito, nunca parecendo status atual e nunca verde sólido em item extraviado/erro
+  let proxima_acao = { acao: 'detalhe', label: 'Abrir ficha', estilo: 'sec' };
+  if (etapa === 'extraviados') proxima_acao = { acao: 'localizar', label: 'Registrar localização', estilo: 'sec' };
+  else if (etapa === 'prontos') proxima_acao = { acao: 'entrega', label: 'Entregar', estilo: 'pri' };
+  else if (etapa === 'vazios') proxima_acao = { acao: 'preparacao', label: 'Registrar enchimento', estilo: 'sec' };
+  else if (etapa === 'preparacao') proxima_acao = { acao: 'preparacao', label: 'Marcar pronto', estilo: 'pri' };
+  else if (etapa === 'residual') proxima_acao = { acao: 'uso_interno', label: 'Usar na Loja / Encher', estilo: 'sec' };
+  else if (etapa === 'nos_clientes') proxima_acao = { acao: 'retirada', label: 'Receber devolução', estilo: 'pri' };
+  else if (etapa === 'em_entrega') proxima_acao = { acao: 'confirmar_entrega', label: 'Confirmar entrega', estilo: 'pri' };
+  else if (etapa === 'em_retorno') proxima_acao = { acao: 'retirada', label: 'Confirmar recebimento', estilo: 'pri' };
+  else if (etapa === 'em_conferencia') proxima_acao = { acao: 'conferir', label: 'Conferir e classificar', estilo: 'pri' };
+  else if (etapa === 'uso_interno') proxima_acao = { acao: 'encerrar_uso_interno', label: 'Encerrar uso interno', estilo: 'sec' };
+  else if (etapa === 'manutencao') proxima_acao = { acao: 'inspecao', label: 'Registrar inspeção', estilo: 'sec' };
+  else if (etapa === 'reservados') proxima_acao = { acao: 'entrega', label: 'Confirmar entrega', estilo: 'pri' };
+
+  const localizacao_label = est.localizacao === 'no_cliente'
+    ? (c.cliente_nome ? `Cliente: ${c.cliente_nome}` : 'No cliente')
+    : est.localizacao === 'desconhecida'
+      ? (c.ultima_localizacao ? `Desconhecida (últ.: ${c.ultima_localizacao})` : 'Desconhecida (últ.: Play)')
+      : (LABELS_LOCALIZACAO[est.localizacao] || est.localizacao);
+
+  return {
+    etapa,
+    etapa_nome: metaEtapa.nome,
+    etapa_cor: metaEtapa.cor,
+    estado_atual_label: metaEtapa.nome,
+    localizacao_label,
+    gas,
+    contratual_label,
+    pendencias,
+    tem_pendencia: pendencias.length > 0,
+    proxima_acao,
+  };
+}
+
+// Calcula Kanban + Matriz a partir da mesma lista filtrada (100% consistente: soma Kanban == soma Matriz == frota filtrada)
+export function calcularGestaoVista(tipos, cilindros, provisorios = []) {
+  const etapasMap = new Map();
+  for (const e of ETAPAS_GESTAO_VISTA) {
+    etapasMap.set(e.id, {
+      ...e,
+      qtd: 0,
+      por_capacidade: Object.fromEntries(tipos.map((t) => [t.codigo, 0])),
+      nominal_m3: 0,
+      gas_aferido_m3: 0,
+      sem_afericao_qtd: 0,
+      soma_dias: 0,
+      tempo_medio_dias: 0,
+      pendencias_qtd: 0,
+    });
+  }
+
+  const matrizLinhas = tipos.map((t) => ({
+    codigo: t.codigo,
+    nome: t.nome,
+    m3: round2(num(t.m3)),
+    ordem: t.ordem,
+    celulas: Object.fromEntries(ETAPAS_GESTAO_VISTA.map((e) => [e.id, { qtd: 0, nominal_m3: 0, gas_aferido_m3: 0, sem_afericao_qtd: 0 }])),
+    total_qtd: 0,
+    total_nominal_m3: 0,
+    total_gas_aferido_m3: 0,
+    total_sem_afericao: 0,
+  }));
+  const matMap = new Map(matrizLinhas.map((l) => [l.codigo, l]));
+
+  const resumo = {
+    total_cilindros: 0,
+    total_provisorios: provisorios.length,
+    nominal_m3: 0,
+    gas_aferido_m3: 0,
+    sem_afericao_qtd: 0,
+    pendencias_qtd: 0,
+  };
+
+  for (const c of cilindros) {
+    const etapa = c.etapa || classificarEtapaCilindro(c);
+    if (!etapa || !etapasMap.has(etapa)) continue;
+    const col = etapasMap.get(etapa);
+    const gas = c.gas_info || aferirGasCilindro(c);
+    const dias = Number(c.dias_na_situacao || 0);
+    const pend = c.tem_pendencia ? 1 : 0;
+
+    col.qtd++;
+    if (c.tipo in col.por_capacidade) col.por_capacidade[c.tipo]++;
+    col.nominal_m3 = round2(col.nominal_m3 + gas.capacidade_nominal_m3);
+    if (gas.gas_aferido_m3 != null) col.gas_aferido_m3 = round2(col.gas_aferido_m3 + gas.gas_aferido_m3);
+    else col.sem_afericao_qtd++;
+    col.soma_dias += dias;
+    col.pendencias_qtd += pend;
+
+    resumo.total_cilindros++;
+    resumo.nominal_m3 = round2(resumo.nominal_m3 + gas.capacidade_nominal_m3);
+    if (gas.gas_aferido_m3 != null) resumo.gas_aferido_m3 = round2(resumo.gas_aferido_m3 + gas.gas_aferido_m3);
+    else resumo.sem_afericao_qtd++;
+    resumo.pendencias_qtd += pend;
+
+    const ml = matMap.get(c.tipo);
+    if (ml) {
+      const cel = ml.celulas[etapa];
+      cel.qtd++;
+      cel.nominal_m3 = round2(cel.nominal_m3 + gas.capacidade_nominal_m3);
+      if (gas.gas_aferido_m3 != null) cel.gas_aferido_m3 = round2(cel.gas_aferido_m3 + gas.gas_aferido_m3);
+      else cel.sem_afericao_qtd++;
+
+      ml.total_qtd++;
+      ml.total_nominal_m3 = round2(ml.total_nominal_m3 + gas.capacidade_nominal_m3);
+      if (gas.gas_aferido_m3 != null) ml.total_gas_aferido_m3 = round2(ml.total_gas_aferido_m3 + gas.gas_aferido_m3);
+      else ml.total_sem_afericao++;
+    }
+  }
+
+  // Registros provisórios aparecem exclusivamente na coluna aguardando_id (sem inflar total_cilindros patrimoniais)
+  const colProv = etapasMap.get('aguardando_id');
+  if (colProv && provisorios.length) {
+    colProv.qtd = provisorios.length;
+    colProv.pendencias_qtd = provisorios.length;
+    for (const pr of provisorios) {
+      if (pr.tipo_estimado && pr.tipo_estimado in colProv.por_capacidade) colProv.por_capacidade[pr.tipo_estimado]++;
+      if (pr.gas_m3_aferido != null) colProv.gas_aferido_m3 = round2(colProv.gas_aferido_m3 + num(pr.gas_m3_aferido));
+      else colProv.sem_afericao_qtd++;
+    }
+  }
+
+  const etapas = [...etapasMap.values()].map((e) => ({
+    ...e,
+    tempo_medio_dias: e.qtd > 0 ? round2(e.soma_dias / e.qtd) : 0,
+  }));
+
+  return { etapas, matriz: matrizLinhas, resumo };
+}
+
+// Matriz central de elegibilidade por operação física
+export function elegivelParaOperacao(c, operacao) {
+  const est = derivarEstado3D(c);
+  if (est.condicao_op === 'baixado') return operacao === 'consultar';
+  const bloq = CONDICOES_BLOQUEADAS.has(est.condicao_op) || c.teste === 'vencido';
+  if (operacao === 'consultar') return true;
+  if (operacao === 'entregar' || operacao === 'troca_saida') {
+    return est.localizacao === 'na_play' && ['cheio', 'parcial'].includes(est.condicao_op) && !bloq && est.situacao_com !== 'uso_interno';
+  }
+  if (operacao === 'recolher' || operacao === 'troca_entrada') {
+    return ['no_cliente', 'em_transporte'].includes(est.localizacao);
+  }
+  if (operacao === 'encher') {
+    return ['na_play', 'no_fornecedor'].includes(est.localizacao) && ['vazio', 'parcial', 'aguardando_envase'].includes(est.condicao_op) && !bloq && est.situacao_com !== 'uso_interno';
+  }
+  if (operacao === 'uso_interno') {
+    return est.localizacao === 'na_play' && ['cheio', 'parcial'].includes(est.condicao_op) && !bloq && est.situacao_com !== 'uso_interno';
+  }
+  if (operacao === 'localizar') {
+    return est.condicao_op === 'extraviado' || est.localizacao === 'desconhecida';
+  }
+  return false;
+}

@@ -48,19 +48,21 @@ button{cursor:pointer}
 .mnav button svg{width:20px;height:20px}
 .mnav .mdot{position:absolute;top:1px;right:calc(50% - 18px);background:var(--acc);color:#fff;font-size:10px;font-weight:700;padding:0 5px;border-radius:99px}
 
-/* Ações gigantes (3 cliques) */
-.hero-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:18px}
-.act-big{border:0;border-radius:16px;padding:18px 14px;text-align:left;display:flex;flex-direction:column;gap:8px;box-shadow:var(--sh);transition:transform .12s,box-shadow .12s}
-.act-big:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(15,23,42,.1)}
+/* Ações rápidas no Início (compactas no desktop, área grande no mobile) */
+.hero-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.act-big{border:0;border-radius:14px;padding:13px 14px;text-align:left;display:flex;align-items:center;gap:11px;box-shadow:var(--sh);transition:transform .12s,box-shadow .12s}
+.act-big:hover{transform:translateY(-1px);box-shadow:0 8px 18px rgba(15,23,42,.1)}
 .act-big:active{transform:scale(.98)}
-.act-big svg{width:26px;height:26px}
-.act-big b{font-size:16px;display:block;line-height:1.15}
-.act-big span{font-size:12px;opacity:.85;display:block}
+.act-big svg{width:22px;height:22px;flex:none}
+.act-big b{font-size:14.5px;display:block;line-height:1.15}
+.act-big span{font-size:11.5px;opacity:.88;display:block;margin-top:2px}
 .act-big.pri{background:var(--brand);color:#fff}
 .act-big.acc{background:var(--acc);color:#fff}
 .act-big.ok{background:var(--ok);color:#fff}
 .act-big.lite{background:#fff;color:var(--ink);border:1.5px solid var(--line-2)}
 .act-big.lite span{color:var(--muted)}
+.act-big.purp{background:#f5f3ff;color:#5b21b6;border:1.5px solid #ddd6fe}
+.act-big.purp span{color:#6d28d9}
 
 /* Cards & listas limpas */
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--sh);margin-bottom:14px}
@@ -152,22 +154,62 @@ textarea.input{min-height:76px;resize:vertical}
 .steps span.on{background:var(--brand)}
 .steps span.done{background:var(--ok)}
 
-/* Indicadores & Contratos visuais */
+/* Indicadores, Gestão à Vista (Kanban + Matriz) & Cards sem ambiguidade */
 .stat{background:#fff;border:1px solid var(--line);border-radius:13px;padding:12px 14px;text-align:left;transition:.12s}
 .stat.click{cursor:pointer}
 .stat.click:hover{border-color:var(--brand);transform:translateY(-1px)}
 .stat.on{border-color:var(--brand);background:var(--brand-soft)}
-.stat-l{font-size:12px;color:var(--muted);font-weight:600}
+.stat-l{font-size:12.5px;color:var(--muted);font-weight:600}
 .stat-v{font-size:24px;font-weight:800;margin-top:2px;line-height:1.15;font-variant-numeric:tabular-nums}
-.stat-s{font-size:11.5px;color:var(--muted);margin-top:3px}
+.stat-s{font-size:12px;color:var(--muted);margin-top:3px}
 .pbar{height:8px;background:var(--subtle);border-radius:99px;overflow:hidden}
 .pbar > div{height:100%;border-radius:99px;background:var(--brand);transition:width .25s}
 .sbar{display:flex;height:14px;border-radius:99px;overflow:hidden;background:var(--subtle);gap:2px}
 .sbar > div{height:100%;transition:width .25s}
-.sleg{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;font-size:12.5px;color:var(--ink-2)}
-.sleg button{border:0;background:transparent;padding:2px 4px;border-radius:6px;display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.sleg{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--ink-2)}
+.sleg button{border:0;background:transparent;padding:4px 6px;border-radius:6px;display:inline-flex;align-items:center;gap:6px;font-weight:600}
 .sleg button:hover{background:var(--subtle)}
 .sdot{width:10px;height:10px;border-radius:99px;display:inline-block;flex:none}
+
+/* Faixa discreta de somatório dinâmico (substitui o banner pesado redundante) */
+.sum-bar{background:linear-gradient(135deg,#0B3D52,#13526d);color:#fff;border-radius:12px;padding:11px 14px;margin-bottom:10px;box-shadow:var(--sh)}
+.sum-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.sum-top b{font-size:14.5px}
+.sum-pills{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.sum-pill{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.18);padding:3px 9px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
+.ctx-line{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 12px;margin-bottom:10px;background:#fff;border:1px solid var(--line);border-radius:10px;font-size:13px;color:var(--ink-2)}
+.ctx-line b{color:var(--ink)}
+
+/* Quadro de Fluxo (Kanban limpo) */
+.gv-board{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 14px;align-items:flex-start;-webkit-overflow-scrolling:touch}
+.gv-col{flex:0 0 296px;max-width:88vw;background:var(--subtle);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;max-height:78vh}
+.gv-col.drop-over{border-color:var(--brand);box-shadow:0 0 0 3px rgba(11,61,82,.18)}
+.gv-col-h{position:sticky;top:0;z-index:2;background:#fff;border-bottom:1px solid var(--line);border-radius:13px 13px 0 0;padding:10px 12px;border-top:3.5px solid var(--brand)}
+.gv-col-body{padding:8px;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.gv-caps{margin-top:5px;font-size:12px;color:var(--ink-2)}
+.gv-caps > summary{cursor:pointer;font-weight:600;color:var(--brand);list-style:none}
+.gv-caps-grid{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.gv-caps-grid span{background:var(--subtle);padding:2px 7px;border-radius:6px;font-size:11.5px;font-weight:600}
+
+/* Card de cilindro limpo e compacto (zero redundância, Estado separado da Próxima Ação) */
+.ccard{background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 12px;box-shadow:var(--sh);transition:.12s}
+.ccard:hover{border-color:var(--line-2)}
+.ccard-top{display:flex;justify-content:space-between;align-items:center;gap:6px;cursor:pointer}
+.ccard-code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:800;font-size:14.5px;color:var(--ink)}
+.ccard-meta{margin-top:6px;display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--ink-2);cursor:pointer}
+.ccard-act{margin-top:8px;padding-top:8px;border-top:1px solid #f1f5f9;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.ccard-act .btn-main{flex:1}
+
+/* Matriz Capacidades × Etapas */
+.mtx-wrap{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh)}
+.mtx-tbl{width:100%;border-collapse:collapse;font-size:13px;min-width:640px}
+.mtx-tbl th,.mtx-tbl td{padding:10px 9px;border-bottom:1px solid #f1f5f9;text-align:right;white-space:nowrap}
+.mtx-tbl th:first-child,.mtx-tbl td:first-child{text-align:left;position:sticky;left:0;background:#fff;z-index:1;border-right:1px solid var(--line);font-weight:700}
+.mtx-tbl thead th{background:#f8fafc;font-size:11.5px;text-transform:uppercase;color:var(--muted);font-weight:700}
+.mtx-tbl tfoot td{background:#f1f5f9;font-weight:800;border-top:2px solid var(--line-2)}
+.mtx-cell{border:0;background:transparent;font:inherit;font-weight:700;padding:5px 8px;border-radius:8px;min-width:44px;text-align:right;color:var(--brand)}
+.mtx-cell:hover{background:var(--brand-soft)}
+.mtx-cell.z{color:#cbd5e1;font-weight:500}
 
 details.more{border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin:8px 0 12px;background:#fafbfd}
 details.more > summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--brand);list-style:none}
@@ -195,10 +237,17 @@ details.more[open] > summary{margin-bottom:10px;padding-bottom:8px;border-bottom
 .login-card p{text-align:center;color:var(--muted);margin:4px 0 18px;font-size:13.5px}
 
 @media (max-width:860px){
+  html,body{overflow-x:hidden}
   .desk-nav{display:none}.mnav{display:flex}
   .hero-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
   .esteira3,.g3,.g2,.g4{grid-template-columns:1fr}
-  .input,select.input,textarea.input{font-size:16px}
+  .input,select.input,textarea.input{font-size:16px;min-height:46px}
+  .btn{min-height:46px;padding:11px 15px;font-size:14.5px}
+  .btn.sm{min-height:44px;padding:10px 13px;font-size:14px}
+  .btn.xs{min-height:40px;padding:8px 12px;font-size:13px}
+  .pills button{min-height:40px;padding:8px 14px;font-size:13.5px}
+  .ccard-act .btn-main{flex:1;min-height:48px}
+  .gv-col{flex:0 0 84vw;max-height:70vh}
   .toasts{bottom:78px;left:12px;right:12px}
 }
 </style>
@@ -213,23 +262,33 @@ details.more[open] > summary{margin-bottom:10px;padding-bottom:8px;border-bottom
 // ======================== ESTADO ========================
 const S = {
   eu: null, ref: null, tipos: [], clientesBase: [],
-  aba: 'inicio', // 'inicio' | 'esteira' | 'cilindros' | 'clientes' | 'indicadores' | 'config'
+  aba: 'inicio', // 'inicio' | 'fluxo' | 'cilindros' | 'clientes' | 'config'
+  iniSub: 'painel', // 'painel' | 'giro'
   visao: null,
+  // Fluxo da Frota (Quadro + Matriz + Rotas do Dia)
+  gvData: null, gvModo: 'kanban', // 'kanban' | 'matriz' | 'rotas'
+  gvMatrizUn: 'qtd', // 'qtd' | 'nominal' | 'gas'
+  gvMostrarVazias: false, gvFiltrosAbertos: false, gvEtapaLista: '', gvLimitesCol: {},
+  gvF: { q: '', cap: '', etapa: '', gas: '', contrato: '', diasMin: '', atrasados: false, pendencias: false, cliente_id: '' },
+  modoMotorista: false,
+  // Cilindros
   cilSub: 'frota', // 'frota' | 'inventario' | 'historico'
-  cilData: null, cilFiltro: 'todos', cilCap: '', cilBusca: '',
+  cilData: null, cilFiltro: 'todos', cilCap: '', cilBusca: '', cilGas: '', cilAtraso: false, cilLimite: 40,
   invLista: [], invSessao: null, opLista: [],
-  logData: null, modoMotorista: false,
+  // Clientes & Contratos
   cliSub: 'clientes', // 'clientes' | 'contratos'
-  cliData: null, cliBusca: '',
+  cliData: null, cliBusca: '', cliFiltro: 'todos', cliLimite: 30,
   ctrDados: null, ctrSit: 'abertos', ctrBusca: '', ctrModelos: [],
-  utilData: null, utilDias: 30, utilTab: 'parados_em_clientes',
+  // Indicadores & Configurações
+  utilData: null, utilDias: 30, utilPeriodo: '30', utilTab: 'parados_em_clientes',
+  histCat: 'todas',
   cfgSub: 'geral', // 'geral' | 'modelos' | 'auditoria'
   cfgParams: null, cfgUsers: null, auditLista: [],
 };
 
 const IC = {
   home: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>`,
-  esteira: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>`,
+  gv: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="5" height="18" rx="1.5"/><rect x="10" y="3" width="5" height="12" rx="1.5"/><rect x="17" y="3" width="4" height="15" rx="1.5"/></svg>`,
   cil: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="6" width="10" height="15" rx="4"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M7 13h10"/></svg>`,
   cli: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
   chart: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><rect x="7" y="10" width="3" height="7" rx="1"/><rect x="12" y="6" width="3" height="11" rx="1"/><rect x="17" y="13" width="3" height="4" rx="1"/></svg>`,
@@ -253,7 +312,8 @@ const uuidIdem = () => 'm-' + Date.now() + '-' + Math.random().toString(36).slic
 const LBL = {
   na_play: 'Na Play', no_cliente: 'No cliente', em_transporte: 'Na rua', no_fornecedor: 'No fornecedor', em_manutencao: 'Manutenção', desconhecida: 'Extraviado',
   cheio: 'Pronto', parcial: 'Parcial', vazio: 'Vazio', aguardando_envase: 'Vazio', bloqueado_inspecao: 'Bloqueado', inapto: 'Inapto', extraviado: 'Extraviado', baixado: 'Baixado',
-  entrega: 'Entrega', troca: 'Troca', retirada: 'Retirada', devolucao: 'Devolução', recebimento: 'Recebimento', preparacao: 'Pronto',
+  entrega: 'Entrega', troca: 'Troca', retirada: 'Retirada', devolucao: 'Devolução', recebimento: 'Recebimento', preparacao: 'Enchimento / Pronto',
+  uso_interno: 'Uso interno (Decoração)', encerrar_uso_interno: 'Fim uso interno',
   envio_fornecedor: 'Fornecedor', retorno_fornecedor: 'Voltou fornec.', manutencao: 'Manutenção', inspecao: 'Inspeção', extravio: 'Extravio', ajuste_inventario: 'Ajuste', baixa: 'Baixa', estorno: 'Estorno',
   pendente: 'A separar', programado: 'Separado', em_rota: 'Na rua', concluido: 'Feito', frustrado: 'Ocorrência',
   falta: 'Não encontrado', sobra: 'Fora do local', condicao_diferente: 'Condição diferente', aberta: 'Aberta', fechada: 'Encerrada',
@@ -320,13 +380,17 @@ function abrirWhatsApp(tel, msg, nome = '') {
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { const c = document.getElementById('confirm-root'); if (c.innerHTML) c.innerHTML = ''; else fecharModal(); } });
 
-// ======================== NAVEGAÇÃO (OPERAÇÃO + INDICADORES DE GESTÃO + CONFIGURAÇÕES SEPARADAS) ========================
+// ======================== NAVEGAÇÃO (INÍCIO · FLUXO · CILINDROS · CLIENTES + ⚙️) ========================
 function ir(aba, sub = '') {
   fecharModal();
+  if (aba === 'esteira' || aba === 'gestao_vista') aba = 'fluxo';
+  if (aba === 'indicadores') { aba = 'inicio'; if (!sub) sub = 'giro'; }
   S.aba = aba;
+  if (aba === 'inicio' && ['painel', 'giro'].includes(sub)) S.iniSub = sub;
   if (aba === 'cilindros' && sub) S.cilSub = sub;
   if (aba === 'clientes' && sub) S.cliSub = sub;
   if (aba === 'config' && sub) S.cfgSub = sub;
+  if (aba === 'fluxo' && ['kanban', 'matriz', 'rotas'].includes(sub)) S.gvModo = sub;
   const h = '#/' + aba + (sub ? '/' + sub : '');
   if (location.hash !== h) location.hash = h;
   render();
@@ -338,15 +402,18 @@ async function aplicarHash() {
   const p = (location.hash || '').replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean);
   const r0 = p[0] || '', r1 = p[1] || '';
   if (r0 === 'cilindro' && r1) { S.aba = 'cilindros'; S.cilSub = 'frota'; render(); await carregar('cilindros'); abrirCilindro(r1); return; }
-  const map = { visao: 'inicio', operacoes: 'esteira', contratos: 'clientes', gestao: 'indicadores' };
+  const map = { visao: 'inicio', operacoes: 'fluxo', esteira: 'fluxo', gestao_vista: 'fluxo', contratos: 'clientes', gestao: 'inicio', indicadores: 'inicio' };
   const isMot = ['motorista', 'entrega'].includes(S.eu.funcao);
   let aba = map[r0] || r0;
   if (r0 === 'contratos') S.cliSub = 'contratos';
+  if (r0 === 'indicadores' || r0 === 'gestao') S.iniSub = 'giro';
+  if (aba === 'inicio' && ['painel', 'giro'].includes(r1)) S.iniSub = r1;
   if (aba === 'cilindros' && ['frota', 'inventario', 'historico'].includes(r1)) S.cilSub = r1;
   if (aba === 'config' && ['geral', 'modelos', 'auditoria'].includes(r1)) S.cfgSub = r1;
-  if (!['inicio', 'esteira', 'cilindros', 'clientes', 'indicadores', 'config'].includes(aba)) aba = isMot ? 'esteira' : 'inicio';
-  if ((aba === 'indicadores' || aba === 'config') && !S.eu.gestao) aba = isMot ? 'esteira' : 'inicio';
-  if (isMot && aba === 'esteira') S.modoMotorista = true;
+  if (aba === 'fluxo' && ['kanban', 'matriz', 'rotas'].includes(r1)) S.gvModo = r1;
+  if (!['inicio', 'fluxo', 'cilindros', 'clientes', 'config'].includes(aba)) aba = isMot ? 'fluxo' : 'inicio';
+  if (aba === 'config' && !S.eu.gestao) aba = isMot ? 'fluxo' : 'inicio';
+  if (isMot && aba === 'fluxo') { S.gvModo = 'rotas'; S.modoMotorista = true; }
   S.aba = aba;
   render();
   await carregar(aba);
@@ -361,37 +428,53 @@ async function boot() {
   } catch { S.eu = null; render(); }
 }
 async function carregar(aba) {
+  if (aba === 'esteira' || aba === 'gestao_vista') aba = 'fluxo';
+  if (aba === 'indicadores') aba = 'inicio';
   try {
     if (aba === 'inicio') {
-      const [v, c, cl] = await Promise.all([api('/api/visao-geral'), api('/api/cilindros/matriz'), api('/api/clientes')]);
-      S.visao = v; S.cilData = c; S.tipos = c.tipos || S.tipos; S.clientesBase = cl;
-    } else if (aba === 'esteira') {
-      const [lg, c, cl] = await Promise.all([api('/api/logistica'), api('/api/cilindros/matriz'), api('/api/clientes')]);
-      S.logData = lg; S.cilData = c; S.clientesBase = cl;
+      const reqs = [
+        api('/api/visao-geral'),
+        api('/api/cilindros/matriz'),
+        api('/api/clientes'),
+        S.eu?.gestao ? api('/api/gestao/utilizacao?dias_parado=' + S.utilDias + '&periodo=' + S.utilPeriodo) : Promise.resolve(null),
+      ];
+      const [v, c, cl, ut] = await Promise.allSettled(reqs);
+      if (v.status === 'fulfilled') S.visao = v.value;
+      if (c.status === 'fulfilled') { S.cilData = c.value; S.tipos = c.value.tipos || S.tipos; }
+      if (cl.status === 'fulfilled') S.clientesBase = cl.value;
+      if (ut.status === 'fulfilled' && ut.value) S.utilData = ut.value;
+    } else if (aba === 'fluxo') {
+      const [gv, cl] = await Promise.all([api('/api/gestao-vista'), api('/api/clientes')]);
+      S.gvData = gv; S.cilData = gv; S.tipos = gv.tipos || S.tipos; S.clientesBase = cl;
     } else if (aba === 'cilindros') {
-      const [c, cl, inv, ops] = await Promise.all([
+      const [c, cl, inv, ops] = await Promise.allSettled([
         api('/api/cilindros/matriz'), api('/api/clientes'), api('/api/inventarios'), api('/api/operacoes?limit=80'),
       ]);
-      S.cilData = c; S.tipos = c.tipos || S.tipos; S.clientesBase = cl; S.invLista = inv; S.opLista = ops;
+      if (c.status === 'fulfilled') { S.cilData = c.value; S.tipos = c.value.tipos || S.tipos; }
+      else throw c.reason;
+      if (cl.status === 'fulfilled') S.clientesBase = cl.value;
+      if (inv.status === 'fulfilled') S.invLista = inv.value;
+      if (ops.status === 'fulfilled') S.opLista = ops.value;
     } else if (aba === 'clientes') {
-      const [cd, ct, mods, c, cl] = await Promise.all([
+      const [cd, ct, mods, c, cl] = await Promise.allSettled([
         api('/api/clientes-custodia'), api('/api/contratos'), api('/api/contratos/modelos'), api('/api/cilindros/matriz'), api('/api/clientes'),
       ]);
-      S.cliData = cd; S.ctrDados = ct; S.ctrModelos = mods; S.cilData = c; S.clientesBase = cl;
-    } else if (aba === 'indicadores') {
-      const [ut, vg, c, cl] = await Promise.all([
-        api('/api/gestao/utilizacao?dias_parado=' + S.utilDias), api('/api/visao-geral'), api('/api/cilindros/matriz'), api('/api/clientes'),
-      ]);
-      S.utilData = ut; S.visao = vg; S.cilData = c; S.tipos = c.tipos || S.tipos; S.clientesBase = cl;
+      if (cd.status === 'fulfilled') S.cliData = cd.value;
+      else { S.cliData = { clientes: [], resumo: { total_clientes: 0 } }; toast('Erro ao carregar clientes: ' + (cd.reason?.message || 'falha'), 'err'); }
+      if (ct.status === 'fulfilled') S.ctrDados = ct.value;
+      else S.ctrDados = S.ctrDados || { contratos: [], contadores: { aguardando_assinatura: 0, ativos: 0, atrasados: 0, arquivados: 0, total_abertos: 0 } };
+      if (mods.status === 'fulfilled') S.ctrModelos = mods.value;
+      if (c.status === 'fulfilled') { S.cilData = c.value; S.tipos = c.value.tipos || S.tipos; }
+      if (cl.status === 'fulfilled') S.clientesBase = cl.value;
     } else if (aba === 'config') {
-      const [c, p, us, mods, au] = await Promise.all([
-        api('/api/cilindros/matriz'),
-        api('/api/parametros').catch(() => ({})),
-        api('/api/usuarios').catch(() => []),
-        api('/api/contratos/modelos').catch(() => []),
-        api('/api/auditoria?limit=80').catch(() => []),
+      const [c, p, us, mods, au] = await Promise.allSettled([
+        api('/api/cilindros/matriz'), api('/api/parametros'), api('/api/usuarios'), api('/api/contratos/modelos'), api('/api/auditoria?limit=80'),
       ]);
-      S.cilData = c; S.tipos = c.tipos || S.tipos; S.cfgParams = p; S.cfgUsers = us; S.ctrModelos = mods; S.auditLista = au;
+      if (c.status === 'fulfilled') { S.cilData = c.value; S.tipos = c.value.tipos || S.tipos; }
+      if (p.status === 'fulfilled') S.cfgParams = p.value;
+      if (us.status === 'fulfilled') S.cfgUsers = us.value;
+      if (mods.status === 'fulfilled') S.ctrModelos = mods.value;
+      if (au.status === 'fulfilled') S.auditLista = au.value;
     }
     render();
   } catch (e) { toast(e.message, 'err'); }
@@ -402,26 +485,24 @@ function render() {
   const root = document.getElementById('root');
   if (!S.eu) { root.innerHTML = telaLogin(); return; }
   const isMot = ['motorista', 'entrega'].includes(S.eu.funcao);
-  const estBadge = (S.visao?.operacional?.esteira_aberta || 0) + (S.visao?.recolhimentos_contadores?.fora_esteira || 0);
+  const gvBadge = (S.visao?.operacional?.esteira_aberta || 0) + (S.visao?.recolhimentos_contadores?.fora_esteira || 0);
   const abas = [
     { id: 'inicio', label: 'Início', ic: IC.home, show: !isMot },
-    { id: 'esteira', label: 'Esteira', ic: IC.esteira, show: true, badge: estBadge || '' },
+    { id: 'fluxo', label: 'Fluxo', ic: IC.gv, show: true, badge: gvBadge || '' },
     { id: 'cilindros', label: 'Cilindros', ic: IC.cil, show: true },
     { id: 'clientes', label: 'Clientes', ic: IC.cli, show: !isMot },
-    { id: 'indicadores', label: 'Indicadores', ic: IC.chart, show: !isMot && S.eu.gestao },
   ].filter((x) => x.show);
 
   let corpo = '';
   if (S.aba === 'inicio') corpo = telaVisaoGeral();
-  else if (S.aba === 'esteira') corpo = telaEsteira();
+  else if (S.aba === 'fluxo') corpo = telaGestaoVista();
   else if (S.aba === 'cilindros') corpo = telaCilindros();
   else if (S.aba === 'clientes') corpo = telaClientes();
-  else if (S.aba === 'indicadores') corpo = telaIndicadores();
   else if (S.aba === 'config') corpo = telaConfiguracoes();
 
   root.innerHTML = `<div class="shell">
     <header class="top">
-      <div class="top-brand" onclick="ir('${isMot ? 'esteira' : 'inicio'}')">
+      <div class="top-brand" onclick="ir('${isMot ? 'fluxo' : 'inicio'}')">
         <img src="/logo.png" alt="Play">
         <b>Play OS</b>
       </div>
@@ -429,7 +510,7 @@ function render() {
         ${abas.map((a) => `<button class="${S.aba === a.id ? 'on' : ''}" onclick="ir('${a.id}')">${a.label}${a.badge ? `<span class="dot">${a.badge}</span>` : ''}</button>`).join('')}
       </nav>
       <div class="row">
-        <button class="btn sm" onclick="abrirLeitorQR()">${IC.qr} QR</button>
+        <button class="btn sm" onclick="abrirLeitorQR()">${IC.qr} Identificar</button>
         ${S.eu.gestao ? `<button class="btn sm ${S.aba === 'config' ? 'pri' : 'ghost'}" title="Configurações do sistema (Capacidades, Equipe, Modelos e Auditoria)" aria-label="Configurações" onclick="ir('config')">${IC.cog}</button>` : ''}
         <button class="btn xs ghost" onclick="sairApp()">Sair</button>
       </div>
@@ -459,162 +540,244 @@ async function fazerLogin(e) {
 }
 async function sairApp() { await api('/api/sair', { method: 'POST' }).catch(() => {}); S.eu = null; render(); }
 
-// ======================== ASSISTENTE 3 CLIQUES (ENTREGAR / TROCAR / RECOLHER) ========================
+// ======================== ASSISTENTE OPERACIONAL MULTI-CILINDROS (ENTREGA / TROCA ENTRADA×SAÍDA / DEVOLUÇÃO COM OU SEM ID) ========================
 let _W = null;
 
+function elegivelFluxo(c, op) {
+  if (!c || c.condicao_op === 'baixado') return false;
+  if (op === 'saida') return c.localizacao === 'na_play' && ['cheio', 'parcial'].includes(c.condicao_op) && !c.bloqueado && c.situacao_com !== 'uso_interno';
+  if (op === 'entrada') return ['no_cliente', 'em_transporte'].includes(c.localizacao);
+  return true;
+}
+
 async function iniciarFluxo(modo, pre = {}) {
-  if (!S.cilData) {
+  if (!S.cilData?.cilindros?.length) {
     try { const [c, cl] = await Promise.all([api('/api/cilindros/matriz'), api('/api/clientes')]); S.cilData = c; S.clientesBase = cl; } catch {}
   }
+  const cils = S.cilData?.cilindros || [];
   _W = {
     modo, // 'entrega' | 'troca' | 'retirada'
-    passo: 1,
-    busca: '',
     cliente_id: pre.cliente_id || null,
     cliente_nome: pre.cliente_nome || '',
-    cil_retorno: pre.cilindro_retorno || null,
-    cil_saida: pre.cilindro_saida || null,
-    cond_retorno: 'vazio',
+    buscaCli: '',
+    buscaEnt: '', capEnt: '',
+    buscaSai: '', capSai: '',
+    entradas: [], // [{ codigo, tipo, tipo_nome, m3, condicao_op, gas_m3, nao_aferido } | { sem_identificacao: true, tempId, tipo_estimado, numero_serie, condicao_fisica, gas_situacao, gas_m3, obs }]
+    saidas: [], // [{ codigo, tipo, tipo_nome, m3, gas_aferido_m3 }]
     novoCliAberto: false,
+    provFormAberto: false,
+    salvando: false,
   };
-  // Se já veio com cilindro pré-escolhido, pula automaticamente o passo já respondido!
-  if (modo === 'entrega' && _W.cliente_id) _W.passo = 2;
-  if (modo === 'entrega' && _W.cil_saida && _W.cliente_id) _W.passo = 3;
-  if (modo === 'troca' && _W.cil_retorno) _W.passo = 2;
-  if (modo === 'retirada' && _W.cil_retorno) _W.passo = 2;
+  if (pre.cilindro_saida) {
+    const cs = cils.find((x) => x.codigo === pre.cilindro_saida);
+    if (cs) _W.saidas.push({ codigo: cs.codigo, tipo: cs.tipo, tipo_nome: cs.tipo_nome, m3: Number(cs.m3) || 0, gas_aferido_m3: cs.gas_info?.gas_aferido_m3 ?? Number(cs.m3) });
+  }
+  if (pre.cilindro_retorno) {
+    const cr = cils.find((x) => x.codigo === pre.cilindro_retorno);
+    if (cr) {
+      _W.entradas.push({ codigo: cr.codigo, tipo: cr.tipo, tipo_nome: cr.tipo_nome, m3: Number(cr.m3) || 0, condicao_op: 'vazio', gas_m3: 0, nao_aferido: false });
+      if (!_W.cliente_id && cr.cliente_id) { _W.cliente_id = cr.cliente_id; _W.cliente_nome = cr.cliente_nome || ''; }
+      if (modo === 'troca') _W.capSai = cr.tipo; // sugere mesma capacidade na saída
+    }
+  }
   renderFluxo();
+}
+
+function addSaidaFluxo(codigo) {
+  const w = _W; if (!w) return;
+  if (w.saidas.some((x) => x.codigo === codigo)) return;
+  const c = (S.cilData?.cilindros || []).find((x) => x.codigo === codigo);
+  if (!c || !elegivelFluxo(c, 'saida')) return toast(`Cilindro ${codigo} não está pronto/disponível na Play.`, 'err');
+  w.saidas.push({ codigo: c.codigo, tipo: c.tipo, tipo_nome: c.tipo_nome, m3: Number(c.m3) || 0, gas_aferido_m3: c.gas_info?.gas_aferido_m3 ?? Number(c.m3) });
+  renderFluxo();
+}
+function addEntradaFluxo(codigo) {
+  const w = _W; if (!w) return;
+  if (w.entradas.some((x) => x.codigo === codigo)) return;
+  const c = (S.cilData?.cilindros || []).find((x) => x.codigo === codigo);
+  if (!c) return toast(`Cilindro ${codigo} não encontrado.`, 'err');
+  if (!elegivelFluxo(c, 'entrada')) {
+    return toast(`Divergência: ${codigo} já consta fisicamente na Play (${c.estado_atual_label || lbl(c.localizacao)}). Confira o cilindro.`, 'err');
+  }
+  w.entradas.push({ codigo: c.codigo, tipo: c.tipo, tipo_nome: c.tipo_nome, m3: Number(c.m3) || 0, condicao_op: 'vazio', gas_m3: 0, nao_aferido: false });
+  if (!w.cliente_id && c.cliente_id) { w.cliente_id = c.cliente_id; w.cliente_nome = c.cliente_nome || ''; }
+  if (w.modo === 'troca' && !w.capSai) w.capSai = c.tipo;
+  renderFluxo();
+}
+function addProvisorioFluxo(f) {
+  const b = Object.fromEntries(new FormData(f).entries());
+  const capObj = (S.tipos || []).find((t) => t.codigo === b.tipo_estimado);
+  _W.entradas.push({
+    sem_identificacao: true,
+    tempId: 'tmp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+    tipo_estimado: b.tipo_estimado || '',
+    tipo_nome: capObj ? capObj.nome : 'Capacidade indefinida',
+    m3: capObj ? Number(capObj.m3) : 0,
+    numero_serie: b.numero_serie || '',
+    condicao_fisica: b.condicao_fisica || 'boa',
+    gas_situacao: b.gas_situacao || 'nao_aferido',
+    gas_m3: b.gas_situacao === 'residual' ? (b.gas_m3 !== '' ? Number(b.gas_m3) : null) : b.gas_situacao === 'vazio' ? 0 : b.gas_situacao === 'cheio' && capObj ? Number(capObj.m3) : null,
+    obs: b.obs || '',
+  });
+  _W.provFormAberto = false;
+  if (_W.modo === 'troca' && b.tipo_estimado && !_W.capSai) _W.capSai = b.tipo_estimado;
+  renderFluxo();
+}
+
+function renderListaElegivelFluxo(lado) {
+  const w = _W; if (!w) return '';
+  const cils = S.cilData?.cilindros || [];
+  if (lado === 'saida') {
+    const q = (w.buscaSai || '').trim().toLowerCase();
+    const sel = new Set(w.saidas.map((x) => x.codigo));
+    const list = cils.filter((c) => elegivelFluxo(c, 'saida') && !sel.has(c.codigo) && (!w.capSai || c.tipo === w.capSai) && (!q || `${c.codigo} ${c.numero_gravado || ''} ${c.tipo_nome}`.toLowerCase().includes(q)));
+    if (!list.length) return `<div class="small" style="padding:10px;text-align:center">Nenhum cilindro pronto elegível neste filtro (${w.capSai ? 'tente limpar a capacidade' : 'verifique a frota na Play'}).</div>`;
+    return list.slice(0, 25).map((c) => `<button type="button" class="tap-item" style="padding:10px 12px" onclick="addSaidaFluxo('${esc(c.codigo)}')">
+      <div><b class="mono">${esc(c.codigo)}</b> · <b>${esc(c.tipo_nome)}</b> <span class="small">(${numBR(c.m3)} m³)${c.numero_gravado ? ' · Série ' + esc(c.numero_gravado) : ''}</span>
+      <span class="small">Gás aferido: ${esc(c.gas_info?.gas_label || numBR(c.m3) + ' m³')}</span></div>
+      <span class="badge ok">+ Selecionar</span>
+    </button>`).join('') + (list.length > 25 ? `<div class="small" style="text-align:center;padding:4px">Mostrando 25 de ${list.length} elegíveis — use o filtro de capacidade ou busca.</div>` : '');
+  }
+  const q = (w.buscaEnt || '').trim().toLowerCase();
+  const sel = new Set(w.entradas.filter((x) => !x.sem_identificacao).map((x) => x.codigo));
+  const list = cils.filter((c) => elegivelFluxo(c, 'entrada') && !sel.has(c.codigo) && (!w.capEnt || c.tipo === w.capEnt) && (!w.cliente_id || !c.cliente_id || Number(c.cliente_id) === Number(w.cliente_id) || q) && (!q || `${c.codigo} ${c.numero_gravado || ''} ${c.cliente_nome || ''} ${c.tipo_nome}`.toLowerCase().includes(q)));
+  if (!list.length) return `<div class="small" style="padding:10px;text-align:center">Nenhum cilindro cadastrado fora da Play neste filtro. Use <b>+ Receber sem identificação</b> acima para não bloquear a devolução física.</div>`;
+  return list.slice(0, 25).map((c) => `<button type="button" class="tap-item" style="padding:10px 12px" onclick="addEntradaFluxo('${esc(c.codigo)}')">
+    <div><b class="mono">${esc(c.codigo)}</b> · <b>${esc(c.tipo_nome)}</b> <span class="small">(${numBR(c.m3)} m³)</span>
+    <span class="small">${esc(c.cliente_nome || 'Fora da Play')} · há ${c.dias_na_situacao || 0}d${c.diasAtraso ? ` · <b style="color:var(--err)">${c.diasAtraso}d atraso</b>` : ''}</span></div>
+    <span class="badge brand">+ Receber</span>
+  </button>`).join('');
 }
 
 function renderFluxo() {
   const w = _W; if (!w) return;
-  const cils = S.cilData?.cilindros || [];
-  const prontos = cils.filter((c) => ['na_play', 'em_transporte'].includes(c.localizacao) && ['cheio', 'parcial'].includes(c.condicao_op) && !c.bloqueado);
-  const fora = cils.filter((c) => c.localizacao === 'no_cliente');
-  const q = w.busca.trim().toLowerCase();
-  const totalPassos = w.modo === 'retirada' ? 2 : 3;
-  const titulos = { entrega: 'Entregar Cilindro', troca: 'Trocar Cilindro', retirada: 'Recolher / Devolver' };
-  const barra = `<div class="steps">${Array.from({ length: totalPassos }, (_, i) => `<span class="${i + 1 < w.passo ? 'done' : i + 1 === w.passo ? 'on' : ''}"></span>`).join('')}</div>`;
+  const tipos = S.tipos || [];
+  const titulos = { entrega: 'Entregar Cilindro(s)', troca: 'Trocar Cilindro(s) — Entrada × Saída', retirada: 'Receber Devolução' };
+  const exigeCli = w.modo === 'entrega' || w.modo === 'troca';
 
-  let body = '';
-  let foot = `<button class="btn ghost" onclick="${w.passo > 1 ? '_W.passo--;_W.busca=\'\';renderFluxo()' : 'fecharModal()'}">${w.passo > 1 ? '← Voltar' : 'Cancelar'}</button>`;
+  const entNom = w.entradas.reduce((s, x) => s + (Number(x.m3) || 0), 0);
+  const entGas = w.entradas.reduce((s, x) => s + (x.nao_aferido || x.gas_situacao === 'nao_aferido' || x.gas_m3 == null ? 0 : Number(x.gas_m3)), 0);
+  const saiNom = w.saidas.reduce((s, x) => s + (Number(x.m3) || 0), 0);
+  const saiGas = w.saidas.reduce((s, x) => s + (Number(x.gas_aferido_m3 ?? x.m3) || 0), 0);
 
-  // ---- MODO ENTREGA: 1. Cliente -> 2. Cilindro -> 3. Confirmar / Esteira ----
-  if (w.modo === 'entrega') {
-    if (w.passo === 1) {
-      const clis = (S.clientesBase || []).filter((c) => !q || `${c.nome} ${c.bairro || ''} ${c.whatsapp || ''}`.toLowerCase().includes(q));
-      body = `${barra}
-        <div class="between" style="margin-bottom:8px"><b>1. Para qual cliente?</b><button class="btn xs pri" onclick="_W.novoCliAberto=!_W.novoCliAberto;renderFluxo()">+ Novo cliente</button></div>
-        ${w.novoCliAberto ? `<form class="card" style="padding:12px;margin-bottom:10px;background:var(--brand-soft)" onsubmit="event.preventDefault();criarCliRapidoFluxo(this)">
-          <div class="grid g2" style="gap:8px">
-            <input class="input" name="nome" placeholder="Nome do cliente *" required>
-            <input class="input" name="whatsapp" placeholder="WhatsApp (opcional)">
+  const blocoCliente = `
+    <div class="card" style="padding:12px;margin-bottom:12px">
+      <div class="between" style="margin-bottom:6px">
+        <b style="font-size:13.5px">Cliente ${exigeCli ? '*' : '(origem)'}</b>
+        <button type="button" class="btn xs ghost" onclick="_W.novoCliAberto=!_W.novoCliAberto;renderFluxo()">+ Novo cliente rápido</button>
+      </div>
+      ${w.novoCliAberto ? `<form style="padding:10px;border-radius:10px;background:var(--brand-soft);margin-bottom:8px" onsubmit="event.preventDefault();criarCliRapidoFluxo(this)">
+        <div class="grid g2" style="gap:8px">
+          <input class="input" name="nome" placeholder="Nome / Razão Social *" required>
+          <input class="input" name="whatsapp" placeholder="Telefone / WhatsApp">
+        </div>
+        <div style="margin-top:8px;display:flex;justify-content:flex-end"><button class="btn sm pri">Criar e selecionar</button></div>
+      </form>` : ''}
+      <select class="input" onchange="_W.cliente_id=this.value?Number(this.value):null;_W.cliente_nome=this.selectedOptions[0]?.dataset.nome||'';renderFluxo()">
+        <option value="">${exigeCli ? 'Selecione o cliente...' : 'Cliente de origem (opcional)...'}</option>
+        ${(S.clientesBase || []).map((c) => `<option value="${c.id}" data-nome="${esc(c.nome)}" ${Number(w.cliente_id) === Number(c.id) ? 'selected' : ''}>${esc(c.nome)}${c.bairro ? ' — ' + esc(c.bairro) : ''}</option>`).join('')}
+      </select>
+    </div>`;
+
+  const blocoEntrada = (w.modo === 'retirada' || w.modo === 'troca') ? `
+    <div class="card" style="padding:12px;border-left:4px solid var(--acc);margin-bottom:12px">
+      <div class="between" style="margin-bottom:8px">
+        <div><b style="color:var(--acc);font-size:14px">ENTRADA — Cilindro(s) voltando (${w.entradas.length})</b><div class="small">Somente cilindros fora da Play ou recebimento sem identificação</div></div>
+        <div class="row">
+          <button type="button" class="btn xs" onclick="abrirLeitorQR((cod)=>{addEntradaFluxo(cod);renderFluxo()})">${IC.qr} Bipar</button>
+          <button type="button" class="btn xs pri" onclick="_W.provFormAberto=!_W.provFormAberto;renderFluxo()">+ Sem identificação</button>
+        </div>
+      </div>
+
+      ${w.provFormAberto ? `<form style="background:#fffdf7;border:1px solid var(--warn-bd);border-radius:10px;padding:10px;margin-bottom:10px" onsubmit="event.preventDefault();addProvisorioFluxo(this)">
+        <b style="font-size:13px;display:block;margin-bottom:6px">Receber cilindro sem identificação (gera registro provisório)</b>
+        <div class="grid g2" style="gap:8px">
+          <div class="field" style="margin:0"><label>Capacidade estimada</label><select class="input" name="tipo_estimado"><option value="">Não identificada</option>${tipos.map((t) => `<option value="${esc(t.codigo)}">${esc(t.nome)} (${numBR(t.m3)} m³)</option>`).join('')}</select></div>
+          <div class="field" style="margin:0"><label>Nº série gravado (se visível)</label><input class="input mono" name="numero_serie" placeholder="Opcional"></div>
+          <div class="field" style="margin:0"><label>Condição física</label><select class="input" name="condicao_fisica"><option value="boa">Boa</option><option value="avaria">Com avaria</option><option value="manutencao">Precisa manutenção</option></select></div>
+          <div class="field" style="margin:0"><label>Situação do gás</label><select class="input" name="gas_situacao" onchange="this.closest('form').querySelector('.prov-m3').style.display=this.value==='residual'?'block':'none'"><option value="nao_aferido">Não aferido</option><option value="vazio">Vazio (0 m³)</option><option value="residual">Com residual (m³)</option><option value="cheio">Cheio</option></select></div>
+        </div>
+        <div class="field prov-m3" style="display:none;margin-top:8px"><label>Gás residual aferido (m³)</label><input class="input num" name="gas_m3" type="number" step="0.01" min="0" placeholder="Ex.: 1.20"></div>
+        <div class="field" style="margin:8px 0"><label>Observação</label><input class="input" name="obs" placeholder="Ex.: Etiqueta rasgada / cilindro antigo"></div>
+        <div class="row" style="justify-content:flex-end"><button type="button" class="btn xs" onclick="_W.provFormAberto=false;renderFluxo()">Cancelar</button><button class="btn xs pri">Adicionar à Entrada</button></div>
+      </form>` : ''}
+
+      ${w.entradas.length ? `<div style="margin-bottom:10px;display:flex;flex-direction:column;gap:6px">${w.entradas.map((it, idx) => it.sem_identificacao ? `
+        <div style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:10px;padding:9px 10px">
+          <div class="between">
+            <div><span class="badge" style="background:#ede9fe;color:#6d28d9">PROVISÓRIO</span> <b>${esc(it.tipo_nome)}</b>${it.numero_serie ? ` · Série <span class="mono">${esc(it.numero_serie)}</span>` : ''}</div>
+            <button type="button" class="btn xs ghost" onclick="_W.entradas.splice(${idx},1);renderFluxo()">Remover</button>
           </div>
-          <div style="margin-top:8px;display:flex;justify-content:flex-end"><button class="btn sm pri">Criar e selecionar →</button></div>
-        </form>` : ''}
-        <input class="input" style="margin-bottom:10px" placeholder="Digitar nome do cliente..." value="${esc(w.busca)}" oninput="_W.busca=this.value;renderFluxo()" autofocus>
-        <div class="tap-list">${clis.slice(0, 30).map((c) => `
-          <button type="button" class="tap-item" onclick="_W.cliente_id=${c.id};_W.cliente_nome='${esc(c.nome).replace(/'/g, '')}';_W.busca='';_W.passo=_W.cil_saida?3:2;renderFluxo()">
-            <div><b>${esc(c.nome)}</b><span class="small">${esc(c.bairro || c.cidade || 'Curitiba')}${c.whatsapp ? ' · ' + esc(c.whatsapp) : ''}</span></div>
-            <span class="badge brand">Escolher →</span>
-          </button>`).join('') || `<div class="empty"><b>Nenhum cliente encontrado</b>Clique em <b>+ Novo cliente</b> acima.</div>`}</div>`;
-    } else if (w.passo === 2) {
-      const filt = prontos.filter((c) => !q || `${c.codigo} ${c.tipo_nome} ${c.numero_gravado || ''}`.toLowerCase().includes(q));
-      body = `${barra}
-        <div class="between" style="margin-bottom:8px"><b>2. Qual cilindro vai sair?</b><span class="badge brand">${esc(w.cliente_nome)}</span></div>
-        <input class="input" style="margin-bottom:10px" placeholder="Filtrar código ou tamanho (T, R, Kit 50)..." value="${esc(w.busca)}" oninput="_W.busca=this.value;renderFluxo()">
-        <div class="tap-list">
-          ${filt.map((c) => `
-            <button type="button" class="tap-item" onclick="_W.cil_saida='${esc(c.codigo)}';_W.passo=3;renderFluxo()">
-              <div><b class="mono">${esc(c.codigo)} · ${esc(c.tipo_nome)}</b><span class="small">${numBR(c.m3)} m³${c.numero_gravado ? ' · Série ' + esc(c.numero_gravado) : ''}</span></div>
-              <span class="badge ok">Pronto →</span>
-            </button>`).join('') || `<div class="empty"><b>Nenhum cilindro pronto na Play</b>Marque um cilindro vazio como Pronto na aba Cilindros.</div>`}
-        </div>`;
-      foot += `<button class="btn" onclick="concluirFluxo('esteira_sem_cil')">Mandar p/ Esteira sem escolher →</button>`;
-    } else {
-      const c = cils.find((x) => x.codigo === w.cil_saida);
-      body = `${barra}
-        <div class="card" style="background:var(--brand-soft);border-color:#c6e2ee;margin-bottom:12px">
-          <div class="small" style="font-weight:700;color:var(--brand)">CONFIRMAR ENTREGA</div>
-          <div style="font-size:18px;font-weight:800;margin-top:4px">${esc(w.cliente_nome)}</div>
-          <div style="margin-top:4px"><b class="mono">${esc(w.cil_saida)}</b> · ${esc(c?.tipo_nome || '')} (${numBR(c?.m3 || 0)} m³)</div>
-        </div>
-        <div class="grid g2">
-          <button type="button" class="btn lg" onclick="concluirFluxo('esteira')">Mandar p/ Esteira →</button>
-          <button type="button" class="btn pri lg" onclick="concluirFluxo('agora')">Entregar Agora ✓</button>
-        </div>`;
-    }
-  }
+          <div class="small">Condição: ${esc(it.condicao_fisica)} · Gás: ${it.gas_situacao === 'nao_aferido' ? 'Não aferido' : it.gas_situacao + (it.gas_m3 != null ? ` (${numBR(it.gas_m3)} m³)` : '')}</div>
+        </div>` : `
+        <div style="background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 10px">
+          <div class="between">
+            <div><b class="mono">${esc(it.codigo)}</b> · ${esc(it.tipo_nome)} (${numBR(it.m3)} m³)</div>
+            <button type="button" class="btn xs ghost" onclick="_W.entradas.splice(${idx},1);renderFluxo()">Remover</button>
+          </div>
+          <div class="row" style="margin-top:6px;gap:6px">
+            <select class="input" style="width:auto;padding:6px 8px;min-height:36px;font-size:13px" onchange="_W.entradas[${idx}].condicao_op=this.value;_W.entradas[${idx}].gas_m3=this.value==='vazio'?0:this.value==='cheio'?${it.m3}:${Number((it.m3 * 0.5).toFixed(2))};renderFluxo()">
+              <option value="vazio" ${it.condicao_op === 'vazio' ? 'selected' : ''}>Vazio (0 m³)</option>
+              <option value="parcial" ${it.condicao_op === 'parcial' ? 'selected' : ''}>Com residual (m³)</option>
+              <option value="cheio" ${it.condicao_op === 'cheio' ? 'selected' : ''}>Cheio (${numBR(it.m3)} m³)</option>
+              <option value="bloqueado_inspecao" ${it.condicao_op === 'bloqueado_inspecao' ? 'selected' : ''}>Com avaria</option>
+            </select>
+            ${it.condicao_op === 'parcial' ? `<input class="input num" style="width:96px;padding:6px 8px;min-height:36px;font-size:13px" type="number" step="0.01" min="0" max="${it.m3}" value="${it.gas_m3 ?? ''}" placeholder="m³" onchange="_W.entradas[${idx}].gas_m3=this.value!==''?Number(this.value):null">` : ''}
+            <label class="row small" style="cursor:pointer"><input type="checkbox" ${it.nao_aferido ? 'checked' : ''} onchange="_W.entradas[${idx}].nao_aferido=this.checked;renderFluxo()"> Não aferido</label>
+          </div>
+        </div>`).join('')}</div>` : ''}
 
-  // ---- MODO TROCA: 1. Qual cilindro volta do cliente -> 2. Qual cilindro sai -> 3. Confirmar ----
-  if (w.modo === 'troca') {
-    if (w.passo === 1) {
-      const filt = fora.filter((c) => !q || `${c.codigo} ${c.cliente_nome || ''} ${c.tipo_nome}`.toLowerCase().includes(q));
-      body = `${barra}
-        <b style="display:block;margin-bottom:8px">1. Qual cilindro está voltando do cliente?</b>
-        <input class="input" style="margin-bottom:10px" placeholder="Buscar cliente ou código..." value="${esc(w.busca)}" oninput="_W.busca=this.value;renderFluxo()">
-        <div class="tap-list">${filt.map((c) => `
-          <button type="button" class="tap-item" onclick="_W.cil_retorno='${esc(c.codigo)}';_W.cliente_id=${c.cliente_id};_W.cliente_nome='${esc(c.cliente_nome || '').replace(/'/g, '')}';_W.busca='';_W.passo=2;renderFluxo()">
-            <div><b>${esc(c.cliente_nome || 'Cliente')}</b><span class="small"><span class="mono">${esc(c.codigo)}</span> · ${esc(c.tipo_nome)} (${numBR(c.m3)} m³) · há ${c.dias_na_situacao}d</span></div>
-            <span class="badge acc">Trocar →</span>
-          </button>`).join('') || `<div class="empty"><b>Nenhum cilindro em clientes no momento</b></div>`}</div>`;
-    } else if (w.passo === 2) {
-      const filt = prontos.filter((c) => !q || `${c.codigo} ${c.tipo_nome}`.toLowerCase().includes(q));
-      body = `${barra}
-        <div class="between" style="margin-bottom:8px"><b>2. Qual cilindro pronto vai levar?</b><span class="badge">${esc(w.cliente_nome)}</span></div>
-        <input class="input" style="margin-bottom:10px" placeholder="Filtrar código ou tamanho..." value="${esc(w.busca)}" oninput="_W.busca=this.value;renderFluxo()">
-        <div class="tap-list">${filt.map((c) => `
-          <button type="button" class="tap-item" onclick="_W.cil_saida='${esc(c.codigo)}';_W.passo=3;renderFluxo()">
-            <div><b class="mono">${esc(c.codigo)} · ${esc(c.tipo_nome)}</b><span class="small">${numBR(c.m3)} m³</span></div>
-            <span class="badge ok">Levar →</span>
-          </button>`).join('') || `<div class="empty"><b>Nenhum cilindro pronto disponível</b></div>`}</div>`;
-      foot += `<button class="btn" onclick="concluirFluxo('esteira_sem_cil')">Mandar p/ Esteira →</button>`;
-    } else {
-      body = `${barra}
-        <div class="card" style="background:var(--brand-soft);border-color:#c6e2ee;margin-bottom:12px">
-          <div class="small" style="font-weight:700;color:var(--brand)">CONFIRMAR TROCA · ${esc(w.cliente_nome)}</div>
-          <div style="margin-top:6px;font-size:16px">Volta: <b class="mono">${esc(w.cil_retorno)}</b> → Vai: <b class="mono">${esc(w.cil_saida)}</b></div>
-        </div>
-        <div class="field"><label>Como voltou o ${esc(w.cil_retorno)}?</label>
-          <div class="pills">${[['vazio', 'Vazio'], ['parcial', 'Parcial'], ['cheio', 'Cheio'], ['bloqueado_inspecao', 'Avariado']].map(([k, l]) => `<button type="button" class="${w.cond_retorno === k ? 'on' : ''}" onclick="_W.cond_retorno='${k}';renderFluxo()">${l}</button>`).join('')}</div>
-        </div>
-        <div class="grid g2" style="margin-top:12px">
-          <button type="button" class="btn lg" onclick="concluirFluxo('esteira')">Mandar p/ Esteira →</button>
-          <button type="button" class="btn acc lg" onclick="concluirFluxo('agora')">Concluir Troca ✓</button>
-        </div>`;
-    }
-  }
+      <div class="row" style="margin-bottom:6px">
+        <input class="input" style="flex:1;min-width:140px;padding:8px 10px" placeholder="Buscar código, série ou cliente..." value="${esc(w.buscaEnt)}" oninput="_W.buscaEnt=this.value;document.getElementById('fl-ent-l').innerHTML=renderListaElegivelFluxo('entrada')">
+        <select class="input" style="width:auto;padding:8px" onchange="_W.capEnt=this.value;document.getElementById('fl-ent-l').innerHTML=renderListaElegivelFluxo('entrada')">
+          <option value="">Todas cap.</option>
+          ${tipos.map((t) => `<option value="${esc(t.codigo)}" ${w.capEnt === t.codigo ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}
+        </select>
+      </div>
+      <div id="fl-ent-l" class="tap-list" style="max-height:170px">${renderListaElegivelFluxo('entrada')}</div>
+    </div>` : '';
 
-  // ---- MODO RETIRADA / DEVOLUÇÃO: 1. Qual cilindro volta -> 2. Confirmar ----
-  if (w.modo === 'retirada') {
-    if (w.passo === 1) {
-      const filt = fora.filter((c) => !q || `${c.codigo} ${c.cliente_nome || ''} ${c.tipo_nome}`.toLowerCase().includes(q));
-      body = `${barra}
-        <b style="display:block;margin-bottom:8px">1. Qual cilindro está voltando?</b>
-        <input class="input" style="margin-bottom:10px" placeholder="Buscar cliente ou código..." value="${esc(w.busca)}" oninput="_W.busca=this.value;renderFluxo()">
-        <div class="tap-list">${filt.map((c) => `
-          <button type="button" class="tap-item" onclick="_W.cil_retorno='${esc(c.codigo)}';_W.cliente_id=${c.cliente_id};_W.cliente_nome='${esc(c.cliente_nome || '').replace(/'/g, '')}';_W.passo=2;renderFluxo()">
-            <div><b>${esc(c.cliente_nome || 'Cliente')}</b><span class="small"><span class="mono">${esc(c.codigo)}</span> · ${esc(c.tipo_nome)} · há ${c.dias_na_situacao}d${c.diasAtraso ? ` · ${c.diasAtraso}d atraso` : ''}</span></div>
-            <span class="badge ok">Recolher →</span>
-          </button>`).join('') || `<div class="empty"><b>Nenhum cilindro em clientes no momento</b></div>`}</div>`;
-    } else {
-      body = `${barra}
-        <div class="card" style="background:var(--ok-bg);border-color:var(--ok-bd);margin-bottom:12px">
-          <div class="small" style="font-weight:700;color:var(--ok)">RECOLHER / DEVOLVER</div>
-          <div style="font-size:17px;font-weight:800;margin-top:4px"><span class="mono">${esc(w.cil_retorno)}</span> · ${esc(w.cliente_nome)}</div>
-        </div>
-        <div class="field"><label>Condição do cilindro</label>
-          <div class="pills">${[['vazio', 'Vazio'], ['parcial', 'Parcial'], ['cheio', 'Cheio'], ['bloqueado_inspecao', 'Avariado']].map(([k, l]) => `<button type="button" class="${w.cond_retorno === k ? 'on' : ''}" onclick="_W.cond_retorno='${k}';renderFluxo()">${l}</button>`).join('')}</div>
-        </div>
-        <div class="grid g2" style="margin-top:12px">
-          <button type="button" class="btn lg" onclick="concluirFluxo('esteira')">Agendar na Esteira →</button>
-          <button type="button" class="btn ok lg" onclick="concluirFluxo('agora')">Chegou na Play ✓</button>
-        </div>`;
-    }
-  }
+  const blocoSaida = (w.modo === 'entrega' || w.modo === 'troca') ? `
+    <div class="card" style="padding:12px;border-left:4px solid var(--brand);margin-bottom:12px">
+      <div class="between" style="margin-bottom:8px">
+        <div><b style="color:var(--brand);font-size:14px">SAÍDA — Cilindro(s) saindo da Play (${w.saidas.length})</b><div class="small">Somente cilindros identificados, prontos e disponíveis na Play</div></div>
+        <button type="button" class="btn xs" onclick="abrirLeitorQR((cod)=>{addSaidaFluxo(cod);renderFluxo()})">${IC.qr} Bipar</button>
+      </div>
+
+      ${w.saidas.length ? `<div style="margin-bottom:10px;display:flex;flex-direction:column;gap:6px">${w.saidas.map((it, idx) => `
+        <div class="between" style="background:var(--brand-soft);border:1px solid #c6e2ee;border-radius:10px;padding:9px 10px">
+          <div><b class="mono">${esc(it.codigo)}</b> · ${esc(it.tipo_nome)} <span class="small">(${numBR(it.m3)} m³ · aferido ${numBR(it.gas_aferido_m3)} m³)</span></div>
+          <button type="button" class="btn xs ghost" onclick="_W.saidas.splice(${idx},1);renderFluxo()">Remover</button>
+        </div>`).join('')}</div>` : ''}
+
+      <div class="row" style="margin-bottom:6px">
+        <input class="input" style="flex:1;min-width:140px;padding:8px 10px" placeholder="Filtrar código ou série..." value="${esc(w.buscaSai)}" oninput="_W.buscaSai=this.value;document.getElementById('fl-sai-l').innerHTML=renderListaElegivelFluxo('saida')">
+        <select class="input" style="width:auto;padding:8px" onchange="_W.capSai=this.value;document.getElementById('fl-sai-l').innerHTML=renderListaElegivelFluxo('saida')">
+          <option value="">Todas cap.</option>
+          ${tipos.map((t) => `<option value="${esc(t.codigo)}" ${w.capSai === t.codigo ? 'selected' : ''}>${esc(t.nome)} (${numBR(t.m3)} m³)</option>`).join('')}
+        </select>
+      </div>
+      <div id="fl-sai-l" class="tap-list" style="max-height:190px">${renderListaElegivelFluxo('saida')}</div>
+    </div>` : '';
+
+  const resumo = (w.entradas.length || w.saidas.length) ? `
+    <div class="sum-bar" style="margin-bottom:0">
+      <div class="sum-top"><b>Resumo da operação${w.cliente_nome ? ' · ' + esc(w.cliente_nome) : ''}</b></div>
+      <div class="sum-pills">
+        ${w.entradas.length ? `<span class="sum-pill">Entrando: ${w.entradas.length} cil (${numBR(entNom)} m³ nom. · ${numBR(entGas)} m³ afer.)</span>` : ''}
+        ${w.saidas.length ? `<span class="sum-pill">Saindo: ${w.saidas.length} cil (${numBR(saiNom)} m³ nom. · ${numBR(saiGas)} m³ afer.)</span>` : ''}
+      </div>
+    </div>` : '';
 
   abrirModal(`<div class="dh"><h3>${titulos[w.modo]}</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
-    <div class="db">${body}</div>
-    <div class="df">${foot}</div>`);
+    <div class="db">${blocoCliente}${blocoEntrada}${blocoSaida}${resumo}</div>
+    <div class="df">
+      <button class="btn" onclick="fecharModal()">Cancelar</button>
+      <div class="row">
+        ${w.modo === 'entrega' && w.saidas.length <= 1 ? `<button class="btn" onclick="concluirFluxo('rota')">Agendar Rota</button>` : ''}
+        <button class="btn pri" ${w.salvando ? 'disabled' : ''} onclick="concluirFluxo('agora')">${w.salvando ? 'Salvando...' : 'Confirmar Operação ✓'}</button>
+      </div>
+    </div>`, { side: true });
 }
 
 async function criarCliRapidoFluxo(f) {
@@ -622,123 +785,826 @@ async function criarCliRapidoFluxo(f) {
   try {
     const r = await api('/api/clientes-custodia', { method: 'POST', body: b });
     S.clientesBase = await api('/api/clientes');
-    _W.cliente_id = r.id; _W.cliente_nome = b.nome; _W.novoCliAberto = false; _W.passo = _W.cil_saida ? 3 : 2;
+    _W.cliente_id = r.id; _W.cliente_nome = b.nome; _W.novoCliAberto = false;
     toast('Cliente criado!', 'ok'); renderFluxo();
   } catch (e) { toast(e.message, 'err'); }
 }
 
 async function concluirFluxo(acao) {
-  const w = _W; if (!w) return;
+  const w = _W; if (!w || w.salvando) return;
+  if ((w.modo === 'entrega' || w.modo === 'troca') && !w.cliente_id) return toast('Selecione o cliente.', 'err');
+  if (w.modo === 'entrega' && !w.saidas.length && acao === 'agora') return toast('Selecione ao menos 1 cilindro para entrega.', 'err');
+  if (w.modo === 'retirada' && !w.entradas.length) return toast('Adicione ao menos 1 cilindro na Entrada (ou clique em + Sem identificação).', 'err');
+  if (w.modo === 'troca' && (!w.entradas.length || !w.saidas.length)) return toast('Na troca, informe ao menos 1 cilindro na Entrada e 1 na Saída.', 'err');
+
+  w.salvando = true; renderFluxo();
   try {
-    if (acao === 'esteira' || acao === 'esteira_sem_cil') {
+    if (acao === 'rota') {
       await api('/api/logistica', {
         method: 'POST',
-        body: {
-          tipo: w.modo, cliente_id: w.cliente_id,
-          cilindro_entrega: acao === 'esteira' ? w.cil_saida : null,
-          cilindro_recolha: w.cil_retorno || null,
-          data_programada: hojeIso(),
-        },
+        body: { tipo: w.modo, cliente_id: w.cliente_id, cilindro_entrega: w.saidas[0]?.codigo || null, cilindro_recolha: w.entradas[0]?.codigo || null, data_programada: hojeIso() },
       });
-      fecharModal(); toast('Colocado na Esteira!', 'ok');
-      if (S.aba !== 'esteira') ir('esteira'); else await carregar('esteira');
-    } else {
-      const r = await api('/api/operacoes', {
-        method: 'POST',
-        body: {
-          idempotency_key: uuidIdem(),
-          tipo: w.modo,
-          cliente_id: w.cliente_id || undefined,
-          cilindro_saida: w.cil_saida || undefined,
-          cilindro_retorno: w.cil_retorno || undefined,
-          condicao_retorno: w.cond_retorno || 'vazio',
-          condicao_op: w.cond_retorno || 'vazio',
-          concluir_recebimento: true,
-        },
-      });
-      fecharModal(); toast(`${lbl(w.modo)} concluída!`, 'ok');
-      await carregar(S.aba);
-      if (r.contrato_id) enviarCtr(r.contrato_id);
+      fecharModal(); toast('Agendado em Rotas do Dia!', 'ok');
+      ir('fluxo', 'rotas');
+      return;
     }
-  } catch (e) { toast(e.message, 'err'); }
+    const r = await api('/api/operacoes/lote', {
+      method: 'POST',
+      body: {
+        idempotency_key: uuidIdem(),
+        modo: w.modo,
+        cliente_id: w.cliente_id || undefined,
+        cliente_nome: w.cliente_nome || undefined,
+        entradas: w.entradas,
+        saidas: w.saidas,
+      },
+    });
+    fecharModal();
+    const msgProv = r.provisorios?.length ? ` · ${r.provisorios.length} provisório(s) em Aguardando identificação` : '';
+    toast(`Operação ${r.lote_id} concluída!${msgProv}`, 'ok');
+    await carregar(S.aba);
+    if (r.contrato_id) enviarCtr(r.contrato_id);
+  } catch (e) {
+    w.salvando = false; renderFluxo(); toast(e.message, 'err');
+  }
 }
 
-// ======================== 1. INÍCIO (CENTRAL DE 3 CLIQUES) ========================
+// ======================== 1. INÍCIO (PAINEL DIDÁTICO + INDICADORES DO NEGÓCIO + OPERAÇÃO RÁPIDA) ========================
 function telaVisaoGeral() {
   const v = S.visao;
-  if (!v) return `<div class="card"><div class="sub">Carregando...</div></div>`;
-  const pat = v.patrimonial, op = v.operacional;
+  if (!v) return `<div class="card"><div class="sub">Carregando painel...</div></div>`;
+  const pat = v.patrimonial || {}, op = v.operacional || {};
+  const d = S.utilData || {};
+  const r = d.resumo || {};
+  const retP = d.retornos_periodo || { total_retornados: 0, vazios_qtd: 0, com_gas_qtd: 0, sem_afericao_qtd: 0, gas_retornado_m3: 0, gas_entregue_m3: 0, consumo_estimado_clientes_m3: null };
+  const usoP = d.uso_interno_periodo || { cilindros_usados: 0, em_uso_agora: 0, gas_consumido_m3: 0, ultimos: [] };
+  const risco = d.riscos_patrimoniais || { sem_assinatura_na_rua: 0, contratos_sem_assinatura: 0, taxa_assinatura_pct: 100, contratos_vencidos: 0, extraviados_qtd: pat.extraviados || 0, inspecoes_vencidas: op.inspecoes_vencendo || 0, inspecoes_a_vencer: 0 };
   const recolh = v.avisos_recolhimento || [];
-  const linhas = v.matriz?.linhas || [];
+  const provsQtd = (S.cilData?.provisorios || []).length;
+  const cilsAtivos = (S.cilData?.cilindros || []).filter((c) => c.condicao_op !== 'baixado');
+  const gasProntos = cilsAtivos.filter((c) => c.etapa === 'prontos' || c.etapa === 'residual').reduce((s, c) => s + (Number(c.gas_info?.gas_aferido_m3) || 0), 0);
+  const vaziosRetQtd = (pat.vazios_na_play || 0) + (pat.em_transporte || 0) + (pat.no_fornecedor || 0);
+  const atencaoQtd = (pat.extraviados || 0) + (pat.em_manutencao || 0) + provsQtd;
 
-  return `
-    <!-- 4 BOTÕES GRANDES (3 CLIQUES) -->
+  const cabecalho = `
+    <div class="between" style="margin-bottom:12px">
+      <div class="pills">
+        <button class="${S.iniSub === 'painel' ? 'on' : ''}" onclick="S.iniSub='painel';render()">Visão Geral</button>
+        ${S.eu?.gestao ? `<button class="${S.iniSub === 'giro' ? 'on' : ''}" onclick="S.iniSub='giro';render()">Giro & Parados</button>` : ''}
+      </div>
+      ${S.eu?.gestao ? `<div class="row">
+        ${[['7', '7d'], ['30', '30d'], ['90', '90d'], ['all', 'Tudo']].map(([k, l]) => `<button class="btn xs ${String(S.utilPeriodo) === k ? 'pri' : ''}" onclick="S.utilPeriodo='${k}';carregar('inicio')">${l}</button>`).join('')}
+        ${S.iniSub === 'giro' ? `<a class="btn xs" href="/api/exportar/utilizacao">${IC.dl} CSV</a>` : ''}
+      </div>` : ''}
+    </div>`;
+
+  // Sub-visão de auditoria profunda (Giro, Ociosos 30/60/90d e Ranking de Clientes)
+  if (S.iniSub === 'giro' && S.eu?.gestao) {
+    return cabecalho + telaIndicadores();
+  }
+
+  const badgeDemanda = (st) => {
+    if (st === 'critico') return `<span class="badge err">Crítico</span>`;
+    if (st === 'alto_giro') return `<span class="badge acc">Alta demanda</span>`;
+    if (st === 'ocioso') return `<span class="badge">Ocioso</span>`;
+    if (st === 'sem_frota') return `<span class="badge">Sem frota</span>`;
+    return `<span class="badge ok">Equilibrado</span>`;
+  };
+
+  // Lista única por capacidade (usa pressão de demanda se gestor, ou matriz básica)
+  const capLista = (d.por_capacidade && d.por_capacidade.length)
+    ? d.por_capacidade
+    : (v.matriz?.linhas || []).map((x) => ({
+        codigo: x.codigo, nome: x.nome, m3: x.m3, total: x.total,
+        disponiveis: x.cheios_disponiveis, em_uso: x.nos_clientes, vazios_na_play: x.vazios_na_play,
+        extraviados: x.extraviados, utilizacao_pct: x.total ? Math.round((x.nos_clientes / x.total) * 100) : 0,
+        status_demanda: !x.cheios_disponiveis && x.total ? 'critico' : 'equilibrado', recomendacao: '',
+      }));
+
+  const perLbl = S.utilPeriodo === 'all' ? 'Todo período' : `Últimos ${S.utilPeriodo}d`;
+
+  return cabecalho + `
+    <!-- 1. AÇÕES RÁPIDAS DO DIA (1 TOQUE) -->
     <div class="hero-actions">
-      <button class="act-big pri" onclick="iniciarFluxo('entrega')">${IC.out}<b>Entregar</b><span>${pat.disponiveis} pronto(s) na Play</span></button>
-      <button class="act-big acc" onclick="iniciarFluxo('troca')">${IC.swap}<b>Trocar</b><span>${pat.em_clientes} em clientes</span></button>
-      <button class="act-big ok" onclick="iniciarFluxo('retirada')">${IC.in}<b>Recolher</b><span>${recolh.length} aviso(s)</span></button>
-      <button class="act-big lite" onclick="abrirLeitorQR()">${IC.qr}<b>Ler QR</b><span>Bipar cilindro</span></button>
+      <button class="act-big pri" onclick="iniciarFluxo('entrega')">${IC.out}<div><b>Entregar</b><span>${pat.disponiveis || 0} pronto(s)</span></div></button>
+      <button class="act-big acc" onclick="iniciarFluxo('troca')">${IC.swap}<div><b>Trocar</b><span>Entrada × Saída</span></div></button>
+      <button class="act-big ok" onclick="iniciarFluxo('retirada')">${IC.in}<div><b>Receber</b><span>Com ou sem QR</span></div></button>
+      <button class="act-big purp" onclick="abrirModalUsoInterno()">${IC.cil}<div><b>Uso Interno</b><span>Loja / Decoração</span></div></button>
     </div>
 
-    ${pat.extraviados > 0 ? `
-      <div class="notice err">
-        <span><b>${pat.extraviados} cilindro(s) extraviado(s):</b> ${(v.extraviados_lista || []).map((x) => `<b class="mono">${esc(x.codigo)}</b>`).join(', ')}</span>
-        <button class="btn xs danger-solid" onclick="S.cilFiltro='atencao';S.cilCap='';ir('cilindros')">Ver agora →</button>
+    <!-- 2. PULSO DA FROTA AGORA (4 NÚMEROS VITAIS — SEM REDUNDÂNCIA) -->
+    <div class="grid g4" style="margin-bottom:14px">
+      <button class="stat click" onclick="S.cilSub='frota';S.cilFiltro='prontos';S.cilCap='';ir('cilindros')">
+        <div class="stat-l">Prontos p/ sair</div>
+        <div class="stat-v" style="color:var(--ok)">${pat.disponiveis || 0}</div>
+        <div class="stat-s num">${numBR(gasProntos || pat.m3_disponivel || 0)} m³ aferido</div>
+      </button>
+      <button class="stat click" onclick="S.gvF.etapa='nos_clientes';S.gvModo='kanban';ir('fluxo')">
+        <div class="stat-l">Nos clientes</div>
+        <div class="stat-v" style="color:var(--brand)">${pat.em_clientes || 0}</div>
+        <div class="stat-s">${risco.contratos_vencidos ? `<b style="color:var(--err)">${risco.contratos_vencidos} vencido(s)</b>` : risco.sem_assinatura_na_rua ? `<b style="color:var(--warn)">${risco.sem_assinatura_na_rua} s/ assinatura</b>` : `${numBR(pat.m3_em_clientes || 0)} m³ em custódia`}</div>
+      </button>
+      <button class="stat click" onclick="S.cilSub='frota';S.cilFiltro='vazios';S.cilCap='';ir('cilindros')">
+        <div class="stat-l">Vazios / Retorno</div>
+        <div class="stat-v">${vaziosRetQtd}</div>
+        <div class="stat-s">Para encher ou conferir</div>
+      </button>
+      <button class="stat click" style="${atencaoQtd ? 'border-color:var(--err-bd);background:#fffafa' : ''}" onclick="S.cilSub='frota';S.cilFiltro='atencao';S.cilCap='';ir('cilindros')">
+        <div class="stat-l">Exigem atenção</div>
+        <div class="stat-v" style="color:${atencaoQtd ? 'var(--err)' : 'var(--ok)'}">${atencaoQtd}</div>
+        <div class="stat-s">${pat.extraviados || 0} extr. · ${pat.em_manutencao || 0} manut.${provsQtd ? ` · ${provsQtd} s/ ID` : ''}</div>
+      </button>
+    </div>
+
+    <!-- 3. FLUXO DE GÁS (CLIENTES × USO INTERNO NA LOJA) -->
+    ${S.eu?.gestao ? `
+    <div class="grid g2" style="margin-bottom:14px">
+      <div class="card" style="margin:0;border-left:4px solid var(--brand)">
+        <div class="between" style="margin-bottom:8px">
+          <b>Retorno de Clientes & Gás Residual</b>
+          <span class="badge brand">${perLbl}</span>
+        </div>
+        <div class="grid g2" style="gap:6px 12px;font-size:13.5px">
+          <div>Retornaram: <b>${retP.total_retornados} cil.</b></div>
+          <div>Gás residual que voltou: <b style="color:var(--ok)">${numBR(retP.gas_retornado_m3)} m³</b></div>
+          <div>Voltaram vazios: <b>${retP.vazios_qtd}</b></div>
+          <div>Voltaram com gás: <b>${retP.com_gas_qtd}</b>${retP.sem_afericao_qtd ? ` <span class="small">(${retP.sem_afericao_qtd} s/ afer.)</span>` : ''}</div>
+          <div>Gás entregue: <b>${numBR(retP.gas_entregue_m3)} m³</b></div>
+          <div>Consumo estimado: <b>${retP.consumo_estimado_clientes_m3 != null ? numBR(retP.consumo_estimado_clientes_m3) + ' m³' : '—'}</b></div>
+        </div>
+      </div>
+      <div class="card" style="margin:0;border-left:4px solid #6d28d9">
+        <div class="between" style="margin-bottom:8px">
+          <b>Uso Interno — Loja / Decoração</b>
+          <span class="badge" style="background:#ede9fe;color:#6d28d9">${perLbl}</span>
+        </div>
+        <div class="grid g2" style="gap:6px 12px;font-size:13.5px">
+          <div>Gás consumido na loja: <b style="color:#6d28d9">${numBR(usoP.gas_consumido_m3)} m³</b></div>
+          <div>Usos concluídos: <b>${usoP.cilindros_usados}</b></div>
+          <div>Em uso agora: <b>${usoP.em_uso_agora} cil.</b></div>
+          <div>Contratos assinados: <b style="color:${risco.taxa_assinatura_pct < 100 ? 'var(--warn)' : 'var(--ok)'}">${numBR(risco.taxa_assinatura_pct, 0)}%</b></div>
+        </div>
+      </div>
+    </div>` : ''}
+
+    <!-- 4. O QUE PRECISA DE AÇÃO HOJE (SÓ APARECE SE HOUVER PENDÊNCIA REAL) -->
+    ${provsQtd ? `
+      <div class="notice" style="border-color:#ddd6fe;background:#f5f3ff;color:#5b21b6">
+        <span><b>${provsQtd} cilindro(s) recebido(s) sem identificação</b> aguardando conferência e vínculo.</span>
+        <button class="btn sm pri" onclick="S.gvF.etapa='aguardando_id';S.gvModo='kanban';ir('fluxo')">Regularizar agora →</button>
       </div>` : ''}
 
-    ${op.inspecoes_vencendo > 0 ? `
+    ${(pat.extraviados || 0) > 0 ? `
+      <div class="notice err">
+        <span><b>${pat.extraviados} cilindro(s) extraviado(s)</b> aguardando conferência física ou localização.</span>
+        <button class="btn sm danger-solid" onclick="S.gvF.etapa='extraviados';S.gvModo='kanban';ir('fluxo')">Ver extraviados →</button>
+      </div>` : ''}
+
+    ${(op.inspecoes_vencendo || 0) > 0 ? `
       <div class="notice warn">
         <span><b>${op.inspecoes_vencendo} cilindro(s)</b> com teste hidrostático vencido ou próximo do vencimento.</span>
-        <button class="btn xs" onclick="S.cilFiltro='atencao';S.cilCap='';ir('cilindros')">Ver →</button>
+        <button class="btn sm" onclick="S.cilSub='frota';S.cilFiltro='pendencia';S.cilCap='';ir('cilindros')">Ver →</button>
       </div>` : ''}
 
-    <!-- AVISOS DE RECOLHIMENTO EM 1 CLIQUE -->
     ${recolh.length ? `
       <div class="card flush" style="border-left:4px solid var(--acc)">
         <div class="item-row" style="background:#fffdf9">
-          <div><b>Para Recolher (${recolh.length})</b><div class="small">Vencidos, vence hoje ou parados há 30+ dias</div></div>
-          <button class="btn xs pri" onclick="ir('esteira')">Ver na Esteira →</button>
+          <div><b>Para Recolher Hoje (${recolh.length})</b><div class="small">Vencidos, vencendo hoje ou parados há +30 dias em cliente</div></div>
+          <button class="btn sm pri" onclick="ir('fluxo','rotas')">Ver Rotas →</button>
         </div>
-        ${recolh.slice(0, 6).map((a) => `<div class="item-row">
+        ${recolh.slice(0, 5).map((a) => `<div class="item-row">
           <div>
             <div><b class="mono" style="cursor:pointer" onclick="abrirCilindro('${esc(a.codigo)}')">${esc(a.codigo)}</b> · <b>${esc(a.cliente_nome)}</b></div>
             <div class="small">${esc(a.tipo_nome)} · <span class="badge ${a.urgencia === 'atrasado' ? 'err' : 'acc'}">${a.urgencia === 'atrasado' ? `Atrasado ${a.dias_atraso}d` : a.urgencia === 'hoje' ? 'Vence HOJE' : a.urgencia === 'em_breve' ? `Vence em ${a.dias_para_vencer}d` : `Parado ${a.dias_no_cliente}d`}</span></div>
           </div>
           <div class="row">
             ${a.ja_na_esteira
-              ? `<button class="btn xs" onclick="ir('esteira')">Na esteira →</button>`
-              : `<button class="btn xs ok" onclick="iniciarFluxo('retirada',{cilindro_retorno:'${esc(a.codigo)}',cliente_id:${a.cliente_id},cliente_nome:'${esc(a.cliente_nome).replace(/'/g, '')}'})">Recolher ✓</button>
-                 <button class="btn xs" onclick="mandarRecolhimentoParaEsteira(${a.cliente_id},'${esc(a.codigo)}','retirada')">+ Esteira</button>`}
-            <button class="btn xs ghost" onclick="abrirWhatsApp('${esc(a.whatsapp)}','${esc(a.msg_whatsapp).replace(/'/g, '')}','${esc(a.cliente_nome).replace(/'/g, '')}')">WhatsApp</button>
+              ? `<button class="btn sm" onclick="ir('fluxo','rotas')">Em rota →</button>`
+              : `<button class="btn sm pri" onclick="iniciarFluxo('retirada',{cilindro_retorno:'${esc(a.codigo)}',cliente_id:${a.cliente_id},cliente_nome:'${esc(a.cliente_nome).replace(/'/g, '')}'})">Receber</button>
+                 <button class="btn sm" onclick="mandarRecolhimentoParaEsteira(${a.cliente_id},'${esc(a.codigo)}','retirada')">+ Rota</button>`}
+            <button class="btn sm ghost" onclick="abrirWhatsApp('${esc(a.whatsapp)}','${esc(a.msg_whatsapp).replace(/'/g, '')}','${esc(a.cliente_nome).replace(/'/g, '')}')">WhatsApp</button>
           </div>
         </div>`).join('')}
       </div>` : ''}
 
-    <!-- ESTOQUE EM 1 OLHAR (POR CAPACIDADE m³) -->
-    <div class="sec-h">
-      <h2>Cilindros por Capacidade (${pat.total_ativos} ativos)</h2>
-      <button class="btn xs pri" onclick="abrirModalNovoCilindro()">${IC.plus} Cadastrar</button>
-    </div>
-    <div class="cap-grid">
-      ${linhas.map((r) => `<button class="cap-card" onclick="S.cilCap='${esc(r.codigo)}';S.cilFiltro='todos';ir('cilindros')">
-        <div class="cap-t"><span>${esc(r.nome)}</span><span class="cap-m num">${numBR(r.m3)} m³</span></div>
-        <div class="cap-n num ${r.cheios_disponiveis ? '' : 'z'}">${r.cheios_disponiveis} <span class="small" style="font-weight:600">pronto${r.cheios_disponiveis === 1 ? '' : 's'}</span></div>
-        <div class="cap-s">${r.nos_clientes} cliente · ${r.vazios_na_play} vazio${r.extraviados ? ` · <b style="color:var(--err)">${r.extraviados} extr.</b>` : ''}</div>
-      </button>`).join('')}
+    <!-- 5. RAIO-X POR CAPACIDADE (m³) — ESTOQUE + PRESSÃO DE DEMANDA EM 1 ÚNICO QUADRO -->
+    <div class="card flush">
+      <div class="item-row" style="background:#fafbfd">
+        <div>
+          <b>Estoque & Demanda por Capacidade (${pat.total_ativos || 0} ativos · ${numBR(pat.m3_total_frota || 0)} m³)</b>
+          <div class="small">Toque em um tamanho para abrir os cilindros filtrados</div>
+        </div>
+        <div class="row">
+          <button class="btn xs" onclick="S.gvModo='matriz';ir('fluxo')">Abrir Matriz</button>
+          <button class="btn xs pri" onclick="abrirModalNovoCilindro()">${IC.plus} Cadastrar</button>
+        </div>
+      </div>
+      ${capLista.map((x) => `<div class="item-row click" onclick="S.cilSub='frota';S.cilCap='${esc(x.codigo)}';S.cilFiltro='todos';ir('cilindros')">
+        <div style="flex:1;min-width:220px">
+          <div class="between" style="margin-bottom:4px">
+            <span class="row" style="gap:6px"><b>${esc(x.nome)}</b> <span class="small num">(${numBR(x.m3)} m³)</span> ${badgeDemanda(x.status_demanda)}</span>
+            <span class="small num">
+              <b style="color:${x.disponiveis ? 'var(--ok)' : 'var(--err)'}">${x.disponiveis} pronto${x.disponiveis === 1 ? '' : 's'}</b>
+              · ${x.em_uso} cliente · ${x.vazios_na_play} vazio${x.extraviados ? ` · <b style="color:var(--err)">${x.extraviados} extr.</b>` : ''}
+            </span>
+          </div>
+          <div class="pbar"><div style="width:${Math.min(100, x.utilizacao_pct || 0)}%;background:${x.status_demanda === 'critico' ? 'var(--err)' : x.utilizacao_pct >= 65 ? 'var(--acc)' : 'var(--brand)'}"></div></div>
+          ${x.recomendacao ? `<div class="small" style="margin-top:3px">${esc(x.recomendacao)}</div>` : ''}
+        </div>
+        <span class="badge ${x.utilizacao_pct >= 65 ? 'acc' : 'brand'}" style="min-width:44px;justify-content:center">${numBR(x.utilizacao_pct || 0, 0)}%</span>
+      </div>`).join('')}
     </div>`;
 }
 
-// ======================== 2. ESTEIRA (3 COLUNAS SIMPLES + MODO MOTORISTA) ========================
-async function mandarRecolhimentoParaEsteira(clienteId, codigoCilindro, tipo = 'retirada') {
+// ======================== COMPONENTES COMPARTILHADOS: SOMATÓRIOS DINÂMICOS & CARD DE CILINDRO ========================
+const ETAPAS_GV_FALLBACK = [
+  { id: 'vazios', nome: 'Vazios', cor: '#64748b' },
+  { id: 'preparacao', nome: 'Em preparação / enchimento', cor: '#0284c7' },
+  { id: 'prontos', nome: 'Prontos', cor: '#047857' },
+  { id: 'reservados', nome: 'Reservados', cor: '#2563eb' },
+  { id: 'em_entrega', nome: 'Em entrega', cor: '#d97706' },
+  { id: 'nos_clientes', nome: 'Nos clientes', cor: '#0B3D52' },
+  { id: 'em_retorno', nome: 'Em retorno', cor: '#ea580c' },
+  { id: 'em_conferencia', nome: 'Em conferência', cor: '#b45309' },
+  { id: 'aguardando_id', nome: 'Aguardando identificação', cor: '#7c3aed' },
+  { id: 'residual', nome: 'Com gás residual', cor: '#0891b2' },
+  { id: 'uso_interno', nome: 'Uso interno', cor: '#6d28d9' },
+  { id: 'manutencao', nome: 'Em manutenção', cor: '#c2410c' },
+  { id: 'extraviados', nome: 'Extraviados', cor: '#b91c1c' },
+];
+
+function calcTotaisLista(lista) {
+  let nominal = 0, gasAferido = 0, semAfericao = 0, pendencias = 0;
+  const porEtapa = {};
+  for (const c of lista) {
+    const g = c.gas_info || { capacidade_nominal_m3: Number(c.m3) || 0, gas_aferido_m3: null };
+    nominal += Number(g.capacidade_nominal_m3 || c.m3 || 0);
+    if (g.gas_aferido_m3 != null) gasAferido += Number(g.gas_aferido_m3);
+    else semAfericao++;
+    if (c.tem_pendencia) pendencias++;
+    const et = c.etapa || 'vazios';
+    porEtapa[et] = (porEtapa[et] || 0) + 1;
+  }
+  return { total: lista.length, nominal, gasAferido, semAfericao, pendencias, porEtapa };
+}
+
+function renderFaixaSomatorio(lista, titulo = '') {
+  const s = calcTotaisLista(lista);
+  const extras = [
+    s.semAfericao ? `${s.semAfericao} sem aferição` : '',
+    s.pendencias ? `<b style="color:var(--err)">${s.pendencias} pendência${s.pendencias === 1 ? '' : 's'}</b>` : '',
+  ].filter(Boolean).join(' · ');
+  return `<div class="ctx-line num">
+    <span>${titulo ? `<b>${esc(titulo)}:</b> ` : ''}<b>${s.total}</b> cilindro${s.total === 1 ? '' : 's'}${extras ? ` · ${extras}` : ''}</span>
+    <span>Gás aferido: <b style="color:var(--ok)">${numBR(s.gasAferido)} m³</b> · Nominal: <b>${numBR(s.nominal)} m³</b></span>
+  </div>`;
+}
+
+function badgeCorEtapa(etapa) {
+  if (etapa === 'prontos') return 'ok';
+  if (etapa === 'extraviados') return 'err';
+  if (['manutencao', 'em_conferencia', 'em_entrega', 'em_retorno'].includes(etapa)) return 'warn';
+  if (['nos_clientes', 'reservados', 'residual', 'preparacao'].includes(etapa)) return 'brand';
+  return '';
+}
+
+// Card único padronizado — compacto, zero redundância e com Estado separado da Próxima Ação
+function cardCilindro(c, { draggable = false, inColumn = false } = {}) {
+  const g = c.gas_info || { capacidade_nominal_m3: Number(c.m3) || 0, gas_aferido_m3: null, gas_label: 'Não aferido', aferido_em: null };
+  const act = c.proxima_acao_gv || { acao: 'detalhe', label: 'Abrir ficha', estilo: 'sec' };
+  const btnCls = act.estilo === 'pri' ? 'pri' : '';
+  const pends = (c.pendencias || []).map((p) => `<span class="badge ${p.severidade === 'err' ? 'err' : 'warn'}">${esc(p.label)}</span>`).join(' ');
+  const dragAttr = draggable ? `draggable="true" ondragstart="gvDragStart(event,'${esc(c.codigo)}','${esc(c.etapa)}')"` : '';
+
+  const linhasMeta = [];
+  if (c.etapa === 'nos_clientes') {
+    linhasMeta.push(`<div><b>${esc(c.cliente_nome || 'Cliente')}</b>${c.contrato_codigo ? ` · <span class="mono small">${esc(c.contrato_codigo)}</span>` : ''}</div>`);
+    linhasMeta.push(`<div class="small">Gás no cliente (não aferido)</div>`);
+  } else {
+    const locTxt = c.localizacao_label && c.localizacao_label !== 'Na Play' ? `${esc(c.localizacao_label)} · ` : '';
+    const gasCor = g.gas_aferido_m3 == null ? 'var(--muted)' : g.gas_aferido_m3 > 0 ? 'var(--ok)' : 'var(--ink-2)';
+    linhasMeta.push(`<div>${locTxt}<span class="num" style="font-weight:600;color:${gasCor}">${esc(g.gas_label)}</span>${g.aferido_em ? ` <span class="small">(${dataBR(g.aferido_em)})</span>` : ''}</div>`);
+  }
+
+  return `<div class="ccard" ${dragAttr}>
+    <div class="ccard-top" onclick="abrirCilindro('${esc(c.codigo)}')">
+      <div class="row" style="gap:6px">
+        <span class="ccard-code">${esc(c.codigo)}</span>
+        <span style="font-weight:700;font-size:13.5px">${esc(c.tipo_nome)}</span>
+        <span class="small num">(${numBR(c.m3)} m³)</span>
+        ${!inColumn ? `<span class="badge ${badgeCorEtapa(c.etapa)}">${esc(c.estado_atual_label || c.etapa_nome || lbl(c.condicao_op))}</span>` : ''}
+      </div>
+      <span class="small num">há ${c.dias_na_situacao || 0}d</span>
+    </div>
+    ${c.numero_gravado ? `<div class="small mono" style="margin-top:2px">Série ${esc(c.numero_gravado)}</div>` : ''}
+    <div class="ccard-meta" onclick="abrirCilindro('${esc(c.codigo)}')">
+      ${linhasMeta.join('')}
+      ${pends ? `<div class="row" style="margin-top:3px;gap:4px">${pends}</div>` : ''}
+    </div>
+    <div class="ccard-act" onclick="event.stopPropagation()">
+      <button class="btn sm ${btnCls} btn-main" onclick="executarAcaoCilindro('${esc(act.acao)}','${esc(c.codigo)}')">${esc(act.label)} →</button>
+      <button class="btn sm ghost" onclick="abrirCilindro('${esc(c.codigo)}')">Ficha</button>
+    </div>
+  </div>`;
+}
+
+function executarAcaoCilindro(acao, codigo) {
+  const c = (S.cilData?.cilindros || S.gvData?.cilindros || []).find((x) => x.codigo === codigo);
+  if (!c) return abrirCilindro(codigo);
+  if (acao === 'localizar') return abrirModalLocalizar(codigo);
+  if (acao === 'preparacao') return abrirModalEncher(codigo);
+  if (acao === 'uso_interno') return abrirModalUsoInterno(codigo);
+  if (acao === 'encerrar_uso_interno') return abrirModalEncerrarUsoInterno(codigo);
+  if (acao === 'entrega' || acao === 'confirmar_entrega') return iniciarFluxo('entrega', { cilindro_saida: codigo });
+  if (acao === 'retirada') return iniciarFluxo('retirada', { cilindro_retorno: codigo, cliente_id: c.cliente_id, cliente_nome: c.cliente_nome || '' });
+  if (acao === 'inspecao') return abrirModalInspecao(codigo);
+  return abrirCilindro(codigo);
+}
+
+function abrirModalUsoInterno(codigoPre = '') {
+  const cils = (S.cilData?.cilindros || S.gvData?.cilindros || []).filter((c) => c.localizacao === 'na_play' && ['cheio', 'parcial'].includes(c.condicao_op) && !c.bloqueado && c.situacao_com !== 'uso_interno');
+  const sel = codigoPre ? cils.find((x) => x.codigo === codigoPre) : cils[0];
+  const volInit = sel ? (sel.gas_info?.gas_aferido_m3 ?? sel.m3) : '';
+  abrirModal(`
+    <div class="dh"><div><h3>Uso Interno — Loja / Decoração</h3><div class="small">Registra consumo interno de gás separado das entregas comerciais</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" id="f-ui" onsubmit="event.preventDefault();confirmarUsoInternoSub(this)">
+      <div class="field"><label>Cilindro utilizado *</label>
+        <select class="input" name="cilindro_id" required onchange="const o=this.selectedOptions[0];document.querySelector('#f-ui [name=gas_antes]').value=o?.dataset.vol||''">
+          <option value="">Selecione um cilindro com gás na Play...</option>
+          ${cils.map((c) => `<option value="${esc(c.codigo)}" data-vol="${c.gas_info?.gas_aferido_m3 ?? c.m3}" ${c.codigo === codigoPre ? 'selected' : ''}>${esc(c.codigo)} · ${esc(c.tipo_nome)} (${numBR(c.gas_info?.gas_aferido_m3 ?? c.m3)} m³)</option>`).join('')}
+        </select>
+      </div>
+      <div class="field"><label>Finalidade / Evento interno *</label><input class="input" name="finalidade" required placeholder="Ex.: Decoração vitrine / Arranjo evento X"></div>
+      <div class="grid g2">
+        <div class="field"><label>Gás antes (m³)</label><input class="input num" name="gas_antes" type="number" step="0.01" min="0" value="${volInit}" required></div>
+        <div class="field"><label>Gás depois (m³) — se já finalizou</label><input class="input num" name="gas_depois" type="number" step="0.01" min="0" placeholder="Deixe vazio se ainda em uso"></div>
+      </div>
+      <div class="field" style="margin:0"><label>Responsável</label><input class="input" name="responsavel" value="${esc(S.eu?.nome || '')}"></div>
+    </form>
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-ui').requestSubmit()">Registrar Uso Interno</button></div>`);
+}
+async function confirmarUsoInternoSub(f) {
+  const b = Object.fromEntries(new FormData(f).entries());
   try {
-    await api('/api/logistica', { method: 'POST', body: { tipo, cliente_id: clienteId, cilindro_recolha: codigoCilindro, prioridade: 'alta', data_programada: hojeIso() } });
-    toast(`${codigoCilindro} foi para a Esteira!`, 'ok');
+    const r = await api('/api/operacoes', {
+      method: 'POST',
+      body: {
+        idempotency_key: uuidIdem(),
+        tipo: 'uso_interno',
+        cilindro_id: b.cilindro_id,
+        finalidade: b.finalidade,
+        responsavel: b.responsavel,
+        gas_antes: b.gas_antes,
+        gas_depois: b.gas_depois !== '' ? b.gas_depois : undefined,
+        encerrar_imediatamente: b.gas_depois !== '',
+      },
+    });
+    fecharModal();
+    toast(r.consumo_m3 != null ? `Uso interno registrado (-${numBR(r.consumo_m3)} m³)!` : `${b.cilindro_id} movido para Uso Interno!`, 'ok');
     await carregar(S.aba);
   } catch (e) { toast(e.message, 'err'); }
 }
 
-function telaEsteira() {
-  const d = S.logData || { paradas: [], avisos_recolhimento: [] };
+function abrirModalEncerrarUsoInterno(codigo) {
+  const c = (S.cilData?.cilindros || S.gvData?.cilindros || []).find((x) => x.codigo === codigo);
+  const cap = Number(c?.m3 || 0);
+  const volAntes = c?.gas_info?.gas_aferido_m3 ?? cap;
+  abrirModal(`
+    <div class="dh"><div><h3>Encerrar Uso Interno · <span class="mono">${esc(codigo)}</span></h3><div class="small">Volume antes: ${numBR(volAntes)} m³ · Informe como voltou para o ciclo</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" id="f-eui" onsubmit="event.preventDefault();confirmarEncerrarUISub('${esc(codigo)}',this)">
+      <div class="field"><label>Condição após o uso *</label>
+        <select class="input" name="condicao_op" onchange="const w=document.getElementById('eui-m3');w.style.display=this.value==='parcial'?'block':'none'">
+          <option value="vazio">Vazio (0,00 m³)</option>
+          <option value="parcial">Sobrou gás residual (informar m³)</option>
+          <option value="cheio">Cheio (sem consumo)</option>
+          <option value="bloqueado_inspecao">Com avaria / manutenção</option>
+        </select>
+      </div>
+      <div class="field" id="eui-m3" style="display:none"><label>Gás restante aferido (m³)</label><input class="input num" name="gas_depois" type="number" step="0.01" min="0" max="${cap}" value="${Number((volAntes * 0.5).toFixed(2))}"></div>
+      <div class="field" style="margin:0"><label>Observação</label><input class="input" name="obs" placeholder="Ex.: Finalizou montagem da loja"></div>
+    </form>
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-eui').requestSubmit()">Concluir e Retornar ao Ciclo</button></div>`);
+}
+async function confirmarEncerrarUISub(codigo, f) {
+  const b = Object.fromEntries(new FormData(f).entries());
+  try {
+    const r = await api('/api/operacoes', {
+      method: 'POST',
+      body: { idempotency_key: uuidIdem(), tipo: 'encerrar_uso_interno', cilindro_id: codigo, condicao_op: b.condicao_op, gas_depois: b.gas_depois !== '' ? b.gas_depois : undefined, obs: b.obs },
+    });
+    fecharModal(); toast(`Uso interno encerrado (consumo: ${numBR(r.consumo_m3 || 0)} m³)!`, 'ok'); await carregar(S.aba);
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+function cardProvisorio(pr) {
+  return `<div class="ccard" style="border-left:4px solid #7c3aed">
+    <div class="ccard-top">
+      <div class="row" style="gap:6px"><span class="ccard-code" style="color:#6d28d9">${esc(pr.codigo_temp)}</span> <span class="badge" style="background:#ede9fe;color:#6d28d9">Sem ID</span></div>
+      <span class="small">${dataBR(pr.criado_em)}</span>
+    </div>
+    <div class="ccard-meta">
+      <div><b>${esc(pr.cliente_nome || 'Origem não informada')}</b> · ${esc(pr.tipo_estimado || 'Cap. indefinida')}</div>
+      <div class="small">${esc(pr.gas_situacao)}${pr.gas_m3_aferido != null ? ` (${numBR(pr.gas_m3_aferido)} m³)` : ''} · ${esc(pr.condicao_fisica)}${pr.numero_serie_informado ? ' · Série ' + esc(pr.numero_serie_informado) : ''}</div>
+      ${pr.obs ? `<div class="small">${esc(pr.obs)}</div>` : ''}
+    </div>
+    <div class="ccard-act">
+      <button class="btn sm pri btn-main" onclick="abrirModalRegularizarProv(${pr.id})">Regularizar →</button>
+    </div>
+  </div>`;
+}
+
+function abrirModalRegularizarProv(id) {
+  const pr = (S.gvData?.provisorios || S.cilData?.provisorios || []).find((x) => x.id === id);
+  if (!pr) return;
+  const cils = (S.cilData?.cilindros || S.gvData?.cilindros || []).filter((c) => c.condicao_op !== 'baixado');
+  const candidatos = [...cils].sort((a, b) => (b.extraviado ? 1 : 0) - (a.extraviado ? 1 : 0));
+  abrirModal(`
+    <div class="dh"><div><h3>Regularizar <span class="mono">${esc(pr.codigo_temp)}</span></h3><div class="small">Origem: ${esc(pr.cliente_nome || 'Não informada')} · Cap. estimada: ${esc(pr.tipo_estimado || 'Indefinida')}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" id="f-rpr" onsubmit="event.preventDefault();confirmarRegularizarProvSub(${id},this)">
+      <div class="field"><label>O que é este cilindro? *</label>
+        <select class="input" name="acao" onchange="document.getElementById('rp-vinc').style.display=this.value==='vincular'?'block':'none';document.getElementById('rp-novo').style.display=(this.value==='novo_patrimonio'||this.value==='terceiro')?'block':'none'">
+          <option value="vincular">1. Vincular a um cilindro já existente (ex.: extraviado)</option>
+          ${S.eu.gestao ? `<option value="novo_patrimonio">2. Cadastrar como novo patrimônio da Play</option>` : ''}
+          <option value="terceiro">3. Classificar como cilindro de terceiro / cliente</option>
+          <option value="divergencia">4. Registrar divergência patrimonial p/ análise</option>
+        </select>
+      </div>
+      <div id="rp-vinc" class="field"><label>Cilindro existente no cadastro *</label>
+        <select class="input" name="codigo">
+          <option value="">Selecione o cilindro...</option>
+          ${candidatos.slice(0, 120).map((c) => `<option value="${esc(c.codigo)}">${esc(c.codigo)} · ${esc(c.tipo_nome)} (${esc(c.estado_atual_label || lbl(c.localizacao))})${c.numero_gravado ? ' · Série ' + esc(c.numero_gravado) : ''}</option>`).join('')}
+        </select>
+      </div>
+      <div id="rp-novo" style="display:none">
+        <div class="grid g2">
+          <div class="field"><label>Capacidade *</label><select class="input" name="tipo">${(S.tipos || []).map((t) => `<option value="${esc(t.codigo)}" ${pr.tipo_estimado === t.codigo ? 'selected' : ''}>${esc(t.nome)} (${numBR(t.m3)} m³)</option>`).join('')}</select></div>
+          <div class="field"><label>Nº de série</label><input class="input mono" name="numero_gravado" value="${esc(pr.numero_serie_informado || '')}"></div>
+        </div>
+      </div>
+      <div class="field" style="margin:0"><label>Observação / justificativa</label><input class="input" name="obs" placeholder="Ex.: Conferido número de série gravado na calota"></div>
+    </form>
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-rpr').requestSubmit()">Confirmar Regularização</button></div>`);
+}
+async function confirmarRegularizarProvSub(id, f) {
+  const b = Object.fromEntries(new FormData(f).entries());
+  try {
+    const r = await api(`/api/provisorios/${id}/regularizar`, { method: 'POST', body: b });
+    fecharModal(); toast(`Regularizado (${r.status}${r.codigo ? ': ' + r.codigo : ''})!`, 'ok'); await carregar(S.aba);
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+function abrirModalLocalizar(codigo) {
+  const c = (S.cilData?.cilindros || S.gvData?.cilindros || []).find((x) => x.codigo === codigo);
+  const cap = Number(c?.m3 || 0);
+  abrirModal(`
+    <div class="dh"><div><h3>Registrar Localização · <span class="mono">${esc(codigo)}</span></h3><div class="small">Estado atual: Extraviado · Informe onde apareceu e a condição real</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" id="f-loc" onsubmit="event.preventDefault();confirmarLocalizarSub('${esc(codigo)}',this)">
+      <div class="field"><label>Localização real encontrada *</label><input class="input" name="localizacao_real" value="Galpão Play Balão" required></div>
+      <div class="field"><label>Condição física / situação do gás *</label>
+        <select class="input" name="condicao_op" onchange="const w=document.getElementById('loc-vol-w');w.style.display=this.value==='parcial'?'block':'none'">
+          <option value="vazio">Vazio (0,00 m³)</option>
+          <option value="cheio">Cheio (${numBR(cap)} m³)</option>
+          <option value="parcial">Com gás residual (informar m³)</option>
+          <option value="bloqueado_inspecao">Com avaria / bloquear p/ inspeção</option>
+        </select>
+      </div>
+      <div class="field" id="loc-vol-w" style="display:none"><label>Volume de gás aferido (m³) — deixe vazio se não aferido</label><input class="input num" name="gas_m3" type="number" step="0.01" min="0" max="${cap || 20}" placeholder="Ex.: ${numBR(cap * 0.5)}"></div>
+      <label class="row small" style="margin-bottom:10px;cursor:pointer"><input type="checkbox" name="nao_aferido"> Gás não aferido (registrar sem presumir volume)</label>
+      <div class="field" style="margin:0"><label>Observação / quem encontrou *</label><input class="input" name="obs" required placeholder="Ex.: Encontrado na prateleira B durante conferência"></div>
+    </form>
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-loc').requestSubmit()">Confirmar Localização</button></div>`);
+}
+async function confirmarLocalizarSub(codigo, f) {
+  const b = Object.fromEntries(new FormData(f).entries());
+  const naoAf = !!f.nao_aferido?.checked;
+  try {
+    await api('/api/operacoes', {
+      method: 'POST',
+      body: {
+        idempotency_key: uuidIdem(),
+        tipo: 'recebimento',
+        cilindro_id: codigo,
+        condicao_op: b.condicao_op,
+        localizacao_real: b.localizacao_real,
+        gas_m3: naoAf ? 'nao_aferido' : (b.gas_m3 !== '' ? b.gas_m3 : undefined),
+        nao_aferido: naoAf,
+        obs: b.obs,
+      },
+    });
+    fecharModal(); toast(`${codigo} localizado e reintegrado à Play!`, 'ok'); await carregar(S.aba);
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+function abrirModalEncher(codigo) {
+  const c = (S.cilData?.cilindros || S.gvData?.cilindros || []).find((x) => x.codigo === codigo);
+  const cap = Number(c?.m3 || 0);
+  abrirModal(`
+    <div class="dh"><div><h3>Registrar Enchimento · <span class="mono">${esc(codigo)}</span></h3><div class="small">${esc(c?.tipo_nome || '')} · Capacidade nominal ${numBR(cap)} m³</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" id="f-enc" onsubmit="event.preventDefault();confirmarEncherSub('${esc(codigo)}',this)">
+      <div class="field"><label>Resultado do enchimento *</label>
+        <select class="input" name="condicao_op" onchange="const i=document.querySelector('#f-enc [name=gas_m3]');if(this.value==='cheio')i.value='${cap}'">
+          <option value="cheio">Cheio — pronto para saída (${numBR(cap)} m³)</option>
+          <option value="parcial">Parcial / residual (informar volume abaixo)</option>
+        </select>
+      </div>
+      <div class="field"><label>Volume efetivamente aferido (m³) *</label><input class="input num" name="gas_m3" type="number" step="0.01" min="0" max="${cap || 20}" value="${cap}" required></div>
+      <div class="field" style="margin:0"><label>Observação (opcional)</label><input class="input" name="obs" placeholder="Ex.: Abastecido lote fornecedor"></div>
+    </form>
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-enc').requestSubmit()">Confirmar Enchimento</button></div>`);
+}
+async function confirmarEncherSub(codigo, f) {
+  const b = Object.fromEntries(new FormData(f).entries());
+  try {
+    await api('/api/operacoes', {
+      method: 'POST',
+      body: { idempotency_key: uuidIdem(), tipo: 'preparacao', cilindro_id: codigo, condicao_op: b.condicao_op, gas_m3: b.gas_m3, obs: b.obs },
+    });
+    fecharModal(); toast(`${codigo} marcado como pronto (${numBR(b.gas_m3)} m³)!`, 'ok'); await carregar(S.aba);
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+// ======================== 2. GESTÃO À VISTA (KANBAN + MATRIZ + ROTAS DO DIA — SUBSTITUI ESTEIRA) ========================
+async function mandarRecolhimentoParaEsteira(clienteId, codigoCilindro, tipo = 'retirada') {
+  try {
+    await api('/api/logistica', { method: 'POST', body: { tipo, cliente_id: clienteId, cilindro_recolha: codigoCilindro, prioridade: 'alta', data_programada: hojeIso() } });
+    toast(`${codigoCilindro} adicionado às Rotas do Dia!`, 'ok');
+    await carregar(S.aba);
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+function filtrarGestaoVista() {
+  const f = S.gvF;
+  const q = (f.q || '').trim().toLowerCase();
+  const dMin = Number(f.diasMin || 0);
+  return (S.gvData?.cilindros || []).filter((c) => {
+    if (c.condicao_op === 'baixado') return false;
+    if (f.cap && c.tipo !== f.cap) return false;
+    if (f.etapa && c.etapa !== f.etapa) return false;
+    if (f.cliente_id && String(c.cliente_id || '') !== String(f.cliente_id)) return false;
+    const gSit = c.gas_info?.gas_situacao || 'nao_aferido';
+    if (f.gas && gSit !== f.gas) return false;
+    if (f.contrato === 'livre' && c.etapa === 'nos_clientes') return false;
+    if (f.contrato === 'assinado' && !(c.etapa === 'nos_clientes' && c.contrato_assinado_em)) return false;
+    if (f.contrato === 'sem_assinatura' && !(c.etapa === 'nos_clientes' && !c.contrato_assinado_em)) return false;
+    if (f.contrato === 'atrasado' && !(c.diasAtraso > 0)) return false;
+    if (dMin > 0 && Number(c.dias_na_situacao || 0) < dMin) return false;
+    if (f.atrasados && !(c.diasAtraso > 0)) return false;
+    if (f.pendencias && !c.tem_pendencia) return false;
+    if (q && !`${c.codigo} ${c.numero_gravado || ''} ${c.tipo_nome} ${c.cliente_nome || ''} ${c.localizacao_label || ''}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+}
+
+function contarFiltrosGV() {
+  const f = S.gvF;
+  return [f.q, f.cap, f.etapa, f.gas, f.contrato, f.diasMin, f.cliente_id, f.atrasados, f.pendencias].filter(Boolean).length;
+}
+function limparFiltrosGV() {
+  S.gvF = { q: '', cap: '', etapa: '', gas: '', contrato: '', diasMin: '', atrasados: false, pendencias: false, cliente_id: '' };
+  S.gvEtapaLista = '';
+  render();
+}
+
+function calcularMatrizLocal(tipos, lista, etapasMeta, provisorios = []) {
+  const etapas = etapasMeta.map((e) => ({
+    ...e, qtd: 0, por_cap: Object.fromEntries(tipos.map((t) => [t.codigo, 0])),
+    nominal_m3: 0, gas_aferido_m3: 0, sem_afericao_qtd: 0, soma_dias: 0, pendencias_qtd: 0, itens: [],
+  }));
+  const eMap = new Map(etapas.map((e) => [e.id, e]));
+  const linhas = tipos.map((t) => ({
+    codigo: t.codigo, nome: t.nome, m3: Number(t.m3) || 0,
+    celulas: Object.fromEntries(etapasMeta.map((e) => [e.id, { qtd: 0, nominal_m3: 0, gas_aferido_m3: 0, sem_afericao: 0 }])),
+    total_qtd: 0, total_nominal_m3: 0, total_gas_aferido_m3: 0,
+  }));
+  const lMap = new Map(linhas.map((l) => [l.codigo, l]));
+
+  for (const c of lista) {
+    const col = eMap.get(c.etapa || 'vazios'); if (!col) continue;
+    const g = c.gas_info || { capacidade_nominal_m3: Number(c.m3) || 0, gas_aferido_m3: null };
+    col.qtd++; col.itens.push(c);
+    if (c.tipo in col.por_cap) col.por_cap[c.tipo]++;
+    col.nominal_m3 += g.capacidade_nominal_m3;
+    if (g.gas_aferido_m3 != null) col.gas_aferido_m3 += g.gas_aferido_m3; else col.sem_afericao_qtd++;
+    col.soma_dias += Number(c.dias_na_situacao || 0);
+    if (c.tem_pendencia) col.pendencias_qtd++;
+
+    const ln = lMap.get(c.tipo);
+    if (ln) {
+      const cel = ln.celulas[col.id];
+      cel.qtd++; cel.nominal_m3 += g.capacidade_nominal_m3;
+      if (g.gas_aferido_m3 != null) cel.gas_aferido_m3 += g.gas_aferido_m3; else cel.sem_afericao++;
+      ln.total_qtd++; ln.total_nominal_m3 += g.capacidade_nominal_m3;
+      if (g.gas_aferido_m3 != null) ln.total_gas_aferido_m3 += g.gas_aferido_m3;
+    }
+  }
+  const colProv = eMap.get('aguardando_id');
+  if (colProv && provisorios.length) {
+    colProv.qtd = provisorios.length; colProv.pendencias_qtd = provisorios.length; colProv.provisorios = provisorios;
+  }
+  for (const e of etapas) e.tempo_medio_dias = e.qtd > 0 ? Math.round((e.soma_dias / e.qtd) * 10) / 10 : 0;
+  return { etapas, linhas };
+}
+
+function gvDragStart(ev, codigo, etapaOrigem) {
+  ev.dataTransfer.setData('text/plain', JSON.stringify({ codigo, etapaOrigem }));
+}
+function gvDrop(ev, etapaDestino) {
+  ev.preventDefault();
+  ev.currentTarget.classList.remove('drop-over');
+  let d = null;
+  try { d = JSON.parse(ev.dataTransfer.getData('text/plain')); } catch {}
+  if (!d?.codigo || d.etapaOrigem === etapaDestino) return;
+  const c = (S.gvData?.cilindros || []).find((x) => x.codigo === d.codigo); if (!c) return;
+  if (etapaDestino === 'nos_clientes') return iniciarFluxo('entrega', { cilindro_saida: c.codigo });
+  if (etapaDestino === 'extraviados') return registrarExtravioRapido(c.codigo);
+  if (d.etapaOrigem === 'extraviados' && ['vazios', 'prontos', 'residual', 'em_conferencia'].includes(etapaDestino)) return abrirModalLocalizar(c.codigo);
+  if (d.etapaOrigem === 'nos_clientes' && ['vazios', 'prontos', 'residual', 'em_conferencia', 'em_retorno'].includes(etapaDestino)) return iniciarFluxo('retirada', { cilindro_retorno: c.codigo, cliente_id: c.cliente_id, cliente_nome: c.cliente_nome || '' });
+  if (etapaDestino === 'prontos' && ['vazios', 'preparacao', 'residual'].includes(d.etapaOrigem)) return abrirModalEncher(c.codigo);
+  if (etapaDestino === 'manutencao') return abrirModalInspecao(c.codigo);
+  if (etapaDestino === 'preparacao' && d.etapaOrigem === 'vazios') return acaoRapidaCil('envio_fornecedor', c.codigo, 'aguardando_envase');
+  toast(`Para mover ${c.codigo} para "${etapaDestino}", use a ficha do cilindro com as validações obrigatórias.`, 'err');
+}
+
+function abrirCelulaMatriz(cap, etapaId) {
+  S.gvF.cap = cap;
+  S.gvF.etapa = etapaId;
+  S.gvModo = 'kanban';
+  S.gvEtapaLista = etapaId;
+  render();
+}
+
+function atualizarGVCorpo() {
+  const el = document.getElementById('gv-corpo');
+  if (el) el.innerHTML = renderGVCorpo();
+}
+
+function telaGestaoVista() {
+  if (!S.gvData) return `<div class="card"><div class="sub">Carregando fluxo...</div></div>`;
+  const tipos = S.gvData.tipos || S.tipos || [];
+  const etapasMeta = S.gvData.etapas_meta || ETAPAS_GV_FALLBACK;
+  const nFiltros = contarFiltrosGV();
+
+  const topo = `
+    <div class="between" style="margin-bottom:10px">
+      <div class="pills">
+        <button class="${S.gvModo === 'kanban' ? 'on' : ''}" onclick="S.gvModo='kanban';render()">Quadro</button>
+        <button class="${S.gvModo === 'matriz' ? 'on' : ''}" onclick="S.gvModo='matriz';render()">Matriz</button>
+        <button class="${S.gvModo === 'rotas' ? 'on' : ''}" onclick="S.gvModo='rotas';S.modoMotorista=false;render()">Rotas do Dia (${(S.gvData.paradas || []).filter((p) => p.status !== 'concluido' && p.status !== 'cancelado').length})</button>
+      </div>
+      <div class="row">
+        <button class="btn sm ${nFiltros ? 'pri' : ''}" onclick="S.gvFiltrosAbertos=!S.gvFiltrosAbertos;render()">Filtros${nFiltros ? ` (${nFiltros})` : ''}</button>
+        ${nFiltros ? `<button class="btn sm ghost" onclick="limparFiltrosGV()">Limpar</button>` : ''}
+      </div>
+    </div>`;
+
+  if (S.gvModo === 'rotas') return topo + telaRotasDia();
+
+  const painelFiltros = S.gvFiltrosAbertos ? `
+    <div class="card" style="background:#fafbfd">
+      <div class="grid g3">
+        <div class="field"><label>Código, série ou cliente</label><input class="input" placeholder="PB-..., série ou cliente" value="${esc(S.gvF.q)}" oninput="S.gvF.q=this.value;atualizarGVCorpo()"></div>
+        <div class="field"><label>Capacidade (m³)</label><select class="input" onchange="S.gvF.cap=this.value;render()">
+          <option value="">Todas capacidades</option>
+          ${tipos.map((t) => `<option value="${esc(t.codigo)}" ${S.gvF.cap === t.codigo ? 'selected' : ''}>${esc(t.nome)} (${numBR(t.m3)} m³)</option>`).join('')}
+        </select></div>
+        <div class="field"><label>Etapa operacional</label><select class="input" onchange="S.gvF.etapa=this.value;render()">
+          <option value="">Todas etapas</option>
+          ${etapasMeta.map((e) => `<option value="${esc(e.id)}" ${S.gvF.etapa === e.id ? 'selected' : ''}>${esc(e.nome)}</option>`).join('')}
+        </select></div>
+        <div class="field"><label>Situação do gás</label><select class="input" onchange="S.gvF.gas=this.value;render()">
+          <option value="">Todas</option>
+          <option value="cheio" ${S.gvF.gas === 'cheio' ? 'selected' : ''}>Cheio</option>
+          <option value="residual" ${S.gvF.gas === 'residual' ? 'selected' : ''}>Com gás residual</option>
+          <option value="vazio" ${S.gvF.gas === 'vazio' ? 'selected' : ''}>Vazio</option>
+          <option value="nao_aferido" ${S.gvF.gas === 'nao_aferido' ? 'selected' : ''}>Não aferido</option>
+        </select></div>
+        <div class="field"><label>Situação contratual</label><select class="input" onchange="S.gvF.contrato=this.value;render()">
+          <option value="">Todas</option>
+          <option value="livre" ${S.gvF.contrato === 'livre' ? 'selected' : ''}>Livre</option>
+          <option value="assinado" ${S.gvF.contrato === 'assinado' ? 'selected' : ''}>Custódia assinada</option>
+          <option value="sem_assinatura" ${S.gvF.contrato === 'sem_assinatura' ? 'selected' : ''}>Sem assinatura</option>
+          <option value="atrasado" ${S.gvF.contrato === 'atrasado' ? 'selected' : ''}>Devolução em atraso</option>
+        </select></div>
+        <div class="field"><label>Tempo mínimo na etapa</label><select class="input" onchange="S.gvF.diasMin=this.value;render()">
+          <option value="">Qualquer tempo</option>
+          ${[7, 15, 30, 60].map((d) => `<option value="${d}" ${String(S.gvF.diasMin) === String(d) ? 'selected' : ''}>≥ ${d} dias</option>`).join('')}
+        </select></div>
+      </div>
+      <div class="row" style="margin-top:4px">
+        <label class="row small" style="cursor:pointer;font-weight:600"><input type="checkbox" ${S.gvF.atrasados ? 'checked' : ''} onchange="S.gvF.atrasados=this.checked;render()"> Somente devolução em atraso</label>
+        <label class="row small" style="cursor:pointer;font-weight:600"><input type="checkbox" ${S.gvF.pendencias ? 'checked' : ''} onchange="S.gvF.pendencias=this.checked;render()"> Somente com pendências</label>
+        <label class="row small" style="cursor:pointer;font-weight:600"><input type="checkbox" ${S.gvMostrarVazias ? 'checked' : ''} onchange="S.gvMostrarVazias=this.checked;render()"> Mostrar etapas vazias (${etapasMeta.length})</label>
+      </div>
+    </div>` : `
+    <div class="row" style="margin-bottom:10px">
+      <input class="input" style="flex:1;min-width:170px" placeholder="Filtrar código, série ou cliente..." value="${esc(S.gvF.q)}" oninput="S.gvF.q=this.value;atualizarGVCorpo()">
+      <select class="input" style="width:auto" onchange="S.gvF.cap=this.value;render()">
+        <option value="">Todas capacidades</option>
+        ${tipos.map((t) => `<option value="${esc(t.codigo)}" ${S.gvF.cap === t.codigo ? 'selected' : ''}>${esc(t.nome)} (${numBR(t.m3)} m³)</option>`).join('')}
+      </select>
+      <label class="row small" style="cursor:pointer;font-weight:600"><input type="checkbox" ${S.gvMostrarVazias ? 'checked' : ''} onchange="S.gvMostrarVazias=this.checked;render()"> Vazias</label>
+    </div>`;
+
+  return topo + painelFiltros + `<div id="gv-corpo">${renderGVCorpo()}</div>`;
+}
+
+function renderGVCorpo() {
+  const tipos = S.gvData?.tipos || S.tipos || [];
+  const etapasMeta = S.gvData?.etapas_meta || ETAPAS_GV_FALLBACK;
+  const provs = S.gvData?.provisorios || [];
+  const filtrados = filtrarGestaoVista();
+  const nFiltros = contarFiltrosGV();
+  const { etapas, linhas } = calcularMatrizLocal(tipos, filtrados, etapasMeta, provs);
+  const etapasVisiveis = etapas.filter((e) => S.gvMostrarVazias || e.qtd > 0 || S.gvF.etapa === e.id);
+  const faixa = renderFaixaSomatorio(filtrados, nFiltros ? 'Filtro ativo' : '');
+
+  if (S.gvModo === 'matriz') {
+    const un = S.gvMatrizUn;
+    const fmt = (cel) => un === 'qtd' ? String(cel.qtd) : un === 'nominal' ? numBR(cel.nominal_m3) : (cel.qtd && cel.sem_afericao === cel.qtd ? '—' : numBR(cel.gas_aferido_m3));
+    const fmtTot = (e) => un === 'qtd' ? String(e.qtd) : un === 'nominal' ? numBR(e.nominal_m3) : (e.qtd && e.sem_afericao_qtd === e.qtd ? '—' : numBR(e.gas_aferido_m3));
+    const totGeral = calcTotaisLista(filtrados);
+    return faixa + `
+      <div class="between" style="margin-bottom:10px">
+        <div class="pills">
+          <button class="${un === 'qtd' ? 'on' : ''}" onclick="S.gvMatrizUn='qtd';atualizarGVCorpo()">Unidades</button>
+          <button class="${un === 'nominal' ? 'on' : ''}" onclick="S.gvMatrizUn='nominal';atualizarGVCorpo()">Nominal (m³)</button>
+          <button class="${un === 'gas' ? 'on' : ''}" onclick="S.gvMatrizUn='gas';atualizarGVCorpo()">Gás aferido (m³)</button>
+        </div>
+        <span class="small">Toque em qualquer número para abrir os cilindros</span>
+      </div>
+      <div class="mtx-wrap">
+        <table class="mtx-tbl num">
+          <thead><tr>
+            <th>Capacidade</th>
+            ${etapasVisiveis.map((e) => `<th style="border-top:3px solid ${e.cor}">${esc(e.nome)}</th>`).join('')}
+            <th>Total</th>
+          </tr></thead>
+          <tbody>
+            ${linhas.map((l) => `<tr>
+              <td>${esc(l.nome)} <span class="small">(${numBR(l.m3)} m³)</span></td>
+              ${etapasVisiveis.map((e) => {
+                const cel = l.celulas[e.id];
+                return `<td><button class="mtx-cell ${cel.qtd ? '' : 'z'}" onclick="abrirCelulaMatriz('${esc(l.codigo)}','${esc(e.id)}')">${fmt(cel)}</button></td>`;
+              }).join('')}
+              <td><b>${un === 'qtd' ? l.total_qtd : un === 'nominal' ? numBR(l.total_nominal_m3) : numBR(l.total_gas_aferido_m3)}</b></td>
+            </tr>`).join('')}
+          </tbody>
+          <tfoot><tr>
+            <td>TOTAL</td>
+            ${etapasVisiveis.map((e) => `<td>${fmtTot(e)}</td>`).join('')}
+            <td>${un === 'qtd' ? totGeral.total : un === 'nominal' ? numBR(totGeral.nominal) : numBR(totGeral.gasAferido)}</td>
+          </tr></tfoot>
+        </table>
+      </div>`;
+  }
+
+  if (S.gvEtapaLista) {
+    const col = etapas.find((e) => e.id === S.gvEtapaLista);
+    if (col) {
+      const lim = S.gvLimitesCol[col.id] || 30;
+      const cardsHtml = col.id === 'aguardando_id'
+        ? ((col.provisorios || []).map((pr) => cardProvisorio(pr)).join('') || `<div class="card empty"><b>Nenhum registro provisório pendente</b></div>`)
+        : (col.itens.slice(0, lim).map((c) => cardCilindro(c)).join('') || `<div class="card empty"><b>Nenhum cilindro nesta etapa</b></div>`);
+      return faixa + `
+        <div class="between" style="margin-bottom:10px">
+          <button class="btn sm" onclick="S.gvEtapaLista='';atualizarGVCorpo()">← Voltar ao Quadro</button>
+          <span class="badge brand">${esc(col.nome)} (${col.qtd}) · ${numBR(col.gas_aferido_m3)} m³ afer. · ${numBR(col.nominal_m3)} m³ nom.</span>
+        </div>
+        <div class="grid g2">${cardsHtml}</div>
+        ${col.id !== 'aguardando_id' && col.itens.length > lim ? `<div style="text-align:center;margin-top:12px"><button class="btn" onclick="S.gvLimitesCol['${col.id}']=${lim + 30};atualizarGVCorpo()">Mostrar mais (${col.itens.length - lim} restantes)</button></div>` : ''}`;
+    }
+  }
+
+  return faixa + `
+    <div class="gv-board">
+      ${etapasVisiveis.map((e) => {
+        const lim = S.gvLimitesCol[e.id] || 15;
+        const capsAtivos = tipos.filter((t) => e.por_cap[t.codigo] > 0);
+        const capDetalhes = capsAtivos.length >= 2 ? capsAtivos.map((t) => `<span>${esc(t.nome)}: ${e.por_cap[t.codigo]}</span>`).join('') : '';
+        return `<section class="gv-col" ondragover="event.preventDefault();this.classList.add('drop-over')" ondragleave="this.classList.remove('drop-over')" ondrop="gvDrop(event,'${esc(e.id)}')">
+          <header class="gv-col-h" style="border-top-color:${e.cor}">
+            <div class="between" style="cursor:pointer" title="Abrir lista focada desta etapa" onclick="S.gvEtapaLista='${esc(e.id)}';atualizarGVCorpo()">
+              <b style="font-size:14px">${esc(e.nome)}</b>
+              <span class="badge brand num">${e.qtd}</span>
+            </div>
+            <div class="small num" style="margin-top:3px">
+              <b>${numBR(e.gas_aferido_m3)} m³</b> afer. · ${numBR(e.nominal_m3)} m³ nom. · ${numBR(e.tempo_medio_dias, 0)}d${e.pendencias_qtd ? ` · <b style="color:var(--err)">${e.pendencias_qtd} pend.</b>` : ''}
+            </div>
+            ${capDetalhes ? `<details class="gv-caps"><summary>Por tamanho (${capsAtivos.length}) ▾</summary><div class="gv-caps-grid">${capDetalhes}</div></details>` : ''}
+          </header>
+          <div class="gv-col-body">
+            ${e.id === 'aguardando_id'
+              ? ((e.provisorios || []).map((pr) => cardProvisorio(pr)).join('') || `<div class="small" style="text-align:center;padding:18px">Nenhum registro provisório pendente</div>`)
+              : (e.itens.slice(0, lim).map((c) => cardCilindro(c, { draggable: true, inColumn: true })).join('') || `<div class="small" style="text-align:center;padding:18px">Nenhum cilindro</div>`)}
+            ${e.id !== 'aguardando_id' && e.itens.length > lim ? `<button class="btn sm" style="width:100%" onclick="S.gvLimitesCol['${esc(e.id)}']=${lim + 25};atualizarGVCorpo()">Ver mais +25 (${e.itens.length - lim} restantes)</button>` : ''}
+          </div>
+        </section>`;
+      }).join('')}
+    </div>`;
+}
+
+function telaRotasDia() {
+  const d = S.gvData || { paradas: [], avisos_recolhimento: [] };
   const paradas = d.paradas || [];
   const avisos = (d.avisos_recolhimento || []).filter((a) => !a.ja_na_esteira);
   const c1 = paradas.filter((p) => ['pendente', 'programado', 'reagendado', 'frustrado'].includes(p.status));
@@ -750,7 +1616,7 @@ function telaEsteira() {
     return `
       <div class="between" style="margin-bottom:12px">
         <span class="badge brand">Modo Motorista (${lista.length})</span>
-        <button class="btn xs" onclick="S.modoMotorista=false;render()">Ver Esteira</button>
+        <button class="btn sm" onclick="S.modoMotorista=false;render()">Ver Rotas</button>
       </div>
       ${lista.map((p) => `<div class="card" style="border-left:4px solid ${p.status === 'em_rota' ? 'var(--acc)' : 'var(--brand)'}">
         <div class="between"><span class="badge brand">${esc(lbl(p.tipo))}</span><span class="small">${dataBR(p.data_programada)}</span></div>
@@ -758,9 +1624,9 @@ function telaEsteira() {
         <div class="sub">${esc([p.endereco || p.cliente_endereco, p.bairro || p.cliente_bairro].filter(Boolean).join(', ') || 'Sem endereço')}</div>
         <div class="small mono" style="margin-top:4px">${p.cil_entrega_codigo ? `Levar: <b>${esc(p.cil_entrega_codigo)}</b> ` : ''}${p.cil_recolha_codigo ? `Recolher: <b>${esc(p.cil_recolha_codigo)}</b>` : ''}</div>
         <div class="row" style="margin-top:12px">
-          ${p.status !== 'em_rota' ? `<button class="btn sm pri" onclick="mudarStatusParada(${p.id},'em_rota')">Saiu p/ Rua →</button>` : ''}
-          <button class="btn sm ok" onclick="abrirConcluirParada(${p.id})">Confirmar ✓</button>
-          <button class="btn sm danger" onclick="marcarOcorrencia(${p.id})">Não consegui</button>
+          ${p.status !== 'em_rota' ? `<button class="btn pri" onclick="mudarStatusParada(${p.id},'em_rota')">Saiu p/ Rua →</button>` : ''}
+          <button class="btn ok" onclick="abrirConcluirParada(${p.id})">Confirmar ✓</button>
+          <button class="btn danger" onclick="marcarOcorrencia(${p.id})">Não consegui</button>
         </div>
       </div>`).join('') || `<div class="card empty"><b>Nenhuma parada ativa</b></div>`}`;
   }
@@ -774,9 +1640,7 @@ function telaEsteira() {
       </div>
       <label class="row small" style="cursor:pointer;font-weight:600;color:var(--ink-2)"><input type="checkbox" onchange="S.modoMotorista=true;render()"> Modo Motorista</label>
     </div>
-
     <div class="esteira3">
-      <!-- 1. A FAZER / RECOLHER -->
       <div class="ecol">
         <div class="ecol-h"><span>1. Para Fazer & Recolher</span><span class="badge warn">${c1.length + avisos.length}</span></div>
         ${avisos.map((a) => `<div class="ecard" style="border-left:3px solid var(--acc);background:#fffdf9">
@@ -784,8 +1648,8 @@ function telaEsteira() {
           <div style="font-weight:700;margin-top:4px">${esc(a.cliente_nome)}</div>
           <div class="small">${esc(a.tipo_nome)} · ${esc(a.bairro || '')}</div>
           <div class="row" style="margin-top:8px">
-            <button class="btn xs pri" style="flex:1" onclick="mandarRecolhimentoParaEsteira(${a.cliente_id},'${esc(a.codigo)}','retirada')">+ Retirar</button>
-            <button class="btn xs" style="flex:1" onclick="mandarRecolhimentoParaEsteira(${a.cliente_id},'${esc(a.codigo)}','troca')">+ Trocar</button>
+            <button class="btn sm pri" style="flex:1" onclick="mandarRecolhimentoParaEsteira(${a.cliente_id},'${esc(a.codigo)}','retirada')">+ Retirar</button>
+            <button class="btn sm" style="flex:1" onclick="mandarRecolhimentoParaEsteira(${a.cliente_id},'${esc(a.codigo)}','troca')">+ Trocar</button>
           </div>
         </div>`).join('')}
         ${c1.map((p) => `<div class="ecard" style="border-left:3px solid var(--brand)">
@@ -794,15 +1658,13 @@ function telaEsteira() {
           <div class="small">${esc(p.bairro || p.cliente_bairro || '')} ${p.cil_entrega_codigo ? `· <b class="mono">${esc(p.cil_entrega_codigo)}</b>` : ''} ${p.cil_recolha_codigo ? `← <b class="mono">${esc(p.cil_recolha_codigo)}</b>` : ''}</div>
           ${p.ocorrencia ? `<div class="small" style="color:var(--err)">${esc(p.ocorrencia)}</div>` : ''}
           <div class="row" style="margin-top:8px">
-            <button class="btn xs acc" style="flex:1" onclick="mudarStatusParada(${p.id},'em_rota')">Saiu p/ Rua →</button>
-            <button class="btn xs ok" title="Concluir agora" onclick="abrirConcluirParada(${p.id})">✓</button>
-            <button class="btn xs ghost" onclick="mudarStatusParada(${p.id},'cancelado')" title="Cancelar">×</button>
+            <button class="btn sm acc" style="flex:1" onclick="mudarStatusParada(${p.id},'em_rota')">Saiu p/ Rua →</button>
+            <button class="btn sm ok" onclick="abrirConcluirParada(${p.id})">✓</button>
+            <button class="btn sm ghost" onclick="mudarStatusParada(${p.id},'cancelado')">×</button>
           </div>
         </div>`).join('')}
         ${!c1.length && !avisos.length ? `<div class="small" style="text-align:center;padding:18px">Nada pendente</div>` : ''}
       </div>
-
-      <!-- 2. NA RUA -->
       <div class="ecol">
         <div class="ecol-h"><span>2. Na Rua</span><span class="badge acc">${c2.length}</span></div>
         ${c2.map((p) => `<div class="ecard" style="border-left:3px solid var(--acc)">
@@ -811,13 +1673,11 @@ function telaEsteira() {
           <div class="small">${esc(p.endereco || p.cliente_endereco || p.bairro || '—')}</div>
           <div class="small mono">${p.cil_entrega_codigo ? `Levar: ${esc(p.cil_entrega_codigo)} ` : ''}${p.cil_recolha_codigo ? `Trazer: ${esc(p.cil_recolha_codigo)}` : ''}</div>
           <div class="row" style="margin-top:8px">
-            <button class="btn xs ok" style="flex:1" onclick="abrirConcluirParada(${p.id})">Confirmar ✓</button>
-            <button class="btn xs danger" onclick="marcarOcorrencia(${p.id})">Falhou</button>
+            <button class="btn sm ok" style="flex:1" onclick="abrirConcluirParada(${p.id})">Confirmar ✓</button>
+            <button class="btn sm danger" onclick="marcarOcorrencia(${p.id})">Falhou</button>
           </div>
         </div>`).join('') || `<div class="small" style="text-align:center;padding:18px">Ninguém na rua</div>`}
       </div>
-
-      <!-- 3. FEITO -->
       <div class="ecol">
         <div class="ecol-h"><span>3. Feito</span><span class="badge ok">${c3.length}</span></div>
         ${c3.map((p) => `<div class="ecard" style="opacity:.86;border-left:3px solid var(--ok)">
@@ -828,14 +1688,14 @@ function telaEsteira() {
       </div>
     </div>`;
 }
-async function mudarStatusParada(id, status) { try { await api(`/api/logistica/${id}`, { method: 'POST', body: { status } }); await carregar('esteira'); toast('Atualizado!', 'ok'); } catch (e) { toast(e.message, 'err'); } }
+async function mudarStatusParada(id, status) { try { await api(`/api/logistica/${id}`, { method: 'POST', body: { status } }); await carregar('fluxo'); toast('Atualizado!', 'ok'); } catch (e) { toast(e.message, 'err'); } }
 async function marcarOcorrencia(id) {
   const m = await pedirConfirmacao({ titulo: 'O que aconteceu?', botao: 'Registrar', campo: { label: 'Motivo', obrigatorio: true, placeholder: 'Ex.: Local fechado' } });
   if (!m) return;
-  try { await api(`/api/logistica/${id}`, { method: 'POST', body: { status: 'frustrado', ocorrencia: m } }); await carregar('esteira'); toast('Ocorrência registrada.', 'ok'); } catch (e) { toast(e.message, 'err'); }
+  try { await api(`/api/logistica/${id}`, { method: 'POST', body: { status: 'frustrado', ocorrencia: m } }); await carregar('fluxo'); toast('Ocorrência registrada.', 'ok'); } catch (e) { toast(e.message, 'err'); }
 }
 function abrirConcluirParada(id) {
-  const p = (S.logData?.paradas || []).find((x) => x.id === id); if (!p) return;
+  const p = (S.gvData?.paradas || []).find((x) => x.id === id); if (!p) return;
   const cils = S.cilData?.cilindros || [];
   const prontos = cils.filter((c) => ['na_play', 'em_transporte'].includes(c.localizacao) && ['cheio', 'parcial'].includes(c.condicao_op) && !c.bloqueado);
   const cilsCli = cils.filter((c) => c.localizacao === 'no_cliente' && (!p.cliente_id || Number(c.cliente_id) === Number(p.cliente_id)));
@@ -852,7 +1712,7 @@ function abrirConcluirParada(id) {
         ${p.cil_recolha_codigo && !cilsCli.some((x) => x.codigo === p.cil_recolha_codigo) ? `<option value="${esc(p.cil_recolha_codigo)}" selected>${esc(p.cil_recolha_codigo)}</option>` : ''}
         ${cilsCli.map((c) => `<option value="${esc(c.codigo)}" ${p.cil_recolha_codigo === c.codigo ? 'selected' : ''}>${esc(c.codigo)} · ${esc(c.tipo_nome)}</option>`).join('')}
       </select></div>
-      <div class="field"><label>Como voltou?</label><select class="input" name="condicao_retorno"><option value="vazio">Vazio</option><option value="parcial">Parcial</option><option value="cheio">Cheio</option><option value="bloqueado_inspecao">Com avaria</option></select></div>` : ''}
+      <div class="field"><label>Como voltou?</label><select class="input" name="condicao_retorno"><option value="vazio">Vazio</option><option value="parcial">Com residual</option><option value="cheio">Cheio</option><option value="bloqueado_inspecao">Com avaria</option></select></div>` : ''}
       <div class="field"><label>Quem recebeu (opcional)</label><input class="input" name="evidencia" placeholder="Nome"></div>
     </form>
     <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn ok" onclick="document.getElementById('f-cpar').requestSubmit()">Confirmar ✓</button></div>`);
@@ -860,32 +1720,39 @@ function abrirConcluirParada(id) {
 async function confirmarParadaSub(id, f) {
   try {
     const r = await api(`/api/logistica/${id}/concluir`, { method: 'POST', body: Object.fromEntries(new FormData(f).entries()) });
-    fecharModal(); await carregar('esteira'); toast('Concluído!', 'ok');
+    fecharModal(); await carregar('fluxo'); toast('Concluído!', 'ok');
     if (r.contrato_id) enviarCtr(r.contrato_id);
   } catch (e) { toast(e.message, 'err'); }
 }
 
-// ======================== 3. CILINDROS (LISTA LIMPA + AÇÃO DIRETA) ========================
+// ======================== 3. CILINDROS (CADASTRO PATRIMONIAL + SOMATÓRIOS DINÂMICOS + CARDS CLAROS) ========================
 function filtrarCils() {
   const q = S.cilBusca.trim().toLowerCase();
   return (S.cilData?.cilindros || []).filter((c) => {
     if (c.condicao_op === 'baixado') return false;
     if (S.cilCap && c.tipo !== S.cilCap) return false;
-    if (S.cilFiltro === 'prontos' && !(c.localizacao === 'na_play' && c.condicao_op === 'cheio' && !c.bloqueado)) return false;
-    if (S.cilFiltro === 'vazios' && !(c.localizacao === 'na_play' && ['vazio', 'aguardando_envase'].includes(c.condicao_op))) return false;
-    if (S.cilFiltro === 'clientes' && c.localizacao !== 'no_cliente') return false;
-    if (S.cilFiltro === 'atencao' && !(c.extraviado || c.em_manutencao || ['vencido', 'a_vencer'].includes(c.teste) || c.diasAtraso > 0)) return false;
-    if (q && !`${c.codigo} ${c.numero_gravado || ''} ${c.tipo_nome} ${c.cliente_nome || ''}`.toLowerCase().includes(q)) return false;
+    if (S.cilGas && (c.gas_info?.gas_situacao || 'nao_aferido') !== S.cilGas) return false;
+    if (S.cilAtraso && !(c.diasAtraso > 0)) return false;
+    if (S.cilFiltro === 'prontos' && c.etapa !== 'prontos') return false;
+    if (S.cilFiltro === 'vazios' && c.etapa !== 'vazios') return false;
+    if (S.cilFiltro === 'residual' && c.etapa !== 'residual') return false;
+    if (S.cilFiltro === 'clientes' && c.etapa !== 'nos_clientes') return false;
+    if (S.cilFiltro === 'manutencao' && c.etapa !== 'manutencao') return false;
+    if (S.cilFiltro === 'extraviados' && c.etapa !== 'extraviados') return false;
+    if (S.cilFiltro === 'pendencia' && !c.tem_pendencia) return false;
+    if (S.cilFiltro === 'atencao' && !(c.extraviado || c.em_manutencao || c.tem_pendencia)) return false;
+    if (q && !`${c.codigo} ${c.numero_gravado || ''} ${c.tipo_nome} ${c.cliente_nome || ''} ${c.estado_atual_label || ''}`.toLowerCase().includes(q)) return false;
     return true;
   });
 }
 
 function telaCilindros() {
   if (!S.cilData) return `<div class="card"><div class="sub">Carregando cilindros...</div></div>`;
+  const ativos = (S.cilData.cilindros || []).filter((c) => c.condicao_op !== 'baixado');
   const subBar = `
     <div class="between" style="margin-bottom:12px">
       <div class="pills">
-        <button class="${S.cilSub === 'frota' ? 'on' : ''}" onclick="S.cilSub='frota';render()">Frota (${(S.cilData.cilindros || []).filter((c) => c.condicao_op !== 'baixado').length})</button>
+        <button class="${S.cilSub === 'frota' ? 'on' : ''}" onclick="S.cilSub='frota';render()">Frota (${ativos.length})</button>
         <button class="${S.cilSub === 'inventario' ? 'on' : ''}" onclick="S.cilSub='inventario';render()">Inventário QR</button>
         <button class="${S.cilSub === 'historico' ? 'on' : ''}" onclick="S.cilSub='historico';render()">Movimentações</button>
       </div>
@@ -899,46 +1766,67 @@ function telaCilindros() {
   if (S.cilSub === 'inventario') return subBar + telaInventario();
   if (S.cilSub === 'historico') return subBar + telaHistorico();
 
+  const baseRecorte = (S.cilData.cilindros || []).filter((c) => {
+    if (c.condicao_op === 'baixado') return false;
+    if (S.cilCap && c.tipo !== S.cilCap) return false;
+    if (S.cilGas && (c.gas_info?.gas_situacao || 'nao_aferido') !== S.cilGas) return false;
+    return true;
+  });
+  const cnt = (k) => {
+    if (k === 'todos') return baseRecorte.length;
+    if (k === 'prontos') return baseRecorte.filter((c) => c.etapa === 'prontos').length;
+    if (k === 'vazios') return baseRecorte.filter((c) => c.etapa === 'vazios').length;
+    if (k === 'residual') return baseRecorte.filter((c) => c.etapa === 'residual').length;
+    if (k === 'clientes') return baseRecorte.filter((c) => c.etapa === 'nos_clientes').length;
+    if (k === 'manutencao') return baseRecorte.filter((c) => c.etapa === 'manutencao').length;
+    if (k === 'extraviados') return baseRecorte.filter((c) => c.etapa === 'extraviados').length;
+    if (k === 'pendencia') return baseRecorte.filter((c) => c.tem_pendencia).length;
+    return 0;
+  };
+
   const lista = filtrarCils();
+  const capObj = (S.tipos || []).find((t) => t.codigo === S.cilCap);
+  const titResumo = capObj ? `${capObj.nome} (${numBR(capObj.m3)} m³)` : '';
   return subBar + `
-    <div class="row" style="margin-bottom:10px">
-      <div class="pills" style="flex:1">
-        ${[['todos', 'Todos'], ['prontos', 'Prontos'], ['vazios', 'Vazios'], ['clientes', 'Nos clientes'], ['atencao', 'Atenção']].map(([k, l]) => `<button class="${S.cilFiltro === k ? 'on' : ''}" onclick="S.cilFiltro='${k}';render()">${l}</button>`).join('')}
-      </div>
+    <div class="pills" style="margin-bottom:10px">
+      ${[
+        ['todos', 'Todos'], ['prontos', 'Prontos'], ['vazios', 'Vazios'], ['residual', 'Residual'],
+        ['clientes', 'Nos clientes'], ['manutencao', 'Manutenção'], ['extraviados', 'Extraviados'], ['pendencia', 'Pendências'],
+      ].map(([k, l]) => `<button class="${S.cilFiltro === k ? 'on' : ''}" onclick="S.cilFiltro='${k}';S.cilLimite=40;render()">${l} (${cnt(k)})</button>`).join('')}
     </div>
 
-    <div class="row" style="margin-bottom:12px">
-      <input class="input" style="flex:1;min-width:190px" placeholder="Buscar código, série ou cliente..." value="${esc(S.cilBusca)}" oninput="S.cilBusca=this.value;document.getElementById('cil-list').innerHTML=renderListaCils()">
-      <select class="input" style="width:auto" onchange="S.cilCap=this.value;render()">
+    <div class="row" style="margin-bottom:10px">
+      <input class="input" style="flex:1;min-width:180px" placeholder="Buscar código, série ou cliente..." value="${esc(S.cilBusca)}" oninput="S.cilBusca=this.value;S.cilLimite=40;atualizarListaCil()">
+      <select class="input" style="width:auto" onchange="S.cilCap=this.value;S.cilLimite=40;render()">
         <option value="">Todas capacidades</option>
         ${(S.tipos || []).map((t) => `<option value="${esc(t.codigo)}" ${S.cilCap === t.codigo ? 'selected' : ''}>${esc(t.nome)} (${numBR(t.m3)} m³)</option>`).join('')}
       </select>
+      <select class="input" style="width:auto" onchange="S.cilGas=this.value;S.cilLimite=40;render()">
+        <option value="">Qualquer gás</option>
+        <option value="cheio" ${S.cilGas === 'cheio' ? 'selected' : ''}>Cheio</option>
+        <option value="residual" ${S.cilGas === 'residual' ? 'selected' : ''}>Residual</option>
+        <option value="vazio" ${S.cilGas === 'vazio' ? 'selected' : ''}>Vazio</option>
+        <option value="nao_aferido" ${S.cilGas === 'nao_aferido' ? 'selected' : ''}>Não aferido</option>
+      </select>
     </div>
 
-    <div class="card flush" id="cil-list">${renderListaCils(lista)}</div>`;
+    <div id="cil-sum">${renderFaixaSomatorio(lista, titResumo)}</div>
+    <div id="cil-list">${renderListaCils(lista)}</div>`;
+}
+
+function atualizarListaCil() {
+  const lista = filtrarCils();
+  const capObj = (S.tipos || []).find((t) => t.codigo === S.cilCap);
+  const sEl = document.getElementById('cil-sum'); if (sEl) sEl.innerHTML = renderFaixaSomatorio(lista, capObj ? `${capObj.nome} (${numBR(capObj.m3)} m³)` : '');
+  const lEl = document.getElementById('cil-list'); if (lEl) lEl.innerHTML = renderListaCils(lista);
 }
 
 function renderListaCils(listaArg = null) {
   const lista = listaArg || filtrarCils();
-  if (!lista.length) return `<div class="empty"><b>Nenhum cilindro encontrado</b>Toque em <b>+ Novo Cilindro</b> ou limpe os filtros.</div>`;
-  return lista.map((c) => {
-    let btn = '';
-    if (c.extraviado) btn = `<button class="btn xs ok" onclick="acaoRapidaCil('recebimento','${esc(c.codigo)}','vazio')">Encontrado</button>`;
-    else if (c.localizacao === 'na_play' && ['cheio', 'parcial'].includes(c.condicao_op) && !c.bloqueado) btn = `<button class="btn xs pri" onclick="iniciarFluxo('entrega',{cilindro_saida:'${esc(c.codigo)}'})">Entregar</button>`;
-    else if (c.localizacao === 'no_cliente') btn = `<button class="btn xs ok" onclick="iniciarFluxo('retirada',{cilindro_retorno:'${esc(c.codigo)}',cliente_id:${c.cliente_id},cliente_nome:'${esc(c.cliente_nome || '').replace(/'/g, '')}'})">Devolver</button>`;
-    else if (c.localizacao === 'na_play' && ['vazio', 'aguardando_envase'].includes(c.condicao_op)) btn = `<button class="btn xs" onclick="acaoRapidaCil('preparacao','${esc(c.codigo)}','cheio')">Marcar Pronto</button>`;
-    return `<div class="item-row click" onclick="abrirCilindro('${esc(c.codigo)}')">
-      <div>
-        <div><b class="mono">${esc(c.codigo)}</b> · <b>${esc(c.tipo_nome)}</b> <span class="small">(${numBR(c.m3)} m³)</span></div>
-        <div class="small">
-          <span class="badge ${c.extraviado ? 'err' : c.localizacao === 'na_play' && c.condicao_op === 'cheio' ? 'ok' : c.localizacao === 'no_cliente' ? 'brand' : 'warn'}">${c.localizacao === 'no_cliente' ? esc(c.cliente_nome || 'No cliente') : esc(lbl(c.localizacao) + ' · ' + lbl(c.condicao_op))}</span>
-          ${c.diasAtraso ? ` <span class="badge err">${c.diasAtraso}d atraso</span>` : ` · há ${c.dias_na_situacao}d`}
-          ${c.teste === 'vencido' ? ` <span class="badge err">Teste vencido</span>` : ''}
-        </div>
-      </div>
-      <div class="row" onclick="event.stopPropagation()">${btn}</div>
-    </div>`;
-  }).join('');
+  if (!lista.length) return `<div class="card empty"><b>Nenhum cilindro encontrado</b>Ajuste os filtros ou toque em <b>+ Novo Cilindro</b>.</div>`;
+  const vis = lista.slice(0, S.cilLimite);
+  return `<div class="grid g2">${vis.map((c) => cardCilindro(c)).join('')}</div>
+    ${lista.length > S.cilLimite ? `<div style="text-align:center;margin-top:14px"><button class="btn" onclick="S.cilLimite+=40;atualizarListaCil()">Carregar mais (${lista.length - S.cilLimite} restantes)</button></div>` : ''}`;
 }
 
 async function acaoRapidaCil(tipo, codigo, condicao_op = 'cheio') {
@@ -948,39 +1836,42 @@ async function acaoRapidaCil(tipo, codigo, condicao_op = 'cheio') {
   } catch (e) { toast(e.message, 'err'); }
 }
 
-// Ficha do Cilindro (limpa e completa)
+// Ficha do Cilindro (limpa, com Estado Atual separado da Próxima Ação)
 async function abrirCilindro(codigo) {
   try {
     const d = await api(`/api/cilindros/${encodeURIComponent(codigo)}`), c = d.cilindro;
     const ext = c.condicao_op === 'extraviado' || c.localizacao === 'desconhecida';
     let acaoPrincipal = '';
-    if (ext) acaoPrincipal = `<button class="btn ok lg" style="width:100%" onclick="fecharModal();acaoRapidaCil('recebimento','${esc(c.codigo)}','vazio')">Registrar como Encontrado na Play ✓</button>`;
-    else if (c.localizacao === 'na_play' && ['cheio', 'parcial'].includes(c.condicao_op)) acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();iniciarFluxo('entrega',{cilindro_saida:'${esc(c.codigo)}'})">Entregar para Cliente →</button>`;
-    else if (c.localizacao === 'no_cliente') acaoPrincipal = `<div class="grid g2"><button class="btn acc lg" onclick="fecharModal();iniciarFluxo('troca',{cilindro_retorno:'${esc(c.codigo)}',cliente_id:${c.cliente_id},cliente_nome:'${esc(c.cliente_nome || '').replace(/'/g, '')}'})">Trocar →</button><button class="btn ok lg" onclick="fecharModal();iniciarFluxo('retirada',{cilindro_retorno:'${esc(c.codigo)}',cliente_id:${c.cliente_id},cliente_nome:'${esc(c.cliente_nome || '').replace(/'/g, '')}'})">Devolver ✓</button></div>`;
-    else if (c.localizacao === 'na_play') acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();acaoRapidaCil('preparacao','${esc(c.codigo)}','cheio')">Marcar Pronto p/ Sair ✓</button>`;
+    if (ext) acaoPrincipal = `<button class="btn lg" style="width:100%" onclick="fecharModal();abrirModalLocalizar('${esc(c.codigo)}')">Registrar localização →</button>`;
+    else if (c.situacao_com === 'uso_interno') acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();abrirModalEncerrarUsoInterno('${esc(c.codigo)}')">Encerrar uso interno →</button>`;
+    else if (c.localizacao === 'na_play' && ['cheio', 'parcial'].includes(c.condicao_op)) acaoPrincipal = `<div class="grid g2"><button class="btn pri lg" onclick="fecharModal();iniciarFluxo('entrega',{cilindro_saida:'${esc(c.codigo)}'})">Entregar →</button><button class="btn lg" onclick="fecharModal();abrirModalUsoInterno('${esc(c.codigo)}')">Uso Interno</button></div>`;
+    else if (c.localizacao === 'no_cliente') acaoPrincipal = `<div class="grid g2"><button class="btn acc lg" onclick="fecharModal();iniciarFluxo('troca',{cilindro_retorno:'${esc(c.codigo)}',cliente_id:${c.cliente_id},cliente_nome:'${esc(c.cliente_nome || '').replace(/'/g, '')}'})">Trocar →</button><button class="btn pri lg" onclick="fecharModal();iniciarFluxo('retirada',{cilindro_retorno:'${esc(c.codigo)}',cliente_id:${c.cliente_id},cliente_nome:'${esc(c.cliente_nome || '').replace(/'/g, '')}'})">Receber devolução</button></div>`;
+    else if (c.localizacao === 'na_play') acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();abrirModalEncher('${esc(c.codigo)}')">Registrar enchimento →</button>`;
 
     abrirModal(`
       <div class="dh">
-        <div><h3><span class="mono">${esc(c.codigo)}</span> · ${esc(c.tipo_nome)} (${numBR(c.m3)} m³)</h3><div class="small">${c.numero_gravado ? 'Série: ' + esc(c.numero_gravado) : 'Sem nº série'} · ${esc(lbl(c.localizacao))} · ${esc(lbl(c.condicao_op))}</div></div>
+        <div><h3><span class="mono">${esc(c.codigo)}</span> · ${esc(c.tipo_nome)} (${numBR(c.m3)} m³)</h3><div class="small">${c.numero_gravado ? 'Série: ' + esc(c.numero_gravado) : 'Sem nº série'} · Estado: <b>${esc(lbl(c.condicao_op))}</b></div></div>
         <button class="btn xs ghost" onclick="fecharModal()">Fechar</button>
       </div>
       <div class="db">
-        ${acaoPrincipal ? `<div style="margin-bottom:14px">${acaoPrincipal}</div>` : ''}
         <div class="card" style="padding:12px">
           <div class="between">
-            <div style="font-size:13.5px">
-              <div><b>Onde está:</b> ${esc(c.localizacao_nome)}${c.cliente_nome ? ` (${esc(c.cliente_nome)})` : ''} · há ${c.dias_na_situacao}d</div>
+            <div style="font-size:13.5px;display:flex;flex-direction:column;gap:4px">
+              <div><b>Estado atual:</b> <span class="badge ${ext ? 'err' : c.condicao_op === 'cheio' ? 'ok' : 'brand'}">${ext ? 'Extraviado' : esc(lbl(c.condicao_op))}</span></div>
+              <div><b>Localização:</b> ${esc(c.localizacao_nome)}${c.cliente_nome ? ` (${esc(c.cliente_nome)})` : ''} · há ${c.dias_na_situacao}d</div>
+              <div><b>Gás aferido:</b> ${ext || c.localizacao === 'no_cliente' ? '<span class="small">Não aferido</span>' : `${numBR(c.gas_m3_real)} m³ / ${numBR(c.m3)} m³ nominal`}</div>
               <div><b>Teste hidrostático:</b> ${dataBR(c.validade_teste)} <span class="badge ${c.teste === 'ok' ? 'ok' : c.teste === 'vencido' ? 'err' : 'warn'}">${esc(lbl(c.teste))}</span></div>
               ${d.contrato_ativo ? `<div><b>Contrato:</b> <a href="javascript:void(0)" onclick="fecharModal();abrirContrato(${d.contrato_ativo.id})">${esc(d.contrato_ativo.codigo)}</a> (dev. ${dataBR(d.contrato_ativo.data_devolucao)})</div>` : ''}
             </div>
             <div id="cil-qr"></div>
           </div>
         </div>
+        ${acaoPrincipal ? `<div style="margin-bottom:14px"><div class="small" style="font-weight:700;margin-bottom:6px;text-transform:uppercase">Ação disponível</div>${acaoPrincipal}</div>` : ''}
         <div class="row" style="margin-bottom:14px">
           <button class="btn sm" onclick="imprimirEtiquetaQR('${esc(c.codigo)}','${esc(c.tipo_nome)}','${esc(c.numero_gravado || '')}')">Etiqueta QR</button>
           <button class="btn sm" onclick="abrirModalInspecao('${esc(c.codigo)}')">Inspeção / Manut.</button>
           <button class="btn sm" onclick="abrirModalEditarCil('${esc(c.codigo)}')">Editar</button>
-          ${S.eu.gestao && !ext && c.condicao_op !== 'baixado' ? `<button class="btn sm danger" onclick="registrarExtravioRapido('${esc(c.codigo)}')">Extraviado</button>` : ''}
+          ${S.eu.gestao && !ext && c.condicao_op !== 'baixado' ? `<button class="btn sm danger" onclick="registrarExtravioRapido('${esc(c.codigo)}')">Registrar extravio</button>` : ''}
         </div>
         <div class="small" style="font-weight:700;text-transform:uppercase;margin-bottom:6px">Histórico (${d.movimentos.length})</div>
         ${d.movimentos.slice(0, 20).map((m) => `<div style="padding:6px 0;border-bottom:1px solid #f1f5f9;font-size:12.5px">
@@ -1040,7 +1931,17 @@ async function abrirModalEditarCil(cod) {
     <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-ec').requestSubmit()">Salvar</button></div>`);
 }
 
-// ======================== 4. CLIENTES & CONTRATOS (UNIFICADO!) ========================
+// ======================== 4. CLIENTES (MINIMALISTA — APOIO A CONTRATO/CUSTÓDIA, ZERO CRM) & CONTRATOS ========================
+function filtrarClientes() {
+  const q = S.cliBusca.trim().toLowerCase();
+  return (S.cliData?.clientes || []).filter((c) => {
+    if (S.cliFiltro === 'com_cilindros' && !(c.cilindros_posse > 0)) return false;
+    if (S.cliFiltro === 'atraso' && !(c.contratos_vencidos > 0)) return false;
+    if (q && !`${c.nome} ${c.documento || ''} ${c.representante || c.responsavel_compras || ''} ${c.bairro || ''} ${c.whatsapp || ''} ${c.telefone || ''}`.toLowerCase().includes(q)) return false;
+    return true;
+  }).sort((a, b) => b.contratos_vencidos - a.contratos_vencidos || b.cilindros_posse - a.cilindros_posse || a.nome.localeCompare(b.nome));
+}
+
 function telaClientes() {
   if (!S.cliData) return `<div class="card"><div class="sub">Carregando...</div></div>`;
   const cc = S.ctrDados?.contadores || {};
@@ -1051,88 +1952,125 @@ function telaClientes() {
         <button class="${S.cliSub === 'contratos' ? 'on' : ''}" onclick="S.cliSub='contratos';render()">Contratos (${cc.total_abertos || 0})</button>
       </div>
       ${S.cliSub === 'clientes'
-        ? `<div class="row"><button class="btn sm" onclick="abrirModalImportarCSV()">CSV</button><button class="btn sm pri" onclick="abrirModalNovoCliente()">${IC.plus} Cliente</button></div>`
+        ? `<button class="btn sm pri" onclick="abrirModalNovoCliente()">${IC.plus} Novo Cliente</button>`
         : `<button class="btn sm pri" onclick="abrirNovoContrato()">${IC.plus} Contrato</button>`}
     </div>
     ${S.cliSub === 'contratos' ? telaContratosLista() : telaClientesLista()}`;
 }
 
 function telaClientesLista() {
-  const q = S.cliBusca.trim().toLowerCase();
-  const lista = (S.cliData?.clientes || [])
-    .filter((c) => !q || `${c.nome} ${c.documento || ''} ${c.bairro || ''} ${c.whatsapp || ''}`.toLowerCase().includes(q))
-    .sort((a, b) => b.contratos_vencidos - a.contratos_vencidos || b.cilindros_posse - a.cilindros_posse);
+  const lista = filtrarClientes();
+  const cilsTot = lista.reduce((s, c) => s + (c.cilindros_posse || 0), 0);
+  const m3Tot = lista.reduce((s, c) => s + (c.capacidade_posse_m3 || 0), 0);
+  const atrasTot = lista.filter((c) => c.contratos_vencidos > 0).length;
   return `
-    <input class="input" style="margin-bottom:12px" placeholder="Buscar cliente por nome, CPF/CNPJ ou bairro..." value="${esc(S.cliBusca)}" oninput="S.cliBusca=this.value;document.getElementById('cli-l').innerHTML=renderCliRows()">
+    <div class="notice brand" style="margin-bottom:10px;padding:9px 13px;font-size:12.5px">
+      <span>Cadastro mínimo para emitir contratos e controlar custódia. A gestão comercial completa permanece no seu CRM.</span>
+      <button class="btn xs ghost" onclick="abrirModalImportarCSV()">Importar CSV</button>
+    </div>
+    <div class="pills" style="margin-bottom:10px">
+      ${[['todos', 'Todos'], ['com_cilindros', 'Com cilindros'], ['atraso', 'Com atraso']].map(([k, l]) => `<button class="${S.cliFiltro === k ? 'on' : ''}" onclick="S.cliFiltro='${k}';S.cliLimite=30;render()">${l}</button>`).join('')}
+    </div>
+    <input class="input" style="margin-bottom:10px" placeholder="Buscar por nome, CPF/CNPJ, telefone ou representante..." value="${esc(S.cliBusca)}" oninput="S.cliBusca=this.value;S.cliLimite=30;atualizarListaCli()">
+    <div id="cli-sum" class="small" style="margin-bottom:8px;font-weight:600;color:var(--ink-2)">Mostrando ${lista.length} cliente(s) · ${cilsTot} cilindro(s) em custódia (${numBR(m3Tot)} m³)${atrasTot ? ` · <span style="color:var(--err)">${atrasTot} com atraso</span>` : ''}</div>
     <div class="card flush" id="cli-l">${renderCliRows(lista)}</div>`;
 }
+function atualizarListaCli() {
+  const lista = filtrarClientes();
+  const cilsTot = lista.reduce((s, c) => s + (c.cilindros_posse || 0), 0);
+  const m3Tot = lista.reduce((s, c) => s + (c.capacidade_posse_m3 || 0), 0);
+  const atrasTot = lista.filter((c) => c.contratos_vencidos > 0).length;
+  const sEl = document.getElementById('cli-sum');
+  if (sEl) sEl.innerHTML = `Mostrando ${lista.length} cliente(s) · ${cilsTot} cilindro(s) em custódia (${numBR(m3Tot)} m³)${atrasTot ? ` · <span style="color:var(--err)">${atrasTot} com atraso</span>` : ''}`;
+  const lEl = document.getElementById('cli-l');
+  if (lEl) lEl.innerHTML = renderCliRows(lista);
+}
 function renderCliRows(arg = null) {
-  const q = S.cliBusca.trim().toLowerCase();
-  const lista = arg || (S.cliData?.clientes || []).filter((c) => !q || `${c.nome} ${c.documento || ''} ${c.bairro || ''} ${c.whatsapp || ''}`.toLowerCase().includes(q));
-  if (!lista.length) return `<div class="empty"><b>Nenhum cliente</b></div>`;
-  return lista.map((c) => `<div class="item-row click" onclick="abrirCliente(${c.id})">
-    <div>
-      <b>${esc(c.nome)}</b>
-      <div class="small">${esc(c.bairro || c.cidade || 'Curitiba')}${c.whatsapp ? ' · ' + esc(c.whatsapp) : ''}</div>
+  const lista = arg || filtrarClientes();
+  if (!lista.length) return `<div class="empty"><b>Nenhum cliente neste filtro</b>Toque em <b>+ Novo Cliente</b> para cadastrar rapidamente.</div>`;
+  const vis = lista.slice(0, S.cliLimite);
+  return vis.map((c) => `<div class="item-row click" onclick="abrirCliente(${c.id})">
+    <div style="flex:1;min-width:200px">
+      <div><b>${esc(c.nome)}</b>${c.documento ? ` <span class="small mono">· ${esc(c.documento)}</span>` : ''}</div>
+      <div class="small">${esc(c.whatsapp || c.telefone || 'Sem telefone')}${c.representante ? ' · Resp.: ' + esc(c.representante) : ''}${c.bairro ? ' · ' + esc(c.bairro) : ''}</div>
     </div>
     <div class="row" onclick="event.stopPropagation()">
       ${c.contratos_vencidos ? `<span class="badge err">${c.contratos_vencidos} vencido</span>` : ''}
+      ${c.contratos_ativos ? `<span class="badge ok">${c.contratos_ativos} contrato(s)</span>` : ''}
       ${c.cilindros_posse ? `<span class="badge brand">${c.cilindros_posse} cil (${numBR(c.capacidade_posse_m3)} m³)</span>` : `<span class="small">0 cil</span>`}
-      <button class="btn xs pri" onclick="iniciarFluxo('entrega',{cliente_id:${c.id},cliente_nome:'${esc(c.nome).replace(/'/g, '')}'})">Entregar</button>
+      <button class="btn sm pri" onclick="iniciarFluxo('entrega',{cliente_id:${c.id},cliente_nome:'${esc(c.nome).replace(/'/g, '')}'})">Entregar</button>
     </div>
-  </div>`).join('');
+  </div>`).join('') + (lista.length > S.cliLimite ? `<div style="padding:12px;text-align:center"><button class="btn sm" onclick="S.cliLimite+=30;atualizarListaCli()">Ver mais (${lista.length - S.cliLimite} restantes)</button></div>` : '');
 }
 
 async function abrirCliente(id) {
   try {
     const d = await api(`/api/clientes-custodia/${id}`), c = d.cliente;
     abrirModal(`
-      <div class="dh"><div><h3>${esc(c.nome)}</h3><div class="small">${esc(c.documento || 'Sem CPF/CNPJ')} · ${esc(c.whatsapp || '—')}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+      <div class="dh"><div><h3>${esc(c.nome)}</h3><div class="small">${esc(c.documento || 'Sem CPF/CNPJ')} · ${esc(c.whatsapp || c.telefone || 'Sem telefone')}${c.representante ? ' · Resp.: ' + esc(c.representante) : ''}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
       <div class="db">
-        <div class="row" style="margin-bottom:12px">
+        ${c.endereco || c.bairro ? `<div class="small" style="margin-bottom:10px"><b>Endereço:</b> ${esc([c.endereco, c.bairro, c.cidade].filter(Boolean).join(', '))}</div>` : ''}
+        <div class="row" style="margin-bottom:14px">
           <button class="btn sm pri" onclick="fecharModal();iniciarFluxo('entrega',{cliente_id:${c.id},cliente_nome:'${esc(c.nome).replace(/'/g, '')}'})">Entregar</button>
           ${c.cilindros_posse ? `<button class="btn sm acc" onclick="fecharModal();iniciarFluxo('troca',{cliente_id:${c.id},cliente_nome:'${esc(c.nome).replace(/'/g, '')}'})">Trocar</button>
-            <button class="btn sm ok" onclick="fecharModal();iniciarFluxo('retirada',{cliente_id:${c.id},cliente_nome:'${esc(c.nome).replace(/'/g, '')}'})">Recolher</button>` : ''}
+            <button class="btn sm" onclick="fecharModal();iniciarFluxo('retirada',{cliente_id:${c.id},cliente_nome:'${esc(c.nome).replace(/'/g, '')}'})">Receber devolução</button>` : ''}
           <button class="btn sm" onclick="fecharModal();abrirNovoContrato(${c.id})">+ Contrato</button>
-          <button class="btn sm" onclick="abrirModalNovoCliente(${c.id})">Editar</button>
+          <button class="btn sm ghost" onclick="abrirModalNovoCliente(${c.id})">Editar</button>
         </div>
-        <div class="small" style="font-weight:700;text-transform:uppercase;margin-bottom:6px">Cilindros com este cliente (${(c.cilindros_lista || []).length})</div>
+        <div class="small" style="font-weight:700;text-transform:uppercase;margin-bottom:6px">Cilindros em custódia (${(c.cilindros_lista || []).length})</div>
         ${(c.cilindros_lista || []).map((x) => `<div class="item-row click" style="padding:8px 0" onclick="abrirCilindro('${esc(x.codigo)}')">
           <span><b class="mono">${esc(x.codigo)}</b> · ${esc(x.tipo_nome)} (${x.dias_posse}d)</span>
-          <span class="badge ${x.vencido ? 'err' : 'brand'}">${x.contrato_devolucao ? 'até ' + dataBR(x.contrato_devolucao) : 'Em posse'}</span>
+          <span class="badge ${x.vencido ? 'err' : 'brand'}">${x.contrato_devolucao ? 'até ' + dataBR(x.contrato_devolucao) : 'Em custódia'}</span>
         </div>`).join('') || `<div class="sub" style="margin-bottom:12px">Nenhum cilindro sob custódia.</div>`}
         <div class="sep"></div>
-        <div class="small" style="font-weight:700;text-transform:uppercase;margin-bottom:6px">Últimas Movimentações</div>
+        <div class="small" style="font-weight:700;text-transform:uppercase;margin-bottom:6px">Contratos (${(d.contratos || []).length})</div>
+        ${(d.contratos || []).slice(0, 8).map((ct) => `<div class="item-row click" style="padding:7px 0" onclick="fecharModal();abrirContrato(${ct.id})">
+          <span><b class="mono">${esc(ct.codigo)}</b> · ${esc(ct.titulo)}</span>
+          <span class="badge ${ct.status === 'arquivado' ? '' : ct.assinado_em ? 'ok' : 'warn'}">${ct.status === 'arquivado' ? 'Encerrado' : ct.assinado_em ? 'Assinado' : 'Sem assinatura'}</span>
+        </div>`).join('') || `<div class="sub" style="margin-bottom:12px">Nenhum contrato emitido.</div>`}
+        <div class="sep"></div>
+        <div class="small" style="font-weight:700;text-transform:uppercase;margin-bottom:6px">Histórico de entregas e devoluções (${(d.movimentacoes || []).length})</div>
         ${(d.movimentacoes || []).slice(0, 12).map((o) => `<div class="between small" style="padding:5px 0;border-bottom:1px solid #f1f5f9">
           <span><b>${esc(lbl(o.tipo))}</b> ${o.cil_saida_codigo ? '→ ' + esc(o.cil_saida_codigo) : ''} ${o.cil_retorno_codigo ? '← ' + esc(o.cil_retorno_codigo) : ''}</span>
           <span>${dataBR(o.em)}</span>
-        </div>`).join('') || `<div class="sub">Sem movimentações.</div>`}
+        </div>`).join('') || `<div class="sub">Sem movimentações registradas.</div>`}
       </div>`, { side: true });
   } catch (e) { toast(e.message, 'err'); }
 }
 
-async function abrirModalNovoCliente(id = null) {
-  let c = { nome: '', whatsapp: '', documento: '', endereco: '', bairro: '', cidade: 'Curitiba', obs: '' };
-  if (id) { const d = await api(`/api/clientes-custodia/${id}`); c = { ...c, ...d.cliente }; }
-  abrirModal(`<div class="dh"><h3>${id ? 'Editar Cliente' : 'Novo Cliente'}</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+async function abrirModalNovoCliente(id = null, onSalvo = null) {
+  let c = { nome: '', documento: '', whatsapp: '', representante: '', endereco: '', bairro: '', obs: '' };
+  if (id) { const d = await api(`/api/clientes-custodia/${id}`); c = { ...c, ...d.cliente, representante: d.cliente.representante || d.cliente.responsavel_compras || '' }; }
+  window._onCliSalvo = onSalvo;
+  abrirModal(`<div class="dh"><div><h3>${id ? 'Editar Cliente' : 'Cadastro Mínimo de Cliente'}</h3><div class="small">Apenas dados essenciais para contrato e custódia</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <form class="db" id="f-cli" onsubmit="event.preventDefault();salvarCliForm(${id || 'null'},this)">
-      <div class="field"><label>Nome / Razão Social *</label><input class="input" name="nome" value="${esc(c.nome)}" required></div>
-      <div class="field"><label>WhatsApp</label><input class="input" name="whatsapp" value="${esc(c.whatsapp || c.telefone || '')}" placeholder="(41) 99999-9999"></div>
-      <details class="more" ${id ? 'open' : ''}><summary>+ CPF/CNPJ e endereço (opcional)</summary>
-        <div class="field"><label>CPF / CNPJ (único)</label><input class="input mono" name="documento" value="${esc(c.documento || '')}"></div>
-        <div class="grid g2">
-          <div class="field"><label>Endereço</label><input class="input" name="endereco" value="${esc(c.endereco || '')}"></div>
-          <div class="field"><label>Bairro</label><input class="input" name="bairro" value="${esc(c.bairro || '')}"></div>
-        </div>
-        <div class="field" style="margin:0"><label>Observação</label><input class="input" name="obs" value="${esc(c.obs || '')}"></div>
-      </details>
+      <div class="field"><label>Nome / Razão Social *</label><input class="input" name="nome" value="${esc(c.nome)}" required placeholder="Ex.: Buffet Sol Ltda"></div>
+      <div class="grid g2">
+        <div class="field"><label>CPF / CNPJ</label><input class="input mono" name="documento" value="${esc(c.documento || '')}" placeholder="000.000.000-00"></div>
+        <div class="field"><label>Telefone / WhatsApp</label><input class="input" name="whatsapp" value="${esc(c.whatsapp || c.telefone || '')}" placeholder="(41) 99999-9999"></div>
+      </div>
+      <div class="field"><label>Representante (opcional)</label><input class="input" name="representante" value="${esc(c.representante || '')}" placeholder="Quem retira ou assina o contrato"></div>
+      <div class="grid g2">
+        <div class="field"><label>Endereço para contrato</label><input class="input" name="endereco" value="${esc(c.endereco || '')}" placeholder="Rua, número"></div>
+        <div class="field"><label>Bairro</label><input class="input" name="bairro" value="${esc(c.bairro || '')}" placeholder="Bairro"></div>
+      </div>
+      <div class="field" style="margin:0"><label>Observação curta (opcional)</label><input class="input" name="obs" value="${esc(c.obs || '')}" placeholder="Ex.: Portaria nos fundos"></div>
     </form>
-    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-cli').requestSubmit()">Salvar</button></div>`);
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-cli').requestSubmit()">Salvar Cliente</button></div>`);
 }
 async function salvarCliForm(id, f, ignorarDup = false) {
   const b = Object.fromEntries(new FormData(f).entries()); if (ignorarDup) b.ignorar_duplicidade = true;
-  try { await api(id ? `/api/clientes-custodia/${id}` : '/api/clientes-custodia', { method: 'POST', body: b }); fecharModal(); await carregar('clientes'); toast('Cliente salvo!', 'ok'); }
-  catch (e) {
+  try {
+    const r = await api(id ? `/api/clientes-custodia/${id}` : '/api/clientes-custodia', { method: 'POST', body: b });
+    const cb = window._onCliSalvo; window._onCliSalvo = null;
+    if (cb) {
+      S.clientesBase = await api('/api/clientes').catch(() => S.clientesBase);
+      toast('Cliente cadastrado!', 'ok');
+      cb(r.id);
+      return;
+    }
+    fecharModal(); await carregar(S.aba); toast('Cliente salvo!', 'ok');
+  } catch (e) {
     if (!id && String(e.message).includes('Possível cliente duplicado')) {
       const ok = await pedirConfirmacao({ titulo: 'Possível duplicidade', descricao: e.message, botao: 'Cadastrar assim mesmo' });
       if (ok) salvarCliForm(null, f, true);
@@ -1274,7 +2212,11 @@ function renderNovoContrato() {
           <b style="font-size:14px">${tit}</b><div class="small">${sub}</div>
         </button>`).join('')}
       </div>
-      <div class="field"><label>Cliente *</label>
+      <div class="field">
+        <div class="between" style="margin-bottom:4px">
+          <label style="margin:0">Cliente *</label>
+          <button type="button" class="btn xs ghost" onclick="abrirModalNovoCliente(null,(novoId)=>{_nc.cliente_id=novoId;renderNovoContrato()})">+ Cadastrar cliente rápido</button>
+        </div>
         <select class="input" onchange="_nc.cliente_id=this.value">
           <option value="">Selecione o cliente...</option>
           ${(S.clientesBase || []).map((c) => `<option value="${c.id}" ${String(n.cliente_id) === String(c.id) ? 'selected' : ''}>${esc(c.nome)}${c.bairro ? ' — ' + esc(c.bairro) : ''}</option>`).join('')}
@@ -1416,21 +2358,21 @@ function abrirModelosContrato() {
     </div>`);
 }
 
-// ======================== 5. INDICADORES DE GESTÃO PATRIMONIAL (100% DECISÃO DO DONO — SEM CONFIGURAÇÃO) ========================
+// ======================== SUB-VISÃO GIRO & PARADOS (AUDITORIA DE CUSTÓDIA E OCIOSIDADE NO INÍCIO) ========================
 function telaIndicadores() {
   const d = S.utilData, v = S.visao;
-  if (!d) return `<div class="card"><div class="sub">Carregando painel gerencial...</div></div>`;
+  if (!d) return `<div class="card"><div class="sub">Carregando indicadores de giro...</div></div>`;
   const r = d.resumo || {};
   const p = v?.patrimonial || {};
-  const ritmo = d.ritmo_30d || { entregas_30d: 0, trocas_30d: 0, devolucoes_30d: 0, saidas_30d: 0, retornos_30d: 0, saldo_fluxo_30d: 0 };
-  const risco = d.riscos_patrimoniais || { sem_assinatura_na_rua: 0, contratos_sem_assinatura: 0, taxa_assinatura_pct: 100, contratos_vencidos: 0, extraviados_qtd: 0, inspecoes_vencidas: 0, inspecoes_a_vencer: 0 };
+  const ritmo = d.ritmo_30d || { entregas_30d: 0, trocas_30d: 0, devolucoes_30d: 0, saidas_30d: 0, retornos_30d: 0 };
+  const risco = d.riscos_patrimoniais || { sem_assinatura_na_rua: 0, taxa_assinatura_pct: 100, contratos_vencidos: 0, extraviados_qtd: 0, inspecoes_vencidas: 0, inspecoes_a_vencer: 0 };
   const tot = Math.max(1, p.total_ativos || r.total_proprios || 0);
   const fatias = [
-    { nome: 'Disponíveis', qtd: p.disponiveis || 0, cor: '#047857', filtro: 'prontos' },
+    { nome: 'Prontos', qtd: p.disponiveis || 0, cor: '#047857', filtro: 'prontos' },
     { nome: 'Nos clientes', qtd: p.em_clientes || 0, cor: '#0B3D52', filtro: 'clientes' },
     { nome: 'Vazios / Fornec.', qtd: (p.vazios_na_play || 0) + (p.no_fornecedor || 0) + (p.em_transporte || 0), cor: '#94a3b8', filtro: 'vazios' },
-    { nome: 'Manutenção', qtd: p.em_manutencao || 0, cor: '#F58220', filtro: 'atencao' },
-    { nome: 'Extraviados', qtd: p.extraviados || 0, cor: '#b91c1c', filtro: 'atencao' },
+    { nome: 'Manutenção', qtd: p.em_manutencao || 0, cor: '#F58220', filtro: 'manutencao' },
+    { nome: 'Extraviados', qtd: p.extraviados || 0, cor: '#b91c1c', filtro: 'extraviados' },
   ];
 
   const rankings = {
@@ -1443,56 +2385,11 @@ function telaIndicadores() {
   };
   const listaRank = rankings[S.utilTab] || [];
 
-  const badgeDemanda = (st) => {
-    if (st === 'critico') return `<span class="badge err">Crítico</span>`;
-    if (st === 'alto_giro') return `<span class="badge acc">Alta demanda</span>`;
-    if (st === 'ocioso') return `<span class="badge">Ocioso</span>`;
-    if (st === 'sem_frota') return `<span class="badge">Sem frota</span>`;
-    return `<span class="badge ok">Equilibrado</span>`;
-  };
-
   return `
-    <!-- CABEÇALHO EXECUTIVO -->
-    <div class="between" style="margin-bottom:14px">
-      <div>
-        <h2 style="margin:0;font-size:19px;color:var(--brand)">Gestão Patrimonial da Frota</h2>
-        <div class="small">${r.total_proprios || 0} cilindro(s) próprio(s) · ${numBR(p.m3_total_frota || 0)} m³ totais (${numBR(p.m3_em_clientes || 0)} m³ em clientes · ${numBR(p.m3_disponivel || 0)} m³ prontos)</div>
-      </div>
-      <div class="row">
-        ${[30, 60, 90].map((dias) => `<button class="btn xs ${S.utilDias === dias ? 'pri' : ''}" onclick="S.utilDias=${dias};carregar('indicadores')">Parados ≥${dias}d</button>`).join('')}
-        <a class="btn sm" href="/api/exportar/utilizacao">${IC.dl} CSV</a>
-      </div>
-    </div>
-
-    <!-- 1. RISCOS PATRIMONIAIS (ONDE PODE TER PREJUÍZO AGORA) -->
-    <div class="sec-h"><h2>Riscos Patrimoniais & Proteção de Ativos</h2><span class="small">Toque para agir imediatamente</span></div>
-    <div class="grid g4" style="margin-bottom:14px">
-      <button class="stat click" style="${risco.sem_assinatura_na_rua ? 'border-color:var(--warn-bd);background:#fffdf7' : ''}" onclick="S.utilTab='sem_assinatura';render()">
-        <div class="stat-l">Na rua sem assinatura</div>
-        <div class="stat-v" style="color:${risco.sem_assinatura_na_rua ? 'var(--warn)' : 'var(--ok)'}">${risco.sem_assinatura_na_rua}</div>
-        <div class="stat-s">${numBR(risco.taxa_assinatura_pct, 0)}% dos contratos assinados</div>
-      </button>
-      <button class="stat click" style="${risco.contratos_vencidos ? 'border-color:var(--err-bd);background:#fffafa' : ''}" onclick="S.cliSub='contratos';S.ctrSit='atrasado';ir('clientes')">
-        <div class="stat-l">Contratos vencidos</div>
-        <div class="stat-v" style="color:${risco.contratos_vencidos ? 'var(--err)' : 'var(--ok)'}">${risco.contratos_vencidos}</div>
-        <div class="stat-s">Prazo de devolução vencido</div>
-      </button>
-      <button class="stat click" style="${risco.extraviados_qtd ? 'border-color:var(--err-bd);background:#fffafa' : ''}" onclick="S.utilTab='extraviados';render()">
-        <div class="stat-l">Cilindros extraviados</div>
-        <div class="stat-v" style="color:${risco.extraviados_qtd ? 'var(--err)' : 'var(--ok)'}">${risco.extraviados_qtd}</div>
-        <div class="stat-s">Apuração / recuperação</div>
-      </button>
-      <button class="stat click" style="${risco.inspecoes_vencidas ? 'border-color:var(--err-bd);background:#fffafa' : ''}" onclick="S.cilSub='frota';S.cilFiltro='atencao';S.cilCap='';ir('cilindros')">
-        <div class="stat-l">Testes hidrostáticos</div>
-        <div class="stat-v" style="color:${risco.inspecoes_vencidas ? 'var(--err)' : risco.inspecoes_a_vencer ? 'var(--warn)' : 'var(--ok)'}">${risco.inspecoes_vencidas} <span class="small">venc.</span></div>
-        <div class="stat-s">${risco.inspecoes_a_vencer} a vencer em 90d</div>
-      </button>
-    </div>
-
-    <!-- 2. DISTRIBUIÇÃO ATUAL & RITMO DOS ÚLTIMOS 30 DIAS -->
+    <!-- DISTRIBUIÇÃO FÍSICA + RITMO & GIRO -->
     <div class="card">
       <div class="between" style="margin-bottom:8px">
-        <div><b>Onde está o Patrimônio Hoje</b><div class="small">Distribuição física real da frota ativa (toque na legenda para filtrar)</div></div>
+        <div><b>Distribuição da Frota (${r.total_proprios || 0} próprios · ${numBR(p.m3_total_frota || 0)} m³)</b><div class="small">Toque na legenda para abrir filtrado</div></div>
         <span class="badge brand">${numBR(r.taxa_utilizacao_media_pct || 0, 0)}% ocupação média</span>
       </div>
       <div class="sbar">
@@ -1505,47 +2402,28 @@ function telaIndicadores() {
 
     <div class="grid g4" style="margin-bottom:14px">
       <div class="stat">
-        <div class="stat-l">Giro médio da frota</div>
+        <div class="stat-l">Giro médio</div>
         <div class="stat-v" style="color:var(--brand)">${numBR(r.ciclos_medios_cilindro || 0, 1)}<span class="small"> ciclos/cil</span></div>
-        <div class="pbar" style="margin-top:6px"><div style="width:${Math.min(100, r.taxa_utilizacao_media_pct || 0)}%"></div></div>
+        <div class="stat-s">${ritmo.saidas_30d} saídas / ${ritmo.retornos_30d} voltas (30d)</div>
       </div>
       <div class="stat">
-        <div class="stat-l">Permanência no cliente</div>
+        <div class="stat-l">Tempo médio no cliente</div>
         <div class="stat-v">${r.tempo_medio_retorno_dias || '—'}<span class="small"> dias</span></div>
-        <div class="stat-s">Média da entrega até devolução</div>
+        <div class="stat-s">Da entrega até a devolução</div>
       </div>
-      <div class="stat">
-        <div class="stat-l">Ritmo (últimos 30d)</div>
-        <div class="stat-v" style="font-size:20px">${ritmo.saidas_30d} <span class="small">saídas</span> / ${ritmo.retornos_30d} <span class="small">voltas</span></div>
-        <div class="stat-s">${ritmo.entregas_30d} ent. · ${ritmo.trocas_30d} trocas · ${ritmo.devolucoes_30d} dev.</div>
-      </div>
+      <button class="stat click" onclick="S.utilTab='sem_assinatura';render()">
+        <div class="stat-l">Na rua sem assinatura</div>
+        <div class="stat-v" style="color:${risco.sem_assinatura_na_rua ? 'var(--warn)' : 'var(--ok)'}">${risco.sem_assinatura_na_rua}</div>
+        <div class="stat-s">${numBR(risco.taxa_assinatura_pct, 0)}% dos contratos assinados</div>
+      </button>
       <button class="stat click" onclick="S.utilTab='parados_em_clientes';render()">
-        <div class="stat-l">Ociosos ≥ ${S.utilDias}d</div>
+        <div class="stat-l">Parados ≥ ${S.utilDias}d</div>
         <div class="stat-v" style="color:${(r.alertas_parados?.['d' + S.utilDias] || 0) ? 'var(--warn)' : 'var(--ok)'}">${r.alertas_parados?.['d' + S.utilDias] || 0}</div>
         <div class="stat-s">30d: ${r.alertas_parados?.d30 || 0} · 60d: ${r.alertas_parados?.d60 || 0} · 90d: ${r.alertas_parados?.d90 || 0}</div>
       </button>
     </div>
 
-    <!-- 3. DIAGNÓSTICO DE PRESSÃO POR CAPACIDADE (m³) — DECISÃO DE FROTA -->
-    <div class="card flush">
-      <div class="item-row">
-        <div><b>Pressão & Ocupação por Capacidade (m³)</b><div class="small">Identifique tamanhos faltando casco pronto vs. tamanhos ociosos</div></div>
-        <span class="small">Toque p/ abrir frota</span>
-      </div>
-      ${(d.por_capacidade || []).map((x) => `<div class="item-row click" onclick="S.cilSub='frota';S.cilCap='${esc(x.codigo)}';S.cilFiltro='todos';ir('cilindros')">
-        <div style="flex:1;min-width:220px">
-          <div class="between" style="margin-bottom:4px">
-            <span class="row" style="gap:6px"><b>${esc(x.nome)}</b> <span class="small">(${numBR(x.m3)} m³)</span> ${badgeDemanda(x.status_demanda)}</span>
-            <span class="small num"><b style="color:${x.disponiveis ? 'var(--ok)' : 'var(--err)'}">${x.disponiveis} pronto${x.disponiveis === 1 ? '' : 's'}</b> · ${x.em_uso}/${x.total} em uso · ${x.vazios_na_play} vazio${x.vazios_na_play === 1 ? '' : 's'} · ${x.ciclos} ciclos</span>
-          </div>
-          <div class="pbar"><div style="width:${Math.min(100, x.utilizacao_pct || 0)}%;background:${x.status_demanda === 'critico' ? 'var(--err)' : x.utilizacao_pct >= 65 ? 'var(--acc)' : 'var(--brand)'}"></div></div>
-          <div class="small" style="margin-top:4px">${esc(x.recomendacao)}${x.parados_30d ? ` · ${x.parados_30d} parado(s) ≥30d` : ''}${x.extraviados ? ` · <b style="color:var(--err)">${x.extraviados} extraviado(s)</b>` : ''}</div>
-        </div>
-        <span class="badge ${x.utilizacao_pct >= 65 ? 'acc' : 'brand'}" style="min-width:48px;justify-content:center">${numBR(x.utilizacao_pct, 0)}%</span>
-      </div>`).join('')}
-    </div>
-
-    <!-- 4. CUSTÓDIA POR CLIENTE & GIRO INDIVIDUAL (ACIONÁVEL) -->
+    <!-- RANKINGS ACIONÁVEIS DE CUSTÓDIA & GIRO -->
     <div class="card flush">
       <div class="item-row" style="background:#fafbfd">
         <div class="pills">
@@ -1555,6 +2433,9 @@ function telaIndicadores() {
           <button class="${S.utilTab === 'parados_na_play' ? 'on' : ''}" onclick="S.utilTab='parados_na_play';render()">Parados na Play (${(d.parados_na_play || []).length})</button>
           <button class="${S.utilTab === 'mais_utilizados' ? 'on' : ''}" onclick="S.utilTab='mais_utilizados';render()">Campeões de giro</button>
           <button class="${S.utilTab === 'extraviados' ? 'on' : ''}" onclick="S.utilTab='extraviados';render()">Extraviados (${(d.extraviados || []).length})</button>
+        </div>
+        <div class="row">
+          ${[30, 60, 90].map((dias) => `<button class="btn xs ${S.utilDias === dias ? 'pri' : ''}" onclick="S.utilDias=${dias};carregar('inicio')">≥${dias}d</button>`).join('')}
         </div>
       </div>
 
@@ -1580,9 +2461,9 @@ function telaIndicadores() {
             </div>
             <div class="row" onclick="event.stopPropagation()">
               <span class="badge ${c.extraviado ? 'err' : c.dias_sem_mov >= 60 ? 'err' : c.dias_sem_mov >= 30 ? 'warn' : 'ok'}">${c.extraviado ? 'Extraviado' : c.dias_sem_mov + 'd sem mov.'}</span>
-              ${c.extraviado ? `<button class="btn xs ok" onclick="acaoRapidaCil('recebimento','${esc(c.codigo)}','vazio')">Encontrado</button>`
-                : c.localizacao === 'no_cliente' ? `<button class="btn xs ok" onclick="iniciarFluxo('retirada',{cilindro_retorno:'${esc(c.codigo)}',cliente_id:${c.cliente_id},cliente_nome:'${esc(c.cliente_nome || '').replace(/'/g, '')}'})">Recolher</button>`
-                : c.localizacao === 'na_play' && c.condicao_op === 'cheio' ? `<button class="btn xs pri" onclick="iniciarFluxo('entrega',{cilindro_saida:'${esc(c.codigo)}'})">Entregar</button>` : ''}
+              ${c.extraviado ? `<button class="btn sm" onclick="abrirModalLocalizar('${esc(c.codigo)}')">Registrar localização</button>`
+                : c.localizacao === 'no_cliente' ? `<button class="btn sm pri" onclick="iniciarFluxo('retirada',{cilindro_retorno:'${esc(c.codigo)}',cliente_id:${c.cliente_id},cliente_nome:'${esc(c.cliente_nome || '').replace(/'/g, '')}'})">Receber</button>`
+                : c.localizacao === 'na_play' && c.condicao_op === 'cheio' ? `<button class="btn sm pri" onclick="iniciarFluxo('entrega',{cilindro_saida:'${esc(c.codigo)}'})">Entregar</button>` : ''}
             </div>
           </div>`).join('') || `<div class="empty"><b>Nenhum cilindro neste recorte</b></div>`)}
     </div>`;
@@ -1625,14 +2506,36 @@ async function conciliarInv(itemId, cod, div) {
 }
 
 function telaHistorico() {
-  return `<div class="card flush">${(S.opLista || []).map((o) => `<div class="item-row">
-    <div>
-      <span class="badge ${o.status === 'cancelado' || o.tipo === 'extravio' ? 'err' : 'brand'}">${esc(lbl(o.tipo))}</span>
-      <b class="mono small"> ${o.cil_retorno_codigo ? '← ' + esc(o.cil_retorno_codigo) : ''} ${o.cil_saida_codigo ? '→ ' + esc(o.cil_saida_codigo) : ''} ${o.cil_destino_codigo ? esc(o.cil_destino_codigo) : ''}</b>
-      <div class="small">${esc(o.cliente_nome || 'Interno')} · ${esc(String(o.em || '').slice(0, 16))} · ${esc(o.usuario_nome || '')}</div>
+  const todas = S.opLista || [];
+  const lista = todas.filter((o) => {
+    const cat = o.categoria_mov || (['entrega', 'troca', 'retirada', 'devolucao', 'uso_interno', 'encerrar_uso_interno', 'envio_fornecedor', 'retorno_fornecedor'].includes(o.tipo) ? 'fisica' : 'status');
+    if (S.histCat === 'fisica') return cat === 'fisica';
+    if (S.histCat === 'status') return cat !== 'fisica';
+    if (S.histCat === 'uso_interno') return ['uso_interno', 'encerrar_uso_interno'].includes(o.tipo) || o.destino_uso === 'loja_decoracao';
+    return true;
+  });
+  return `
+    <div class="pills" style="margin-bottom:10px">
+      ${[['todas', `Todas (${todas.length})`], ['fisica', 'Movimentação Física'], ['status', 'Status & Conferência'], ['uso_interno', 'Uso Interno (Decoração)']].map(([k, l]) => `<button class="${S.histCat === k ? 'on' : ''}" onclick="S.histCat='${k}';render()">${l}</button>`).join('')}
     </div>
-    ${S.eu.gestao && o.status !== 'cancelado' && o.tipo !== 'estorno' ? `<button class="btn xs danger" onclick="estornarOp(${o.id})">Estornar</button>` : ''}
-  </div>`).join('') || `<div class="empty"><b>Sem movimentações</b></div>`}</div>`;
+    <div class="card flush">${lista.map((o) => {
+      const cat = o.categoria_mov || (['entrega', 'troca', 'retirada', 'devolucao', 'uso_interno', 'encerrar_uso_interno'].includes(o.tipo) ? 'fisica' : 'status');
+      const volInfo = o.volume_transferido > 0
+        ? ` · Consumo: <b>${numBR(o.volume_transferido)} m³</b>`
+        : (o.volume_depois != null ? ` · Gás aferido: <b>${numBR(o.volume_depois)} m³</b>` : (o.volume_antes != null ? ` · Saída: <b>${numBR(o.volume_antes)} m³</b>` : ''));
+      return `<div class="item-row">
+        <div>
+          <div class="row" style="gap:6px">
+            <span class="badge ${cat === 'fisica' ? 'brand' : ''}">${cat === 'fisica' ? 'Física' : 'Status'}</span>
+            <span class="badge ${o.status === 'cancelado' || o.tipo === 'extravio' ? 'err' : o.tipo.includes('uso_interno') ? 'acc' : 'ok'}">${esc(lbl(o.tipo))}</span>
+            <b class="mono small">${o.cil_retorno_codigo ? '← ' + esc(o.cil_retorno_codigo) : ''} ${o.cil_saida_codigo ? '→ ' + esc(o.cil_saida_codigo) : ''} ${o.cil_destino_codigo ? esc(o.cil_destino_codigo) : ''}</b>
+          </div>
+          <div class="small" style="margin-top:3px">${esc(o.cliente_nome || (o.destino_uso === 'loja_decoracao' ? 'Uso interno Loja/Decoração' : 'Interno'))} · ${esc(String(o.em || '').slice(0, 16))} · ${esc(o.usuario_nome || '')}${volInfo}</div>
+          ${o.obs ? `<div class="small">${esc(o.obs)}</div>` : ''}
+        </div>
+        ${S.eu.gestao && o.status !== 'cancelado' && o.tipo !== 'estorno' ? `<button class="btn xs danger" onclick="estornarOp(${o.id})">Estornar</button>` : ''}
+      </div>`;
+    }).join('') || `<div class="empty"><b>Sem movimentações neste recorte</b></div>`}</div>`;
 }
 async function estornarOp(id) {
   const m = await pedirConfirmacao({ titulo: `Estornar #${id}?`, botao: 'Estornar', perigo: true, campo: { label: 'Motivo', obrigatorio: true } });
@@ -1705,19 +2608,55 @@ function abrirConvite() {
     </form><div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-us').requestSubmit()">Gerar Link</button></div>`);
 }
 
-// ======================== LEITOR QR CODE & ETIQUETA ========================
+// ======================== SELETOR UNIVERSAL / IDENTIFICAR CILINDRO (QR + BUSCA + LISTA IMEDIATA) ========================
 let _qrStream = null;
-function abrirLeitorQR(cb = null) {
-  abrirModal(`<div class="dh"><h3>Ler QR Code / Série</h3><button class="btn xs ghost" onclick="pararQR();fecharModal()">Fechar</button></div>
-    <div class="db">
-      <div class="row" style="margin-bottom:10px">
-        <input class="input mono" id="qr-inp" style="flex:1" placeholder="Bipe ou digite PB-0001..." onkeydown="if(event.key==='Enter'){event.preventDefault();procQR(this.value)}">
-        <button class="btn pri" onclick="procQR(document.getElementById('qr-inp').value)">Abrir</button>
-      </div>
-      <div id="qr-cam" style="text-align:center"><button class="btn sm" onclick="ligarCamQR()">Abrir câmera</button></div>
-    </div>`);
+let _idQ = '', _idCap = '', _idLim = 30;
+async function abrirLeitorQR(cb = null) {
   window._qrCb = cb;
+  _idQ = ''; _idCap = ''; _idLim = 30;
+  if (!S.cilData?.cilindros?.length) {
+    try { S.cilData = await api('/api/cilindros/matriz'); S.tipos = S.cilData.tipos || S.tipos; } catch {}
+  }
+  const tipos = S.tipos || [];
+  abrirModal(`<div class="dh"><div><h3>Identificar / Consultar Cilindro</h3><div class="small">Escaneie o QR, digite código/série ou toque na lista abaixo</div></div><button class="btn xs ghost" onclick="pararQR();fecharModal()">Fechar</button></div>
+    <div class="db">
+      <div class="row" style="margin-bottom:8px">
+        <input class="input mono" id="qr-inp" style="flex:1;min-width:160px" placeholder="Bipe QR, código PB-..., série ou cliente..." oninput="_idQ=this.value;_idLim=30;atualizarListaIdentificar()" onkeydown="if(event.key==='Enter'){event.preventDefault();procQR(this.value)}">
+        <button class="btn pri" onclick="procQR(document.getElementById('qr-inp').value)">Abrir</button>
+        <button class="btn" onclick="ligarCamQR()" title="Usar câmera">${IC.qr} Câmera</button>
+      </div>
+      <div id="qr-cam" style="text-align:center;margin-bottom:8px"></div>
+      <div class="between" style="margin-bottom:8px">
+        <select class="input" style="width:auto;padding:7px 10px" onchange="_idCap=this.value;_idLim=30;atualizarListaIdentificar()">
+          <option value="">Todas capacidades</option>
+          ${tipos.map((t) => `<option value="${esc(t.codigo)}">${esc(t.nome)} (${numBR(t.m3)} m³)</option>`).join('')}
+        </select>
+        <span id="id-cnt" class="small" style="font-weight:600"></span>
+      </div>
+      <div id="id-lista" class="tap-list" style="max-height:46vh"></div>
+    </div>`, { side: true });
+  atualizarListaIdentificar();
   setTimeout(() => document.getElementById('qr-inp')?.focus(), 20);
+}
+function atualizarListaIdentificar() {
+  const q = (_idQ || '').trim().toLowerCase();
+  const cils = (S.cilData?.cilindros || []).filter((c) => {
+    if (_idCap && c.tipo !== _idCap) return false;
+    if (q && !`${c.codigo} ${c.numero_gravado || ''} ${c.tipo_nome} ${c.cliente_nome || ''} ${c.estado_atual_label || ''}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const cnt = document.getElementById('id-cnt');
+  if (cnt) cnt.textContent = `${cils.length} cilindro(s) disponível(is) p/ consulta`;
+  const box = document.getElementById('id-lista');
+  if (!box) return;
+  box.innerHTML = cils.slice(0, _idLim).map((c) => `
+    <button type="button" class="tap-item" style="padding:10px 12px" onclick="procQR('${esc(c.codigo)}')">
+      <div>
+        <b class="mono">${esc(c.codigo)}</b> · <b>${esc(c.tipo_nome)}</b> <span class="small">(${numBR(c.m3)} m³)${c.numero_gravado ? ' · Série ' + esc(c.numero_gravado) : ''}</span>
+        <span class="small">${esc(c.localizacao_label || lbl(c.localizacao))} · Gás: ${esc(c.gas_info?.gas_label || 'Não aferido')}</span>
+      </div>
+      <span class="badge ${badgeCorEtapa(c.etapa)}">${esc(c.estado_atual_label || lbl(c.condicao_op))}</span>
+    </button>`).join('') + (cils.length > _idLim ? `<button type="button" class="btn sm" style="margin-top:6px" onclick="_idLim+=30;atualizarListaIdentificar()">Mostrar mais (${cils.length - _idLim} restantes)</button>` : '') || `<div class="empty"><b>Nenhum cilindro encontrado</b></div>`;
 }
 function pararQR() { if (_qrStream) { _qrStream.getTracks().forEach((t) => t.stop()); _qrStream = null; } }
 function procQR(val) {
