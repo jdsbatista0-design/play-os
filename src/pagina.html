@@ -795,6 +795,19 @@ async function sairApp() { await api('/api/sair', { method: 'POST' }).catch(() =
 // ======================== ASSISTENTE OPERACIONAL MULTI-CILINDROS (ENTREGA / TROCA ENTRADA×SAÍDA / DEVOLUÇÃO COM OU SEM ID) ========================
 let _W = null;
 
+function barCheioTipo(tipoCod) {
+  const t = (S.tipos || []).find((x) => x.codigo === tipoCod);
+  return Number(t?.bar_cheio || 200);
+}
+function calcM3Bar(tipoCod, bar) {
+  if (bar === '' || bar == null || Number.isNaN(Number(bar))) return null;
+  const t = (S.tipos || []).find((x) => x.codigo === tipoCod);
+  const cap = Number(t?.m3 || 0);
+  const bc = Number(t?.bar_cheio || 200);
+  if (cap <= 0 || bc <= 0) return 0;
+  return Number(Math.max(0, Math.min(cap, (cap * Number(bar)) / bc)).toFixed(2));
+}
+
 function elegivelFluxo(c, op) {
   if (!c || c.condicao_op === 'baixado') return false;
   if (op === 'saida') return c.localizacao === 'na_play' && ['cheio', 'parcial'].includes(c.condicao_op) && !c.bloqueado && c.situacao_com !== 'uso_interno';
@@ -827,7 +840,7 @@ async function iniciarFluxo(modo, pre = {}) {
   if (pre.cilindro_retorno) {
     const cr = cils.find((x) => x.codigo === pre.cilindro_retorno);
     if (cr) {
-      _W.entradas.push({ codigo: cr.codigo, tipo: cr.tipo, tipo_nome: cr.tipo_nome, m3: Number(cr.m3) || 0, condicao_op: 'vazio', gas_m3: 0, nao_aferido: false });
+      _W.entradas.push({ codigo: cr.codigo, tipo: cr.tipo, tipo_nome: cr.tipo_nome, m3: Number(cr.m3) || 0, bar: '', condicao_op: '', gas_m3: null, nao_aferido: false, motivo: '' });
       if (!_W.cliente_id && cr.cliente_id) { _W.cliente_id = cr.cliente_id; _W.cliente_nome = cr.cliente_nome || ''; }
       if (modo === 'troca') _W.capSai = cr.tipo; // sugere mesma capacidade na saída
     }
@@ -851,7 +864,7 @@ function addEntradaFluxo(codigo) {
   if (!elegivelFluxo(c, 'entrada')) {
     return toast(`Divergência: ${codigo} já consta fisicamente na Play (${c.estado_atual_label || lbl(c.localizacao)}). Confira o cilindro.`, 'err');
   }
-  w.entradas.push({ codigo: c.codigo, tipo: c.tipo, tipo_nome: c.tipo_nome, m3: Number(c.m3) || 0, condicao_op: 'vazio', gas_m3: 0, nao_aferido: false });
+  w.entradas.push({ codigo: c.codigo, tipo: c.tipo, tipo_nome: c.tipo_nome, m3: Number(c.m3) || 0, bar: '', condicao_op: '', gas_m3: null, nao_aferido: false, motivo: '' });
   if (!w.cliente_id && c.cliente_id) { w.cliente_id = c.cliente_id; w.cliente_nome = c.cliente_nome || ''; }
   if (w.modo === 'troca' && !w.capSai) w.capSai = c.tipo;
   renderFluxo();
@@ -976,16 +989,13 @@ function renderFluxo() {
             <div><b class="mono">${esc(it.codigo)}</b> · ${esc(it.tipo_nome)} (${numBR(it.m3)} m³)</div>
             <button type="button" class="btn xs ghost" onclick="_W.entradas.splice(${idx},1);renderFluxo()">Remover</button>
           </div>
-          <div class="row" style="margin-top:6px;gap:6px">
-            <select class="input" style="width:auto;padding:5px 8px;min-height:34px;font-size:13px" onchange="_W.entradas[${idx}].condicao_op=this.value;_W.entradas[${idx}].gas_m3=this.value==='vazio'?0:this.value==='cheio'?${it.m3}:${Number((it.m3 * 0.5).toFixed(2))};renderFluxo()">
-              <option value="vazio" ${it.condicao_op === 'vazio' ? 'selected' : ''}>Vazio (0 m³)</option>
-              <option value="parcial" ${it.condicao_op === 'parcial' ? 'selected' : ''}>Residual (m³)</option>
-              <option value="cheio" ${it.condicao_op === 'cheio' ? 'selected' : ''}>Cheio</option>
-              <option value="bloqueado_inspecao" ${it.condicao_op === 'bloqueado_inspecao' ? 'selected' : ''}>Avaria</option>
-            </select>
-            ${it.condicao_op === 'parcial' ? `<input class="input num" style="width:86px;padding:5px 8px;min-height:34px;font-size:13px" type="number" step="0.01" min="0" max="${it.m3}" value="${it.gas_m3 ?? ''}" placeholder="m³" onchange="_W.entradas[${idx}].gas_m3=this.value!==''?Number(this.value):null">` : ''}
-            <label class="row small" style="cursor:pointer"><input type="checkbox" ${it.nao_aferido ? 'checked' : ''} onchange="_W.entradas[${idx}].nao_aferido=this.checked;renderFluxo()"> Não aferido</label>
+          <div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap">
+            ${!it.nao_aferido ? `<input class="input num" style="width:128px;padding:5px 8px;min-height:34px;font-size:13px" type="number" step="1" min="0" value="${it.bar ?? ''}" placeholder="Manômetro (bar)" oninput="_W.entradas[${idx}].bar=this.value;_W.entradas[${idx}].gas_m3=calcM3Bar('${esc(it.tipo)}',this.value);const s=document.getElementById('fl-m3-${idx}');if(s)s.textContent=_W.entradas[${idx}].gas_m3!=null?numBR(_W.entradas[${idx}].gas_m3)+' m³':'informe bar (0=vazio)'">
+            <span id="fl-m3-${idx}" class="small num">${it.gas_m3 != null ? `${numBR(it.gas_m3)} m³` : `0 = vazio · cheio ${barCheioTipo(it.tipo)} bar`}</span>` : ''}
+            <label class="row small" style="cursor:pointer"><input type="checkbox" ${it.condicao_op === 'bloqueado_inspecao' ? 'checked' : ''} onchange="_W.entradas[${idx}].condicao_op=this.checked?'bloqueado_inspecao':'';renderFluxo()"> Avaria</label>
+            <label class="row small" style="cursor:pointer"><input type="checkbox" ${it.nao_aferido ? 'checked' : ''} onchange="_W.entradas[${idx}].nao_aferido=this.checked;if(this.checked){_W.entradas[${idx}].bar='';_W.entradas[${idx}].gas_m3=null;}renderFluxo()"> Não medi</label>
           </div>
+          ${it.nao_aferido ? `<div style="margin-top:6px"><input class="input" style="padding:5px 8px;min-height:34px;font-size:13px" value="${esc(it.motivo || '')}" placeholder="Motivo de não medir (vira pendência da gestão) *" oninput="_W.entradas[${idx}].motivo=this.value"></div>` : ''}
         </div>`).join('')}</div>` : ''}
 
       <details ${!cilsDoCli.length && !w.entradas.length ? 'open' : ''}>
@@ -1060,6 +1070,14 @@ async function concluirFluxo(acao) {
     if (w.modo === 'entrega' && !w.saidas.length) return toast('Selecione ao menos 1 cilindro para entrega.', 'err');
     if (w.modo === 'retirada' && !w.entradas.length) return toast('Adicione ao menos 1 cilindro na Entrada (ou clique em + Sem etiqueta).', 'err');
     if (w.modo === 'troca' && (!w.entradas.length || !w.saidas.length)) return toast('Na troca, informe ao menos 1 cilindro voltando e 1 saindo.', 'err');
+    for (const ent of w.entradas) {
+      if (ent.sem_identificacao) continue;
+      if (ent.nao_aferido) {
+        if (String(ent.motivo || '').trim().length < 4) return toast(`Informe o motivo de não medir o manômetro em ${ent.codigo}.`, 'err');
+      } else if (ent.bar === '' || ent.bar == null) {
+        return toast(`Informe a leitura do manômetro (bar) em ${ent.codigo} (use 0 se vazio) ou marque "Não medi".`, 'err');
+      }
+    }
   }
 
   w.salvando = true; renderFluxo();
@@ -1109,6 +1127,7 @@ function telaVisaoGeral() {
   const pat = v.patrimonial || {}, op = v.operacional || {};
   const d = S.utilData || {};
   const retP = d.retornos_periodo || { total_retornados: 0, vazios_qtd: 0, com_gas_qtd: 0, sem_afericao_qtd: 0, gas_retornado_m3: 0, gas_entregue_m3: 0, consumo_estimado_clientes_m3: null };
+  const encP = d.enchimentos_periodo || { qtd: 0, transferido_m3: 0, perda_m3: 0, custo_perda: 0 };
   const usoP = d.uso_interno_periodo || { cilindros_usados: 0, em_uso_agora: 0, gas_consumido_m3: 0 };
   const risco = d.riscos_patrimoniais || { sem_assinatura_na_rua: 0, taxa_assinatura_pct: 100, contratos_vencidos: 0, extraviados_qtd: pat.extraviados || 0, inspecoes_vencidas: op.inspecoes_vencendo || 0 };
   const recolh = v.avisos_recolhimento || [];
@@ -1220,6 +1239,8 @@ function telaVisaoGeral() {
           <div><div class="small">Residual retornado</div><b class="num" style="color:var(--ok)">${numBR(retP.gas_retornado_m3)} m³</b></div>
           <div><div class="small">Gás entregue</div><b class="num">${numBR(retP.gas_entregue_m3)} m³</b></div>
           <div><div class="small">Consumo estimado</div><b class="num">${retP.consumo_estimado_clientes_m3 != null ? numBR(retP.consumo_estimado_clientes_m3) + ' m³' : '—'}</b></div>
+          <div><div class="small">Perda enchimento</div><b class="num" style="color:${encP.perda_m3 > 0 ? 'var(--err)' : 'var(--ink)'}">${numBR(encP.perda_m3)} m³</b> <span class="small">(${brl(encP.custo_perda || 0)})</span></div>
+          <div><div class="small">Enchimentos</div><b class="num">${encP.qtd || 0}</b> <span class="small">(${numBR(encP.transferido_m3 || 0)} m³)</span></div>
         </div>
       </div>
       <div class="card" style="margin:0">
@@ -1424,7 +1445,7 @@ function renderBarraLote() {
   if (!n) return '';
   return `<div class="bulk-bar">
     <b>${n} selecionado${n === 1 ? '' : 's'}</b>
-    <button class="btn ok" onclick="abrirModalAcaoMassa('encher')">Marcar cheios</button>
+    <button class="btn ok" onclick="abrirModalAcaoMassa('fornecedor')">Entrada fornecedor</button>
     <button class="btn pri" onclick="abrirModalAcaoMassa('localizar')">Confirmar no galpão</button>
     <button class="btn" onclick="abrirModalAcaoMassa('envio_fornecedor')">Envio enchimento</button>
     <button class="btn" onclick="abrirModalAcaoMassa('manutencao')">Manutenção</button>
@@ -1436,6 +1457,7 @@ function abrirModalAcaoMassa(acao) {
   const n = S.selCils.length;
   if (!n) return;
   const tit = {
+    fornecedor: `Entrada do Fornecedor (${n} cilindro(s))`,
     encher: `Marcar ${n} cilindro(s) como Cheios / Prontos`,
     localizar: `Confirmar ${n} cilindro(s) no Galpão`,
     envio_fornecedor: `Enviar ${n} cilindro(s) para Enchimento`,
@@ -1444,16 +1466,26 @@ function abrirModalAcaoMassa(acao) {
   abrirModal(`
     <div class="dh"><div><h3>${tit}</h3><div class="small mono">${esc(S.selCils.slice(0, 8).join(', '))}${n > 8 ? ` +${n - 8} outros` : ''}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <form class="db" id="f-massa" onsubmit="event.preventDefault();confirmarAcaoMassaSub('${acao}',this)">
+      ${acao === 'fornecedor' ? `
+        <div class="grid g2">
+          <div class="field"><label>Fornecedor *</label><input class="input" name="fornecedor" required placeholder="Ex.: White Martins"></div>
+          <div class="field"><label>Nº da Nota Fiscal *</label><input class="input mono" name="nota" required placeholder="Ex.: NF-12345"></div>
+        </div>
+        <div class="grid g2">
+          <div class="field"><label>Leitura manômetro (bar) *</label><input class="input num" name="bar" type="number" step="1" min="0" value="200" required></div>
+          <div class="field"><label>Custo por m³ (R$)</label><input class="input num" name="custo_m3" type="number" step="0.01" min="0" value="165"></div>
+        </div>` : ''}
       ${acao === 'localizar' ? `
         <div class="field"><label>Onde foram conferidos? *</label><input class="input" name="localizacao_real" value="Galpão Play Balão" required></div>
         <div class="field"><label>Condição do gás na conferência *</label>
           <select class="input" name="condicao_op">
-            <option value="cheio">Cheios — prontos para entrega</option>
-            <option value="vazio">Vazios</option>
+            <option value="vazio">Vazios (0 bar)</option>
+            <option value="cheio">Cheios (só gestão com motivo)</option>
             <option value="bloqueado_inspecao">Com avaria / bloquear</option>
           </select>
-        </div>` : ''}
-      <div class="field" style="margin:0"><label>Observação / referência do lote</label><input class="input" name="obs" placeholder="${acao === 'encher' ? 'Ex.: Retorno do fornecedor hoje' : 'Ex.: Conferência física do galpão'}"></div>
+        </div>
+        <div class="field"><label>Motivo / justificativa *</label><input class="input" name="motivo" required placeholder="Obrigatório para localizar como cheio ou conferência"></div>` : ''}
+      <div class="field" style="margin:0"><label>Observação / referência do lote</label><input class="input" name="obs" placeholder="${acao === 'fornecedor' ? 'Ex.: Chegada do caminhão do fornecedor' : 'Ex.: Conferência física do galpão'}"></div>
     </form>
     <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-massa').requestSubmit()">Aplicar em ${n} cilindro(s) ✓</button></div>`);
 }
@@ -1461,9 +1493,26 @@ function abrirModalAcaoMassa(acao) {
 async function confirmarAcaoMassaSub(acao, f) {
   const b = Object.fromEntries(new FormData(f).entries());
   try {
+    if (acao === 'fornecedor') {
+      const r = await api('/api/operacoes/fornecedor', {
+        method: 'POST',
+        body: {
+          fornecedor: b.fornecedor,
+          nota: b.nota,
+          custo_m3: b.custo_m3 !== '' ? Number(b.custo_m3) : undefined,
+          obs: b.obs,
+          cilindros: S.selCils.map((codigo) => ({ codigo, bar: Number(b.bar) })),
+        },
+      });
+      fecharModal();
+      S.selCils = [];
+      toast(`Entrada NF ${r.nota}: ${r.cilindros.length} cilindro(s), ${numBR(r.total_m3)} m³ (${brl(r.custo_total)})!`, 'ok');
+      await carregar(S.aba);
+      return;
+    }
     const r = await api('/api/operacoes/massa', {
       method: 'POST',
-      body: { acao, codigos: S.selCils, ...b },
+      body: { acao, codigos: S.selCils, ...b, bar: acao === 'localizar' && b.condicao_op === 'vazio' ? 0 : undefined },
     });
     fecharModal();
     S.selCils = [];
@@ -1661,27 +1710,26 @@ async function confirmarRegularizarProvSub(id, f) {
 function abrirModalLocalizar(codigo) {
   const c = (S.cilData?.cilindros || S.gvData?.cilindros || []).find((x) => x.codigo === codigo);
   const cap = Number(c?.m3 || 0);
+  const bc = barCheioTipo(c?.tipo);
   abrirModal(`
-    <div class="dh"><div><h3>Registrar Localização · <span class="mono">${esc(codigo)}</span></h3><div class="small">Estado atual: Extraviado · Informe onde apareceu e a condição real</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <div class="dh"><div><h3>Registrar Localização · <span class="mono">${esc(codigo)}</span></h3><div class="small">Estado atual: Extraviado · Informe onde apareceu e a leitura do manômetro</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <form class="db" id="f-loc" onsubmit="event.preventDefault();confirmarLocalizarSub('${esc(codigo)}',this)">
       <div class="field"><label>Localização real encontrada *</label><input class="input" name="localizacao_real" value="Galpão Play Balão" required></div>
-      <div class="field"><label>Condição física / situação do gás *</label>
-        <select class="input" name="condicao_op" onchange="const w=document.getElementById('loc-vol-w');w.style.display=this.value==='parcial'?'block':'none'">
-          <option value="vazio">Vazio (0,00 m³)</option>
-          <option value="cheio">Cheio (${numBR(cap)} m³)</option>
-          <option value="parcial">Com gás residual (informar m³)</option>
-          <option value="bloqueado_inspecao">Com avaria / bloquear p/ inspeção</option>
-        </select>
+      <div class="field" id="loc-bar-w"><label>Leitura do manômetro (bar) — 0 = vazio · cheio = ${bc} bar (${numBR(cap)} m³)</label>
+        <input class="input num" name="bar" type="number" step="1" min="0" placeholder="Ex.: 0 ou ${bc}" oninput="const m=calcM3Bar('${esc(c?.tipo || '')}',this.value);document.getElementById('loc-m3-prev').textContent=m!=null?'Equivalente: '+numBR(m)+' m³':''">
+        <div id="loc-m3-prev" class="small num" style="margin-top:4px"></div>
       </div>
-      <div class="field" id="loc-vol-w" style="display:none"><label>Volume de gás aferido (m³) — deixe vazio se não aferido</label><input class="input num" name="gas_m3" type="number" step="0.01" min="0" max="${cap || 20}" placeholder="Ex.: ${numBR(cap * 0.5)}"></div>
-      <label class="row small" style="margin-bottom:10px;cursor:pointer"><input type="checkbox" name="nao_aferido"> Gás não aferido (registrar sem presumir volume)</label>
-      <div class="field" style="margin:0"><label>Observação / quem encontrou *</label><input class="input" name="obs" required placeholder="Ex.: Encontrado na prateleira B durante conferência"></div>
+      <label class="row small" style="margin-bottom:8px;cursor:pointer"><input type="checkbox" name="avaria"> Com avaria / bloquear para inspeção</label>
+      <label class="row small" style="margin-bottom:10px;cursor:pointer"><input type="checkbox" name="nao_aferido" onchange="document.getElementById('loc-bar-w').style.display=this.checked?'none':'block'"> Não medi (vira pendência da gestão)</label>
+      <div class="field" style="margin:0"><label>Motivo / quem encontrou *</label><input class="input" name="obs" required placeholder="Ex.: Encontrado na prateleira B durante conferência"></div>
     </form>
     <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-loc').requestSubmit()">Confirmar Localização</button></div>`);
 }
 async function confirmarLocalizarSub(codigo, f) {
   const b = Object.fromEntries(new FormData(f).entries());
   const naoAf = !!f.nao_aferido?.checked;
+  const avaria = !!f.avaria?.checked;
+  if (!naoAf && (b.bar === '' || b.bar == null)) return toast('Informe a leitura do manômetro (bar) ou marque "Não medi".', 'err');
   try {
     await api('/api/operacoes', {
       method: 'POST',
@@ -1689,10 +1737,11 @@ async function confirmarLocalizarSub(codigo, f) {
         idempotency_key: uuidIdem(),
         tipo: 'recebimento',
         cilindro_id: codigo,
-        condicao_op: b.condicao_op,
+        condicao_op: avaria ? 'bloqueado_inspecao' : undefined,
         localizacao_real: b.localizacao_real,
-        gas_m3: naoAf ? 'nao_aferido' : (b.gas_m3 !== '' ? b.gas_m3 : undefined),
+        bar: naoAf ? undefined : Number(b.bar),
         nao_aferido: naoAf,
+        motivo: b.obs,
         obs: b.obs,
       },
     });
@@ -1700,31 +1749,112 @@ async function confirmarLocalizarSub(codigo, f) {
   } catch (e) { toast(e.message, 'err'); }
 }
 
+function atualizarPrevEncher(destTipo) {
+  const f = document.getElementById('f-enc');
+  const box = document.getElementById('enc-prev');
+  if (!f || !box) return;
+  const modo = f.modo_enc?.value || 'preparacao';
+  if (modo === 'retorno_fornecedor') {
+    const m3 = calcM3Bar(destTipo, f.bar_forn?.value);
+    const custo = Number(f.custo_m3?.value || 165);
+    box.textContent = m3 != null ? `Entrada: ${numBR(m3)} m³ · Custo estimado: ${brl(m3 * custo)}` : 'Informe a leitura do manômetro em bar.';
+    return;
+  }
+  const origCod = f.cilindro_origem?.value;
+  const orig = (S.cilData?.cilindros || S.gvData?.cilindros || []).find((x) => x.codigo === origCod);
+  const mAntes = orig ? calcM3Bar(orig.tipo, f.bar_origem_antes?.value) : null;
+  const mDepois = orig ? calcM3Bar(orig.tipo, f.bar_origem_depois?.value) : null;
+  const mDest = calcM3Bar(destTipo, f.bar?.value);
+  if (mAntes != null && mDepois != null && mDest != null) {
+    const saiu = Math.max(0, mAntes - mDepois);
+    const perda = Math.max(0, Number((saiu - mDest).toFixed(2)));
+    box.innerHTML = `Origem: <b>-${numBR(saiu)} m³</b> · Destino: <b>+${numBR(mDest)} m³</b> · Perda: <b style="color:${perda > 0 ? 'var(--err)' : 'var(--ok)'}">${numBR(perda)} m³</b>`;
+  } else {
+    box.textContent = 'Preencha origem e leituras em bar (antes/depois na origem e bar no destino) para calcular a perda.';
+  }
+}
+
 function abrirModalEncher(codigo) {
-  const c = (S.cilData?.cilindros || S.gvData?.cilindros || []).find((x) => x.codigo === codigo);
+  const cils = S.cilData?.cilindros || S.gvData?.cilindros || [];
+  const c = cils.find((x) => x.codigo === codigo);
   const cap = Number(c?.m3 || 0);
+  const bc = barCheioTipo(c?.tipo);
+  const origens = cils.filter((x) => x.codigo !== codigo && x.localizacao === 'na_play' && ['cheio', 'parcial'].includes(x.condicao_op) && !x.bloqueado);
   abrirModal(`
-    <div class="dh"><div><h3>Registrar Enchimento · <span class="mono">${esc(codigo)}</span></h3><div class="small">${esc(c?.tipo_nome || '')} · Capacidade nominal ${numBR(cap)} m³</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <div class="dh"><div><h3>Registrar Enchimento · <span class="mono">${esc(codigo)}</span></h3><div class="small">${esc(c?.tipo_nome || '')} · ${numBR(cap)} m³ · cheio = ${bc} bar</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <form class="db" id="f-enc" onsubmit="event.preventDefault();confirmarEncherSub('${esc(codigo)}',this)">
-      <div class="field"><label>Resultado do enchimento *</label>
-        <select class="input" name="condicao_op" onchange="const i=document.querySelector('#f-enc [name=gas_m3]');if(this.value==='cheio')i.value='${cap}'">
-          <option value="cheio">Cheio — pronto para saída (${numBR(cap)} m³)</option>
-          <option value="parcial">Parcial / residual (informar volume abaixo)</option>
+      <div class="field"><label>Origem do gás *</label>
+        <select class="input" name="modo_enc" onchange="document.getElementById('enc-orig-b').style.display=this.value==='preparacao'?'block':'none';document.getElementById('enc-forn-b').style.display=this.value==='retorno_fornecedor'?'block':'none';atualizarPrevEncher('${esc(c?.tipo || '')}')">
+          <option value="preparacao">Transferência de cilindro de origem (na Play)</option>
+          <option value="retorno_fornecedor">Entrada do fornecedor (Nota Fiscal)</option>
         </select>
       </div>
-      <div class="field"><label>Volume efetivamente aferido (m³) *</label><input class="input num" name="gas_m3" type="number" step="0.01" min="0" max="${cap || 20}" value="${cap}" required></div>
-      <div class="field" style="margin:0"><label>Observação (opcional)</label><input class="input" name="obs" placeholder="Ex.: Abastecido lote fornecedor"></div>
+      <div id="enc-orig-b">
+        <div class="field"><label>Cilindro de origem *</label>
+          <select class="input" name="cilindro_origem" onchange="atualizarPrevEncher('${esc(c?.tipo || '')}')">
+            <option value="">Selecione o cilindro de origem...</option>
+            ${origens.map((o) => `<option value="${esc(o.codigo)}">${esc(o.codigo)} · ${esc(o.tipo_nome)} (${numBR(o.gas_info?.gas_aferido_m3 ?? o.m3)} m³ · cheio ${barCheioTipo(o.tipo)} bar)</option>`).join('')}
+          </select>
+        </div>
+        <div class="grid g2">
+          <div class="field"><label>Origem ANTES (bar) *</label><input class="input num" name="bar_origem_antes" type="number" step="1" min="0" placeholder="Ex.: 200" oninput="atualizarPrevEncher('${esc(c?.tipo || '')}')"></div>
+          <div class="field"><label>Origem DEPOIS (bar) *</label><input class="input num" name="bar_origem_depois" type="number" step="1" min="0" placeholder="Ex.: 150" oninput="atualizarPrevEncher('${esc(c?.tipo || '')}')"></div>
+        </div>
+        <div class="field"><label>Destino DEPOIS — ${esc(codigo)} (bar) *</label><input class="input num" name="bar" type="number" step="1" min="0" placeholder="Ex.: ${bc}" oninput="atualizarPrevEncher('${esc(c?.tipo || '')}')"></div>
+      </div>
+      <div id="enc-forn-b" style="display:none">
+        <div class="grid g2">
+          <div class="field"><label>Fornecedor *</label><input class="input" name="fornecedor" placeholder="Ex.: White Martins"></div>
+          <div class="field"><label>Nº da Nota Fiscal *</label><input class="input mono" name="nota" placeholder="Ex.: NF-12345"></div>
+        </div>
+        <div class="grid g2">
+          <div class="field"><label>Leitura manômetro (bar) *</label><input class="input num" name="bar_forn" type="number" step="1" min="0" value="${bc}" oninput="atualizarPrevEncher('${esc(c?.tipo || '')}')"></div>
+          <div class="field"><label>Custo por m³ (R$)</label><input class="input num" name="custo_m3" type="number" step="0.01" min="0" value="165" oninput="atualizarPrevEncher('${esc(c?.tipo || '')}')"></div>
+        </div>
+      </div>
+      <div id="enc-prev" class="small" style="margin-bottom:10px"></div>
+      <div class="field" style="margin:0"><label>Observação (opcional)</label><input class="input" name="obs" placeholder="Ex.: Transferência bancada / nota fiscal"></div>
     </form>
     <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-enc').requestSubmit()">Confirmar Enchimento</button></div>`);
+  atualizarPrevEncher(c?.tipo || '');
 }
 async function confirmarEncherSub(codigo, f) {
   const b = Object.fromEntries(new FormData(f).entries());
   try {
-    await api('/api/operacoes', {
+    if (b.modo_enc === 'retorno_fornecedor') {
+      await api('/api/operacoes', {
+        method: 'POST',
+        body: {
+          idempotency_key: uuidIdem(),
+          tipo: 'retorno_fornecedor',
+          cilindro_id: codigo,
+          fornecedor: b.fornecedor,
+          nota: b.nota,
+          bar: b.bar_forn !== '' ? Number(b.bar_forn) : undefined,
+          custo_m3: b.custo_m3 !== '' ? Number(b.custo_m3) : undefined,
+          obs: b.obs,
+        },
+      });
+      fecharModal(); toast(`Entrada do fornecedor registrada em ${codigo}!`, 'ok'); await carregar(S.aba);
+      return;
+    }
+    const r = await api('/api/operacoes', {
       method: 'POST',
-      body: { idempotency_key: uuidIdem(), tipo: 'preparacao', cilindro_id: codigo, condicao_op: b.condicao_op, gas_m3: b.gas_m3, obs: b.obs },
+      body: {
+        idempotency_key: uuidIdem(),
+        tipo: 'preparacao',
+        cilindro_id: codigo,
+        cilindro_origem: b.cilindro_origem,
+        bar_origem_antes: b.bar_origem_antes !== '' ? Number(b.bar_origem_antes) : undefined,
+        bar_origem_depois: b.bar_origem_depois !== '' ? Number(b.bar_origem_depois) : undefined,
+        bar: b.bar !== '' ? Number(b.bar) : undefined,
+        obs: b.obs,
+      },
     });
-    fecharModal(); toast(`${codigo} marcado como pronto (${numBR(b.gas_m3)} m³)!`, 'ok'); await carregar(S.aba);
+    fecharModal();
+    const perda = r.perda_m3 != null ? ` · perda ${numBR(r.perda_m3)} m³` : '';
+    toast(`Enchimento de ${codigo} registrado${perda}!`, 'ok');
+    await carregar(S.aba);
   } catch (e) { toast(e.message, 'err'); }
 }
 
@@ -2217,9 +2347,10 @@ function abrirConcluirParada(id) {
         ${p.cil_recolha_codigo && !cilsCli.some((x) => x.codigo === p.cil_recolha_codigo) ? `<option value="${esc(p.cil_recolha_codigo)}" selected>${esc(p.cil_recolha_codigo)}</option>` : ''}
         ${cilsCli.map((c) => `<option value="${esc(c.codigo)}" ${p.cil_recolha_codigo === c.codigo ? 'selected' : ''}>${esc(c.codigo)} · ${esc(c.tipo_nome)}</option>`).join('')}
       </select></div>
-      <div class="field"><label>Como voltou?</label><select class="input" name="condicao_retorno" onchange="document.getElementById('cpar-m3').style.display=this.value==='parcial'?'block':'none'"><option value="vazio">Vazio (0 m³)</option><option value="parcial">Com gás residual (informar m³)</option><option value="cheio">Cheio</option><option value="bloqueado_inspecao">Com avaria</option></select></div>
-      <div class="field" id="cpar-m3" style="display:none"><label>Gás residual aferido (m³)</label><input class="input num" name="gas_m3" type="number" step="0.01" min="0" placeholder="Ex.: 1.50"></div>
-      <label class="row small" style="margin-bottom:10px;cursor:pointer"><input type="checkbox" name="nao_aferido"> Gás não aferido</label>` : ''}
+      <div class="field" id="cpar-bar-w"><label>Leitura do manômetro no retorno (bar) — 0 = vazio *</label><input class="input num" name="bar" type="number" step="1" min="0" placeholder="Ex.: 0, 50, 120..."></div>
+      <label class="row small" style="margin-bottom:8px;cursor:pointer"><input type="checkbox" name="avaria"> Com avaria / bloquear para inspeção</label>
+      <label class="row small" style="margin-bottom:8px;cursor:pointer"><input type="checkbox" name="nao_aferido" onchange="document.getElementById('cpar-bar-w').style.display=this.checked?'none':'block';document.getElementById('cpar-mot-w').style.display=this.checked?'block':'none'"> Não medi (vira pendência da gestão)</label>
+      <div class="field" id="cpar-mot-w" style="display:none"><label>Motivo de não medir *</label><input class="input" name="motivo" placeholder="Ex.: Sem manômetro no caminhão"></div>` : ''}
       <div class="field"><label>Quem recebeu (opcional)</label><input class="input" name="evidencia" placeholder="Nome"></div>
     </form>
     <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn ok" onclick="document.getElementById('f-cpar').requestSubmit()">Confirmar ✓</button></div>`);
@@ -2227,6 +2358,9 @@ function abrirConcluirParada(id) {
 async function confirmarParadaSub(id, f) {
   const b = Object.fromEntries(new FormData(f).entries());
   b.nao_aferido = !!f.nao_aferido?.checked;
+  if (f.avaria?.checked) b.condicao_retorno = 'bloqueado_inspecao';
+  if (b.bar !== undefined && b.bar !== '') b.bar = Number(b.bar);
+  else delete b.bar;
   try {
     const r = await api(`/api/logistica/${id}/concluir`, { method: 'POST', body: b });
     fecharModal(); await carregar('fluxo'); toast('Rota concluída e localização atualizada!', 'ok');
@@ -2711,7 +2845,8 @@ function renderCilsNovoContrato() {
 function renderNovoContrato() {
   const n = _nc; if (!n) return;
   const mods = [
-    ['cilindro', 'Comodato', 'Prazo padrão 5d', 5],
+    ['cilindro', 'Comodato', '5 dias livres · R$ 30/dia', 5],
+    ['contrato_mae', 'Contrato-Mãe', 'Cliente recorrente · 365d', 365],
     ['locacao_cilindro', 'Locação', 'Prazo padrão 30d', 30],
     ['custodia', 'Custódia', 'Cilindro de cliente', 15],
   ];
@@ -2765,7 +2900,7 @@ async function criarCtrSub(acao) {
   try {
     const r = await api('/api/contratos', {
       method: 'POST',
-      body: { tipo: n.tipo, cliente_id: cli.id, cliente_nome: cli.nome, cliente_telefone: cli.whatsapp || cli.telefone, data_retirada: n.data_retirada, data_devolucao: n.data_devolucao, cilindro_ids: n.cils, itens },
+      body: { tipo: n.tipo, contrato_mae: n.tipo === 'contrato_mae' ? 1 : 0, cliente_id: cli.id, cliente_nome: cli.nome, cliente_telefone: cli.whatsapp || cli.telefone, data_retirada: n.data_retirada, data_devolucao: n.data_devolucao, cilindro_ids: n.cils, itens },
     });
     fecharModal(); await carregar('clientes'); toast(`Contrato ${r.contrato.codigo} criado!`, 'ok');
     if (acao === 'balcao') window.open(`/contrato/${r.contrato.token}`, '_blank');
@@ -2844,7 +2979,7 @@ function abrirEncerrarCtr(id) {
     <form class="db" id="f-en" onsubmit="event.preventDefault();api('/api/contratos/${id}/arquivar',{method:'POST',body:Object.fromEntries(new FormData(this))}).then(()=>{fecharModal();carregar('clientes');toast('Contrato encerrado!','ok')}).catch(e=>toast(e.message,'err'))">
       <div class="field"><label>Data da devolução</label><input class="input" name="devolvido_em" type="date" value="${hojeIso()}"></div>
       <div class="field"><label>Conferência física do(s) cilindro(s)</label><select class="input" name="conferencia_devolucao"><option value="ok">Tudo OK — sem avarias</option><option value="avaria">Com avaria / divergência</option></select></div>
-      <div class="field"><label>Observação (opcional)</label><input class="input" name="conferencia_obs" placeholder="Ex.: Válvula conferida"></div>
+      <div class="field"><label>Observação / motivo (obrigatório p/ gestão se houver cilindro no cliente)</label><input class="input" name="motivo" placeholder="Ex.: Válvula conferida ou motivo do encerramento antecipado"></div>
     </form>
     <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-en').requestSubmit()">Encerrar & Arquivar</button></div>`);
 }
@@ -3229,11 +3364,26 @@ async function estornarOp(id) {
 // ======================== 6. CONFIGURAÇÕES DO SISTEMA (SEPARADA NA ENGRENAGEM ⚙️) ========================
 function telaConfiguracoes() {
   const mods = (S.ctrModelos || []).filter((m) => ['cilindro', 'locacao_cilindro', 'custodia'].includes(m.tipo));
+  const pMap = Array.isArray(S.cfgParams)
+    ? Object.fromEntries(S.cfgParams.map((p) => [p.chave, p.valor]))
+    : (S.cfgParams || {});
   return `
     ${S.cfgSub === 'geral' ? `<div class="grid g2">
       <div class="card">
-        <div class="sec-h"><h2>Capacidades de Cilindros (m³)</h2><button class="btn xs pri" onclick="abrirNovaCap()">+ Nova</button></div>
-        ${(S.tipos || []).map((t) => `<div class="between" style="padding:7px 0;border-bottom:1px solid #f1f5f9"><span><b class="mono">${esc(t.codigo)}</b> · ${esc(t.nome)}</span><b>${numBR(t.m3)} m³</b></div>`).join('')}
+        <div class="sec-h"><h2>Capacidades & Manômetro (bar de cheio)</h2><button class="btn xs pri" onclick="abrirNovaCap()">+ Nova</button></div>
+        ${(S.tipos || []).map((t) => `<div class="between" style="padding:7px 0;border-bottom:1px solid #f1f5f9">
+          <span><b class="mono">${esc(t.codigo)}</b> · ${esc(t.nome)} <span class="small">(${numBR(t.m3)} m³ · cheio ${Number(t.bar_cheio || 200)} bar)</span></span>
+          <button class="btn xs ghost" onclick="abrirNovaCap('${esc(t.codigo)}')">Editar</button>
+        </div>`).join('')}
+      </div>
+      <div class="card">
+        <div class="sec-h"><h2>Parâmetros de Comodato & Gás</h2></div>
+        <form onsubmit="event.preventDefault();salvarParametrosSub(this)">
+          <div class="field"><label>Dias livres de comodato</label><input class="input num" name="dias_livres" type="number" min="0" value="${esc(pMap.dias_livres || '5')}" required></div>
+          <div class="field"><label>Diária de atraso (R$)</label><input class="input num" name="diaria" type="number" step="0.01" min="0" value="${esc(pMap.diaria || '30')}" required></div>
+          <div class="field"><label>Custo padrão do gás por m³ (R$)</label><input class="input num" name="custo_m3" type="number" step="0.01" min="0" value="${esc(pMap.custo_m3 || '165')}" required></div>
+          <button class="btn sm pri">Salvar Parâmetros</button>
+        </form>
       </div>
       <div class="card">
         <div class="sec-h"><h2>Equipe & Permissões</h2><button class="btn xs pri" onclick="abrirConvite()">+ Convidar</button></div>
@@ -3265,12 +3415,22 @@ function telaConfiguracoes() {
         </div>`).join('') || `<div class="empty"><b>Sem registros de auditoria</b></div>`}
       </div>` : ''}`;
 }
-function abrirNovaCap() {
-  abrirModal(`<div class="dh"><h3>Nova Capacidade</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+async function salvarParametrosSub(f) {
+  const b = Object.fromEntries(new FormData(f).entries());
+  try {
+    await api('/api/parametros', { method: 'POST', body: b });
+    await carregar('config');
+    toast('Parâmetros salvos!', 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+}
+function abrirNovaCap(codEdit = null) {
+  const t = codEdit ? (S.tipos || []).find((x) => x.codigo === codEdit) : null;
+  abrirModal(`<div class="dh"><h3>${t ? `Editar ${esc(t.codigo)}` : 'Nova Capacidade'}</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <form class="db" id="f-cp" onsubmit="event.preventDefault();api('/api/capacidades',{method:'POST',body:Object.fromEntries(new FormData(this))}).then(()=>{fecharModal();carregar('config');toast('Salva!','ok')}).catch(e=>toast(e.message,'err'))">
-      <div class="field"><label>Código</label><input class="input mono" name="codigo" required placeholder="Ex.: M10"></div>
-      <div class="field"><label>Nome</label><input class="input" name="nome" required></div>
-      <div class="field"><label>Capacidade (m³)</label><input class="input num" name="m3" type="number" step="0.01" required></div>
+      <div class="field"><label>Código</label><input class="input mono" name="codigo" value="${esc(t?.codigo || '')}" ${t ? 'readonly' : ''} required placeholder="Ex.: M10"></div>
+      <div class="field"><label>Nome</label><input class="input" name="nome" value="${esc(t?.nome || '')}" required></div>
+      <div class="field"><label>Capacidade (m³)</label><input class="input num" name="m3" type="number" step="0.01" value="${t?.m3 ?? ''}" required></div>
+      <div class="field"><label>Pressão de cheio no manômetro (bar)</label><input class="input num" name="bar_cheio" type="number" step="1" min="1" value="${Number(t?.bar_cheio || 200)}" required></div>
     </form><div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-cp').requestSubmit()">Salvar</button></div>`);
 }
 function abrirConvite() {
