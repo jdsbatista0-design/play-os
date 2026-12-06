@@ -4,16 +4,17 @@ const COOKIE = 'pbos';
 const DIAS_SESSAO = 30;
 
 export const FUNCOES = {
-  admin: { nome: 'Administrador', perfil: 'gestao' },
-  gestao: { nome: 'Gestor Patrimonial', perfil: 'gestao' },
-  estoque: { nome: 'Operação / Estoque', perfil: 'operacao' },
-  operacao: { nome: 'Operação / Estoque', perfil: 'operacao' },
-  motorista: { nome: 'Motorista / Coleta e Entrega', perfil: 'operacao' },
+  admin: { nome: 'Administrador', perfil: 'gestao', descricao: 'Acesso total ao sistema, equipe, parâmetros e auditoria' },
+  gestao: { nome: 'Gestão / Sócio (Jow)', perfil: 'gestao', descricao: 'Aprovações, prorrogações, abonos, editar/excluir inventários e relatório antifraude' },
+  estoque: { nome: 'Estoque (Álvaro)', perfil: 'operacao', descricao: 'Fornecedor c/ NF, enchimento c/ origem, manômetro no retorno e contagem de inventário' },
+  motorista: { nome: 'Motorista (Wagner)', perfil: 'operacao', descricao: 'Rotas do dia, entregas, coletas (volta em transporte p/ conferência) e assinatura' },
+  coordenacao: { nome: 'Coordenação / Cobrança (Alzira)', perfil: 'operacao', descricao: 'Clientes, contratos, cobrança de diárias e acompanhamento (não abona, não estorna)' },
+  vendas: { nome: 'Vendas / Balcão', perfil: 'operacao', descricao: 'Consulta de frota, clientes, contratos e registro de faltas' },
   // Retrocompatibilidade para usuários já existentes no D1
-  entrega: { nome: 'Motorista / Entrega', perfil: 'operacao' },
-  comercial: { nome: 'Atendimento / Contratos', perfil: 'operacao' },
-  vendas: { nome: 'Atendimento / Contratos', perfil: 'operacao' },
-  financeiro: { nome: 'Auditoria / Consulta', perfil: 'operacao' },
+  operacao: { nome: 'Operação / Estoque', perfil: 'operacao', descricao: 'Operação de estoque e movimentações de pátio' },
+  entrega: { nome: 'Motorista / Entrega', perfil: 'operacao', descricao: 'Entregas e coletas em rota' },
+  comercial: { nome: 'Atendimento / Contratos', perfil: 'operacao', descricao: 'Atendimento, clientes e contratos' },
+  financeiro: { nome: 'Auditoria / Consulta', perfil: 'operacao', descricao: 'Consulta e relatórios' },
 };
 
 export const PERFIS = {
@@ -21,22 +22,84 @@ export const PERFIS = {
   operacao: { nome: 'Operação', gestao: false },
 };
 
+export const PERMISSOES_SO_GESTAO = new Set([
+  'estorno',
+  'inventario_aprovar',
+  'inventario_editar',
+  'prorrogar',
+  'abonar',
+  'data_retroativa',
+  'encerrar_com_cilindro',
+  'usuarios_gerir',
+  'parametros',
+  'excecoes',
+]);
+
+export const CATALOGO_PERMISSOES = [
+  { chave: 'visao', nome: 'Ver Painel e Indicadores Operacionais', grupo: 'Geral' },
+  { chave: 'cilindros', nome: 'Consultar Frota e Ficha de Cilindros', grupo: 'Estoque' },
+  { chave: 'cilindros_criar', nome: 'Cadastrar Novos Cilindros', grupo: 'Estoque' },
+  { chave: 'operacoes', nome: 'Registrar Entradas, Saídas, Trocas e Enchimentos', grupo: 'Estoque' },
+  { chave: 'inventario', nome: 'Abrir e Bipar Contagens de Inventário', grupo: 'Estoque' },
+  { chave: 'logistica', nome: 'Gerenciar Rotas do Dia e Concluir Paradas', grupo: 'Logística' },
+  { chave: 'operacoes_externas', nome: 'Executar Entregas e Coletas em Rua (Motorista)', grupo: 'Logística' },
+  { chave: 'logistica_solicitar', nome: 'Solicitar Entregas / Retiradas na Rota', grupo: 'Logística' },
+  { chave: 'clientes', nome: 'Cadastrar e Editar Clientes', grupo: 'Clientes e Contratos' },
+  { chave: 'contratos', nome: 'Criar e Enviar Contratos p/ Assinatura', grupo: 'Clientes e Contratos' },
+  { chave: 'cobranca_diarias', nome: 'Cobrar Diárias em Atraso (sem abonar)', grupo: 'Clientes e Contratos' },
+  { chave: 'exportar', nome: 'Exportar Planilhas CSV', grupo: 'Auditoria' },
+  { chave: 'auditoria', nome: 'Visualizar Trilha de Auditoria', grupo: 'Auditoria' },
+];
+
 export const PERMISSOES = {
   admin: ['*'],
-  gestao: ['visao', 'cilindros', 'cilindros_criar', 'operacoes', 'estorno', 'clientes', 'contratos', 'contratos_modelos', 'logistica', 'inventario', 'inventario_aprovar', 'gestao', 'exportar', 'auditoria'],
+  gestao: ['*'],
   estoque: ['visao', 'cilindros', 'cilindros_criar', 'operacoes', 'clientes', 'contratos', 'logistica', 'inventario'],
   operacao: ['visao', 'cilindros', 'cilindros_criar', 'operacoes', 'clientes', 'contratos', 'logistica', 'inventario'],
   motorista: ['logistica', 'operacoes_externas', 'cilindros'],
   entrega: ['logistica', 'operacoes_externas', 'cilindros'],
+  coordenacao: ['visao', 'cilindros', 'clientes', 'contratos', 'cobranca_diarias', 'logistica_solicitar'],
   comercial: ['visao', 'cilindros', 'clientes', 'contratos', 'logistica_solicitar'],
   vendas: ['visao', 'cilindros', 'clientes', 'contratos', 'logistica_solicitar'],
-  financeiro: ['visao', 'cilindros', 'clientes', 'contratos', 'gestao', 'exportar', 'auditoria'],
+  financeiro: ['visao', 'cilindros', 'clientes', 'contratos', 'cobranca_diarias', 'exportar', 'auditoria'],
 };
+
+export function parsePermissoesCustom(raw) {
+  if (!raw) return null;
+  if (typeof raw === 'object') return raw;
+  try { return JSON.parse(String(raw)); } catch { return null; }
+}
+
+export function permissoesEfetivas(funcao, perfil, permissoesCustom = null) {
+  const isGestao = perfil === 'gestao' || funcao === 'admin' || funcao === 'gestao';
+  if (isGestao) return ['*'];
+  const base = new Set(PERMISSOES[funcao] || []);
+  const custom = parsePermissoesCustom(permissoesCustom);
+  if (custom) {
+    if (Array.isArray(custom)) {
+      base.clear();
+      for (const p of custom) if (!PERMISSOES_SO_GESTAO.has(p)) base.add(p);
+    } else {
+      if (Array.isArray(custom.permitir)) {
+        for (const p of custom.permitir) if (!PERMISSOES_SO_GESTAO.has(p)) base.add(p);
+      }
+      if (Array.isArray(custom.negar)) {
+        for (const p of custom.negar) base.delete(p);
+      }
+    }
+  }
+  for (const restrita of PERMISSOES_SO_GESTAO) base.delete(restrita);
+  return [...base];
+}
 
 export function pode(u, perm) {
   if (!u) return false;
-  if (u.perfil === 'gestao' || u.funcao === 'admin' || u.funcao === 'gestao') return true;
-  const lista = PERMISSOES[u.funcao] || [];
+  const isGestao = u.gestao || u.perfil === 'gestao' || u.funcao === 'admin' || u.funcao === 'gestao';
+  if (isGestao) return true;
+  if (PERMISSOES_SO_GESTAO.has(perm)) return false;
+  const lista = Array.isArray(u.permissoes_efetivas)
+    ? u.permissoes_efetivas
+    : permissoesEfetivas(u.funcao, u.perfil, u.permissoes_json || u.permissoes);
   return lista.includes('*') || lista.includes(perm);
 }
 
@@ -90,11 +153,13 @@ export async function usuarioDaRequisicao(env, req) {
   const token = lerCookie(req, COOKIE);
   if (!token) return null;
   const u = await env.DB.prepare(
-    `SELECT u.id, u.nome, u.email, u.perfil, u.funcao FROM sessoes s JOIN usuarios u ON u.id = s.usuario_id
+    `SELECT u.id, u.nome, u.email, u.perfil, u.funcao, u.permissoes_json FROM sessoes s JOIN usuarios u ON u.id = s.usuario_id
      WHERE s.token = ? AND s.expira > datetime('now') AND u.ativo = 1`).bind(token).first();
   if (!u) return null;
   const p = PERFIS[u.perfil] || PERFIS.operacao;
-  return { ...u, perfil_nome: p.nome, gestao: p.gestao || u.funcao === 'admin', token };
+  const gestao = p.gestao || u.funcao === 'admin' || u.funcao === 'gestao';
+  const permissoes_efetivas = permissoesEfetivas(u.funcao, u.perfil, u.permissoes_json);
+  return { ...u, perfil_nome: p.nome, gestao, permissoes_efetivas, token };
 }
 
 export async function sair(env, req) {
@@ -114,12 +179,18 @@ export async function registrar(env, usuarioId, acao, alvo, detalhe, extra = nul
   const antes = extra?.antes != null ? (typeof extra.antes === 'string' ? extra.antes : JSON.stringify(extra.antes)) : null;
   const depois = extra?.depois != null ? (typeof extra.depois === 'string' ? extra.depois : JSON.stringify(extra.depois)) : null;
   const motivo = extra?.motivo ? String(extra.motivo) : null;
+  const ip = extra?.ip ? String(extra.ip) : null;
   try {
-    await env.DB.prepare(`INSERT INTO auditoria (usuario_id, acao, alvo, detalhe, estado_antes, estado_depois, motivo) VALUES (?,?,?,?,?,?,?)`)
-      .bind(usuarioId ?? null, acao, alvo ?? null, detalhe == null ? null : String(detalhe), antes, depois, motivo).run();
+    await env.DB.prepare(`INSERT INTO auditoria (usuario_id, acao, alvo, detalhe, estado_antes, estado_depois, motivo, ip) VALUES (?,?,?,?,?,?,?,?)`)
+      .bind(usuarioId ?? null, acao, alvo ?? null, detalhe == null ? null : String(detalhe), antes, depois, motivo, ip).run();
   } catch {
-    await env.DB.prepare(`INSERT INTO auditoria (usuario_id, acao, alvo, detalhe) VALUES (?,?,?,?)`)
-      .bind(usuarioId ?? null, acao, alvo ?? null, detalhe == null ? null : String(detalhe)).run();
+    try {
+      await env.DB.prepare(`INSERT INTO auditoria (usuario_id, acao, alvo, detalhe, estado_antes, estado_depois, motivo) VALUES (?,?,?,?,?,?,?)`)
+        .bind(usuarioId ?? null, acao, alvo ?? null, detalhe == null ? null : String(detalhe), antes, depois, motivo).run();
+    } catch {
+      await env.DB.prepare(`INSERT INTO auditoria (usuario_id, acao, alvo, detalhe) VALUES (?,?,?,?)`)
+        .bind(usuarioId ?? null, acao, alvo ?? null, detalhe == null ? null : String(detalhe)).run();
+    }
   }
 }
 

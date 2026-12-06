@@ -4,6 +4,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { garantirEsquema } from '../src/esquema.js';
 import * as Cil from '../src/cilindros.js';
 import * as Ops from '../src/operacoes.js';
+import * as Usr from '../src/usuarios.js';
+import { pode } from '../src/acesso.js';
 
 function criarEnvMemoria() {
   const raw = new DatabaseSync(':memory:');
@@ -92,4 +94,55 @@ test('Inventário antifraude: editar e excluir marcam permanentemente quem mexeu
   assert.ok(naLista && naLista.excluido === 1, 'inventário excluído deve continuar aparecendo na lista marcado como excluído');
   await assert.rejects(() => Ops.escanearInventario(env, alvaro, sessId, { codigo: codC1 }), /excluíd|não encontrada/i);
   await assert.rejects(() => Ops.editarInventario(env, jow, sessId, { obs: 'tentar reabrir', motivo: 'teste bloqueio' }), /excluído/i);
+});
+
+test('Funcionários e permissões: cadastro direto, perfis da Play, permissões granulares e derrubada imediata de sessão', async () => {
+  // 1) Não-gestão não pode cadastrar ou alterar funcionários
+  await assert.rejects(() => Usr.salvarUsuario(env, alvaro, null, {
+    nome: 'Intruso', email: 'intruso@play.local', senha: '123456', funcao: 'admin',
+  }), /gestão/i);
+
+  // 2) Gestão cadastra funcionária Alzira (Coordenação / Cobrança) com permissões customizadas
+  const nova = await Usr.salvarUsuario(env, jow, null, {
+    nome: 'Karen Vendas',
+    email: 'karen@play.local',
+    senha: 'senha123',
+    funcao: 'vendas',
+    permissoes: ['visao', 'cilindros', 'clientes', 'contratos', 'logistica_solicitar'],
+  });
+  assert.ok(nova.id > 0);
+  assert.equal(nova.funcao, 'vendas');
+  assert.equal(nova.perfil, 'operacao');
+
+  // 3) Ninguém consegue injetar permissão exclusiva de gestão (ex.: estorno, abonar, inventario_editar) num operacional
+  await assert.rejects(() => Usr.salvarUsuario(env, jow, nova.id, {
+    nome: 'Karen Vendas',
+    email: 'karen@play.local',
+    funcao: 'vendas',
+    permissoes: ['visao', 'estorno'],
+  }), /exclusiva de Gestão/i);
+
+  // 4) Verifica pode() com permissões granulares: tem clientes, NÃO tem operacoes nem estorno nem inventario
+  const uKaren = { id: nova.id, perfil: 'operacao', funcao: 'vendas', gestao: false, permissoes_efetivas: nova.permissoes_efetivas };
+  assert.equal(pode(uKaren, 'clientes'), true);
+  assert.equal(pode(uKaren, 'operacoes'), false);
+  assert.equal(pode(uKaren, 'estorno'), false);
+  assert.equal(pode(uKaren, 'inventario'), false);
+
+  // 5) Simula sessão ativa e desativa funcionária — exige motivo e derruba a sessão imediatamente
+  await env.DB.prepare(`INSERT INTO sessoes (token, usuario_id, expira) VALUES ('tok-karen-ativo', ?, datetime('now', '+10 days'))`).bind(nova.id).run();
+  await assert.rejects(() => Usr.alternarStatusUsuario(env, jow, nova.id, { ativo: false, motivo: '' }), /motivo/i);
+  const bloq = await Usr.alternarStatusUsuario(env, jow, nova.id, { ativo: false, motivo: 'Desligamento / bloqueio preventivo' });
+  assert.equal(bloq.ativo, 0);
+
+  const sessRest = await env.DB.prepare(`SELECT count(*) n FROM sessoes WHERE usuario_id = ?`).bind(nova.id).first('n');
+  assert.equal(sessRest, 0, 'sessões ativas devem ser derrubadas imediatamente ao bloquear funcionário');
+
+  // 6) Listagem traz permissões efetivas e trilha de auditoria registra criação e bloqueio
+  const lista = await Usr.listarUsuarios(env);
+  const reg = lista.find((x) => x.id === nova.id);
+  assert.equal(reg.ativo, 0);
+  assert.ok(Array.isArray(reg.permissoes_efetivas));
+  const auditBloq = await env.DB.prepare(`SELECT * FROM auditoria WHERE acao = 'usuario_desativado' AND alvo = 'karen@play.local'`).first();
+  assert.ok(auditBloq && auditBloq.motivo.includes('Desligamento'));
 });

@@ -11,6 +11,7 @@ import * as Ops from './operacoes.js';
 import * as Cli from './clientes_custodia.js';
 import * as Intel from './inteligencia.js';
 import * as Ctr from './contratos.js';
+import * as Usr from './usuarios.js';
 import { Erro, json, params, paramsPublicos, limparCacheParams } from './util.js';
 import { num } from './regras.js';
 
@@ -125,7 +126,7 @@ async function rotear(req, env) {
 
   const q = url.searchParams;
   const b = metodo === 'POST' ? await corpo(req) : {};
-  const euObj = () => ({ id: u.id, nome: u.nome, email: u.email, perfil: u.perfil, funcao: u.funcao, funcao_nome: (FUNCOES[u.funcao] || {}).nome, gestao: u.gestao });
+  const euObj = () => ({ id: u.id, nome: u.nome, email: u.email, perfil: u.perfil, funcao: u.funcao, funcao_nome: (FUNCOES[u.funcao] || {}).nome, gestao: u.gestao, permissoes: u.permissoes_efetivas || [] });
 
   // Exportação CSV patrimonial (UTF-8 BOM + ;)
   m = caminho.match(/^\/api\/exportar\/([a-z_]+)$/);
@@ -208,11 +209,13 @@ async function rotear(req, env) {
     // 6. Indicadores de utilização dos ativos, equipe, parâmetros e auditoria
     ['GET', /^\/api\/gestao\/utilizacao$/, () => Intel.utilizacaoAtivos(env, u, q)],
     ['GET', /^\/api\/auditoria$/, () => Intel.listarAuditoria(env, u, q)],
-    ['GET', /^\/api\/usuarios$/, () => soGestao(u, () => usuarios(env))],
-    ['POST', /^\/api\/usuarios$/, () => soGestao(u, () => salvarUsuario(env, u, null, b))],
-    ['POST', /^\/api\/usuarios\/(\d+)$/, (id) => soGestao(u, () => salvarUsuario(env, u, id, b))],
-    ['POST', /^\/api\/usuarios\/convite$/, () => soGestao(u, () => convidar(env, u, null, b))],
-    ['POST', /^\/api\/usuarios\/(\d+)\/convite$/, (id) => soGestao(u, () => convidar(env, u, id, b))],
+    ['GET', /^\/api\/usuarios$/, () => soGestao(u, () => Usr.listarUsuarios(env))],
+    ['GET', /^\/api\/usuarios\/permissoes$/, () => soGestao(u, () => Usr.metadadosPermissoes())],
+    ['POST', /^\/api\/usuarios$/, () => soGestao(u, () => Usr.salvarUsuario(env, u, null, b))],
+    ['POST', /^\/api\/usuarios\/(\d+)$/, (id) => soGestao(u, () => Usr.salvarUsuario(env, u, id, b))],
+    ['POST', /^\/api\/usuarios\/(\d+)\/status$/, (id) => soGestao(u, () => Usr.alternarStatusUsuario(env, u, id, b))],
+    ['POST', /^\/api\/usuarios\/convite$/, () => soGestao(u, () => Usr.convidarUsuario(env, u, null, b))],
+    ['POST', /^\/api\/usuarios\/(\d+)\/convite$/, (id) => soGestao(u, () => Usr.convidarUsuario(env, u, id, b))],
     ['POST', /^\/api\/senha$/, () => trocarSenha(env, u, b)],
     ['GET', /^\/api\/parametros$/, () => soGestao(u, async () => paramsPublicos(await params(env)))],
     ['POST', /^\/api\/parametros$/, () => soGestao(u, () => salvarParametros(env, u, b))],
@@ -262,42 +265,6 @@ async function buscarGlobal(env, q) {
   return { cilindros: cils.results, clientes: clis.results, contratos: ctrs.results };
 }
 
-async function usuarios(env) {
-  return (await env.DB.prepare(`SELECT id, nome, CASE WHEN email LIKE '%@convite.pendente' THEN '' ELSE email END email, perfil, funcao, ativo, criado_em,
-    CASE WHEN convite IS NOT NULL AND convite_expira > datetime('now') THEN convite END convite FROM usuarios ORDER BY ativo DESC, nome`).all()).results;
-}
-
-async function salvarUsuario(env, u, id, b) {
-  const nome = String(b.nome || '').trim();
-  const email = String(b.email || '').trim().toLowerCase();
-  if (!nome || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Erro(400, 'Preencha nome e e-mail válido.');
-  if (!FUNCOES[b.funcao]) throw new Erro(400, 'Escolha a função.');
-  b.perfil = FUNCOES[b.funcao].perfil;
-  if (id && Number(id) === u.id && (b.perfil !== 'gestao' || b.ativo === false)) throw new Erro(400, 'Você não pode remover o próprio acesso de gestão.');
-  if (!id && String(b.senha || '').length < 6) throw new Erro(400, 'A senha inicial precisa ter 6 caracteres ou mais.');
-  try {
-    if (id) {
-      await env.DB.prepare(`UPDATE usuarios SET nome=?, email=?, perfil=?, funcao=?, ativo=? WHERE id=?`).bind(nome, email, b.perfil, b.funcao, b.ativo === false ? 0 : 1, id).run();
-      if (b.senha) {
-        if (String(b.senha).length < 6) throw new Erro(400, 'A senha precisa ter 6 caracteres ou mais.');
-        const h = await hashSenha(String(b.senha));
-        await env.DB.prepare(`UPDATE usuarios SET senha_hash=?, sal=? WHERE id=?`).bind(h.hash, h.sal, id).run();
-        await env.DB.prepare(`DELETE FROM sessoes WHERE usuario_id = ?`).bind(id).run();
-      }
-      if (b.ativo === false) await env.DB.prepare(`DELETE FROM sessoes WHERE usuario_id = ?`).bind(id).run();
-      await registrar(env, u.id, 'usuario_alterado', email, b.funcao);
-      return { id: Number(id) };
-    }
-    const h = await hashSenha(String(b.senha));
-    const r = await env.DB.prepare(`INSERT INTO usuarios (nome, email, senha_hash, sal, perfil, funcao) VALUES (?,?,?,?,?,?)`).bind(nome, email, h.hash, h.sal, b.perfil, b.funcao).run();
-    await registrar(env, u.id, 'usuario_criado', email, b.funcao);
-    return { id: r.meta.last_row_id };
-  } catch (e) {
-    if (/UNIQUE/.test(String(e.message))) throw new Erro(400, 'Já existe alguém com esse e-mail.');
-    throw e;
-  }
-}
-
 async function trocarSenha(env, u, b) {
   const atual = await env.DB.prepare(`SELECT senha_hash, sal FROM usuarios WHERE id = ?`).bind(u.id).first();
   if ((await hashSenha(String(b.atual || ''), atual.sal)).hash !== atual.senha_hash) throw new Erro(400, 'Senha atual incorreta.');
@@ -333,27 +300,9 @@ async function salvarParametros(env, u, b) {
 }
 
 const ESTOQUE = ['admin', 'gestao', 'estoque', 'operacao'];
-const CLIENTES = ['admin', 'gestao', 'estoque', 'operacao', 'motorista', 'entrega', 'comercial', 'vendas'];
+const CLIENTES = ['admin', 'gestao', 'estoque', 'operacao', 'coordenacao', 'motorista', 'entrega', 'comercial', 'vendas'];
 function so(u, funcoes, fn) { if (u.gestao || funcoes.includes(u.funcao)) return fn(); throw new Erro(403, 'Esta ação exige outra permissão.'); }
 function soGestao(u, fn) { if (!u.gestao) throw new Erro(403, 'Somente a gestão tem acesso.'); return fn(); }
-
-async function convidar(env, u, id, b) {
-  const token = tokenAleatorio(16);
-  if (id) {
-    const r = await env.DB.prepare(`UPDATE usuarios SET convite = ?, convite_expira = datetime('now', '+14 days') WHERE id = ?`).bind(token, id).run();
-    if (r.meta.changes !== 1) throw new Erro(404, 'Usuário não encontrado.');
-    await registrar(env, u.id, 'convite_reenviado', `usuario ${id}`, null);
-    return { id: Number(id), convite: token };
-  }
-  const nome = String(b.nome || '').trim();
-  if (!nome) throw new Erro(400, 'Informe o nome da pessoa.');
-  if (!FUNCOES[b.funcao]) throw new Erro(400, 'Escolha a função.');
-  const h = await hashSenha(tokenAleatorio(24));
-  const r = await env.DB.prepare(`INSERT INTO usuarios (nome, email, senha_hash, sal, perfil, funcao, convite, convite_expira) VALUES (?,?,?,?,?,?,?, datetime('now', '+14 days'))`)
-    .bind(nome, `${token}@convite.pendente`, h.hash, h.sal, FUNCOES[b.funcao].perfil, b.funcao, token).run();
-  await registrar(env, u.id, 'convite_criado', nome, b.funcao);
-  return { id: r.meta.last_row_id, convite: token };
-}
 
 async function paginaConvite(env, req, token) {
   const c = await env.DB.prepare(`SELECT id, nome, funcao FROM usuarios WHERE convite = ? AND convite_expira > datetime('now') AND ativo = 1`).bind(token).first();
