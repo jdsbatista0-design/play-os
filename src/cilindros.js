@@ -183,13 +183,22 @@ export async function salvarCapacidade(env, u, b) {
   const nome = String(b.nome || '').trim();
   const m3 = round2(num(b.m3));
   if (!codigo || !nome || !(m3 > 0)) throw new Erro(400, 'Informe código, identificação e capacidade em m³ maior que zero.');
+  const barCheio = b.bar_cheio !== undefined && b.bar_cheio !== null && b.bar_cheio !== '' ? round2(num(b.bar_cheio)) : null;
+  if (barCheio !== null && !(barCheio > 0)) throw new Erro(400, 'A pressão de cheio (bar) deve ser maior que zero.');
   const ordem = parseInt(b.ordem, 10) || Math.round(m3 * 10);
   await env.DB.prepare(`
-    INSERT INTO cilindro_tipos (codigo, nome, m3, ordem, preco_final, preco_especial, ativo)
-    VALUES (?,?,?,?,?,?,1)
-    ON CONFLICT(codigo) DO UPDATE SET nome = excluded.nome, m3 = excluded.m3, ordem = excluded.ordem, preco_final = excluded.preco_final, preco_especial = excluded.preco_especial, ativo = 1
-  `).bind(codigo, nome, m3, ordem, b.preco_final != null && b.preco_final !== '' ? round2(num(b.preco_final)) : null, b.preco_especial != null && b.preco_especial !== '' ? round2(num(b.preco_especial)) : null).run();
-  await registrar(env, u.id, 'capacidade_salva', codigo, `${nome} (${m3} m³)`);
+    INSERT INTO cilindro_tipos (codigo, nome, m3, bar_cheio, ordem, preco_final, preco_especial, ativo)
+    VALUES (?,?,?,?,?,?,?,1)
+    ON CONFLICT(codigo) DO UPDATE SET
+      nome = excluded.nome,
+      m3 = excluded.m3,
+      bar_cheio = COALESCE(excluded.bar_cheio, cilindro_tipos.bar_cheio),
+      ordem = excluded.ordem,
+      preco_final = excluded.preco_final,
+      preco_especial = excluded.preco_especial,
+      ativo = 1
+  `).bind(codigo, nome, m3, barCheio, ordem, b.preco_final != null && b.preco_final !== '' ? round2(num(b.preco_final)) : null, b.preco_especial != null && b.preco_especial !== '' ? round2(num(b.preco_especial)) : null).run();
+  await registrar(env, u.id, 'capacidade_salva', codigo, `${nome} (${m3} m³${barCheio ? ` · ${barCheio} bar` : ''})`);
   return { ok: true, codigo };
 }
 

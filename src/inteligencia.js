@@ -20,7 +20,7 @@ export async function matrizCilindros(env, u, q) {
   const [p, lote] = await Promise.all([
     params(env),
     env.DB.batch([
-      env.DB.prepare(`SELECT codigo, nome, m3, ordem, ativo FROM cilindro_tipos WHERE COALESCE(ativo, 1) = 1 ORDER BY ordem, m3`),
+      env.DB.prepare(`SELECT codigo, nome, m3, bar_cheio, ordem, ativo FROM cilindro_tipos WHERE COALESCE(ativo, 1) = 1 ORDER BY ordem, m3`),
       env.DB.prepare(`
         SELECT c.id, c.codigo, c.tipo, c.numero_gravado, c.propriedade, c.dono_cliente_id, c.cliente_id,
           c.contrato_ativo_id, c.local, c.gas, c.gas_m3, c.gas_aferido_em, c.ultima_localizacao,
@@ -268,7 +268,7 @@ export async function utilizacaoAtivos(env, u, q) {
     `),
     env.DB.prepare(`SELECT id, tipo, status, cliente_id, cilindro_saida_id, cilindro_retorno_id, cilindro_destino_id, volume_antes, volume_depois, volume_transferido, destino_uso, obs, em FROM cilindro_operacoes WHERE status != 'cancelado' ORDER BY em ASC`),
     env.DB.prepare(`SELECT cilindro_id, tipo, local_depois, em FROM movimentos ORDER BY id ASC`),
-    env.DB.prepare(`SELECT codigo, nome, m3, ordem FROM cilindro_tipos WHERE COALESCE(ativo, 1) = 1 ORDER BY ordem`),
+    env.DB.prepare(`SELECT codigo, nome, m3, bar_cheio, ordem FROM cilindro_tipos WHERE COALESCE(ativo, 1) = 1 ORDER BY ordem`),
     env.DB.prepare(`SELECT AVG(julianday(devolvido_em) - julianday(entregue_em)) media FROM comodatos WHERE devolvido_em IS NOT NULL AND entregue_em IS NOT NULL`),
     env.DB.prepare(`SELECT id, codigo, cliente_id, cliente_nome, data_devolucao, assinado_em, status FROM contratos WHERE status NOT IN ('arquivado','cancelado')`),
   ]);

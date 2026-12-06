@@ -223,7 +223,7 @@ async function rotear(req, env) {
 
 async function referencias(env) {
   const [tiposRes, p] = await Promise.all([
-    env.DB.prepare(`SELECT codigo, nome, m3, ordem FROM cilindro_tipos WHERE COALESCE(ativo, 1) = 1 ORDER BY ordem, m3`).all(),
+    env.DB.prepare(`SELECT codigo, nome, m3, bar_cheio, ordem FROM cilindro_tipos WHERE COALESCE(ativo, 1) = 1 ORDER BY ordem, m3`).all(),
     params(env),
   ]);
   return {

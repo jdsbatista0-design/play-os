@@ -35,6 +35,15 @@ export function ajustarFimDeSemana(data) {
   return data;
 }
 
+// Manômetro: m³ = capacidade × bar lido ÷ bar de cheio, entre 0 e a capacidade (REGRAS.md, regra 4).
+export function m3PeloManometro(capacidadeM3, barLido, barCheio) {
+  const cap = Number(capacidadeM3);
+  const cheio = Number(barCheio);
+  if (!(cheio > 0)) throw new Error('Pressão de cheio (bar) não configurada para este tamanho.');
+  const v = cap * Number(barLido) / cheio;
+  return Math.round(Math.min(cap, Math.max(0, v)) * 100) / 100;
+}
+
 export function situacaoComodato(c, hoje = hojeBR()) {
   const limite = prazoComodato(c);
   const fim = c.devolvido_em || hoje;

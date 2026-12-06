@@ -425,7 +425,7 @@ export async function garantirEsquema(env) {
   }
 
   // Migrações aditivas para bancos vindos de versões anteriores (v14–v20)
-  await addCols('cilindro_tipos', [['ativo', 'INTEGER NOT NULL DEFAULT 1']]);
+  await addCols('cilindro_tipos', [['ativo', 'INTEGER NOT NULL DEFAULT 1'], ['bar_cheio', 'REAL']]);
   // v21: diária decidida pelo Jow é R$ 30 (produção nasceu com 100)
   try { await db.prepare(`UPDATE parametros SET valor = '30' WHERE chave = 'diaria' AND CAST(valor AS REAL) = 100`).run(); } catch {}
   await addCols('cilindros', [
