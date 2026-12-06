@@ -321,3 +321,18 @@ test('U1: busca sem acento ("natalia") e CNPJ sem pontuação encontra cliente e
   const rCnpj = await Cli.listarClientesCustodia(env, jow, new URLSearchParams('q=11222333000181'));
   assert.ok(rCnpj.clientes.some((c) => c.nome === 'Natália Decorações'), 'busca por CNPJ sem pontuação deve achar o cliente');
 });
+
+test('U4: importação de clientes aceita homônimos com CPF diferente e classifica PF vs empresa', async () => {
+  const cpf1 = cpfValido(50);
+  const cpf2 = cpfValido(51);
+  const imp = await Cli.importarClientesCustodia(env, jow, {
+    linhas: [
+      { nome: 'João Silva Homonimo', cpf: cpf1, whatsapp: '41988880001' },
+      { nome: 'João Silva Homonimo', cpf: cpf2, whatsapp: '41988880002' },
+    ],
+  });
+  assert.equal(imp.importados, 2, 'homônimos com CPF diferente devem ambos ser importados');
+  const rows = (await env.DB.prepare(`SELECT nome, tipo, documento_limpo FROM clientes WHERE nome = 'João Silva Homonimo'`).all()).results;
+  assert.equal(rows.length, 2);
+  assert.ok(rows.every((r) => r.tipo === 'pessoa_fisica'), 'clientes com CPF devem ser classificados como pessoa_fisica');
+});

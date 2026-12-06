@@ -230,24 +230,30 @@ export async function importarClientesCustodia(env, u, b) {
   for (const raw of linhas.slice(0, 500)) {
     const nome = String(raw.nome || raw.razao_social || raw.empresa || '').trim();
     if (!nome) continue;
-    const doc = limpo(raw.documento || raw.cnpj || raw.cpf);
-    const docLimpo = soDigitos(doc);
+    const docRaw = limpo(raw.documento || raw.cnpj || raw.cpf);
+    const docValido = docRaw && validarCpfCnpj(docRaw);
+    const doc = docValido ? docRaw : null;
+    const docLimpo = docValido ? soDigitos(docRaw) : null;
     if (docLimpo && docsSet.has(docLimpo)) { ignoradosCnpj++; continue; }
-    const tel = limpo(raw.whatsapp || raw.telefone);
+    const tel = limpo(String(raw.whatsapp || raw.telefone || '').slice(0, 25));
     const tel8 = soDigitos(tel)?.slice(-8);
-    const dupNome = nomesMap.get(semAcento(nome));
-    const dupTel = tel8 ? telsMap.get(tel8) : null;
-    if (dupNome || dupTel) {
-      alertasDuplicidade.push({ nome, motivo: dupNome ? `Nome parecido com "${dupNome.nome}"` : `Telefone parecido com "${dupTel.nome}"` });
-      if (!b.permitir_nome_parecido) continue;
+    // U4: se veio CPF/CNPJ válido e diferente dos existentes, NÃO pula homônimo!
+    if (!docLimpo) {
+      const dupNome = nomesMap.get(semAcento(nome));
+      const dupTel = tel8 ? telsMap.get(tel8) : null;
+      if (dupNome || dupTel) {
+        alertasDuplicidade.push({ nome, motivo: dupNome ? `Nome parecido com "${dupNome.nome}"` : `Telefone parecido com "${dupTel.nome}"` });
+        if (!b.permitir_nome_parecido) continue;
+      }
     }
+    const tipoCli = raw.tipo || (docLimpo?.length === 11 ? 'pessoa_fisica' : 'empresa');
     await env.DB.prepare(`
       INSERT INTO clientes (nome, nome_fantasia, documento, documento_limpo, telefone, whatsapp, endereco, bairro, cidade, regiao, responsavel_compras, obs, tipo)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'empresa')
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
     `).bind(
       nome, limpo(raw.nome_fantasia), doc, docLimpo, tel, tel,
       limpo(raw.endereco), limpo(raw.bairro), limpo(raw.cidade) || 'Curitiba',
-      limpo(raw.regiao), limpo(raw.responsavel_compras), limpo(raw.obs),
+      limpo(raw.regiao), limpo(raw.responsavel_compras), limpo(raw.obs), tipoCli,
     ).run();
     if (docLimpo) docsSet.add(docLimpo);
     nomesMap.set(semAcento(nome), { nome });
