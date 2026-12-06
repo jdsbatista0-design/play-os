@@ -605,14 +605,18 @@ async function carregar(aba) {
       if (c.status === 'fulfilled') { S.cilData = c.value; S.tipos = c.value.tipos || S.tipos; }
       if (cl.status === 'fulfilled') S.clientesBase = cl.value;
     } else if (aba === 'config') {
-      const [c, p, us, mods, au] = await Promise.allSettled([
-        api('/api/cilindros/matriz'), api('/api/parametros'), api('/api/usuarios'), api('/api/contratos/modelos'), api('/api/auditoria?limit=80'),
+      const [c, p, us, pm, mods, au, ex] = await Promise.allSettled([
+        api('/api/cilindros/matriz'), api('/api/parametros'), api('/api/usuarios'),
+        api('/api/usuarios/permissoes'), api('/api/contratos/modelos'), api('/api/auditoria?limit=80'),
+        api('/api/gestao/excecoes?dias=30'),
       ]);
       if (c.status === 'fulfilled') { S.cilData = c.value; S.tipos = c.value.tipos || S.tipos; }
       if (p.status === 'fulfilled') S.cfgParams = p.value;
       if (us.status === 'fulfilled') S.cfgUsers = us.value;
+      if (pm.status === 'fulfilled') S.cfgPermMeta = pm.value;
       if (mods.status === 'fulfilled') S.ctrModelos = mods.value;
       if (au.status === 'fulfilled') S.auditLista = au.value;
+      if (ex.status === 'fulfilled') S.cfgExcecoes = ex.value;
     }
     render();
   } catch (e) { toast(e.message, 'err'); }
@@ -2967,10 +2971,11 @@ async function cobrarCtrVencido(id) {
 }
 function abrirProrrogarCtr(id) {
   abrirModal(`<div class="dh"><h3>Prorrogar Prazo</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
-    <form class="db" id="f-pr" onsubmit="event.preventDefault();api('/api/contratos/${id}/renovar',{method:'POST',body:{dias:Number(this.dias.value||5),motivo:this.motivo.value}}).then(()=>{fecharModal();carregar('clientes');toast('Prazo prorrogado!','ok')}).catch(e=>toast(e.message,'err'))">
+    <form class="db" id="f-pr" onsubmit="event.preventDefault();api('/api/contratos/${id}/renovar',{method:'POST',body:{dias:Number(this.dias.value||5),motivo:this.motivo.value,exigir_novo_aceite:!!this.exigir_novo_aceite.checked}}).then(()=>{fecharModal();carregar('clientes');toast('Prazo prorrogado com Termo Aditivo!','ok')}).catch(e=>toast(e.message,'err'))">
       <div class="pills" style="margin-bottom:10px">${[3, 5, 10, 15, 30].map((d) => `<button type="button" class="${d === 5 ? 'on' : ''}" onclick="this.parentElement.querySelectorAll('button').forEach(b=>b.classList.remove('on'));this.classList.add('on');document.querySelector('#f-pr [name=dias]').value=${d}">${d} dias</button>`).join('')}</div>
       <div class="field"><label>Dias extras</label><input class="input num" name="dias" type="number" min="1" value="5" required></div>
-      <div class="field"><label>Motivo</label><input class="input" name="motivo" value="Solicitado pelo cliente" required></div>
+      <div class="field"><label>Motivo (obrigatório no histórico)</label><input class="input" name="motivo" value="Solicitado pelo cliente" required></div>
+      <label class="row small" style="cursor:pointer"><input type="checkbox" name="exigir_novo_aceite"> Exigir novo aceite/assinatura do cliente pelo link (opcional — por padrão gera Termo Aditivo sem precisar assinar de novo)</label>
     </form>
     <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-pr').requestSubmit()">Confirmar Prorrogação</button></div>`);
 }
@@ -3137,10 +3142,28 @@ function telaInventario() {
       <div class="between" style="margin-bottom:12px">
         <div class="row">
           <button class="btn sm" onclick="S.invSessao=null;S.invFiltro='todos';S.invBusca='';render()">← Conferências</button>
-          <div><b>Conferência #${s.id} · ${esc(lbl(s.localizacao))}</b><div class="small">${esc(String(s.criado_em || '').slice(0, 16))} · Status: <b>${esc(lbl(s.status))}</b></div></div>
+          <div>
+            <div class="row" style="gap:6px">
+              <b>Conferência #${s.id} · ${esc(lbl(s.localizacao))}</b>
+              ${s.excluido ? `<span class="badge err">EXCLUÍDO</span>` : ''}
+              ${s.editado ? `<span class="badge warn">EDITADO${s.edicoes_qtd > 1 ? ` (${s.edicoes_qtd}x)` : ''}</span>` : ''}
+            </div>
+            <div class="small">${esc(String(s.criado_em || '').slice(0, 16))} · Por ${esc(s.criado_nome || 'Equipe')} · Status: <b>${esc(lbl(s.status))}</b>${s.obs ? ` · ${esc(s.obs)}` : ''}</div>
+          </div>
         </div>
-        ${s.status === 'aberta' ? `<button class="btn sm pri" onclick="api('/api/inventarios/${s.id}/fechar',{method:'POST',body:{}}).then(r=>{S.invSessao=r;carregar('cilindros');toast('Conferência encerrada!','ok')})">Encerrar Conferência</button>` : `<span class="badge ok">Encerrada ✓</span>`}
+        <div class="row" style="gap:6px">
+          ${S.eu.gestao && !s.excluido ? `<button class="btn sm" onclick="abrirModalEditarInv(${s.id})">Editar</button><button class="btn sm danger" onclick="abrirModalExcluirInv(${s.id})">Excluir</button>` : ''}
+          ${s.status === 'aberta' && !s.excluido ? `<button class="btn sm pri" onclick="api('/api/inventarios/${s.id}/fechar',{method:'POST',body:{}}).then(r=>{S.invSessao=r;carregar('cilindros');toast('Conferência encerrada!','ok')}).catch(e=>toast(e.message,'err'))">Encerrar Conferência</button>` : (s.excluido ? `<span class="badge err">Anulado</span>` : `<span class="badge ok">Encerrada ✓</span>`)}
+        </div>
       </div>
+
+      ${(s.excluido || s.editado) ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:4px solid ${s.excluido ? 'var(--err)' : 'var(--warn)'}">
+        ${s.excluido ? `<div style="color:var(--err);font-weight:700;font-size:13px">EXCLUÍDO / ANULADO por ${esc(s.excluido_nome || 'Gestão')} em ${esc(String(s.excluido_em || '').slice(0, 16))} — Motivo: ${esc(s.excluido_motivo || '—')}</div>` : ''}
+        ${s.editado ? `<div style="color:var(--warn);font-weight:600;font-size:13px">ALTERADO (${s.edicoes_qtd || 1}x) · Última edição por ${esc(s.editado_nome || 'Gestão')} em ${esc(String(s.editado_em || '').slice(0, 16))} — Motivo: ${esc(s.editado_motivo || '—')}</div>` : ''}
+        ${(S.invSessao.historico_alteracoes || []).length ? `<details style="margin-top:6px"><summary class="small" style="cursor:pointer;font-weight:600">Ver trilha completa de alterações deste inventário (${S.invSessao.historico_alteracoes.length})</summary>
+          ${S.invSessao.historico_alteracoes.map((h) => `<div class="small" style="padding:4px 0;border-top:1px solid #f1f5f9"><b>${esc(h.acao)}</b> · ${esc(h.usuario_nome || 'Sistema')} · ${esc(String(h.em || '').slice(0, 16))}${h.motivo ? ` — <i>"${esc(h.motivo)}"</i>` : ''}</div>`).join('')}
+        </details>` : ''}
+      </div>` : ''}
 
       <div class="kpi-strip" style="margin-bottom:12px">
         <button class="kpi-cell" onclick="S.invFiltro='todos';render()"><div class="kpi-l">Esperados</div><div class="kpi-v">${its.length}</div><div class="kpi-s">${pct}% conferido</div></button>
@@ -3176,18 +3199,22 @@ function telaInventario() {
 
       <div class="clist">
         <div class="clist-head"><b style="color:var(--ink)">Itens da conferência (${filtrados.length})</b><span>Toque no código para abrir a ficha</span></div>
-        ${filtrados.slice(0, 120).map((it) => `<div class="item-row" style="padding:10px 14px">
+        ${filtrados.slice(0, 120).map((it) => `<div class="item-row" style="padding:10px 14px;${it.excluido ? 'opacity:.65;text-decoration:line-through' : ''}">
           <div style="cursor:pointer" onclick="abrirCilindro('${esc(it.codigo)}')">
             <div class="row" style="gap:6px">
               <b class="mono">${esc(it.codigo)}</b>
               <span class="badge">${esc(it.tipo || '—')}</span>
               ${it.numero_gravado ? `<span class="small mono">Série ${esc(it.numero_gravado)}</span>` : ''}
+              ${it.excluido ? `<span class="badge err">EXCLUÍDO</span>` : (it.editado ? `<span class="badge warn">EDITADO</span>` : '')}
             </div>
             <div class="small">${it.encontrado ? `Bipado ✓ (${esc(lbl(it.condicao_encontrada || it.cond_atual))})` : `Esperado em ${esc(lbl(it.localizacao_registrada))} · ainda não bipado`}</div>
+            ${it.excluido ? `<div class="small" style="color:var(--err)">Excluído por ${esc(it.excluido_nome || 'Gestão')} (${esc(String(it.excluido_em || '').slice(0, 16))}): ${esc(it.excluido_motivo || '')}</div>`
+              : (it.editado ? `<div class="small" style="color:var(--warn)">Editado por ${esc(it.editado_nome || 'Gestão')} (${esc(String(it.editado_em || '').slice(0, 16))}): ${esc(it.editado_motivo || '')}</div>` : '')}
           </div>
-          <div class="row">
-            <span class="badge ${it.divergencia ? (it.aprovado_em ? 'ok' : 'err') : (it.encontrado ? 'ok' : '')}">${it.aprovado_em ? 'Conciliado ✓' : it.divergencia ? esc(lbl(it.divergencia)) : it.encontrado ? 'OK ✓' : 'Pendente'}</span>
-            ${it.divergencia && !it.aprovado_em ? `<button class="btn xs ${it.divergencia === 'falta' ? 'danger' : 'pri'}" onclick="conciliarInv(${it.id},'${esc(it.codigo)}','${esc(it.divergencia)}')">${it.divergencia === 'falta' ? 'Marcar extraviado' : 'Ajustar cadastro'}</button>` : ''}
+          <div class="row" style="gap:5px">
+            <span class="badge ${it.excluido ? 'err' : it.divergencia ? (it.aprovado_em ? 'ok' : 'err') : (it.encontrado ? 'ok' : '')}">${it.excluido ? 'Excluído' : it.aprovado_em ? 'Conciliado ✓' : it.divergencia ? esc(lbl(it.divergencia)) : it.encontrado ? 'OK ✓' : 'Pendente'}</span>
+            ${!it.excluido && !s.excluido && it.divergencia && !it.aprovado_em ? `<button class="btn xs ${it.divergencia === 'falta' ? 'danger' : 'pri'}" onclick="conciliarInv(${it.id},'${esc(it.codigo)}','${esc(it.divergencia)}')">${it.divergencia === 'falta' ? 'Marcar extraviado' : 'Ajustar cadastro'}</button>` : ''}
+            ${S.eu.gestao && !it.excluido && !s.excluido ? `<button class="btn xs ghost" onclick="abrirModalEditarItemInv(${it.id})">Editar</button><button class="btn xs ghost" style="color:var(--err)" onclick="abrirModalExcluirItemInv(${it.id},'${esc(it.codigo)}')">Excluir</button>` : ''}
           </div>
         </div>`).join('') || `<div class="empty"><b>Nenhum item neste filtro</b></div>`}
         ${filtrados.length > 120 ? `<div class="small" style="padding:10px;text-align:center">Mostrando 120 de ${filtrados.length} itens — use a busca ou os filtros acima.</div>` : ''}
@@ -3208,14 +3235,17 @@ function telaInventario() {
       <div class="clist-head"><b style="color:var(--ink)">Histórico de Conferências Físicas</b><span>Bipe os QR Codes para conciliar estoque e extraviados</span></div>
       ${sessoes.map((s) => {
         const pct = s.esperados_qtd ? Math.round((s.escaneados_qtd / s.esperados_qtd) * 100) : 0;
-        return `<div class="item-row click" onclick="api('/api/inventarios/${s.id}').then(r=>{S.invSessao=r;S.invFiltro='todos';S.invBusca='';render()})">
+        return `<div class="item-row click" style="${s.excluido ? 'opacity:.72' : ''}" onclick="api('/api/inventarios/${s.id}').then(r=>{S.invSessao=r;S.invFiltro='todos';S.invBusca='';render()})">
           <div style="flex:1;min-width:220px">
-            <div class="row" style="gap:8px">
+            <div class="row" style="gap:8px;flex-wrap:wrap">
               <b>Conferência #${s.id} · ${esc(lbl(s.localizacao))}</b>
-              <span class="badge ${s.status === 'aberta' ? 'brand' : 'ok'}">${esc(lbl(s.status))}</span>
+              <span class="badge ${s.excluido ? 'err' : s.status === 'aberta' ? 'brand' : 'ok'}">${s.excluido ? 'EXCLUÍDO' : esc(lbl(s.status))}</span>
+              ${s.editado ? `<span class="badge warn">EDITADO${s.edicoes_qtd > 1 ? ` (${s.edicoes_qtd}x)` : ''}</span>` : ''}
             </div>
             <div class="small" style="margin-top:3px">${esc(String(s.criado_em || '').slice(0, 16))} · ${esc(s.criado_nome || 'Equipe')} · <b>${s.escaneados_qtd}/${s.esperados_qtd}</b> bipados (${pct}%)</div>
-            <div class="pbar" style="margin-top:6px;max-width:280px"><div style="width:${pct}%;background:${s.divergencias_qtd ? 'var(--acc)' : 'var(--ok)'}"></div></div>
+            ${s.excluido ? `<div class="small" style="color:var(--err)">Anulado por ${esc(s.excluido_nome || 'Gestão')} (${esc(String(s.excluido_em || '').slice(0, 16))}): ${esc(s.excluido_motivo || '')}</div>`
+              : (s.editado ? `<div class="small" style="color:var(--warn)">Editado por ${esc(s.editado_nome || 'Gestão')} (${esc(String(s.editado_em || '').slice(0, 16))}): ${esc(s.editado_motivo || '')}</div>` : '')}
+            <div class="pbar" style="margin-top:6px;max-width:280px"><div style="width:${pct}%;background:${s.excluido ? 'var(--err)' : s.divergencias_qtd ? 'var(--acc)' : 'var(--ok)'}"></div></div>
           </div>
           <div class="row">
             <span class="badge ${s.divergencias_qtd ? 'err' : 'ok'}">${s.divergencias_qtd} divergência(s)</span>
@@ -3260,6 +3290,83 @@ async function conciliarInv(itemId, cod, div) {
   const j = await pedirConfirmacao({ titulo: div === 'falta' ? `Marcar ${cod} como Extraviado?` : `Ajustar ${cod}?`, botao: 'Confirmar', perigo: div === 'falta', campo: { label: 'Justificativa', obrigatorio: true } });
   if (!j) return;
   try { S.invSessao = await api(`/api/inventarios/itens/${itemId}/aprovar`, { method: 'POST', body: { justificativa: j, destino: div === 'falta' ? 'extraviado' : 'ajustado' } }); render(); toast('Conciliado!', 'ok'); } catch (e) { toast(e.message, 'err'); }
+}
+function abrirModalEditarInv(sessId) {
+  const s = S.invSessao?.sessao; if (!s) return;
+  abrirModal(`<div class="dh"><div><h3>Editar Inventário #${sessId}</h3><div class="small">Ficará marcado permanentemente como EDITADO na trilha de auditoria</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" id="f-einv" onsubmit="event.preventDefault();salvarEdicaoInv(${sessId},this)">
+      <div class="field"><label>Observação</label><input class="input" name="obs" value="${esc(s.obs || '')}"></div>
+      ${s.status === 'fechada' ? `<label class="row small" style="margin-bottom:10px;cursor:pointer"><input type="checkbox" name="reabrir"> Reabrir conferência para novos scans</label>` : ''}
+      <div class="field" style="margin:0"><label>Motivo obrigatório da edição *</label><input class="input" name="motivo" required minlength="4" placeholder="Ex.: Correção de contagem após conferência dupla"></div>
+    </form>
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-einv').requestSubmit()">Salvar Edição (Auditada)</button></div>`);
+}
+async function salvarEdicaoInv(sessId, f) {
+  const b = Object.fromEntries(new FormData(f).entries());
+  b.reabrir = !!f.reabrir?.checked;
+  try {
+    S.invSessao = await api(`/api/inventarios/${sessId}/editar`, { method: 'POST', body: b });
+    S.invLista = await api('/api/inventarios');
+    fecharModal(); render(); toast('Inventário editado e marcado na auditoria!', 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function abrirModalExcluirInv(sessId) {
+  const m = await pedirConfirmacao({
+    titulo: `Excluir (anular) Inventário #${sessId}?`,
+    subtitulo: 'Por proteção antifraude, o registro NUNCA some do banco: ficará visível como EXCLUÍDO com seu nome, data e motivo.',
+    botao: 'Confirmar Exclusão',
+    perigo: true,
+    campo: { label: 'Motivo obrigatório da exclusão', obrigatorio: true, placeholder: 'Ex.: Inventário aberto no local errado' },
+  });
+  if (!m) return;
+  try {
+    S.invSessao = await api(`/api/inventarios/${sessId}/excluir`, { method: 'POST', body: { motivo: m } });
+    S.invLista = await api('/api/inventarios');
+    render(); toast('Inventário marcado como EXCLUÍDO na auditoria.', 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+}
+function abrirModalEditarItemInv(itemId) {
+  const it = (S.invSessao?.itens || []).find((x) => x.id === itemId); if (!it) return;
+  abrirModal(`<div class="dh"><div><h3>Editar Item <span class="mono">${esc(it.codigo)}</span></h3><div class="small">Alteração fica marcada permanentemente no item e na sessão</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" id="f-eit" onsubmit="event.preventDefault();salvarEdicaoItemInv(${itemId},this)">
+      <div class="field"><label>Encontrado na conferência?</label>
+        <select class="input" name="encontrado"><option value="1" ${it.encontrado ? 'selected' : ''}>Sim (encontrado)</option><option value="0" ${!it.encontrado ? 'selected' : ''}>Não (faltando)</option></select>
+      </div>
+      <div class="field"><label>Condição encontrada</label>
+        <select class="input" name="condicao_encontrada">
+          <option value="cheio" ${it.condicao_encontrada === 'cheio' ? 'selected' : ''}>Cheio</option>
+          <option value="parcial" ${it.condicao_encontrada === 'parcial' ? 'selected' : ''}>Com residual</option>
+          <option value="vazio" ${(it.condicao_encontrada || 'vazio') === 'vazio' ? 'selected' : ''}>Vazio</option>
+          <option value="bloqueado_inspecao" ${it.condicao_encontrada === 'bloqueado_inspecao' ? 'selected' : ''}>Com avaria</option>
+        </select>
+      </div>
+      <div class="field" style="margin:0"><label>Motivo obrigatório *</label><input class="input" name="motivo" required minlength="4" placeholder="Ex.: Conferido manualmente no pátio"></div>
+    </form>
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-eit').requestSubmit()">Salvar Alteração</button></div>`);
+}
+async function salvarEdicaoItemInv(itemId, f) {
+  const b = Object.fromEntries(new FormData(f).entries());
+  b.encontrado = b.encontrado === '1';
+  try {
+    S.invSessao = await api(`/api/inventarios/itens/${itemId}/editar`, { method: 'POST', body: b });
+    S.invLista = await api('/api/inventarios');
+    fecharModal(); render(); toast('Item editado e marcado!', 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function abrirModalExcluirItemInv(itemId, cod) {
+  const m = await pedirConfirmacao({
+    titulo: `Excluir item ${cod} desta conferência?`,
+    subtitulo: 'O item continuará visível marcado como EXCLUÍDO com seu nome e motivo.',
+    botao: 'Excluir Item',
+    perigo: true,
+    campo: { label: 'Motivo obrigatório', obrigatorio: true, placeholder: 'Ex.: Bipado por engano' },
+  });
+  if (!m) return;
+  try {
+    S.invSessao = await api(`/api/inventarios/itens/${itemId}/excluir`, { method: 'POST', body: { motivo: m } });
+    S.invLista = await api('/api/inventarios');
+    render(); toast(`Item ${cod} marcado como EXCLUÍDO.`, 'ok');
+  } catch (e) { toast(e.message, 'err'); }
 }
 
 function telaHistorico() {
@@ -3385,9 +3492,32 @@ function telaConfiguracoes() {
           <button class="btn sm pri">Salvar Parâmetros</button>
         </form>
       </div>
-      <div class="card">
-        <div class="sec-h"><h2>Equipe & Permissões</h2><button class="btn xs pri" onclick="abrirConvite()">+ Convidar</button></div>
-        ${(S.cfgUsers || []).map((u) => `<div class="between" style="padding:7px 0;border-bottom:1px solid #f1f5f9"><span><b>${esc(u.nome)}</b><div class="small">${esc(u.email)}</div></span><span class="badge brand">${esc(u.funcao)}</span></div>`).join('')}
+      <div class="card" style="grid-column:1 / -1">
+        <div class="sec-h">
+          <h2>Equipe & Permissões (${(S.cfgUsers || []).length})</h2>
+          <div class="row" style="gap:6px">
+            <button class="btn xs pri" onclick="abrirModalFuncionario(null)">+ Cadastrar Funcionário</button>
+            <button class="btn xs" onclick="abrirConvite()">+ Link de Convite</button>
+          </div>
+        </div>
+        ${(S.cfgUsers || []).map((u) => {
+          const perms = Array.isArray(u.permissoes_efetivas) ? u.permissoes_efetivas : [];
+          const ehTotal = perms.includes('*') || u.perfil === 'gestao';
+          return `<div class="between" style="padding:9px 0;border-bottom:1px solid #f1f5f9;gap:10px;${!u.ativo ? 'opacity:.6' : ''}">
+            <div>
+              <div class="row" style="gap:6px;flex-wrap:wrap">
+                <b>${esc(u.nome)}</b>
+                <span class="badge ${u.perfil === 'gestao' ? 'brand' : ''}">${esc(u.funcao_nome || u.funcao)}</span>
+                <span class="badge ${u.ativo ? 'ok' : 'err'}">${u.ativo ? 'Ativo' : 'Bloqueado'}</span>
+              </div>
+              <div class="small">${esc(u.email || 'Aguardando aceite do convite')} · ${ehTotal ? 'Acesso total (Gestão)' : `${perms.length} permissão(ões) liberada(s)`}</div>
+            </div>
+            <div class="row" style="gap:6px">
+              <button class="btn xs" onclick="abrirModalFuncionario(${u.id})">Editar / Permissões</button>
+              ${Number(u.id) !== Number(S.eu?.id) ? `<button class="btn xs ${u.ativo ? 'danger' : 'ok'}" onclick="alternarBloqueioFunc(${u.id},${u.ativo ? 'false' : 'true'},'${esc(u.nome).replace(/'/g, '')}')">${u.ativo ? 'Bloquear' : 'Reativar'}</button>` : ''}
+            </div>
+          </div>`;
+        }).join('')}
       </div>
     </div>` : ''}
 
@@ -3401,6 +3531,30 @@ function telaConfiguracoes() {
     </div>` : ''}
 
     ${S.cfgSub === 'auditoria' ? `
+      ${(() => {
+        const ex = S.cfgExcecoes;
+        if (!ex) return '';
+        const r = ex.resumo || {};
+        return `<div class="card" style="margin-bottom:14px">
+          <div class="sec-h"><h2>Relatório Antifraude & Exceções (${ex.periodo_dias || 30}d)</h2><span class="badge ${r.total_alertas ? 'err' : 'ok'}">${r.total_alertas || 0} alerta(s)</span></div>
+          <div class="kpi-strip" style="margin-bottom:10px">
+            <div class="kpi-cell"><div class="kpi-l">Inventários mexidos</div><div class="kpi-v" style="color:${r.inventarios_mexidos ? 'var(--err)' : 'var(--ink)'}">${r.inventarios_mexidos || 0}</div><div class="kpi-s">${r.itens_inventario_mexidos || 0} item(ns)</div></div>
+            <div class="kpi-cell"><div class="kpi-l">Acessos negados</div><div class="kpi-v" style="color:${r.acessos_negados ? 'var(--err)' : 'var(--ok)'}">${r.acessos_negados || 0}</div><div class="kpi-s">Tentativas bloqueadas</div></div>
+            <div class="kpi-cell"><div class="kpi-l">Sem medição (Não medi)</div><div class="kpi-v" style="color:${r.devolucoes_nao_medidas ? 'var(--warn)' : 'var(--ok)'}">${r.devolucoes_nao_medidas || 0}</div><div class="kpi-s">Pendências de gás</div></div>
+            <div class="kpi-cell"><div class="kpi-l">Estornos / Perdas</div><div class="kpi-v">${r.estornos || 0}</div><div class="kpi-s">${numBR(r.perda_total_m3 || 0)} m³ (${brl(r.perda_total_reais || 0)})</div></div>
+          </div>
+          ${(ex.inventarios_mexidos || []).length ? `<div class="small" style="font-weight:700;margin:8px 0 4px">Inventários editados ou excluídos:</div>
+            ${ex.inventarios_mexidos.slice(0, 10).map((s) => `<div class="item-row" style="padding:6px 0">
+              <div><span class="badge ${s.excluido ? 'err' : 'warn'}">${s.excluido ? 'EXCLUÍDO' : 'EDITADO'}</span> <b>Inventário #${s.id}</b> · ${esc(s.excluido ? (s.excluido_nome || 'Gestão') : (s.editado_nome || 'Gestão'))} <span class="small">(${esc(String(s.excluido ? s.excluido_em : s.editado_em || '').slice(0, 16))})</span></div>
+              <span class="small">${esc(s.excluido ? s.excluido_motivo : s.editado_motivo || '')}</span>
+            </div>`).join('')}` : ''}
+          ${(ex.acessos_negados || []).length ? `<div class="small" style="font-weight:700;margin:10px 0 4px;color:var(--err)">Tentativas de acesso bloqueadas:</div>
+            ${ex.acessos_negados.slice(0, 10).map((a) => `<div class="item-row" style="padding:6px 0">
+              <div><span class="badge err">BLOQUEADO</span> <b>${esc(a.usuario_nome || 'Usuário')}</b> <span class="small">(${esc(a.funcao || '')}) → ${esc(a.alvo || '')}</span><div class="small">${esc(a.detalhe || '')}</div></div>
+              <span class="small mono">${esc(String(a.em || '').slice(0, 16))}${a.ip ? ' · ' + esc(a.ip) : ''}</span>
+            </div>`).join('')}` : ''}
+        </div>`;
+      })()}
       <div class="card">
         <div class="sec-h"><h2>Exportação Completa de Dados (CSV)</h2></div>
         <div class="row">
@@ -3409,9 +3563,9 @@ function telaConfiguracoes() {
       </div>
       <div class="card flush">
         <div class="item-row"><b>Trilha de Auditoria Imutável</b><span class="small">Últimos ${(S.auditLista || []).length} registros</span></div>
-        ${(S.auditLista || []).slice(0, 40).map((a) => `<div class="item-row">
-          <div><span class="badge brand">${esc(a.entidade || 'sistema')}</span> <b>${esc(a.acao)}</b><div class="small">${esc(a.usuario_nome || 'Sistema')} · ${esc(String(a.em || '').slice(0, 16))}</div></div>
-          <span class="small mono">${esc(a.entidade_id || '')}</span>
+        ${(S.auditLista || []).slice(0, 50).map((a) => `<div class="item-row">
+          <div><span class="badge ${a.acao === 'acesso_negado' || a.acao.includes('excluido') || a.acao.includes('desativado') ? 'err' : a.acao.includes('editado') || a.acao.includes('permissoes') ? 'warn' : 'brand'}">${esc(a.acao)}</span> <b>${esc(a.alvo || 'sistema')}</b><div class="small">${esc(a.usuario_nome || 'Sistema')} · ${esc(String(a.em || '').slice(0, 16))}${a.detalhe ? ` · ${esc(a.detalhe)}` : ''}${a.motivo ? ` — Motivo: <i>"${esc(a.motivo)}"</i>` : ''}</div></div>
+          <span class="small mono">${esc(a.ip || '')}</span>
         </div>`).join('') || `<div class="empty"><b>Sem registros de auditoria</b></div>`}
       </div>` : ''}`;
 }
@@ -3433,11 +3587,101 @@ function abrirNovaCap(codEdit = null) {
       <div class="field"><label>Pressão de cheio no manômetro (bar)</label><input class="input num" name="bar_cheio" type="number" step="1" min="1" value="${Number(t?.bar_cheio || 200)}" required></div>
     </form><div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-cp').requestSubmit()">Salvar</button></div>`);
 }
+function atualizarCheckboxesPermFunc(funcao) {
+  const meta = S.cfgPermMeta || {};
+  const box = document.getElementById('func-perms-box');
+  if (!box) return;
+  const isG = funcao === 'admin' || funcao === 'gestao';
+  box.style.display = isG ? 'none' : 'block';
+  const note = document.getElementById('func-gestao-note');
+  if (note) note.style.display = isG ? 'block' : 'none';
+  if (!isG) {
+    const padrao = new Set((meta.permissoes_padrao || {})[funcao] || []);
+    box.querySelectorAll('input[name="perm"]').forEach((chk) => { chk.checked = padrao.has(chk.value); });
+  }
+}
+function abrirModalFuncionario(id) {
+  const u = id ? (S.cfgUsers || []).find((x) => Number(x.id) === Number(id)) : null;
+  const meta = S.cfgPermMeta || {};
+  const funcoesOrd = ['estoque', 'motorista', 'coordenacao', 'vendas', 'gestao', 'admin'];
+  const funcoes = meta.funcoes || {
+    estoque: { nome: 'Estoque (Álvaro)' }, motorista: { nome: 'Motorista (Wagner)' },
+    coordenacao: { nome: 'Coordenação / Cobrança (Alzira)' }, vendas: { nome: 'Vendas / Balcão' },
+    gestao: { nome: 'Gestão / Sócio (Jow)' }, admin: { nome: 'Administrador' },
+  };
+  const cat = meta.catalogo_permissoes || [];
+  const funcaoAtual = u?.funcao || 'estoque';
+  const isGest = funcaoAtual === 'admin' || funcaoAtual === 'gestao';
+  const efetivas = new Set(u ? (u.permissoes_efetivas || []) : ((meta.permissoes_padrao || {})[funcaoAtual] || []));
+
+  abrirModal(`<div class="dh"><div><h3>${u ? `Editar Funcionário · ${esc(u.nome)}` : 'Cadastrar Funcionário'}</h3><div class="small">Defina o perfil e as permissões individuais (alterações derrubam a sessão na hora)</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" id="f-func" onsubmit="event.preventDefault();salvarFuncionarioSub(${u ? u.id : 'null'},this)">
+      <div class="grid g2">
+        <div class="field"><label>Nome completo *</label><input class="input" name="nome" value="${esc(u?.nome || '')}" required></div>
+        <div class="field"><label>E-mail de acesso *</label><input class="input" name="email" type="email" value="${esc(u?.email || '')}" required></div>
+      </div>
+      <div class="grid g2">
+        <div class="field"><label>Perfil / Função *</label>
+          <select class="input" name="funcao" onchange="atualizarCheckboxesPermFunc(this.value)">
+            ${funcoesOrd.filter((k) => funcoes[k]).map((k) => `<option value="${k}" ${funcaoAtual === k ? 'selected' : ''}>${esc(funcoes[k].nome)}</option>`).join('')}
+            ${u && !funcoesOrd.includes(u.funcao) && funcoes[u.funcao] ? `<option value="${esc(u.funcao)}" selected>${esc(funcoes[u.funcao].nome)}</option>` : ''}
+          </select>
+        </div>
+        <div class="field"><label>${u ? 'Nova senha (opcional — só preencha para trocar)' : 'Senha inicial (mín. 6 caracteres) *'}</label><input class="input" name="senha" type="password" ${u ? '' : 'required'} minlength="6" placeholder="${u ? 'Deixe vazio para manter' : 'Mínimo 6 caracteres'}"></div>
+      </div>
+      <div id="func-gestao-note" class="small" style="display:${isGest ? 'block' : 'none'};margin-bottom:10px">Perfil <b>Gestão/Administrador</b> possui acesso total, incluindo aprovações, estornos, prorrogações, edição/exclusão de inventários e relatório antifraude.</div>
+      <div id="func-perms-box" style="display:${isGest ? 'none' : 'block'};margin-bottom:10px">
+        <div class="small" style="font-weight:700;margin-bottom:6px">Permissões individuais deste funcionário (estorno, abono, prorrogação e editar/excluir inventário ficam SEMPRE travados só para Gestão):</div>
+        <div class="grid g2" style="gap:6px">
+          ${cat.map((p) => `<label class="row small" style="cursor:pointer;align-items:flex-start"><input type="checkbox" name="perm" value="${esc(p.chave)}" ${efetivas.has(p.chave) ? 'checked' : ''}> <span><b>${esc(p.grupo)}:</b> ${esc(p.nome)}</span></label>`).join('')}
+        </div>
+      </div>
+      ${u ? `<div class="field" style="margin:0"><label>Motivo da alteração (opcional — vai p/ auditoria)</label><input class="input" name="motivo" placeholder="Ex.: Ajuste de permissões da função"></div>` : ''}
+    </form>
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-func').requestSubmit()">${u ? 'Salvar Alterações' : 'Cadastrar Funcionário'}</button></div>`);
+}
+async function salvarFuncionarioSub(id, f) {
+  const b = Object.fromEntries(new FormData(f).entries());
+  const isGest = b.funcao === 'admin' || b.funcao === 'gestao';
+  const payload = {
+    nome: b.nome,
+    email: b.email,
+    funcao: b.funcao,
+    motivo: b.motivo || undefined,
+    permissoes: isGest ? null : [...f.querySelectorAll('input[name="perm"]:checked')].map((x) => x.value),
+  };
+  if (b.senha) payload.senha = b.senha;
+  try {
+    await api(id ? `/api/usuarios/${id}` : '/api/usuarios', { method: 'POST', body: payload });
+    fecharModal(); await carregar('config'); toast(id ? 'Funcionário atualizado!' : 'Funcionário cadastrado!', 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function alternarBloqueioFunc(id, ativar, nome) {
+  const m = await pedirConfirmacao({
+    titulo: ativar ? `Reativar acesso de ${nome}?` : `Bloquear ${nome} agora?`,
+    subtitulo: ativar ? 'O funcionário voltará a conseguir entrar com o e-mail e senha.' : 'O acesso será cortado imediatamente e qualquer sessão aberta será derrubada na hora.',
+    botao: ativar ? 'Reativar' : 'Bloquear Agora',
+    perigo: !ativar,
+    campo: { label: 'Motivo (obrigatório na auditoria)', obrigatorio: !ativar, placeholder: ativar ? 'Ex.: Retorno de férias' : 'Ex.: Desligamento / medida preventiva' },
+  });
+  if (m === null || m === false) return;
+  try {
+    await api(`/api/usuarios/${id}/status`, { method: 'POST', body: { ativo: ativar, motivo: typeof m === 'string' ? m : '' } });
+    await carregar('config'); toast(ativar ? 'Funcionário reativado!' : 'Funcionário bloqueado e desconectado!', 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+}
 function abrirConvite() {
-  abrirModal(`<div class="dh"><h3>Convidar Funcionário</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+  abrirModal(`<div class="dh"><h3>Convidar Funcionário por Link</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <form class="db" id="f-us" onsubmit="event.preventDefault();api('/api/usuarios/convite',{method:'POST',body:Object.fromEntries(new FormData(this))}).then(r=>{fecharModal();copiar(location.origin+'/convite/'+r.convite,'Link de convite copiado!');carregar('config')}).catch(e=>toast(e.message,'err'))">
       <div class="field"><label>Nome</label><input class="input" name="nome" required></div>
-      <div class="field"><label>Função</label><select class="input" name="funcao"><option value="operacao">Operação / Estoque</option><option value="motorista">Motorista</option><option value="gestao">Gestor</option><option value="admin">Administrador</option></select></div>
+      <div class="field"><label>Função</label><select class="input" name="funcao">
+        <option value="estoque">Estoque (Álvaro)</option>
+        <option value="motorista">Motorista (Wagner)</option>
+        <option value="coordenacao">Coordenação / Cobrança (Alzira)</option>
+        <option value="vendas">Vendas / Balcão</option>
+        <option value="gestao">Gestão / Sócio (Jow)</option>
+        <option value="admin">Administrador</option>
+      </select></div>
     </form><div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-us').requestSubmit()">Gerar Link</button></div>`);
 }
 
