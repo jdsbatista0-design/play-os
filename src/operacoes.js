@@ -178,7 +178,9 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     if (!cliente) throw new Erro(400, 'Cliente não encontrado.');
 
     const condRet = ['vazio', 'parcial', 'cheio', 'aguardando_envase', 'bloqueado_inspecao'].includes(b.condicao_retorno) ? b.condicao_retorno : 'vazio';
-    const volRet = calcVolumeRef(condRet, ret.m3);
+    const naoAfRet = b.nao_aferido === true || b.gas_m3 === 'nao_aferido';
+    const volRet = naoAfRet ? null : (b.gas_m3 != null && b.gas_m3 !== '' ? round2(Math.min(num(ret.m3), Math.max(0, num(b.gas_m3)))) : calcVolumeRef(condRet, ret.m3));
+    const volSai = sai.gas_m3 != null && sai.gas_m3 !== '' ? round2(num(sai.gas_m3)) : calcVolumeRef(estSai.condicao_op, sai.m3);
     const sitRet = condRet === 'bloqueado_inspecao' ? 'sem_vinculo' : 'disponivel';
     const valRet3d = validarEstado3D('na_play', condRet, sitRet);
     if (!valRet3d.ok) throw new Erro(400, valRet3d.erro);
@@ -228,11 +230,11 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     const rOp = await env.DB.prepare(`
       INSERT INTO cilindro_operacoes (
         idempotency_key, tipo, status, cliente_id, contrato_id, comodato_id,
-        cilindro_saida_id, cilindro_retorno_id, capacidade_solicitada, obs, evidencia, usuario_id, em
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+        cilindro_saida_id, cilindro_retorno_id, capacidade_solicitada, volume_antes, volume_depois, categoria_mov, obs, evidencia, usuario_id, em
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     `).bind(
       idem, 'troca', 'concluido', clienteId, contratoVinculado, novoKomId,
-      sai.id, ret.id, sai.tipo, obs, ev, u.id, tsNow,
+      sai.id, ret.id, sai.tipo, volSai, volRet, 'fisica', obs, ev, u.id, tsNow,
     ).run();
 
     await env.DB.batch([
@@ -637,15 +639,15 @@ export async function criarParada(env, u, b) {
   ).run();
 
   if (cilEnt && derivarEstado3D(cilEnt).localizacao === 'na_play' && derivarEstado3D(cilEnt).situacao_com === 'disponivel') {
-    await env.DB.prepare(`UPDATE cilindros SET situacao_com = 'reservado' WHERE id = ?`).bind(cilEnt.id).run();
+    await env.DB.prepare(`UPDATE cilindros SET situacao_com = 'reservado', ultima_mov_em = datetime('now') WHERE id = ?`).bind(cilEnt.id).run();
   }
-  await registrar(env, u.id, 'parada_criada', `esteira #${r.meta.last_row_id}`, `${tipo} · ${cl.nome}`);
+  await registrar(env, u.id, 'parada_criada', `rota #${r.meta.last_row_id}`, `${tipo} · ${cl.nome}`);
   return { id: r.meta.last_row_id };
 }
 
 export async function atualizarParada(env, u, id, b) {
   const p = await env.DB.prepare(`SELECT * FROM rotas_paradas WHERE id = ?`).bind(id).first();
-  if (!p) throw new Erro(404, 'Item da esteira não encontrado.');
+  if (!p) throw new Erro(404, 'Parada da rota não encontrada.');
   const st = ['pendente', 'programado', 'em_rota', 'frustrado', 'reagendado', 'cancelado'].includes(b.status) ? b.status : p.status;
   const cilEnt = b.cilindro_entrega !== undefined ? (b.cilindro_entrega ? (await buscarCilindro(env, b.cilindro_entrega)).id : null) : p.cilindro_entrega_id;
   const cilRec = b.cilindro_recolha !== undefined ? (b.cilindro_recolha ? (await buscarCilindro(env, b.cilindro_recolha)).id : null) : p.cilindro_recolha_id;
@@ -655,34 +657,40 @@ export async function atualizarParada(env, u, id, b) {
       .bind(st, b.motorista_id !== undefined ? (b.motorista_id ? Number(b.motorista_id) : null) : p.motorista_id,
         limpo(b.data_programada) || p.data_programada, b.prioridade || p.prioridade, cilEnt, cilRec, limpo(b.ocorrencia), limpo(b.obs), id),
   ];
+  // Ao sair para a rua: cilindro de saída entra oficialmente em EM ROTA (em_transporte)
   if (st === 'em_rota' && cilEnt) {
-    ops.push(env.DB.prepare(`UPDATE cilindros SET localizacao = 'em_transporte', ultima_mov_em = datetime('now') WHERE id = ? AND localizacao = 'na_play'`).bind(cilEnt));
+    ops.push(env.DB.prepare(`UPDATE cilindros SET localizacao = 'em_transporte', situacao_com = 'reservado', ultima_mov_em = datetime('now') WHERE id = ? AND localizacao IN ('na_play','em_transporte')`).bind(cilEnt));
   }
-  if (st === 'cancelado' && p.cilindro_entrega_id) {
-    ops.push(env.DB.prepare(`UPDATE cilindros SET localizacao = 'na_play', situacao_com = 'disponivel' WHERE id = ? AND localizacao IN ('na_play','em_transporte') AND situacao_com IN ('reservado','disponivel')`).bind(p.cilindro_entrega_id));
+  // Ao cancelar ou frustrar: devolve cilindro de saída da van para NA PLAY (disponível) sem deixar preso em rota fantasma
+  if ((st === 'cancelado' || st === 'frustrado') && p.cilindro_entrega_id) {
+    ops.push(env.DB.prepare(`UPDATE cilindros SET localizacao = 'na_play', situacao_com = 'disponivel', ultima_mov_em = datetime('now') WHERE id = ? AND localizacao IN ('na_play','em_transporte') AND situacao_com IN ('reservado','disponivel')`).bind(p.cilindro_entrega_id));
   }
   await env.DB.batch(ops);
-  await registrar(env, u.id, 'parada_atualizada', `esteira #${id}`, `${p.status} → ${st}`, { motivo: b.ocorrencia || b.obs });
+  await registrar(env, u.id, 'parada_atualizada', `rota #${id}`, `${p.status} → ${st}`, { motivo: b.ocorrencia || b.obs });
   return { ok: true, status: st };
 }
 
 export async function concluirParada(env, u, id, b, opc = {}) {
   const p = await env.DB.prepare(`SELECT * FROM rotas_paradas WHERE id = ?`).bind(id).first();
-  if (!p) throw new Erro(404, 'Item da esteira não encontrado.');
+  if (!p) throw new Erro(404, 'Parada da rota não encontrada.');
   if (p.status === 'concluido') return { ok: true, ja_concluida: true };
 
   const cilSai = b.cilindro_entrega || p.cilindro_entrega_id;
   const cilRet = b.cilindro_recolha || p.cilindro_recolha_id;
+  const condRet = b.condicao_retorno || b.condicao_op || 'vazio';
   const opRes = await registrarOperacao(env, u, {
     idempotency_key: `parada-${id}`,
     tipo: p.tipo === 'devolucao' ? 'retirada' : p.tipo,
     cliente_id: p.cliente_id,
     cilindro_saida: cilSai,
     cilindro_retorno: cilRet,
-    condicao_retorno: b.condicao_retorno || 'vazio',
-    condicao_op: b.condicao_op || b.condicao_retorno || 'vazio',
+    condicao_retorno: condRet,
+    condicao_op: condRet,
+    gas_m3: b.nao_aferido ? 'nao_aferido' : (b.gas_m3 !== undefined && b.gas_m3 !== '' ? b.gas_m3 : undefined),
+    nao_aferido: !!b.nao_aferido,
+    concluir_recebimento: true,
     contrato_id: p.contrato_id || undefined,
-    obs: b.obs || p.obs || `Concluído na esteira #${id}`,
+    obs: b.obs || p.obs || `Concluído na rota #${id}`,
     evidencia: b.evidencia || `Confirmado por ${u.nome}`,
   }, opc);
 
