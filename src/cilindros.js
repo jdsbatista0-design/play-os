@@ -1,6 +1,6 @@
 // Cilindros: cadastro individual, custódia, comodato/locação com termo, prorrogação e capacidades em m³.
 
-import { hojeBR, situacaoComodato, situacaoTeste, num, round2, volumeCilindro, diasEntre } from './regras.js';
+import { hojeBR, situacaoComodato, situacaoTeste, prazoComodato, num, round2, volumeCilindro, diasEntre } from './regras.js';
 import { tokenAleatorio, registrar, pode } from './acesso.js';
 import { Erro, params } from './util.js';
 import * as Ctr from './contratos.js';
@@ -420,12 +420,16 @@ export async function prorrogar(env, u, id, b) {
   if (!b.motivo || String(b.motivo).trim().length < 3) throw new Erro(400, 'Escreva o motivo da prorrogação.');
   const k = await env.DB.prepare(`SELECT * FROM comodatos WHERE id = ? AND status = 'aberto'`).bind(id).first();
   if (!k) throw new Erro(404, 'Comodato aberto não encontrado.');
-  await env.DB.batch([
+  const novoLimite = prazoComodato({ ...k, prorrogacao_dias: (k.prorrogacao_dias || 0) + dias });
+  const ops = [
     env.DB.prepare(`UPDATE comodatos SET prorrogacao_dias = prorrogacao_dias + ? WHERE id = ?`).bind(dias, id),
     env.DB.prepare(`INSERT INTO prorrogacoes (comodato_id, dias, motivo, usuario_id) VALUES (?,?,?,?)`).bind(id, dias, String(b.motivo).trim(), u.id),
-  ]);
-  await mov(env, u, { cilindro_id: k.cilindro_id, tipo: 'prorrogacao', cliente_id: k.cliente_id, comodato_id: id, obs: `+${dias} dias: ${String(b.motivo).trim()}` });
-  return { ok: true };
+    // C5: sincroniza o prazo do contrato vinculado ao comodato
+    env.DB.prepare(`UPDATE contratos SET data_devolucao = ?, renovacoes = renovacoes + 1, atualizado_em = datetime('now') WHERE comodato_id = ? AND status NOT IN ('arquivado','cancelado')`).bind(novoLimite, id),
+  ];
+  await env.DB.batch(ops);
+  await mov(env, u, { cilindro_id: k.cilindro_id, tipo: 'prorrogacao', cliente_id: k.cliente_id, comodato_id: id, obs: `+${dias} dias (novo prazo ${novoLimite}): ${String(b.motivo).trim()}` });
+  return { ok: true, novo_limite: novoLimite };
 }
 
 export async function diariasALancar(env) {

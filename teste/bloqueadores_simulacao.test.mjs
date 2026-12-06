@@ -296,3 +296,20 @@ test('C4: estorno de devolução desfaz de verdade (volta cilindro para cliente 
   assert.equal(comReaberto.status, 'aberto', 'comodato deve ser reaberto');
   assert.equal(comReaberto.devolvido_em, null);
 });
+
+test('C5: prorrogar comodato atualiza contrato e renovar contrato atualiza comodato (prazos sincronizados)', async () => {
+  const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente C5', documento: cpfValido(45), whatsapp: '41999990014' });
+  const c = (await Cil.criar(env, jow, { tipo: 'G', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
+  const ent = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c, data: '2026-12-01' });
+
+  // 1) Prorrogar comodato (+5 dias) atualiza data_devolucao do contrato
+  const pr = await Cil.prorrogar(env, jow, ent.comodato_id, { dias: 5, motivo: 'Cliente pediu mais 5 dias' });
+  const ctr1 = await env.DB.prepare(`SELECT data_devolucao FROM contratos WHERE id = ?`).bind(ent.contrato_id).first();
+  assert.equal(ctr1.data_devolucao, pr.novo_limite, 'prorrogar comodato deve sincronizar data_devolucao no contrato');
+
+  // 2) Renovar contrato (+7 dias) atualiza prorrogacao_dias do comodato
+  const comAntes = await env.DB.prepare(`SELECT prorrogacao_dias FROM comodatos WHERE id = ?`).bind(ent.comodato_id).first('prorrogacao_dias');
+  await Ctr.renovar(env, jow, ent.contrato_id, { dias: 7, motivo: 'Renovação adicional aprovada' });
+  const comDepois = await env.DB.prepare(`SELECT prorrogacao_dias FROM comodatos WHERE id = ?`).bind(ent.comodato_id).first('prorrogacao_dias');
+  assert.ok(comDepois > comAntes, 'renovar contrato deve aumentar prorrogacao_dias no comodato');
+});

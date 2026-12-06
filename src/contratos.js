@@ -607,11 +607,20 @@ export async function renovar(env, u, id, b, origin = '') {
     `).bind(novaData, numRenov, valorExtra, novoTexto, novoStatus, b.exigir_novo_aceite ? 1 : 0, id),
   ];
 
-  // Se for contrato de cilindro com comodato aberto, prorroga automaticamente o comodato também!
-  if (c.comodato_id) {
+  // C5: sincroniza TODOS os comodatos abertos vinculados a este contrato (por comodato_id ou por contrato_cilindros / contrato_ativo_id)
+  const comIds = new Set();
+  if (c.comodato_id) comIds.add(Number(c.comodato_id));
+  const ligados = (await env.DB.prepare(`
+    SELECT DISTINCT k.id FROM comodatos k
+    LEFT JOIN contrato_cilindros cc ON cc.cilindro_id = k.cilindro_id AND cc.contrato_id = ? AND cc.papel = 'ativo'
+    LEFT JOIN cilindros ci ON ci.id = k.cilindro_id
+    WHERE k.status = 'aberto' AND (cc.id IS NOT NULL OR ci.contrato_ativo_id = ?)
+  `).bind(id, id).all()).results;
+  for (const x of ligados) comIds.add(Number(x.id));
+  for (const cid of comIds) {
     ops.push(
-      env.DB.prepare(`UPDATE comodatos SET prorrogacao_dias = prorrogacao_dias + ? WHERE id = ? AND status = 'aberto'`).bind(diasAdd, c.comodato_id),
-      env.DB.prepare(`INSERT INTO prorrogacoes (comodato_id, dias, motivo, usuario_id) VALUES (?,?,?,?)`).bind(c.comodato_id, diasAdd, motivo, u.id),
+      env.DB.prepare(`UPDATE comodatos SET prorrogacao_dias = prorrogacao_dias + ? WHERE id = ? AND status = 'aberto'`).bind(diasAdd, cid),
+      env.DB.prepare(`INSERT INTO prorrogacoes (comodato_id, dias, motivo, usuario_id) VALUES (?,?,?,?)`).bind(cid, diasAdd, motivo, u.id),
     );
   }
   await env.DB.batch(ops);
