@@ -4,7 +4,7 @@
 
 import { Erro, params } from './util.js';
 import { registrar, tokenAleatorio, pode } from './acesso.js';
-import { hojeBR, num, round2, situacaoTeste, m3PeloManometro } from './regras.js';
+import { hojeBR, num, round2, situacaoTeste, m3PeloManometro, validarCpfCnpj } from './regras.js';
 import {
   validarEstado3D, paraCamposLegados, derivarEstado3D, CONDICOES_OP,
   LOCALIZACOES, SITUACOES_COM, LABELS_LOCALIZACAO, LABELS_CONDICAO,
@@ -149,6 +149,9 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     if (cil.propriedade !== 'play' && cil.dono_cliente_id && Number(cil.dono_cliente_id) !== Number(cliente.id)) {
       throw new Erro(400, `O cilindro ${cil.codigo} pertence a outro cliente e só pode ser devolvido/entregue ao próprio dono.`);
     }
+    if (cil.propriedade === 'play' && !validarCpfCnpj(cliente.documento)) {
+      throw new Erro(400, `O cliente "${cliente.nome}" não possui CPF/CNPJ válido cadastrado. Atualize o documento do cliente antes de liberar a saída do cilindro.`);
+    }
     const est = derivarEstado3D(cil);
     if (!['na_play', 'em_transporte'].includes(est.localizacao)) {
       throw new Erro(400, `O cilindro ${cil.codigo} está em "${LABELS_LOCALIZACAO[est.localizacao]}" e não pode ser entregue.`);
@@ -256,6 +259,9 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     if (!cliente) throw new Erro(400, 'Cliente não encontrado.');
     if (sai.propriedade !== 'play' && sai.dono_cliente_id && Number(sai.dono_cliente_id) !== Number(cliente.id)) {
       throw new Erro(400, `O cilindro ${sai.codigo} pertence a outro cliente e só pode ser entregue ao próprio dono.`);
+    }
+    if (sai.propriedade === 'play' && !validarCpfCnpj(cliente.documento)) {
+      throw new Erro(400, `O cliente "${cliente.nome}" não possui CPF/CNPJ válido cadastrado. Atualize o documento do cliente antes de liberar a saída do cilindro.`);
     }
 
     const leituraRet = await lerManometro(env, ret, b);
@@ -793,6 +799,9 @@ export async function criarParada(env, u, b) {
   // B4: não agendar rota de entrega/troca para cliente sem contrato assinado (evita motorista descobrir na porta do cliente)
   let contratoId = b.contrato_id ? Number(b.contrato_id) : null;
   if ((tipo === 'entrega' || tipo === 'troca') && (!cilEnt || cilEnt.propriedade === 'play')) {
+    if (!validarCpfCnpj(cl.documento)) {
+      throw new Erro(400, `O cliente "${cl.nome}" não possui CPF/CNPJ válido cadastrado. Atualize o documento antes de agendar a entrega.`);
+    }
     const ctrAss = await Ctr.buscarContratoAssinadoCliente(env, cl.id, contratoId);
     if (!ctrAss) {
       throw new Erro(400, 'Cliente sem contrato assinado (ou contrato-mãe). Gere e colha a assinatura do contrato antes de agendar a entrega na rota.');

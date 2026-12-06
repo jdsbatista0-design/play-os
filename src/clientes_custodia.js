@@ -3,7 +3,7 @@
 
 import { Erro } from './util.js';
 import { registrar, pode } from './acesso.js';
-import { hojeBR, num, round2, semAcento, diasEntre } from './regras.js';
+import { hojeBR, num, round2, semAcento, diasEntre, validarCpfCnpj } from './regras.js';
 
 const limpo = (v) => { const s = String(v ?? '').trim(); return s || null; };
 const soDigitos = (v) => String(v || '').replace(/\D+/g, '') || null;
@@ -151,12 +151,20 @@ export async function salvarClienteCustodia(env, u, id, b) {
 
   const doc = limpo(b.documento);
   const docLimpo = soDigitos(doc);
+  if (doc) {
+    if (!validarCpfCnpj(doc)) {
+      throw new Erro(400, 'CPF/CNPJ inválido. Confira todos os dígitos informados.');
+    }
+  }
   if (docLimpo) {
     const dup = await env.DB.prepare(`SELECT id, nome FROM clientes WHERE documento_limpo = ? AND id != ?`).bind(docLimpo, id ? Number(id) : 0).first();
     if (dup) throw new Erro(409, `Já existe um cliente cadastrado com este CPF/CNPJ: ${dup.nome} (#${dup.id}).`);
   }
 
-  const telDig = soDigitos(b.whatsapp || b.telefone);
+  const telRaw = String(b.telefone || '').trim().slice(0, 25);
+  const waRaw = String(b.whatsapp || '').trim().slice(0, 25);
+  const telDigRaw = soDigitos(waRaw || telRaw);
+  const telDig = telDigRaw ? telDigRaw.slice(0, 15) : null;
   if (!id) {
     const cand = (await env.DB.prepare(`
       SELECT id, nome, telefone, whatsapp, documento FROM clientes
@@ -164,14 +172,15 @@ export async function salvarClienteCustodia(env, u, id, b) {
         OR (? IS NOT NULL AND (replace(replace(replace(replace(COALESCE(telefone,''),'-',''),' ',''),'(',''),')','') LIKE ?
         OR replace(replace(replace(replace(COALESCE(whatsapp,''),'-',''),' ',''),'(',''),')','') LIKE ?))
       LIMIT 5
-    `).bind(`%${nome.toLowerCase()}%`, telDig, telDig ? `%${telDig.slice(-8)}%` : '', telDig ? `%${telDig.slice(-8)}%` : '').all()).results;
+    `).bind(`%${nome.toLowerCase().slice(0, 80)}%`, telDig, telDig ? `%${telDig.slice(-8)}%` : '', telDig ? `%${telDig.slice(-8)}%` : '').all()).results;
     if (cand.length && !b.ignorar_duplicidade) {
       throw new Erro(409, `Possível cliente duplicado: ${cand.map((x) => `${x.nome} (${x.whatsapp || x.telefone || x.documento || '#' + x.id})`).join(', ')}. Confirme se deseja cadastrar mesmo assim.`);
     }
   }
 
-  const tel = limpo(b.telefone) || limpo(b.whatsapp);
-  const wa = limpo(b.whatsapp) || limpo(b.telefone);
+  const tel = limpo(telRaw) || limpo(waRaw);
+  const wa = limpo(waRaw) || limpo(telRaw);
+  const tipoCli = b.tipo || (docLimpo?.length === 11 ? 'pessoa_fisica' : 'empresa');
   const resp = limpo(b.representante) || limpo(b.responsavel_compras);
   const vals = [
     nome, limpo(b.nome_fantasia), doc, docLimpo, tel, wa,
@@ -183,16 +192,16 @@ export async function salvarClienteCustodia(env, u, id, b) {
     await env.DB.prepare(`
       UPDATE clientes SET
         nome=?, nome_fantasia=?, documento=?, documento_limpo=?, telefone=?, whatsapp=?,
-        endereco=?, bairro=?, cidade=?, regiao=?, rota=?, responsavel_compras=?, obs=?
+        endereco=?, bairro=?, cidade=?, regiao=?, rota=?, responsavel_compras=?, obs=?, tipo=?
       WHERE id = ?
-    `).bind(...vals, Number(id)).run();
+    `).bind(...vals, tipoCli, Number(id)).run();
     await registrar(env, u.id, 'cliente_atualizado', `cliente #${id}`, nome);
     return { id: Number(id) };
   }
   const r = await env.DB.prepare(`
     INSERT INTO clientes (nome, nome_fantasia, documento, documento_limpo, telefone, whatsapp, endereco, bairro, cidade, regiao, rota, responsavel_compras, obs, tipo)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'empresa')
-  `).bind(...vals).run();
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+  `).bind(...vals, tipoCli).run();
   await registrar(env, u.id, 'cliente_criado', `cliente #${r.meta.last_row_id}`, nome);
   return { id: r.meta.last_row_id };
 }

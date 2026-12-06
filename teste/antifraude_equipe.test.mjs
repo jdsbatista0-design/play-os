@@ -150,7 +150,7 @@ test('Funcionários e permissões: cadastro direto, perfis da Play, permissões 
 });
 
 test('Blindagem antifraude: motorista volta sempre em transporte, coordenação não estorna nem enche, e relatório de exceções consolida alertas', async () => {
-  const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente Antifraude', whatsapp: '41999991111' });
+  const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente Antifraude', documento: '52998224725', whatsapp: '41999991111' });
   const c = await Cil.criar(env, jow, { tipo: 'T', quantidade: 1, localizacao: 'na_play', condicao_op: 'cheio', validade_teste: '2030-01-01' });
   const cod = c.criados[0];
 

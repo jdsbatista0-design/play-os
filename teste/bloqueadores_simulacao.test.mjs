@@ -37,6 +37,17 @@ const alvaro = { id: 2, nome: 'Alvaro', perfil: 'operacao', funcao: 'estoque', g
 const wagner = { id: 3, nome: 'Wagner', perfil: 'operacao', funcao: 'motorista', gestao: false };
 const alzira = { id: 4, nome: 'Alzira', perfil: 'operacao', funcao: 'coordenacao', gestao: false };
 
+function cpfValido(n) {
+  const base = String(100000000 + (n * 7919) % 800000000).slice(0, 9);
+  const d = base.split('').map(Number);
+  let s1 = 0; for (let i = 0; i < 9; i++) s1 += d[i] * (10 - i);
+  const dv1 = 11 - (s1 % 11) >= 10 ? 0 : 11 - (s1 % 11);
+  let s2 = 0; for (let i = 0; i < 9; i++) s2 += d[i] * (11 - i);
+  s2 += dv1 * 2;
+  const dv2 = 11 - (s2 % 11) >= 10 ? 0 : 11 - (s2 % 11);
+  return `${base}${dv1}${dv2}`;
+}
+
 test('B1: com mais de 200 clientes, Zuleica Zanetti continua aparecendo na lista e na busca sem acento', async () => {
   const ops = [];
   for (let i = 1; i <= 230; i++) {
@@ -151,7 +162,7 @@ test('B4: não permite agendar entrega/troca na rota sem contrato assinado; apó
 });
 
 test('D1: Diárias a cobrar lista atrasos com WhatsApp pronto, permite marcar cobrado/pago e trava abono só para gestão', async () => {
-  const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente Diaria D1', documento: '85850861095', whatsapp: '41999990006' });
+  const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente Diaria D1', documento: cpfValido(10), whatsapp: '41999990006' });
   const c1 = (await Cil.criar(env, jow, { tipo: 'G', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
   const c2 = (await Cil.criar(env, jow, { tipo: 'G', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
 
@@ -179,8 +190,8 @@ test('D1: Diárias a cobrar lista atrasos com WhatsApp pronto, permite marcar co
 });
 
 test('D2: casco pertencente a um cliente nunca pode ser entregue a outro cliente', async () => {
-  const dono = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Dono Casco D2', documento: '27739434007', whatsapp: '41999990007' });
-  const outro = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Outro Cliente D2', documento: '93541134780', whatsapp: '41999990008' });
+  const dono = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Dono Casco D2', documento: cpfValido(20), whatsapp: '41999990007' });
+  const outro = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Outro Cliente D2', documento: cpfValido(21), whatsapp: '41999990008' });
   const cCasco = (await Cil.criar(env, jow, { tipo: 'T', quantidade: 1, propriedade: 'cliente', dono_cliente_id: dono.id, condicao_op: 'cheio', validade_teste: '2030-01-01', motivo: 'Cadastro casco cliente' })).criados[0];
 
   // Tentar entregar para OUTRO cliente deve falhar
@@ -203,4 +214,23 @@ test('D3: estoque não pode cadastrar cilindro já cheio; gestão precisa de mot
   // Gestão via HTTP com motivo -> permitido
   const ch = await Cil.criar(env, jow, { tipo: 'T', quantidade: 1, condicao_op: 'cheio', motivo: 'Inventário inicial da frota' }, { viaHttp: true });
   assert.equal(ch.criados.length, 1);
+});
+
+test('D4, U3 e U8: rejeita CPF/CNPJ inválido (111.111.111-11), bloqueia saída sem CPF/CNPJ válido e aceita telefone gigante sem Erro interno', async () => {
+  // U3: CPF com todos dígitos iguais ou DV inválido deve ser recusado
+  await assert.rejects(() => Cli.salvarClienteCustodia(env, jow, null, { nome: 'CPF Falso', documento: '111.111.111-11' }), /CPF\/CNPJ inválido/i);
+  await assert.rejects(() => Cli.salvarClienteCustodia(env, jow, null, { nome: 'CNPJ Falso', documento: '12.345.678/0001-00' }), /CPF\/CNPJ inválido/i);
+
+  // U8: Telefone com dezenas de dígitos não dá Erro interno
+  const cliSemDoc = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Sem Documento D4', whatsapp: '419999988887777666655554444333322221111' });
+  assert.ok(cliSemDoc.id > 0);
+
+  // D4: Cliente sem CPF/CNPJ NÃO pode levar cilindro da Play
+  const c = (await Cil.criar(env, jow, { tipo: 'G', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
+  await assert.rejects(() => Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cliSemDoc.id, cilindro_saida: c }), /CPF\/CNPJ válido/i);
+
+  // Após cadastrar CPF válido, entrega funciona normalmente
+  await Cli.salvarClienteCustodia(env, jow, cliSemDoc.id, { nome: 'Sem Documento D4', documento: '16899535009', whatsapp: '41999990009' });
+  const ok = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cliSemDoc.id, cilindro_saida: c });
+  assert.ok(ok.operacao.id > 0);
 });

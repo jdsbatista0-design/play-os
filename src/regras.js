@@ -21,6 +21,37 @@ export function semAcento(t) {
   return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 }
 
+export function validarCpfCnpj(doc) {
+  const d = String(doc || '').replace(/\D+/g, '');
+  if (!d) return false;
+  if (/^(\d)\1+$/.test(d)) return false; // rejeita 11111111111, 00000000000, etc.
+  if (d.length === 11) {
+    let soma = 0;
+    for (let i = 0; i < 9; i++) soma += Number(d[i]) * (10 - i);
+    let dv1 = 11 - (soma % 11);
+    if (dv1 >= 10) dv1 = 0;
+    if (dv1 !== Number(d[9])) return false;
+    soma = 0;
+    for (let i = 0; i < 10; i++) soma += Number(d[i]) * (11 - i);
+    let dv2 = 11 - (soma % 11);
+    if (dv2 >= 10) dv2 = 0;
+    return dv2 === Number(d[10]);
+  }
+  if (d.length === 14) {
+    const p1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    const p2 = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    let soma = 0;
+    for (let i = 0; i < 12; i++) soma += Number(d[i]) * p1[i];
+    let dv1 = soma % 11 < 2 ? 0 : 11 - (soma % 11);
+    if (dv1 !== Number(d[12])) return false;
+    soma = 0;
+    for (let i = 0; i < 13; i++) soma += Number(d[i]) * p2[i];
+    let dv2 = soma % 11 < 2 ? 0 : 11 - (soma % 11);
+    return dv2 === Number(d[13]);
+  }
+  return false;
+}
+
 // Comodato: o cliente tem `dias_livres` dias corridos depois do dia da entrega,
 // mais os dias de prorrogação. Prazo que cai no sábado ou domingo passa para segunda.
 export function prazoComodato(c) {
