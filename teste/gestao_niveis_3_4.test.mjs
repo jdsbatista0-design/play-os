@@ -120,3 +120,31 @@ test('Nível 3 (Balanço físico de gás): calcula saldo inicial + entradas − 
   assert.equal(balAlvaro.custo_diferenca_reais, undefined, 'estoque não vê valores em R$ (Princípio 3 do GESTAO.md)');
   assert.equal(balAlvaro.valor_notas_reais, undefined);
 });
+
+test('Nível 4 (Pedidos de prorrogação): Alzira pede, prazo não muda enquanto pendente, só Jow aprova ou recusa', async () => {
+  const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente Prorrog N4', documento: cpfValido(1), whatsapp: '41999990020' });
+  const c = (await Cil.criar(env, jow, { tipo: 'G', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
+  const ent = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c, data: '2026-12-01' });
+
+  const prazoAntes = await env.DB.prepare(`SELECT data_devolucao FROM contratos WHERE id = ?`).bind(ent.contrato_id).first('data_devolucao');
+
+  // Alzira registra pedido de prorrogação de +5 dias
+  const ped = await Ctr.pedirProrrogacao(env, alzira, { contrato_id: ent.contrato_id, dias: 5, motivo: 'Cliente pediu extensão para evento no domingo' });
+  assert.equal(ped.status, 'pendente');
+
+  // Enquanto não aprova, prazo NÃO muda (diária continua correndo)
+  const prazoDurante = await env.DB.prepare(`SELECT data_devolucao FROM contratos WHERE id = ?`).bind(ent.contrato_id).first('data_devolucao');
+  assert.equal(prazoDurante, prazoAntes, 'prazo não pode mudar antes da aprovação do Jow');
+
+  // Alzira NÃO pode aprovar o próprio pedido
+  await assert.rejects(() => Ctr.decidirPedidoProrrogacao(env, alzira, ped.id, { decisao: 'aprovado' }), /gestão/i);
+
+  // Jow aprova o pedido -> contrato e comodato são prorrogados automaticamente
+  const apr = await Ctr.decidirPedidoProrrogacao(env, jow, ped.id, { decisao: 'aprovado', motivo: 'Cliente bom pagador' });
+  assert.equal(apr.status, 'aprovado');
+
+  const prazoDepois = await env.DB.prepare(`SELECT data_devolucao FROM contratos WHERE id = ?`).bind(ent.contrato_id).first('data_devolucao');
+  assert.ok(prazoDepois > prazoAntes, 'aprovação deve prorrogar o prazo do contrato');
+  const comProrr = await env.DB.prepare(`SELECT prorrogacao_dias FROM comodatos WHERE id = ?`).bind(ent.comodato_id).first('prorrogacao_dias');
+  assert.ok(comProrr >= 5, 'aprovação deve sincronizar prorrogação no comodato');
+});

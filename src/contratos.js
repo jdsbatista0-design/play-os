@@ -1008,3 +1008,89 @@ export async function paginaPublica(env, token) {
     ${blocoAceite}
   </main></body></html>`;
 }
+
+// ---------- NÍVEL 4 (GESTAO.md / REGRAS.md): PEDIDOS DE PRORROGAÇÃO (OPERADOR PEDE, SÓ GESTÃO APROVA) ----------
+export async function pedirProrrogacao(env, u, b = {}) {
+  const dias = parseInt(b.dias, 10);
+  if (!(dias >= 1 && dias <= 60)) throw new Erro(400, 'Informe quantos dias pedir de prorrogação (1 a 60 dias).');
+  const motivo = String(b.motivo || '').trim();
+  if (motivo.length < 4) throw new Erro(400, 'Informe o motivo do pedido de prorrogação (mínimo 4 caracteres).');
+
+  let contratoId = b.contrato_id ? Number(b.contrato_id) : null;
+  let comodatoId = b.comodato_id ? Number(b.comodato_id) : null;
+  let clienteId = b.cliente_id ? Number(b.cliente_id) : null;
+
+  if (contratoId) {
+    const c = await env.DB.prepare(`SELECT id, comodato_id, cliente_id, status FROM contratos WHERE id = ?`).bind(contratoId).first();
+    if (!c) throw new Erro(404, 'Contrato não encontrado.');
+    if (['arquivado', 'cancelado'].includes(c.status)) throw new Erro(400, 'Contrato encerrado ou cancelado não aceita pedido de prorrogação.');
+    if (!comodatoId && c.comodato_id) comodatoId = c.comodato_id;
+    if (!clienteId && c.cliente_id) clienteId = c.cliente_id;
+  } else if (comodatoId) {
+    const k = await env.DB.prepare(`SELECT id, cliente_id, status FROM comodatos WHERE id = ? AND status = 'aberto'`).bind(comodatoId).first();
+    if (!k) throw new Erro(404, 'Comodato aberto não encontrado.');
+    if (!clienteId) clienteId = k.cliente_id;
+    const ctr = await env.DB.prepare(`SELECT id FROM contratos WHERE comodato_id = ? AND status NOT IN ('arquivado','cancelado') ORDER BY id DESC LIMIT 1`).bind(comodatoId).first();
+    if (ctr) contratoId = ctr.id;
+  } else {
+    throw new Erro(400, 'Informe o contrato ou comodato para pedir prorrogação.');
+  }
+
+  const r = await env.DB.prepare(`
+    INSERT INTO prorrogacao_pedidos (contrato_id, comodato_id, cliente_id, dias, motivo, status, solicitado_por)
+    VALUES (?,?,?,?,?,'pendente',?)
+  `).bind(contratoId, comodatoId, clienteId, dias, motivo, u.id).run();
+  await registrar(env, u.id, 'prorrogacao_pedida', contratoId ? `contrato #${contratoId}` : `comodato #${comodatoId}`, `+${dias}d (aguardando gestão)`, { motivo });
+  return await env.DB.prepare(`SELECT * FROM prorrogacao_pedidos WHERE id = ?`).bind(r.meta.last_row_id).first();
+}
+
+export async function listarPedidosProrrogacao(env, u, q = null) {
+  const status = q?.get('status') || 'pendente';
+  const where = status === 'todos' ? '1=1' : 'p.status = ?';
+  const bind = status === 'todos' ? [] : [status];
+  return (await env.DB.prepare(`
+    SELECT p.*, cl.nome cliente_nome, ct.codigo contrato_codigo, ct.data_devolucao,
+      ci.codigo cilindro_codigo, us.nome solicitado_por_nome, ud.nome decidido_por_nome
+    FROM prorrogacao_pedidos p
+    LEFT JOIN clientes cl ON cl.id = p.cliente_id
+    LEFT JOIN contratos ct ON ct.id = p.contrato_id
+    LEFT JOIN comodatos k ON k.id = p.comodato_id
+    LEFT JOIN cilindros ci ON ci.id = COALESCE(k.cilindro_id, ct.cilindro_id)
+    LEFT JOIN usuarios us ON us.id = p.solicitado_por
+    LEFT JOIN usuarios ud ON ud.id = p.decidido_por
+    WHERE ${where}
+    ORDER BY p.id DESC LIMIT 100
+  `).bind(...bind).all()).results;
+}
+
+export async function decidirPedidoProrrogacao(env, u, id, b = {}, origin = '') {
+  if (!u?.gestao) {
+    await registrar(env, u?.id, 'acesso_negado', `prorrogacao_pedido #${id}`, 'Tentativa de aprovar/recusar pedido de prorrogação sem permissão de gestão');
+    throw new Erro(403, 'Só a gestão (Jow) aprova ou recusa pedidos de prorrogação.');
+  }
+  const ped = await env.DB.prepare(`SELECT * FROM prorrogacao_pedidos WHERE id = ?`).bind(id).first();
+  if (!ped) throw new Erro(404, 'Pedido de prorrogação não encontrado.');
+  if (ped.status !== 'pendente') throw new Erro(409, `Este pedido já foi ${ped.status}.`);
+
+  const decisao = String(b.decisao || '').trim();
+  if (!['aprovado', 'recusado'].includes(decisao)) throw new Erro(400, 'Informe decisao: "aprovado" ou "recusado".');
+  const motDec = String(b.motivo || '').trim();
+  if (decisao === 'recusado' && motDec.length < 4) throw new Erro(400, 'Informe o motivo para recusar o pedido (mínimo 4 caracteres).');
+
+  if (decisao === 'aprovado') {
+    const motFinal = motDec ? `${ped.motivo} | Aprovação gestão: ${motDec}` : `${ped.motivo} (pedido #${ped.id} aprovado pela gestão)`;
+    if (ped.contrato_id) {
+      await renovar(env, u, ped.contrato_id, { dias: ped.dias, motivo: motFinal }, origin);
+    } else if (ped.comodato_id) {
+      await env.DB.batch([
+        env.DB.prepare(`UPDATE comodatos SET prorrogacao_dias = prorrogacao_dias + ? WHERE id = ? AND status = 'aberto'`).bind(ped.dias, ped.comodato_id),
+        env.DB.prepare(`INSERT INTO prorrogacoes (comodato_id, dias, motivo, usuario_id) VALUES (?,?,?,?)`).bind(ped.comodato_id, ped.dias, motFinal, u.id),
+      ]);
+    }
+  }
+
+  await env.DB.prepare(`UPDATE prorrogacao_pedidos SET status = ?, decidido_por = ?, decidido_em = datetime('now'), decisao_motivo = ? WHERE id = ?`)
+    .bind(decisao, u.id, motDec || null, id).run();
+  await registrar(env, u.id, `prorrogacao_${decisao}`, `pedido #${id}`, `+${ped.dias}d (${decisao})`, { motivo: motDec || ped.motivo });
+  return { ok: true, id: Number(id), status: decisao };
+}
