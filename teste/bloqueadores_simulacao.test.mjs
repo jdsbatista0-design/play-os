@@ -260,3 +260,18 @@ test('C1 e U2: troca em lote que falha na saída não grava metade da operação
   assert.equal(posFalha.localizacao, 'no_cliente', 'cilindro de retorno deve continuar no cliente quando a saída da troca falha');
   assert.equal(posFalha.cliente_id, cli1.id);
 });
+
+test('C3: impede cancelar contrato enquanto houver cilindro ainda no cliente', async () => {
+  const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente C3', documento: cpfValido(35), whatsapp: '41999990012' });
+  const c = (await Cil.criar(env, jow, { tipo: 'G', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
+  const ent = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c });
+  assert.ok(ent.contrato_id);
+
+  // Com o cilindro no cliente, cancelar contrato deve ser recusado
+  await assert.rejects(() => Ctr.cancelar(env, jow, ent.contrato_id, { motivo: 'tentativa indevida' }), /cilindro ainda no cliente/i);
+
+  // Contrato sem cilindro no cliente pode ser cancelado normalmente
+  const ctrAvulso = await Ctr.criar(env, jow, { tipo: 'cilindro', cliente_id: cli.id, cliente_nome: 'Cliente C3' });
+  const ok = await Ctr.cancelar(env, jow, ctrAvulso.contrato.id, { motivo: 'Cliente desistiu antes da entrega' });
+  assert.equal(ok.ok, true);
+});

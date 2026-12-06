@@ -674,6 +674,16 @@ export async function arquivarPorComodato(env, u, comodatoId, devolvidoEm, obs =
 export async function cancelar(env, u, id, b = {}) {
   const c = await env.DB.prepare(`SELECT * FROM contratos WHERE id = ?`).bind(id).first();
   if (!c) throw new Erro(404, 'Contrato não encontrado.');
+  // C3: não permite cancelar contrato com cilindro ainda no cliente
+  const naRua = await env.DB.prepare(`
+    SELECT count(*) n FROM contrato_cilindros cc JOIN cilindros ci ON ci.id = cc.cilindro_id
+    WHERE cc.contrato_id = ? AND cc.papel = 'ativo' AND ci.localizacao IN ('no_cliente','em_transporte')
+  `).bind(id).first('n');
+  const principalLoc = c.cilindro_id ? await env.DB.prepare(`SELECT localizacao FROM cilindros WHERE id = ?`).bind(c.cilindro_id).first('localizacao') : null;
+  const comAberto = c.comodato_id ? await env.DB.prepare(`SELECT status FROM comodatos WHERE id = ?`).bind(c.comodato_id).first('status') : null;
+  if (naRua > 0 || ['no_cliente', 'em_transporte'].includes(principalLoc) || comAberto === 'aberto') {
+    throw new Erro(400, 'Não é possível cancelar contrato com cilindro ainda no cliente. Recolha o(s) cilindro(s) primeiro.');
+  }
   const motivo = String(b.motivo || 'Cancelado pela equipe').trim();
   await env.DB.prepare(`UPDATE contratos SET status = 'cancelado', arquivado_em = datetime('now'), arquivado_motivo = ?, atualizado_em = datetime('now') WHERE id = ?`)
     .bind(motivo, id).run();
