@@ -1,0 +1,179 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import { DatabaseSync } from 'node:sqlite';
+import { garantirEsquema } from '../src/esquema.js';
+import * as Cil from '../src/cilindros.js';
+import * as Ops from '../src/operacoes.js';
+import * as Cli from '../src/clientes_custodia.js';
+import * as Ctr from '../src/contratos.js';
+import * as Intel from '../src/inteligencia.js';
+import * as Usu from '../src/usuarios.js';
+
+function criarEnvMemoria() {
+  const raw = new DatabaseSync(':memory:');
+  const wrap = (sql, binds = []) => ({
+    _isQuery: /^\s*(SELECT|PRAGMA|WITH)\b/i.test(sql),
+    bind(...args) { return wrap(sql, args); },
+    async first(col) { const r = raw.prepare(sql).get(...binds); if (!r) return null; return col ? r[col] : r; },
+    async all() { return { results: raw.prepare(sql).all(...binds) }; },
+    async run() { const i = raw.prepare(sql).run(...binds); return { meta: { changes: i.changes, last_row_id: Number(i.lastInsertRowid) } }; },
+  });
+  return {
+    DB: {
+      prepare(sql) { return wrap(sql, []); },
+      async batch(stmts) { const out = []; for (const s of stmts) out.push(s._isQuery ? await s.all() : await s.run()); return out; },
+    },
+  };
+}
+
+function extrairScriptPrincipal() {
+  const html = fs.readFileSync(new URL('../src/pagina.html', import.meta.url), 'utf8');
+  const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)];
+  assert.ok(scripts.length >= 2, 'pagina.html deve conter script principal');
+  return scripts[1][1];
+}
+
+function criarDOMFake() {
+  const els = new Map();
+  const makeEl = (id) => ({
+    id, innerHTML: '', textContent: '', value: '', className: '', style: {},
+    onclick: null, onsubmit: null,
+    appendChild() {}, remove() {}, focus() {},
+    querySelector: () => makeEl('q'), querySelectorAll: () => [],
+  });
+  for (const id of ['root', 'modal-root', 'confirm-root', 'toasts', 'g-drop', 'gv-corpo']) els.set(id, makeEl(id));
+  const document = {
+    getElementById: (id) => els.get(id) || makeEl(id),
+    createElement: (tag) => makeEl(tag),
+    addEventListener() {},
+    querySelector: () => makeEl('q'),
+    querySelectorAll: () => [],
+  };
+  const window = {
+    location: { hash: '', origin: 'https://play-os.test', pathname: '/' },
+    addEventListener() {}, open() {},
+    navigator: { clipboard: { writeText: async () => {} } },
+  };
+  return { document, window, els };
+}
+
+test('Frontend: sintaxe válida e renderização sem erros em todas as abas e perfis com dados reais da API', async () => {
+  const scriptSrc = extrairScriptPrincipal();
+  new vm.Script(scriptSrc, { filename: 'pagina.html' });
+
+  const env = criarEnvMemoria();
+  await garantirEsquema(env);
+  await env.DB.prepare(`INSERT INTO usuarios (nome, email, senha_hash, sal, perfil, funcao, ativo) VALUES ('Jow','jow@play.test','x','y','gestao','gestao',1)`).run();
+  const u = { id: 1, nome: 'Jow', email: 'jow@play.test', perfil: 'gestao', funcao: 'gestao', gestao: true, permissoes: ['*'] };
+
+  // Cria cliente, cilindros e operações mínimas
+  await Cli.salvarClienteCustodia(env, u, null, { nome: 'Cliente Teste', documento: '52998224725', whatsapp: '41999998888' });
+  await Cil.criar(env, u, { codigo: 'PB-0001', tipo: 'G', condicao_op: 'vazio' });
+  await Cil.criar(env, u, { codigo: 'PB-0002', tipo: 'T', condicao_op: 'cheio', motivo: 'Carga inicial' });
+  const tipos = (await env.DB.prepare(`SELECT * FROM cilindro_tipos ORDER BY ordem`).all()).results;
+
+  const qVazia = new URLSearchParams();
+  const [
+    visao, matriz, clientesBase, util, gv, invs, ops, cliCust, ctrs, diarias, modelos,
+    params, users, perms, audit, excecoes, balanco,
+    filaJow, filaAlvaro, filaWagner, filaAlzira, filaVend,
+  ] = await Promise.all([
+    Intel.visaoGeral(env, u),
+    Intel.matrizCilindros(env, u, qVazia),
+    Cli.listarClientesSimples(env, qVazia),
+    Intel.utilizacaoAtivos(env, u, new URLSearchParams('dias_parado=30&periodo=30')),
+    Intel.gestaoVista(env, u, qVazia),
+    Ops.listarInventarios(env),
+    Ops.listarOperacoes(env, u, new URLSearchParams('limit=50')),
+    Cli.listarClientesCustodia(env, u, qVazia),
+    Ctr.listar(env, u, qVazia),
+    Cil.listarDiariasCobrar(env, u, new URLSearchParams('status=todos')),
+    Ctr.listarModelos(env),
+    env.DB.prepare(`SELECT chave, valor FROM parametros`).all().then((r) => r.results),
+    Usu.listarUsuarios(env),
+    Promise.resolve(Usu.metadadosPermissoes()),
+    env.DB.prepare(`SELECT * FROM auditoria ORDER BY id DESC LIMIT 50`).all().then((r) => r.results),
+    Intel.relatorioExcecoes(env, u, new URLSearchParams('dias=30')),
+    Intel.balancoGas(env, u, new URLSearchParams('dias=7')),
+    Intel.filaDoDia(env, u, new URLSearchParams('pessoa=jow')),
+    Intel.filaDoDia(env, u, new URLSearchParams('pessoa=alvaro')),
+    Intel.filaDoDia(env, u, new URLSearchParams('pessoa=wagner')),
+    Intel.filaDoDia(env, u, new URLSearchParams('pessoa=alzira')),
+    Intel.filaDoDia(env, u, new URLSearchParams('pessoa=vendedoras')),
+  ]);
+
+  const { document, window, els } = criarDOMFake();
+  const ctx = vm.createContext({
+    window, document, location: window.location, navigator: window.navigator, console,
+    setTimeout: () => 0, clearTimeout: () => {},
+    fetch: async () => ({ ok: true, status: 200, json: async () => ({}) }),
+    URL, URLSearchParams, FormData, Intl, Date, Math, JSON, Object, Array, String, Number, Boolean,
+    Set, Map, RegExp, Error, Promise, encodeURIComponent, decodeURIComponent, parseInt, parseFloat, isNaN, isFinite,
+  });
+
+  const scriptSemBoot = scriptSrc.replace(/\bboot\(\)\s*;?\s*$/, '');
+  vm.runInContext(scriptSemBoot, ctx);
+
+  const loginHtml = vm.runInContext('telaLogin()', ctx);
+  assert.ok(loginHtml.includes('Entrar'), 'telaLogin deve renderizar formulário');
+
+  ctx.__init = {
+    eu: u, ref: { tamanhos: tipos },
+    visao, matriz, clientesBase, util, gv, invs, ops, cliCust, ctrs, diarias, modelos,
+    params, users, perms, audit, excecoes, balanco,
+  };
+  vm.runInContext(`
+    S.eu = __init.eu; S.ref = __init.ref; S.tipos = __init.ref.tamanhos || [];
+    S.visao = __init.visao; S.cilData = __init.matriz; S.clientesBase = __init.clientesBase;
+    S.utilData = __init.util; S.gvData = __init.gv; S.invLista = __init.invs; S.opLista = __init.ops;
+    S.cliData = __init.cliCust; S.ctrDados = __init.ctrs; S.diariasDados = __init.diarias;
+    S.ctrModelos = __init.modelos; S.cfgParams = __init.params; S.cfgUsers = __init.users;
+    S.cfgPermMeta = __init.perms; S.auditLista = __init.audit; S.cfgExcecoes = __init.excecoes;
+    S.balancoData = __init.balanco;
+  `, ctx);
+
+  const cenarios = [
+    ['inicio/hoje (Jow)', () => { ctx.__fila = filaJow; return `S.aba='inicio';S.iniSub='hoje';S.filaData=__fila;render();`; }],
+    ['inicio/hoje (Álvaro)', () => { ctx.__fila = filaAlvaro; return `S.aba='inicio';S.iniSub='hoje';S.filaData=__fila;render();`; }],
+    ['inicio/hoje (Wagner)', () => { ctx.__fila = filaWagner; return `S.aba='inicio';S.iniSub='hoje';S.filaData=__fila;render();`; }],
+    ['inicio/hoje (Alzira)', () => { ctx.__fila = filaAlzira; return `S.aba='inicio';S.iniSub='hoje';S.filaData=__fila;render();`; }],
+    ['inicio/hoje (Vendedoras)', () => { ctx.__fila = filaVend; return `S.aba='inicio';S.iniSub='hoje';S.filaData=__fila;render();`; }],
+    ['inicio/indicadores (Balanço)', () => `S.aba='inicio';S.iniSub='indicadores';S.indTab='balanco';render();`],
+    ['inicio/indicadores (Giro)', () => `S.aba='inicio';S.iniSub='indicadores';S.indTab='giro';render();`],
+    ['fluxo/kanban', () => `S.aba='fluxo';S.gvModo='kanban';render();`],
+    ['fluxo/rotas', () => `S.aba='fluxo';S.gvModo='rotas';render();`],
+    ['fluxo/matriz', () => `S.aba='fluxo';S.gvModo='matriz';render();`],
+    ['cilindros/frota', () => `S.aba='cilindros';S.cilSub='frota';render();`],
+    ['cilindros/inventario', () => `S.aba='cilindros';S.cilSub='inventario';render();`],
+    ['cilindros/historico', () => `S.aba='cilindros';S.cilSub='historico';render();`],
+    ['clientes/clientes', () => `S.aba='clientes';S.cliSub='clientes';render();`],
+    ['clientes/contratos', () => `S.aba='clientes';S.cliSub='contratos';render();`],
+    ['clientes/diarias', () => `S.aba='clientes';S.cliSub='diarias';render();`],
+    ['config/geral', () => `S.aba='config';S.cfgSub='geral';render();`],
+    ['config/modelos', () => `S.aba='config';S.cfgSub='modelos';render();`],
+    ['config/auditoria', () => `S.aba='config';S.cfgSub='auditoria';render();`],
+  ];
+
+  for (const [nome, fn] of cenarios) {
+    vm.runInContext(fn(), ctx);
+    const out = els.get('root').innerHTML;
+    assert.ok(out.length > 200, `${nome}: HTML muito curto`);
+    assert.ok(!out.includes('Não foi possível exibir esta tela'), `${nome}: caiu no fallback de erro! HTML: ${out.slice(0, 400)}`);
+    assert.ok(!/\bNaN\b/.test(out), `${nome}: contém NaN no HTML renderizado`);
+    assert.ok(!/>\s*undefined\s*</.test(out), `${nome}: contém undefined visível no HTML`);
+  }
+
+  // Testa navegação via ir() para sub-abas novas e legadas
+  vm.runInContext(`
+    ir('inicio', 'hoje');
+    if (S.iniSub !== 'hoje') throw new Error('ir inicio/hoje falhou');
+    ir('inicio', 'balanco');
+    if (S.iniSub !== 'indicadores' || S.indTab !== 'balanco') throw new Error('ir inicio/balanco falhou');
+    ir('inicio', 'giro');
+    if (S.iniSub !== 'indicadores' || S.indTab !== 'giro') throw new Error('ir inicio/giro falhou');
+    ir('clientes', 'diarias');
+    if (S.cliSub !== 'diarias') throw new Error('ir clientes/diarias falhou');
+  `, ctx);
+});
