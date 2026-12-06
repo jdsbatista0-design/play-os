@@ -234,3 +234,29 @@ test('D4, U3 e U8: rejeita CPF/CNPJ inválido (111.111.111-11), bloqueia saída 
   const ok = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cliSemDoc.id, cilindro_saida: c });
   assert.ok(ok.operacao.id > 0);
 });
+
+test('C1 e U2: troca em lote que falha na saída não grava metade da operação; recebimento bloqueia cliente errado', async () => {
+  const cli1 = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente C1 Um', documento: cpfValido(30), whatsapp: '41999990010' });
+  const cli2 = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente C1 Dois', documento: cpfValido(31), whatsapp: '41999990011' });
+  const cNoCli = (await Cil.criar(env, jow, { tipo: 'T', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
+  const cVazio = (await Cil.criar(env, jow, { tipo: 'T', quantidade: 1, condicao_op: 'vazio', validade_teste: '2030-01-01' })).criados[0];
+
+  await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli1.id, cilindro_saida: cNoCli });
+
+  // U2: tentar receber cNoCli (que é do cli1) informando cli2 -> bloqueado!
+  await assert.rejects(() => Ops.registrarOperacao(env, alvaro, {
+    tipo: 'retirada', cliente_id: cli2.id, cilindro_retorno: cNoCli, bar: 0,
+  }), /Cliente divergente|custódia/i);
+
+  // C1: troca em lote cuja saída vai falhar (cVazio está vazio) NÃO pode devolver cNoCli pela metade!
+  await assert.rejects(() => Ops.registrarOperacaoLote(env, jow, {
+    modo: 'troca',
+    cliente_id: cli1.id,
+    entradas: [{ codigo: cNoCli, bar: 0 }],
+    saidas: [{ codigo: cVazio }],
+  }), /vazio|pronto/i);
+
+  const posFalha = await env.DB.prepare(`SELECT localizacao, cliente_id FROM cilindros WHERE codigo = ?`).bind(cNoCli).first();
+  assert.equal(posFalha.localizacao, 'no_cliente', 'cilindro de retorno deve continuar no cliente quando a saída da troca falha');
+  assert.equal(posFalha.cliente_id, cli1.id);
+});

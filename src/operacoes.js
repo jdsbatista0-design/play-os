@@ -345,6 +345,11 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     if (!['no_cliente', 'em_transporte'].includes(est.localizacao)) {
       throw new Erro(400, `O cilindro ${cil.codigo} não está em cliente ou transporte (está em: ${LABELS_LOCALIZACAO[est.localizacao]}).`);
     }
+    // U2: se o operador informou um cliente no recebimento, não aceita cliente diferente do detentor da custódia
+    if (b.cliente_id && cil.cliente_id && Number(b.cliente_id) !== Number(cil.cliente_id)) {
+      const cliReal = await env.DB.prepare(`SELECT nome FROM clientes WHERE id = ?`).bind(cil.cliente_id).first('nome');
+      throw new Erro(400, `Cliente divergente: o cilindro ${cil.codigo} está sob custódia de "${cliReal || '#' + cil.cliente_id}", não do cliente selecionado.`);
+    }
     // Separação de funções (REGRAS.md / GESTAO.md): motorista não mede gás na loja;
     // coleta na rua entra sempre como em_transporte até o Estoque receber e medir o manômetro.
     const somenteMotorista = !u.gestao && !pode(u, 'operacoes') && ['motorista', 'entrega'].includes(u.funcao);
@@ -1365,6 +1370,70 @@ export async function registrarOperacaoLote(env, u, b, opc = {}) {
   if (modo === 'retirada' && !entradas.length) throw new Erro(400, 'Informe ao menos 1 cilindro entrando (cadastrado ou sem identificação).');
   if (modo === 'troca' && (!entradas.length || !saidas.length)) throw new Erro(400, 'Na troca, informe ao menos 1 cilindro na Entrada e 1 cilindro identificado na Saída.');
 
+  // C1: PRÉ-VALIDAÇÃO TUDO-OU-NADA antes de gravar qualquer entrada ou saída no banco
+  const hoje = b.data || hojeBR();
+  let cliente = null;
+  if (clienteId) {
+    cliente = await env.DB.prepare(`SELECT * FROM clientes WHERE id = ?`).bind(clienteId).first();
+    if (!cliente) throw new Erro(400, 'Cliente não encontrado.');
+  }
+  if (saidas.length) {
+    if (!cliente) throw new Erro(400, 'Selecione o cliente responsável pela custódia.');
+    const vistosSai = new Set();
+    let temPlayNaSaida = false;
+    for (const it of saidas) {
+      const cod = String(it.codigo || it.cilindro_id || '').trim();
+      if (!cod || vistosSai.has(cod)) throw new Erro(400, `Cilindro de saída inválido ou duplicado (${cod}).`);
+      vistosSai.add(cod);
+      const cSai = await buscarCilindro(env, cod);
+      const estS = derivarEstado3D(cSai);
+      if (!['na_play', 'em_transporte'].includes(estS.localizacao)) {
+        throw new Erro(400, `O cilindro ${cSai.codigo} está em "${LABELS_LOCALIZACAO[estS.localizacao]}" e não pode ser entregue.`);
+      }
+      if (cSai.propriedade !== 'play' && cSai.dono_cliente_id && Number(cSai.dono_cliente_id) !== Number(cliente.id)) {
+        throw new Erro(400, `O cilindro ${cSai.codigo} pertence a outro cliente e só pode ser entregue ao próprio dono.`);
+      }
+      if (cSai.propriedade === 'play') {
+        temPlayNaSaida = true;
+        if (!['cheio', 'parcial'].includes(estS.condicao_op)) {
+          throw new Erro(400, `O cilindro ${cSai.codigo} está "${LABELS_CONDICAO[estS.condicao_op]}". Marque como pronto antes de entregar.`);
+        }
+      }
+      if (situacaoTeste(cSai.validade_teste, hoje) === 'vencido') {
+        throw new Erro(400, `Teste hidrostático vencido em ${cSai.validade_teste} (${cSai.codigo}).`);
+      }
+    }
+    if (temPlayNaSaida) {
+      if (!validarCpfCnpj(cliente.documento)) {
+        throw new Erro(400, `O cliente "${cliente.nome}" não possui CPF/CNPJ válido cadastrado. Atualize o documento antes de liberar a saída.`);
+      }
+      const ctrAss = await Ctr.buscarContratoAssinadoCliente(env, cliente.id, b.contrato_id || null);
+      if (!ctrAss && (!u.gestao || b.exigir_assinatura === true)) {
+        throw new Erro(400, 'Cilindro não pode sair sem contrato assinado (ou contrato-mãe assinado para cliente recorrente).');
+      }
+    }
+  }
+  const somenteMotorista = !u.gestao && !pode(u, 'operacoes') && ['motorista', 'entrega'].includes(u.funcao);
+  const vistosEnt = new Set();
+  for (const it of entradas) {
+    if (it.sem_identificacao) continue;
+    const cod = String(it.codigo || it.cilindro_id || '').trim();
+    if (!cod || vistosEnt.has(cod)) throw new Erro(400, `Cilindro de retorno inválido ou duplicado (${cod}).`);
+    vistosEnt.add(cod);
+    const cEnt = await buscarCilindro(env, cod);
+    const estE = derivarEstado3D(cEnt);
+    if (!['no_cliente', 'em_transporte'].includes(estE.localizacao)) {
+      throw new Erro(400, `O cilindro ${cEnt.codigo} não está em cliente ou transporte (está em: ${LABELS_LOCALIZACAO[estE.localizacao]}).`);
+    }
+    if (clienteId && cEnt.cliente_id && Number(clienteId) !== Number(cEnt.cliente_id)) {
+      const cliReal = await env.DB.prepare(`SELECT nome FROM clientes WHERE id = ?`).bind(cEnt.cliente_id).first('nome');
+      throw new Erro(400, `Cliente divergente: o cilindro ${cEnt.codigo} está sob custódia de "${cliReal || '#' + cEnt.cliente_id}", não do cliente selecionado.`);
+    }
+    if (!somenteMotorista) {
+      await lerManometro(env, cEnt, { bar: it.bar, nao_aferido: !!it.nao_aferido, motivo: it.motivo || it.obs || obsBase });
+    }
+  }
+
   const resultados = { lote_id: loteId, modo, entradas: [], provisorios: [], saidas: [], contrato_id: null };
 
   // 1) Processa todas as ENTRADAS (cadastradas ou provisórias sem identificação)
@@ -1386,6 +1455,7 @@ export async function registrarOperacaoLote(env, u, b, opc = {}) {
       const rEnt = await registrarOperacao(env, u, {
         idempotency_key: b.idempotency_key ? `${b.idempotency_key}-in-${i}` : `${loteId}-in-${i}`,
         tipo: 'retirada',
+        cliente_id: clienteId || undefined,
         cilindro_retorno: it.codigo || it.cilindro_id,
         condicao_op: it.condicao_op || 'vazio',
         bar: it.bar,
