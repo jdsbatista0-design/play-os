@@ -1013,7 +1013,7 @@ function renderFluxo() {
             <button type="button" class="btn xs ghost" onclick="_W.entradas.splice(${idx},1);renderFluxo()">Remover</button>
           </div>
           <div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap">
-            ${!it.nao_aferido ? `<input class="input num" style="width:128px;padding:5px 8px;min-height:34px;font-size:13px" type="number" step="1" min="0" value="${it.bar ?? ''}" placeholder="Manômetro (bar)" oninput="_W.entradas[${idx}].bar=this.value;_W.entradas[${idx}].gas_m3=calcM3Bar('${esc(it.tipo)}',this.value);const s=document.getElementById('fl-m3-${idx}');if(s)s.textContent=_W.entradas[${idx}].gas_m3!=null?numBR(_W.entradas[${idx}].gas_m3)+' m³':'informe bar (0=vazio)'">
+            ${!it.nao_aferido ? `<input class="input num" style="width:128px;padding:5px 8px;min-height:34px;font-size:13px" type="number" step="1" min="0" value="${it.bar ?? ''}" placeholder="Manômetro (bar)" oninput="_W.entradas[${idx}].bar=this.value;_W.entradas[${idx}].gas_m3=calcM3Bar('${esc(it.tipo)}',this.value);const s=document.getElementById('fl-m3-${idx}');if(s)s.textContent=_W.entradas[${idx}].gas_m3!=null?numBR(_W.entradas[${idx}].gas_m3)+' m³':'informe bar (0=vazio)';atualizarResumoFluxo()">
             <span id="fl-m3-${idx}" class="small num">${it.gas_m3 != null ? `${numBR(it.gas_m3)} m³` : `0 = vazio · cheio ${barCheioTipo(it.tipo)} bar`}</span>` : ''}
             <label class="row small" style="cursor:pointer"><input type="checkbox" ${it.condicao_op === 'bloqueado_inspecao' ? 'checked' : ''} onchange="_W.entradas[${idx}].condicao_op=this.checked?'bloqueado_inspecao':'';renderFluxo()"> Avaria</label>
             <label class="row small" style="cursor:pointer"><input type="checkbox" ${it.nao_aferido ? 'checked' : ''} onchange="_W.entradas[${idx}].nao_aferido=this.checked;if(this.checked){_W.entradas[${idx}].bar='';_W.entradas[${idx}].gas_m3=null;}renderFluxo()"> Não medi</label>
@@ -1058,7 +1058,7 @@ function renderFluxo() {
     </div>` : '';
 
   const resumo = (w.entradas.length || w.saidas.length) ? `
-    <div class="ctx-line num" style="margin-bottom:0">
+    <div id="fl-resumo-gas" class="ctx-line num" style="margin-bottom:0">
       <span>${w.entradas.length ? `Volta: <b>${w.entradas.length} cil.</b> (${numBR(entGas)} m³)` : ''}${w.entradas.length && w.saidas.length ? ' · ' : ''}${w.saidas.length ? `Sai: <b>${w.saidas.length} cil.</b> (${numBR(saiGas)} m³)` : ''}</span>
       <span class="small">${esc(w.cliente_nome || '')}</span>
     </div>` : '';
@@ -1089,6 +1089,14 @@ function renderFluxo() {
     </div>`, { side: true });
 }
 
+function atualizarResumoFluxo() {
+  const w = _W; if (!w) return;
+  const el = document.getElementById('fl-resumo-gas');
+  if (!el) return;
+  const entGas = w.entradas.reduce((s, x) => s + (x.nao_aferido || x.gas_situacao === 'nao_aferido' || x.gas_m3 == null ? 0 : Number(x.gas_m3)), 0);
+  const saiGas = w.saidas.reduce((s, x) => s + (Number(x.gas_aferido_m3 ?? x.m3) || 0), 0);
+  el.innerHTML = `<span>${w.entradas.length ? `Volta: <b>${w.entradas.length} cil.</b> (${numBR(entGas)} m³)` : ''}${w.entradas.length && w.saidas.length ? ' · ' : ''}${w.saidas.length ? `Sai: <b>${w.saidas.length} cil.</b> (${numBR(saiGas)} m³)` : ''}</span><span class="small">${esc(w.cliente_nome || '')}</span>`;
+}
 let _cliBuscTimer = null;
 function filtrarSelectCliFluxo() {
   const w = _W; if (!w) return;
@@ -1278,6 +1286,7 @@ function telaVisaoGeral() {
 
   // Pendências consolidadas em 1 único card limpo (em vez de 4 banners empilhados)
   const alertas = [];
+  if (op.entregas_atrasadas) alertas.push({ cor: 'var(--err)', txt: `<b>${op.entregas_atrasadas} entrega(s)/retirada(s) atrasada(s)</b> na rota (Regra Zero)`, btn: 'Ver rotas', fn: `ir('fluxo','rotas')` });
   if (provsQtd) alertas.push({ cor: '#7c3aed', txt: `<b>${provsQtd} cilindro(s) sem identificação</b> aguardando regularização`, btn: 'Regularizar', fn: `S.gvF.etapa='aguardando_id';S.gvModo='kanban';ir('fluxo')` });
   if (pat.extraviados) alertas.push({ cor: 'var(--err)', txt: `<b>${pat.extraviados} extraviado(s)</b> para conferência ou localização no galpão`, btn: 'Conferir', fn: `S.gvF.etapa='extraviados';S.gvModo='kanban';ir('fluxo')` });
   if (risco.sem_assinatura_na_rua) alertas.push({ cor: 'var(--warn)', txt: `<b>${risco.sem_assinatura_na_rua} cilindro(s) na rua sem assinatura</b> de contrato`, btn: 'Ver contratos', fn: `S.cliSub='contratos';S.ctrSit='aguardando_assinatura';ir('clientes')` });

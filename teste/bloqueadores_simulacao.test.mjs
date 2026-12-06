@@ -7,6 +7,7 @@ import * as Cil from '../src/cilindros.js';
 import * as Ops from '../src/operacoes.js';
 import * as Cli from '../src/clientes_custodia.js';
 import * as Ctr from '../src/contratos.js';
+import * as Intel from '../src/inteligencia.js';
 
 function criarEnvMemoria() {
   const raw = new DatabaseSync(':memory:');
@@ -343,4 +344,16 @@ test('U5: contrato novo sem tipo sai por padrão como comodato de cilindro (nunc
   assert.equal(r.contrato.tipo, 'cilindro', 'tipo padrão de contrato deve ser cilindro');
   const mods = await Ctr.listarModelos(env);
   assert.ok(mods.every((m) => ['cilindro', 'contrato_mae', 'locacao_cilindro', 'custodia'].includes(m.tipo)), 'não pode retornar modelos de decoração');
+});
+
+test('U6: entrega agendada vencida aparece em entregas_atrasadas na Visão Geral (Regra Zero do Wagner)', async () => {
+  const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente Rota Atrasada U6', documento: cpfValido(60), whatsapp: '41999990017' });
+  const ctr = await Ctr.criar(env, jow, { tipo: 'cilindro', cliente_id: cli.id, cliente_nome: 'Cliente Rota Atrasada U6' });
+  await Ctr.aceitarPublico(env, ctr.contrato.token, { nome: 'Cliente Rota Atrasada U6', aceito: true, aceite_entrega_tecnica: true }, '127.0.0.1');
+  const c = (await Cil.criar(env, jow, { tipo: 'G', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
+
+  await Ops.criarParada(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_entrega: c, data_programada: '2026-11-01' });
+  const vg = await Intel.visaoGeral(env, jow);
+  assert.ok(vg.operacional.entregas_atrasadas >= 1, 'entrega agendada vencida deve aparecer em operacional.entregas_atrasadas');
+  assert.ok(vg.entregas_atrasadas_lista.some((p) => p.cliente_nome === 'Cliente Rota Atrasada U6'));
 });

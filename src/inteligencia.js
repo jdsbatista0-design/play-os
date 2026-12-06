@@ -534,7 +534,17 @@ export async function visaoGeral(env, u) {
       env.DB.prepare(`SELECT status, tipo, count(*) n FROM rotas_paradas WHERE status IN ('pendente','programado','em_rota') GROUP BY status, tipo`),
       env.DB.prepare(`SELECT count(*) n FROM contratos WHERE status NOT IN ('arquivado','cancelado') AND data_devolucao < ?`).bind(hoje),
       env.DB.prepare(`SELECT count(*) n FROM contratos WHERE status NOT IN ('arquivado','cancelado') AND assinado_em IS NULL`),
-      env.DB.prepare(`SELECT count(*) n FROM inventario_itens WHERE divergencia IS NOT NULL AND aprovado_em IS NULL`),
+      env.DB.prepare(`SELECT count(*) n FROM inventario_itens WHERE divergencia IS NOT NULL AND aprovado_em IS NULL AND COALESCE(excluido, 0) = 0`),
+      env.DB.prepare(`
+        SELECT r.id, r.tipo, r.status, r.data_programada, cl.nome cliente_nome,
+          ce.codigo cil_entrega_codigo, cr.codigo cil_recolha_codigo
+        FROM rotas_paradas r
+        JOIN clientes cl ON cl.id = r.cliente_id
+        LEFT JOIN cilindros ce ON ce.id = r.cilindro_entrega_id
+        LEFT JOIN cilindros cr ON cr.id = r.cilindro_recolha_id
+        WHERE r.status NOT IN ('concluido','cancelado') AND r.data_programada IS NOT NULL AND r.data_programada < ?
+        ORDER BY r.data_programada ASC LIMIT 30
+      `).bind(hoje),
     ]),
   ]);
 
@@ -552,6 +562,7 @@ export async function visaoGeral(env, u) {
     else if (r.tipo === 'retirada' || r.tipo === 'devolucao') retiradasPend += r.n;
   }
 
+  const entregasAtrasadasLista = extra[4]?.results || [];
   const avisosRecolhimento = await calcularAvisosRecolhimento(env, matData.cilindros, hoje);
 
   return {
@@ -577,6 +588,7 @@ export async function visaoGeral(env, u) {
     operacional: {
       esteira_aberta: entregasProg + trocasPend + retiradasPend,
       entregas_programadas: entregasProg,
+      entregas_atrasadas: entregasAtrasadasLista.length,
       trocas_pendentes: trocasPend,
       retiradas_pendentes: retiradasPend,
       contratos_vencidos: extra[1].results[0]?.n || 0,
@@ -587,6 +599,7 @@ export async function visaoGeral(env, u) {
       divergencias_inventario: extra[3].results[0]?.n || 0,
     },
     matriz: matData.matriz,
+    entregas_atrasadas_lista: entregasAtrasadasLista,
     avisos_recolhimento: avisosRecolhimento,
     recolhimentos_contadores: {
       total: avisosRecolhimento.length,
