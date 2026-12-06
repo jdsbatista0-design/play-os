@@ -105,6 +105,9 @@ export async function registrarOperacao(env, u, b, opc = {}) {
   }
 
   const p = await params(env);
+  if (b.data && String(b.data).slice(0, 10) !== hojeBR() && !u.gestao) {
+    throw new Erro(403, 'Só a gestão registra operação com data diferente de hoje.');
+  }
   const hoje = b.data || hojeBR();
   const obs = limpo(b.obs);
   const ev = limpo(b.evidencia);

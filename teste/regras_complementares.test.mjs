@@ -105,3 +105,22 @@ test('Regra 7: entrada do fornecedor registra fornecedor, nº da nota, m³, cust
   assert.equal(ent.operacoes.length, 2);
   assert.equal(ent.operacoes[0].fornecedor, 'White Martins');
 });
+
+test('Regra 8: prorrogar contrato e encerrar com cilindro no cliente exigem gestão e motivo no histórico', async () => {
+  const cod = (await Cil.criar(env, gestao, { tipo: 'T', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
+  const ent = await Ops.registrarOperacao(env, gestao, { tipo: 'entrega', cliente_id: cliBase.id, cilindro_saida: cod });
+
+  let okOp = false;
+  try { await Ctr.renovar(env, estoque, ent.contrato_id, { dias: 3, motivo: 'Tentativa operador' }); okOp = true; } catch {}
+  assert.equal(okOp, false, 'Operador não pode prorrogar contrato');
+
+  let okSemMotivo = false;
+  try { await Ctr.arquivar(env, gestao, ent.contrato_id, { conferencia_devolucao: 'ok' }); okSemMotivo = true; } catch {}
+  assert.equal(okSemMotivo, false, 'Gestão precisa registrar motivo ao encerrar com cilindro no cliente');
+
+  await Ctr.renovar(env, gestao, ent.contrato_id, { dias: 3, motivo: 'Aprovado pelo Jow via WhatsApp' });
+  await Ctr.arquivar(env, gestao, ent.contrato_id, { conferencia_devolucao: 'ok', motivo: 'Acordo de venda do casco com cliente' });
+  const det = await Ctr.detalhe(env, gestao, ent.contrato_id);
+  assert.equal(det.contrato.status, 'arquivado');
+  assert.ok(det.eventos.some((e) => String(e.detalhe || '').includes('Acordo de venda')));
+});

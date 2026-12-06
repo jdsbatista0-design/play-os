@@ -555,6 +555,7 @@ export async function criarDaCotacao(env, u, cotacaoId, b = {}, origin = '') {
 // Renovar contrato: estende data_devolucao, gera termo aditivo no texto, atualiza comodato se for cilindro,
 // e permite disparar aviso/link atualizado automaticamente ao cliente.
 export async function renovar(env, u, id, b, origin = '') {
+  if (!u?.gestao) throw new Erro(403, 'Só a gestão (Jow) prorroga prazo de contrato.');
   const c = await env.DB.prepare(`SELECT * FROM contratos WHERE id = ?`).bind(id).first();
   if (!c) throw new Erro(404, 'Contrato não encontrado.');
   if (c.status === 'cancelado') throw new Erro(400, 'Contrato cancelado não pode ser renovado.');
@@ -566,7 +567,8 @@ export async function renovar(env, u, id, b, origin = '') {
   if (novaData <= c.data_devolucao) throw new Erro(400, 'A nova data precisa ser posterior à devolução atual.');
 
   const diasAdd = diasEntre(c.data_devolucao, novaData);
-  const motivo = String(b.motivo || 'Renovação acordada com o cliente').trim();
+  const motivo = String(b.motivo || '').trim();
+  if (motivo.length < 3) throw new Erro(400, 'Informe o motivo da prorrogação (mínimo 3 caracteres).');
   const valorExtra = round2(num(b.valor_adicional || 0));
   const numRenov = (c.renovacoes || 0) + 1;
 
@@ -618,9 +620,22 @@ export async function renovar(env, u, id, b, origin = '') {
 export async function arquivar(env, u, id, b = {}) {
   const c = await env.DB.prepare(`SELECT * FROM contratos WHERE id = ?`).bind(id).first();
   if (!c) throw new Erro(404, 'Contrato não encontrado.');
+  const naRua = await env.DB.prepare(`SELECT count(*) n FROM contrato_cilindros cc JOIN cilindros ci ON ci.id = cc.cilindro_id
+    WHERE cc.contrato_id = ? AND cc.papel = 'ativo' AND ci.localizacao IN ('no_cliente','em_transporte')`).bind(id).first('n');
+  const principal = c.cilindro_id ? await env.DB.prepare(`SELECT localizacao FROM cilindros WHERE id = ?`).bind(c.cilindro_id).first('localizacao') : null;
+  const aindaComCliente = naRua > 0 || ['no_cliente', 'em_transporte'].includes(principal);
+  if (aindaComCliente) {
+    if (!u?.gestao) {
+      throw new Erro(403, 'O cilindro ainda está com o cliente: só a gestão encerra este contrato.');
+    }
+    const motEnc = String(b.motivo || b.conferencia_obs || '').trim();
+    if (motEnc.length < 4) {
+      throw new Erro(400, 'Informe o motivo no histórico para encerrar contrato com cilindro ainda no cliente.');
+    }
+  }
   const devolvidoEm = String(b.devolvido_em || hojeBR()).slice(0, 10);
   const conf = ['ok', 'avaria', 'incompleto'].includes(b.conferencia_devolucao) ? b.conferencia_devolucao : 'ok';
-  const motivo = String(b.motivo || (conf === 'ok' ? 'Devolvido em perfeito estado e arquivado' : `Devolvido com observação (${conf})`)).trim();
+  const motivo = String(b.motivo || b.conferencia_obs || (conf === 'ok' ? 'Devolvido em perfeito estado e arquivado' : `Devolvido com observação (${conf})`)).trim();
 
   await env.DB.prepare(`
     UPDATE contratos

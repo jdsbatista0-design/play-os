@@ -403,6 +403,7 @@ export async function mudarLocal(env, u, codigo, b) {
 }
 
 export async function prorrogar(env, u, id, b) {
+  if (!u?.gestao) throw new Erro(403, 'Só a gestão (Jow) prorroga prazo. Registre o pedido para aprovação.');
   const dias = parseInt(b.dias, 10);
   if (!(dias >= 1 && dias <= 60)) throw new Erro(400, 'Prorrogue de 1 a 60 dias.');
   if (!b.motivo || String(b.motivo).trim().length < 3) throw new Erro(400, 'Escreva o motivo da prorrogação.');
