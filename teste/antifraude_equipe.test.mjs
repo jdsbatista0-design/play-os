@@ -1,0 +1,95 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { garantirEsquema } from '../src/esquema.js';
+import * as Cil from '../src/cilindros.js';
+import * as Ops from '../src/operacoes.js';
+
+function criarEnvMemoria() {
+  const raw = new DatabaseSync(':memory:');
+  const wrap = (sql, binds = []) => ({
+    _isQuery: /^\s*(SELECT|PRAGMA|WITH)\b/i.test(sql),
+    bind(...args) { return wrap(sql, args); },
+    async first(col) { const r = raw.prepare(sql).get(...binds); if (!r) return null; return col ? r[col] : r; },
+    async all() { return { results: raw.prepare(sql).all(...binds) }; },
+    async run() { const i = raw.prepare(sql).run(...binds); return { meta: { changes: i.changes, last_row_id: Number(i.lastInsertRowid) } }; },
+  });
+  const DB = {
+    prepare(sql) { return wrap(sql, []); },
+    async batch(stmts) { const out = []; for (const s of stmts) out.push(s._isQuery ? await s.all() : await s.run()); return out; },
+  };
+  return { DB };
+}
+
+const env = criarEnvMemoria();
+await garantirEsquema(env);
+await env.DB.prepare(`UPDATE cilindro_tipos SET bar_cheio = 200`).run();
+
+// Usuários simulando a equipe real da Play
+await env.DB.prepare(`INSERT OR IGNORE INTO usuarios (id, nome, email, senha_hash, sal, perfil, funcao) VALUES (1, 'Jow', 'jow@play.local', 'x', 'y', 'gestao', 'admin')`).run();
+await env.DB.prepare(`INSERT OR IGNORE INTO usuarios (id, nome, email, senha_hash, sal, perfil, funcao) VALUES (2, 'Alvaro Estoque', 'alvaro@play.local', 'x', 'y', 'operacao', 'estoque')`).run();
+await env.DB.prepare(`INSERT OR IGNORE INTO usuarios (id, nome, email, senha_hash, sal, perfil, funcao) VALUES (3, 'Wagner Motorista', 'wagner@play.local', 'x', 'y', 'operacao', 'motorista')`).run();
+await env.DB.prepare(`INSERT OR IGNORE INTO usuarios (id, nome, email, senha_hash, sal, perfil, funcao) VALUES (4, 'Alzira Coordenacao', 'alzira@play.local', 'x', 'y', 'operacao', 'coordenacao')`).run();
+
+const jow = { id: 1, nome: 'Jow', perfil: 'gestao', funcao: 'admin', gestao: true };
+const alvaro = { id: 2, nome: 'Alvaro Estoque', perfil: 'operacao', funcao: 'estoque', gestao: false };
+const wagner = { id: 3, nome: 'Wagner Motorista', perfil: 'operacao', funcao: 'motorista', gestao: false };
+const alzira = { id: 4, nome: 'Alzira Coordenacao', perfil: 'operacao', funcao: 'coordenacao', gestao: false };
+
+test('Inventário antifraude: editar e excluir marcam permanentemente quem mexeu, nunca apagam e bloqueiam não-gestão', async () => {
+  const criado = await Cil.criar(env, jow, { tipo: 'T', quantidade: 1, localizacao: 'na_play', condicao_op: 'vazio' });
+  const codC1 = criado.criados[0];
+  const inv = await Ops.iniciarInventario(env, alvaro, { localizacao: 'na_play', obs: 'Contagem matinal' });
+  const sessId = inv.sessao.id;
+  const item = inv.itens.find((i) => i.codigo === codC1);
+  assert.ok(item, 'cilindro deve aparecer como esperado no inventário');
+
+  // 1) Operador/estoque NÃO pode editar nem excluir inventário — tentativa fica registrada como acesso_negado
+  await assert.rejects(() => Ops.editarInventario(env, alvaro, sessId, { obs: 'Tentando mascarar', motivo: 'ajuste' }), /gestão/i);
+  await assert.rejects(() => Ops.excluirInventario(env, alvaro, sessId, { motivo: 'apagar erro' }), /gestão/i);
+  await assert.rejects(() => Ops.editarItemInventario(env, alvaro, item.id, { encontrado: 1, motivo: 'forjando' }), /gestão/i);
+  await assert.rejects(() => Ops.excluirItemInventario(env, alvaro, item.id, { motivo: 'sumir item' }), /gestão/i);
+
+  const negados = await env.DB.prepare(`SELECT count(*) n FROM auditoria WHERE acao = 'acesso_negado' AND usuario_id = ?`).bind(alvaro.id).first('n');
+  assert.ok(negados >= 4, 'tentativas indevidas devem gerar registro de acesso_negado na auditoria');
+
+  // 2) Gestão precisa informar motivo obrigatório para editar
+  await assert.rejects(() => Ops.editarInventario(env, jow, sessId, { obs: 'Sem motivo', motivo: '' }), /motivo/i);
+
+  // 3) Gestão edita o inventário e um item — ambos ficam permanentemente marcados como EDITADOS com quem/quando/motivo
+  const edit1 = await Ops.editarInventario(env, jow, sessId, { obs: 'Contagem corrigida pela diretoria', motivo: 'Ajuste de observação pós conferência' });
+  assert.equal(edit1.sessao.editado, 1);
+  assert.equal(edit1.sessao.editado_por, jow.id);
+  assert.equal(edit1.sessao.editado_motivo, 'Ajuste de observação pós conferência');
+  assert.equal(edit1.sessao.edicoes_qtd, 1);
+
+  const editItem = await Ops.editarItemInventario(env, jow, item.id, { encontrado: 1, condicao_encontrada: 'vazio', motivo: 'Confirmado fisicamente na baia 2' });
+  const itemPos = editItem.itens.find((i) => i.id === item.id);
+  assert.equal(itemPos.editado, 1);
+  assert.equal(itemPos.editado_por, jow.id);
+  assert.equal(itemPos.editado_motivo, 'Confirmado fisicamente na baia 2');
+  assert.ok(editItem.sessao.edicoes_qtd >= 2);
+
+  // 4) Gestão exclui um item — NÃO apaga do banco, marca excluido = 1 com motivo e trilha
+  const excItem = await Ops.excluirItemInventario(env, jow, item.id, { motivo: 'Item duplicado por engano na conferência' });
+  const itemExc = excItem.itens.find((i) => i.id === item.id);
+  assert.ok(itemExc, 'item excluído nunca some do banco');
+  assert.equal(itemExc.excluido, 1);
+  assert.equal(itemExc.excluido_por, jow.id);
+  assert.equal(itemExc.excluido_motivo, 'Item duplicado por engano na conferência');
+
+  // 5) Gestão exclui (anula) o inventário inteiro — NÃO apaga do banco, fica listado com status = excluido
+  const excSess = await Ops.excluirInventario(env, jow, sessId, { motivo: 'Contagem aberta no local errado' });
+  assert.equal(excSess.sessao.excluido, 1);
+  assert.equal(excSess.sessao.status, 'excluido');
+  assert.equal(excSess.sessao.excluido_por, jow.id);
+  assert.equal(excSess.sessao.excluido_motivo, 'Contagem aberta no local errado');
+  assert.ok(excSess.historico_alteracoes.length >= 4, 'histórico de alterações do inventário deve estar completo');
+
+  // Inventário excluído continua visível na listagem (nunca desaparece) e bloqueia novos scans
+  const lista = await Ops.listarInventarios(env);
+  const naLista = lista.find((s) => s.id === sessId);
+  assert.ok(naLista && naLista.excluido === 1, 'inventário excluído deve continuar aparecendo na lista marcado como excluído');
+  await assert.rejects(() => Ops.escanearInventario(env, alvaro, sessId, { codigo: codC1 }), /excluíd|não encontrada/i);
+  await assert.rejects(() => Ops.editarInventario(env, jow, sessId, { obs: 'tentar reabrir', motivo: 'teste bloqueio' }), /excluído/i);
+});

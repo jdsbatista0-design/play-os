@@ -1,7 +1,7 @@
 // Esquema do banco D1 do Play OS — v20 (Gestão à Vista, Controle Real de Gás e Blindagem de Custódia).
 // 100% independente de ERP/Olist · Migrações estritamente aditivas (nunca apaga tabelas ou dados existentes).
 
-const VERSAO = '21';
+const VERSAO = '22';
 
 const SQL = `
 CREATE TABLE IF NOT EXISTS meta (chave TEXT PRIMARY KEY, valor TEXT);
@@ -526,6 +526,31 @@ export async function garantirEsquema(env) {
     ['estado_antes', 'TEXT'],
     ['estado_depois', 'TEXT'],
     ['motivo', 'TEXT'],
+    ['ip', 'TEXT'],
+  ]);
+  await addCols('usuarios', [
+    ['permissoes_json', 'TEXT'],
+  ]);
+  await addCols('inventario_sessoes', [
+    ['editado', 'INTEGER NOT NULL DEFAULT 0'],
+    ['editado_por', 'INTEGER'],
+    ['editado_em', 'TEXT'],
+    ['editado_motivo', 'TEXT'],
+    ['edicoes_qtd', 'INTEGER NOT NULL DEFAULT 0'],
+    ['excluido', 'INTEGER NOT NULL DEFAULT 0'],
+    ['excluido_por', 'INTEGER'],
+    ['excluido_em', 'TEXT'],
+    ['excluido_motivo', 'TEXT'],
+  ]);
+  await addCols('inventario_itens', [
+    ['editado', 'INTEGER NOT NULL DEFAULT 0'],
+    ['editado_por', 'INTEGER'],
+    ['editado_em', 'TEXT'],
+    ['editado_motivo', 'TEXT'],
+    ['excluido', 'INTEGER NOT NULL DEFAULT 0'],
+    ['excluido_por', 'INTEGER'],
+    ['excluido_em', 'TEXT'],
+    ['excluido_motivo', 'TEXT'],
   ]);
 
   // Normaliza 3D e documentos limpos sem sobrescrever estados já migrados (tolerante a dados legados)

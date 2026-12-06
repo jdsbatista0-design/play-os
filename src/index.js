@@ -177,7 +177,11 @@ async function rotear(req, env) {
     ['POST', /^\/api\/inventarios$/, () => Ops.iniciarInventario(env, u, b)],
     ['GET', /^\/api\/inventarios\/(\d+)$/, (id) => Ops.detalheInventario(env, id)],
     ['POST', /^\/api\/inventarios\/(\d+)\/escanear$/, (id) => Ops.escanearInventario(env, u, id, b)],
+    ['POST', /^\/api\/inventarios\/(\d+)\/editar$/, (id) => Ops.editarInventario(env, u, id, b)],
+    ['POST', /^\/api\/inventarios\/(\d+)\/excluir$/, (id) => Ops.excluirInventario(env, u, id, b)],
     ['POST', /^\/api\/inventarios\/itens\/(\d+)\/aprovar$/, (id) => Ops.aprovarDivergenciaInventario(env, u, id, b)],
+    ['POST', /^\/api\/inventarios\/itens\/(\d+)\/editar$/, (id) => Ops.editarItemInventario(env, u, id, b)],
+    ['POST', /^\/api\/inventarios\/itens\/(\d+)\/excluir$/, (id) => Ops.excluirItemInventario(env, u, id, b)],
     ['POST', /^\/api\/inventarios\/(\d+)\/fechar$/, (id) => Ops.fecharInventario(env, u, id)],
 
     // 4. Clientes independentes e Custódia de cilindros

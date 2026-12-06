@@ -828,19 +828,28 @@ export async function concluirParada(env, u, id, b, opc = {}) {
   return { ok: true, operacao_id: opRes?.operacao?.id || null, contrato_id: opRes?.contrato_id || null };
 }
 
-// ---------- INVENTÁRIO E CONCILIAÇÃO FÍSICA POR QR CODE ----------
+// ---------- INVENTÁRIO E CONCILIAÇÃO FÍSICA POR QR CODE (AUDITÁVEL E ANTIFRAUDE) ----------
 export async function listarInventarios(env) {
   return (await env.DB.prepare(`
-    SELECT s.*, uc.nome criado_nome, uf.nome fechado_nome
+    SELECT s.*,
+      uc.nome criado_nome,
+      uf.nome fechado_nome,
+      ue.nome editado_nome,
+      ux.nome excluido_nome
     FROM inventario_sessoes s
     LEFT JOIN usuarios uc ON uc.id = s.criado_por
     LEFT JOIN usuarios uf ON uf.id = s.fechado_por
-    ORDER BY s.id DESC LIMIT 40
+    LEFT JOIN usuarios ue ON ue.id = s.editado_por
+    LEFT JOIN usuarios ux ON ux.id = s.excluido_por
+    ORDER BY s.id DESC LIMIT 60
   `).all()).results;
 }
 
 export async function iniciarInventario(env, u, b) {
-  if (!pode(u, 'inventario') && !u.gestao) throw new Erro(403, 'Sem acesso para iniciar inventário.');
+  if (!pode(u, 'inventario') && !u.gestao) {
+    await registrar(env, u?.id, 'acesso_negado', 'inventario_iniciar', 'Tentativa sem permissão de iniciar inventário');
+    throw new Erro(403, 'Sem acesso para iniciar inventário.');
+  }
   const loc = LOCALIZACOES.includes(b.localizacao) ? b.localizacao : 'na_play';
   const esperados = (await env.DB.prepare(`SELECT id, codigo, localizacao, condicao_op FROM cilindros WHERE localizacao = ? AND condicao_op != 'baixado'`).bind(loc).all()).results;
   const r = await env.DB.prepare(`INSERT INTO inventario_sessoes (localizacao, esperados_qtd, obs, criado_por) VALUES (?,?,?,?)`)
@@ -856,14 +865,19 @@ export async function iniciarInventario(env, u, b) {
 }
 
 export async function escanearInventario(env, u, sessId, b) {
-  const s = await env.DB.prepare(`SELECT * FROM inventario_sessoes WHERE id = ? AND status = 'aberta'`).bind(sessId).first();
-  if (!s) throw new Erro(404, 'Sessão de inventário aberta não encontrada.');
+  if (!pode(u, 'inventario') && !u.gestao) {
+    await registrar(env, u?.id, 'acesso_negado', `inventario #${sessId}`, 'Tentativa sem permissão de escanear inventário');
+    throw new Erro(403, 'Sem permissão para bipar cilindros no inventário.');
+  }
+  const s = await env.DB.prepare(`SELECT * FROM inventario_sessoes WHERE id = ? AND status = 'aberta' AND COALESCE(excluido, 0) = 0`).bind(sessId).first();
+  if (!s) throw new Erro(404, 'Sessão de inventário aberta não encontrada (pode estar fechada ou excluída).');
   const cil = await buscarCilindro(env, b.codigo || b.cilindro_id);
   const est = derivarEstado3D(cil);
   const condEncontrada = CONDICOES_OP.includes(b.condicao_op) ? b.condicao_op : est.condicao_op;
   const ja = await env.DB.prepare(`SELECT * FROM inventario_itens WHERE sessao_id = ? AND cilindro_id = ?`).bind(sessId, cil.id).first();
 
   if (ja) {
+    if (ja.excluido) throw new Erro(400, `Item ${cil.codigo} foi excluído pela gestão neste inventário e não pode ser alterado sem edição da gestão.`);
     const div = ja.esperado ? (condEncontrada !== est.condicao_op ? 'condicao_diferente' : null) : 'sobra';
     await env.DB.prepare(`UPDATE inventario_itens SET encontrado = 1, condicao_encontrada = ?, divergencia = ?, escaneado_em = datetime('now') WHERE id = ?`)
       .bind(condEncontrada, div, ja.id).run();
@@ -875,12 +889,160 @@ export async function escanearInventario(env, u, sessId, b) {
   return detalheInventario(env, sessId);
 }
 
+export async function editarInventario(env, u, sessId, b) {
+  if (!u?.gestao) {
+    await registrar(env, u?.id, 'acesso_negado', `inventario #${sessId}`, 'Tentativa de editar inventário sem permissão de gestão');
+    throw new Erro(403, 'Só a gestão (Jow) pode editar inventário.');
+  }
+  const motivo = String(b?.motivo || '').trim();
+  if (motivo.length < 4) throw new Erro(400, 'Informe o motivo obrigatório para editar o inventário (mínimo 4 caracteres).');
+  const s = await env.DB.prepare(`SELECT * FROM inventario_sessoes WHERE id = ?`).bind(sessId).first();
+  if (!s) throw new Erro(404, 'Inventário não encontrado.');
+  if (s.excluido || s.status === 'excluido') throw new Erro(400, 'Inventário excluído (anulado) não pode ser editado; permanece bloqueado para auditoria.');
+
+  const novaObs = b.obs !== undefined ? limpo(b.obs) : s.obs;
+  const novoStatus = b.reabrir ? 'aberta' : (b.fechar ? 'fechada' : s.status);
+  const novaLoc = b.localizacao && LOCALIZACOES.includes(b.localizacao) ? b.localizacao : s.localizacao;
+
+  const antes = { localizacao: s.localizacao, status: s.status, obs: s.obs };
+  const depois = { localizacao: novaLoc, status: novoStatus, obs: novaObs };
+
+  await env.DB.prepare(`
+    UPDATE inventario_sessoes
+    SET localizacao = ?, status = ?, obs = ?,
+        editado = 1, editado_por = ?, editado_em = datetime('now'), editado_motivo = ?,
+        edicoes_qtd = COALESCE(edicoes_qtd, 0) + 1
+    WHERE id = ?
+  `).bind(novaLoc, novoStatus, novaObs, u.id, motivo, sessId).run();
+
+  await registrar(env, u.id, 'inventario_editado', `sessao #${sessId}`, `Inventário #${sessId} editado (${s.status} → ${novoStatus})`, {
+    antes, depois, motivo,
+  });
+  return detalheInventario(env, sessId);
+}
+
+export async function excluirInventario(env, u, sessId, b) {
+  if (!u?.gestao) {
+    await registrar(env, u?.id, 'acesso_negado', `inventario #${sessId}`, 'Tentativa de excluir inventário sem permissão de gestão');
+    throw new Erro(403, 'Só a gestão (Jow) pode excluir (anular) inventário.');
+  }
+  const motivo = String(b?.motivo || '').trim();
+  if (motivo.length < 4) throw new Erro(400, 'Informe o motivo obrigatório para excluir o inventário (mínimo 4 caracteres).');
+  const s = await env.DB.prepare(`SELECT * FROM inventario_sessoes WHERE id = ?`).bind(sessId).first();
+  if (!s) throw new Erro(404, 'Inventário não encontrado.');
+  if (s.excluido || s.status === 'excluido') throw new Erro(400, 'Este inventário já foi excluído/anulado.');
+
+  const antes = { id: s.id, localizacao: s.localizacao, status: s.status, esperados_qtd: s.esperados_qtd, escaneados_qtd: s.escaneados_qtd, divergencias_qtd: s.divergencias_qtd, obs: s.obs };
+
+  // Soft-delete permanente: NUNCA apaga do banco para preservar prova de auditoria
+  await env.DB.prepare(`
+    UPDATE inventario_sessoes
+    SET status = 'excluido', excluido = 1, excluido_por = ?, excluido_em = datetime('now'), excluido_motivo = ?
+    WHERE id = ?
+  `).bind(u.id, motivo, sessId).run();
+
+  await registrar(env, u.id, 'inventario_excluido', `sessao #${sessId}`, `Inventário #${sessId} marcado como EXCLUÍDO/ANULADO`, {
+    antes, depois: { ...antes, status: 'excluido', excluido: 1 }, motivo,
+  });
+  return detalheInventario(env, sessId);
+}
+
+export async function editarItemInventario(env, u, itemId, b) {
+  if (!u?.gestao) {
+    await registrar(env, u?.id, 'acesso_negado', `inventario_item #${itemId}`, 'Tentativa de editar item de inventário sem permissão de gestão');
+    throw new Erro(403, 'Só a gestão (Jow) pode editar itens de inventário.');
+  }
+  const motivo = String(b?.motivo || '').trim();
+  if (motivo.length < 4) throw new Erro(400, 'Informe o motivo obrigatório para editar o item (mínimo 4 caracteres).');
+  const it = await env.DB.prepare(`SELECT i.*, s.excluido sess_excluido FROM inventario_itens i JOIN inventario_sessoes s ON s.id = i.sessao_id WHERE i.id = ?`).bind(itemId).first();
+  if (!it) throw new Erro(404, 'Item de inventário não encontrado.');
+  if (it.sess_excluido) throw new Erro(400, 'Inventário excluído não aceita edições.');
+
+  const novoEnc = b.encontrado !== undefined ? (b.encontrado ? 1 : 0) : it.encontrado;
+  const novaCond = b.condicao_encontrada && CONDICOES_OP.includes(b.condicao_encontrada) ? b.condicao_encontrada : it.condicao_encontrada;
+  let novaDiv = it.divergencia;
+  if (b.divergencia !== undefined) {
+    novaDiv = b.divergencia || null;
+  } else if (!novoEnc && it.esperado) {
+    novaDiv = 'falta';
+  } else if (novoEnc && !it.esperado) {
+    novaDiv = 'sobra';
+  } else if (novoEnc && it.esperado) {
+    const cil = await env.DB.prepare(`SELECT condicao_op FROM cilindros WHERE id = ?`).bind(it.cilindro_id).first();
+    novaDiv = novaCond && cil && novaCond !== cil.condicao_op ? 'condicao_diferente' : null;
+  }
+
+  const antes = { codigo: it.codigo, encontrado: it.encontrado, condicao_encontrada: it.condicao_encontrada, divergencia: it.divergencia };
+  const depois = { codigo: it.codigo, encontrado: novoEnc, condicao_encontrada: novaCond, divergencia: novaDiv };
+
+  await env.DB.batch([
+    env.DB.prepare(`
+      UPDATE inventario_itens
+      SET encontrado = ?, condicao_encontrada = ?, divergencia = ?,
+          editado = 1, editado_por = ?, editado_em = datetime('now'), editado_motivo = ?
+      WHERE id = ?
+    `).bind(novoEnc, novaCond, novaDiv, u.id, motivo, itemId),
+    env.DB.prepare(`
+      UPDATE inventario_sessoes
+      SET editado = 1, editado_por = ?, editado_em = datetime('now'), editado_motivo = ?,
+          edicoes_qtd = COALESCE(edicoes_qtd, 0) + 1
+      WHERE id = ?
+    `).bind(u.id, `Item ${it.codigo}: ${motivo}`, it.sessao_id),
+  ]);
+  await recalcularSessaoInv(env, it.sessao_id);
+  await registrar(env, u.id, 'inventario_item_editado', `sessao #${it.sessao_id} · ${it.codigo}`, `Item ${it.codigo} editado no inventário #${it.sessao_id}`, {
+    antes, depois, motivo,
+  });
+  return detalheInventario(env, it.sessao_id);
+}
+
+export async function excluirItemInventario(env, u, itemId, b) {
+  if (!u?.gestao) {
+    await registrar(env, u?.id, 'acesso_negado', `inventario_item #${itemId}`, 'Tentativa de excluir item de inventário sem permissão de gestão');
+    throw new Erro(403, 'Só a gestão (Jow) pode excluir item de inventário.');
+  }
+  const motivo = String(b?.motivo || '').trim();
+  if (motivo.length < 4) throw new Erro(400, 'Informe o motivo obrigatório para excluir o item (mínimo 4 caracteres).');
+  const it = await env.DB.prepare(`SELECT i.*, s.excluido sess_excluido FROM inventario_itens i JOIN inventario_sessoes s ON s.id = i.sessao_id WHERE i.id = ?`).bind(itemId).first();
+  if (!it) throw new Erro(404, 'Item de inventário não encontrado.');
+  if (it.sess_excluido) throw new Erro(400, 'Inventário já está excluído.');
+
+  const antes = { codigo: it.codigo, esperado: it.esperado, encontrado: it.encontrado, divergencia: it.divergencia };
+  await env.DB.batch([
+    env.DB.prepare(`
+      UPDATE inventario_itens
+      SET excluido = 1, excluido_por = ?, excluido_em = datetime('now'), excluido_motivo = ?,
+          editado = 1, editado_por = ?, editado_em = datetime('now'), editado_motivo = ?
+      WHERE id = ?
+    `).bind(u.id, motivo, u.id, motivo, itemId),
+    env.DB.prepare(`
+      UPDATE inventario_sessoes
+      SET editado = 1, editado_por = ?, editado_em = datetime('now'), editado_motivo = ?,
+          edicoes_qtd = COALESCE(edicoes_qtd, 0) + 1
+      WHERE id = ?
+    `).bind(u.id, `Item ${it.codigo} excluído: ${motivo}`, it.sessao_id),
+  ]);
+  await recalcularSessaoInv(env, it.sessao_id);
+  await registrar(env, u.id, 'inventario_item_excluido', `sessao #${it.sessao_id} · ${it.codigo}`, `Item ${it.codigo} marcado como EXCLUÍDO no inventário #${it.sessao_id}`, {
+    antes, depois: { ...antes, excluido: 1 }, motivo,
+  });
+  return detalheInventario(env, it.sessao_id);
+}
+
 export async function aprovarDivergenciaInventario(env, u, itemId, b) {
-  if (!pode(u, 'inventario_aprovar') && !u.gestao) throw new Erro(403, 'Somente Gestor ou Administrador aprova ajustes de inventário.');
+  if (!pode(u, 'inventario_aprovar') && !u.gestao) {
+    await registrar(env, u?.id, 'acesso_negado', `inventario_item #${itemId}`, 'Tentativa de aprovar divergência de inventário sem permissão de gestão');
+    throw new Erro(403, 'Somente Gestor ou Administrador aprova ajustes de inventário.');
+  }
   const just = String(b.justificativa || '').trim();
   if (just.length < 4) throw new Erro(400, 'Informe a justificativa obrigatória para aprovar a conciliação.');
-  const it = await env.DB.prepare(`SELECT i.*, s.localizacao sess_loc FROM inventario_itens i JOIN inventario_sessoes s ON s.id = i.sessao_id WHERE i.id = ?`).bind(itemId).first();
+  const it = await env.DB.prepare(`SELECT i.*, s.localizacao sess_loc, s.excluido sess_excluido, s.criado_por sess_criado_por FROM inventario_itens i JOIN inventario_sessoes s ON s.id = i.sessao_id WHERE i.id = ?`).bind(itemId).first();
   if (!it) throw new Erro(404, 'Item de inventário não encontrado.');
+  if (it.sess_excluido || it.excluido) throw new Erro(400, 'Não é possível aprovar item de inventário excluído.');
+  if (!u.gestao && it.sess_criado_por && Number(it.sess_criado_por) === Number(u.id)) {
+    await registrar(env, u.id, 'acesso_negado', `inventario_item #${itemId}`, 'Tentativa de auto-aprovação de inventário bloqueada');
+    throw new Erro(403, 'Quem contou o inventário não pode aprovar a própria divergência.');
+  }
 
   if (it.divergencia === 'sobra') {
     await registrarOperacao(env, u, {
@@ -925,28 +1087,63 @@ export async function aprovarDivergenciaInventario(env, u, itemId, b) {
 }
 
 export async function fecharInventario(env, u, sessId) {
+  if (!pode(u, 'inventario') && !u.gestao) {
+    await registrar(env, u?.id, 'acesso_negado', `inventario #${sessId}`, 'Tentativa sem permissão de fechar inventário');
+    throw new Erro(403, 'Sem permissão para encerrar inventário.');
+  }
+  const s = await env.DB.prepare(`SELECT * FROM inventario_sessoes WHERE id = ?`).bind(sessId).first();
+  if (!s) throw new Erro(404, 'Inventário não encontrado.');
+  if (s.excluido || s.status === 'excluido') throw new Erro(400, 'Inventário excluído não pode ser encerrado.');
   await recalcularSessaoInv(env, sessId);
   await env.DB.prepare(`UPDATE inventario_sessoes SET status = 'fechada', fechado_por = ?, fechado_em = datetime('now') WHERE id = ?`).bind(u.id, sessId).run();
+  await registrar(env, u.id, 'inventario_fechado', `sessao #${sessId}`, `Inventário #${sessId} encerrado`);
   return detalheInventario(env, sessId);
 }
 
 async function recalcularSessaoInv(env, sessId) {
   const r = await env.DB.prepare(`
-    SELECT sum(encontrado) esc, sum(CASE WHEN divergencia IS NOT NULL AND aprovado_em IS NULL THEN 1 ELSE 0 END) div
+    SELECT
+      sum(CASE WHEN COALESCE(excluido, 0) = 0 AND esperado = 1 THEN 1 ELSE 0 END) esp,
+      sum(CASE WHEN COALESCE(excluido, 0) = 0 AND encontrado = 1 THEN 1 ELSE 0 END) esc,
+      sum(CASE WHEN COALESCE(excluido, 0) = 0 AND divergencia IS NOT NULL AND aprovado_em IS NULL THEN 1 ELSE 0 END) div
     FROM inventario_itens WHERE sessao_id = ?
   `).bind(sessId).first();
-  await env.DB.prepare(`UPDATE inventario_sessoes SET escaneados_qtd = ?, divergencias_qtd = ? WHERE id = ?`)
-    .bind(r?.esc || 0, r?.div || 0, sessId).run();
+  await env.DB.prepare(`UPDATE inventario_sessoes SET esperados_qtd = ?, escaneados_qtd = ?, divergencias_qtd = ? WHERE id = ?`)
+    .bind(r?.esp || 0, r?.esc || 0, r?.div || 0, sessId).run();
 }
 
 export async function detalheInventario(env, sessId) {
-  const [s, itens] = await env.DB.batch([
-    env.DB.prepare(`SELECT * FROM inventario_sessoes WHERE id = ?`).bind(sessId),
-    env.DB.prepare(`SELECT i.*, c.tipo, c.numero_gravado, c.localizacao loc_atual, c.condicao_op cond_atual
-      FROM inventario_itens i JOIN cilindros c ON c.id = i.cilindro_id WHERE i.sessao_id = ? ORDER BY (i.divergencia IS NOT NULL) DESC, i.codigo`).bind(sessId),
+  const [s, itens, hist] = await env.DB.batch([
+    env.DB.prepare(`
+      SELECT s.*,
+        uc.nome criado_nome, uf.nome fechado_nome, ue.nome editado_nome, ux.nome excluido_nome
+      FROM inventario_sessoes s
+      LEFT JOIN usuarios uc ON uc.id = s.criado_por
+      LEFT JOIN usuarios uf ON uf.id = s.fechado_por
+      LEFT JOIN usuarios ue ON ue.id = s.editado_por
+      LEFT JOIN usuarios ux ON ux.id = s.excluido_por
+      WHERE s.id = ?
+    `).bind(sessId),
+    env.DB.prepare(`
+      SELECT i.*, c.tipo, c.numero_gravado, c.localizacao loc_atual, c.condicao_op cond_atual,
+        ue.nome editado_nome, ux.nome excluido_nome, ua.nome aprovado_nome
+      FROM inventario_itens i
+      JOIN cilindros c ON c.id = i.cilindro_id
+      LEFT JOIN usuarios ue ON ue.id = i.editado_por
+      LEFT JOIN usuarios ux ON ux.id = i.excluido_por
+      LEFT JOIN usuarios ua ON ua.id = i.aprovado_por
+      WHERE i.sessao_id = ?
+      ORDER BY COALESCE(i.excluido, 0) ASC, (i.divergencia IS NOT NULL) DESC, i.codigo
+    `).bind(sessId),
+    env.DB.prepare(`
+      SELECT a.id, a.em, a.acao, a.alvo, a.detalhe, a.motivo, a.estado_antes, a.estado_depois, u.nome usuario_nome
+      FROM auditoria a LEFT JOIN usuarios u ON u.id = a.usuario_id
+      WHERE a.alvo LIKE ? AND a.acao LIKE 'inventario%'
+      ORDER BY a.id DESC LIMIT 40
+    `).bind(`sessao #${sessId}%`),
   ]);
   if (!s.results[0]) throw new Erro(404, 'Inventário não encontrado.');
-  return { sessao: s.results[0], itens: itens.results };
+  return { sessao: s.results[0], itens: itens.results, historico_alteracoes: hist.results };
 }
 
 // ---------- REGISTROS PROVISÓRIOS (AGUARDANDO IDENTIFICAÇÃO — RECEBER SEM ETIQUETA/CADASTRO) ----------
