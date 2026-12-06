@@ -448,6 +448,8 @@ export async function garantirEsquema(env) {
     ['endereco_evento', 'TEXT'],
     ['arquivado_em', 'TEXT'],
     ['arquivado_motivo', 'TEXT'],
+    ['contrato_mae', 'INTEGER NOT NULL DEFAULT 0'],
+    ['aceite_entrega_tecnica', 'INTEGER NOT NULL DEFAULT 0'],
   ]);
   await addCols('contrato_modelos', [
     ['validado_por', 'INTEGER'],

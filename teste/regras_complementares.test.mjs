@@ -124,3 +124,36 @@ test('Regra 8: prorrogar contrato e encerrar com cilindro no cliente exigem gest
   assert.equal(det.contrato.status, 'arquivado');
   assert.ok(det.eventos.some((e) => String(e.detalhe || '').includes('Acordo de venda')));
 });
+
+test('Regra 9: cilindro não sai sem contrato assinado; contrato-mãe cobre recorrente; assinatura exige aceite de entrega técnica e manual', async () => {
+  const cliRec = await Cli.salvarClienteCustodia(env, gestao, null, { nome: 'Decoradora Recorrente', whatsapp: '41999991111' });
+  const c1 = (await Cil.criar(env, gestao, { tipo: 'T', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
+  const c2 = (await Cil.criar(env, gestao, { tipo: 'G', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
+
+  // 1) Sem contrato assinado, operador/motorista não consegue entregar
+  let saiuSemCtr = false;
+  try { await Ops.registrarOperacao(env, motorista, { tipo: 'entrega', cliente_id: cliRec.id, cilindro_saida: c1 }); saiuSemCtr = true; } catch {}
+  assert.equal(saiuSemCtr, false, 'Cilindro não pode sair sem contrato assinado');
+
+  // 2) Criar contrato-mãe para cliente recorrente
+  const mae = await Ctr.criar(env, gestao, { tipo: 'contrato_mae', cliente_id: cliRec.id, cliente_nome: 'Decoradora Recorrente' });
+  const token = mae.contrato.token;
+
+  // Assinar SEM marcar "recebi a entrega técnica e o manual de uso" deve ser recusado
+  let assinouSemManual = false;
+  try { await Ctr.aceitarPublico(env, token, { nome: 'Maria Decoradora', aceito: true }, '127.0.0.1'); assinouSemManual = true; } catch {}
+  assert.equal(assinouSemManual, false, 'Assinatura deve exigir aceite de entrega técnica e manual de uso');
+
+  // Página pública inclui o texto obrigatório do aceite
+  const htmlPub = await Ctr.paginaPublica(env, token);
+  assert.match(htmlPub, /Recebi a entrega t[ée]cnica e o manual de uso/i);
+
+  // Assinar COM o aceite de entrega técnica e manual funciona
+  await Ctr.aceitarPublico(env, token, { nome: 'Maria Decoradora', aceito: true, aceite_entrega_tecnica: true }, '127.0.0.1');
+
+  // 3) Com contrato-mãe assinado, operador/motorista entrega múltiplos cilindros normalmente
+  const e1 = await Ops.registrarOperacao(env, motorista, { tipo: 'entrega', cliente_id: cliRec.id, cilindro_saida: c1 });
+  const e2 = await Ops.registrarOperacao(env, estoque, { tipo: 'entrega', cliente_id: cliRec.id, cilindro_saida: c2 });
+  assert.equal(e1.contrato_id, mae.contrato.id);
+  assert.equal(e2.contrato_id, mae.contrato.id);
+});

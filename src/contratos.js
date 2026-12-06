@@ -9,6 +9,7 @@ import { hojeBR, somarDias, diasEntre, num, round2, prazoComodato, ajustarFimDeS
 
 export const TIPOS_CONTRATO = {
   cilindro: 'Comodato de Cilindro + Regulador',
+  contrato_mae: 'Contrato-Mãe de Comodato Recorrente',
   locacao_cilindro: 'Locação de Cilindro de Gás',
   custodia: 'Termo de Custódia de Cilindro',
   pegue_monte: 'Locação Pegue e Monte',
@@ -31,6 +32,17 @@ export const PRESETS_CONTRATO = {
     itens: [
       { codigo: 'CIL', nome: 'Cilindro de Gás (informar capacidade m³ e nº de série)', qtd: 1, valor_locacao: 0, valor_reposicao: 2500, obs: 'Perfeito estado de funcionamento' },
       { codigo: 'REG', nome: 'Regulador de Pressão', qtd: 1, valor_locacao: 0, valor_reposicao: 500, obs: 'Perfeito estado de funcionamento' },
+    ],
+  },
+  contrato_mae: {
+    titulo: 'Contrato-Mãe de Comodato Recorrente',
+    dias: 365,
+    diaria_atraso: 30,
+    valor_locacao: 0,
+    valor_caucao: 0,
+    valor_reposicao: 3000,
+    itens: [
+      { codigo: 'MAE', nome: 'Cobertura recorrente para retiradas de cilindros e reguladores Play Balão', qtd: 1, valor_locacao: 0, valor_reposicao: 3000, obs: 'Válido para todas as entregas vinculadas a este cliente' },
     ],
   },
   locacao_cilindro: {
@@ -432,18 +444,19 @@ export async function criar(env, u, b, origin = '') {
     valor_reposicao: valorReposicao,
   });
 
+  const isMae = tipo === 'contrato_mae' || b.contrato_mae === true || Number(b.contrato_mae) === 1 ? 1 : 0;
   const r = await env.DB.prepare(`
     INSERT INTO contratos (
       codigo, tipo, status, cliente_id, cliente_nome, cliente_doc, cliente_telefone,
       cotacao_id, comodato_id, cilindro_id, pedido_olist, titulo, itens_json,
       endereco_evento, data_retirada, data_devolucao, valor_locacao, valor_caucao,
-      diaria_atraso, valor_reposicao, texto, token, obs, criado_por
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+      diaria_atraso, valor_reposicao, contrato_mae, texto, token, obs, criado_por
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
   `).bind(
     codigo, tipo, 'aguardando_assinatura', clienteId, clienteNome, clienteDoc, clienteTel,
     b.cotacao_id || null, b.comodato_id || null, b.cilindro_id || null, b.pedido_olist || null,
     titulo, JSON.stringify(itens), b.endereco_evento || null, retirada, devolucao,
-    valorLocacao, valorCaucao, diariaAtraso, valorReposicao, texto, token, b.obs || null, u?.id || null
+    valorLocacao, valorCaucao, diariaAtraso, valorReposicao, isMae, texto, token, b.obs || null, u?.id || null
   ).run();
 
   const id = r.meta.last_row_id;
@@ -794,6 +807,19 @@ export async function dispararWebhook(env, contratoId, evento, origin = '', usua
   }
 }
 
+// Verifica se existe contrato assinado (específico ou contrato-mãe recorrente) cobrindo o cliente.
+export async function buscarContratoAssinadoCliente(env, clienteId, contratoId = null) {
+  if (contratoId) {
+    const esp = await env.DB.prepare(`SELECT id, codigo, contrato_mae, assinado_em, aceite_entrega_tecnica FROM contratos WHERE id = ? AND status NOT IN ('arquivado','cancelado') AND assinado_em IS NOT NULL`).bind(Number(contratoId)).first();
+    if (esp) return esp;
+  }
+  if (clienteId) {
+    const mae = await env.DB.prepare(`SELECT id, codigo, contrato_mae, assinado_em, aceite_entrega_tecnica FROM contratos WHERE cliente_id = ? AND (contrato_mae = 1 OR tipo = 'contrato_mae') AND status NOT IN ('arquivado','cancelado') AND assinado_em IS NOT NULL ORDER BY id DESC LIMIT 1`).bind(Number(clienteId)).first();
+    if (mae) return mae;
+  }
+  return null;
+}
+
 // Aceite eletrônico público do cliente (/contrato/:token).
 export async function aceitarPublico(env, token, b, ip) {
   const c = await env.DB.prepare(`SELECT * FROM contratos WHERE token = ?`).bind(token).first();
@@ -803,6 +829,7 @@ export async function aceitarPublico(env, token, b, ip) {
   const nome = String(b.nome || '').trim();
   const doc = String(b.documento || '').trim() || c.cliente_doc || null;
   if (nome.length < 3 || !b.aceito) throw new Erro(400, 'Informe seu nome completo e marque que concorda com os termos.');
+  if (!b.aceite_entrega_tecnica) throw new Erro(400, 'Marque o aceite: "Recebi a entrega técnica e o manual de uso".');
   let assinaturaImg = null;
   if (typeof b.assinatura_img === 'string' && b.assinatura_img.startsWith('data:image/png;base64,') && b.assinatura_img.length <= 180000) {
     assinaturaImg = b.assinatura_img;
@@ -813,7 +840,7 @@ export async function aceitarPublico(env, token, b, ip) {
       UPDATE contratos
       SET status = CASE WHEN status IN ('arquivado','cancelado') THEN status ELSE 'ativo' END,
           assinado_em = datetime('now'), assinado_nome = ?, assinado_doc = ?, assinado_ip = ?,
-          assinatura_img = ?, atualizado_em = datetime('now')
+          assinatura_img = ?, aceite_entrega_tecnica = 1, atualizado_em = datetime('now')
       WHERE id = ?
     `).bind(nome, doc, ip || null, assinaturaImg, c.id),
   ];
@@ -832,7 +859,7 @@ export async function aceitarPublico(env, token, b, ip) {
     );
   }
   await env.DB.batch(ops);
-  await registrarEvento(env, c.id, 'assinado', `Assinado eletronicamente por ${nome}${doc ? ` (${doc})` : ''} · IP ${ip || 'local'}`, null);
+  await registrarEvento(env, c.id, 'assinado', `Assinado eletronicamente por ${nome}${doc ? ` (${doc})` : ''} · entrega técnica e manual de uso aceitos · IP ${ip || 'local'}`, null);
   await registrar(env, null, 'contrato_assinado', c.codigo, nome);
   return { ok: true };
 }
@@ -865,7 +892,7 @@ export async function paginaPublica(env, token) {
     ? `<div class="ok-box">
         <div class="ok-tit">Contrato assinado eletronicamente</div>
         <div>Assinado por <b>${esc(c.assinado_nome)}</b>${c.assinado_doc ? ` · CPF/CNPJ ${esc(c.assinado_doc)}` : ''}</div>
-        <div class="meta">Registrado em ${esc(c.assinado_em)} (UTC) · IP ${esc(c.assinado_ip || '—')}${c.renovacoes ? ` · ${c.renovacoes} renovação(ões)` : ''}</div>
+        <div class="meta">Registrado em ${esc(c.assinado_em)} (UTC) · IP ${esc(c.assinado_ip || '—')}${c.aceite_entrega_tecnica ? ' · Entrega técnica e manual de uso aceitos ✓' : ''}${c.renovacoes ? ` · ${c.renovacoes} renovação(ões)` : ''}</div>
         ${c.assinatura_img ? `<img class="assinatura-img" src="${esc(c.assinatura_img)}" alt="Assinatura">` : ''}
         <button class="btn sec" onclick="window.print()">Salvar em PDF / Imprimir</button>
       </div>`
@@ -878,6 +905,7 @@ export async function paginaPublica(env, token) {
           <canvas id="sig" width="560" height="150"></canvas>
         </div>
         <label class="chk"><input type="checkbox" name="aceito" required> Li e concordo integralmente com todas as cláusulas deste contrato.</label>
+        <label class="chk"><input type="checkbox" name="aceite_entrega_tecnica" required> Recebi a entrega técnica e o manual de uso.</label>
         <button class="btn">Assinar contrato</button>
         <p id="msg"></p>
       </form>
@@ -900,7 +928,7 @@ export async function paginaPublica(env, token) {
           e.preventDefault();
           const f = e.target, bt = f.querySelector('button.btn');
           bt.disabled = true; bt.textContent = 'Registrando assinatura...';
-          const body = { nome: f.nome.value, documento: f.documento.value, aceito: f.aceito.checked, assinatura_img: riscou ? cv.toDataURL('image/png') : null };
+          const body = { nome: f.nome.value, documento: f.documento.value, aceito: f.aceito.checked, aceite_entrega_tecnica: f.aceite_entrega_tecnica.checked, assinatura_img: riscou ? cv.toDataURL('image/png') : null };
           const r = await fetch(location.pathname, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-PB': '1' }, body: JSON.stringify(body) });
           const j = await r.json();
           if (r.ok) location.reload();

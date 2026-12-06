@@ -138,14 +138,21 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     const token = tokenAleatorio(16);
     const leg = paraCamposLegados(locDestino, est.condicao_op);
 
+    const ctrAssinado = cil.propriedade === 'play'
+      ? await Ctr.buscarContratoAssinadoCliente(env, cliente.id, b.contrato_id || null)
+      : null;
+    if (cil.propriedade === 'play' && !ctrAssinado && (!u.gestao || b.exigir_assinatura === true)) {
+      throw new Erro(400, 'Cilindro não pode sair sem contrato assinado (ou contrato-mãe assinado para cliente recorrente).');
+    }
+
     let comodatoId = null;
-    let contratoId = b.contrato_id ? Number(b.contrato_id) : null;
+    let contratoId = ctrAssinado ? ctrAssinado.id : (b.contrato_id ? Number(b.contrato_id) : null);
     const ops = [];
     if (!emTransito && cil.propriedade === 'play') {
       ops.push(
-        env.DB.prepare(`INSERT INTO comodatos (cilindro_id, cliente_id, entregue_em, dias_livres, diaria, termo_token, entregue_por, obs)
-          SELECT ?,?,?,?,?,?,?,? FROM cilindros WHERE id = ? AND localizacao IN ('na_play','em_transporte')`)
-          .bind(cil.id, cliente.id, hoje, dias, num(p.diaria || 30), token, u.id, obs, cil.id),
+        env.DB.prepare(`INSERT INTO comodatos (cilindro_id, cliente_id, entregue_em, dias_livres, diaria, termo_token, termo_aceite_em, entregue_por, obs)
+          SELECT ?,?,?,?,?,?,?,?,? FROM cilindros WHERE id = ? AND localizacao IN ('na_play','em_transporte')`)
+          .bind(cil.id, cliente.id, hoje, dias, num(p.diaria || 30), token, ctrAssinado?.assinado_em || null, u.id, obs, cil.id),
       );
     }
     ops.push(
