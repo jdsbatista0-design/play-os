@@ -10,17 +10,17 @@
 <script src="/qrcode.js"></script>
 <style>
 :root{
-  --bg:#f4f6f9; --card:#fff; --subtle:#f1f4f8; --line:#e2e8f0; --line-2:#cbd5e1;
-  --ink:#0f172a; --ink-2:#334155; --muted:#64748b;
-  --brand:#0B3D52; --brand-h:#082c3c; --brand-soft:#eaf4f8;
-  --acc:#F58220; --acc-h:#dc6c0d;
-  --ok:#047857; --ok-bg:#ecfdf5; --ok-bd:#a7f3d0;
+  --bg:#f7f8fa; --card:#fff; --subtle:#f2f4f7; --line:#e6e8ec; --line-2:#d0d5dd;
+  --ink:#111827; --ink-2:#374151; --muted:#6b7280;
+  --brand:#0B3D52; --brand-h:#082c3c; --brand-soft:#eef6f9;
+  --acc:#d97706; --acc-h:#b45309;
+  --ok:#059669; --ok-bg:#ecfdf5; --ok-bd:#a7f3d0;
   --warn:#b45309; --warn-bg:#fffbeb; --warn-bd:#fde68a;
-  --err:#b91c1c; --err-bg:#fef2f2; --err-bd:#fecaca;
-  --r:14px; --sh:0 1px 3px rgba(15,23,42,.06); --sh-md:0 16px 36px rgba(15,23,42,.18);
+  --err:#dc2626; --err-bg:#fef2f2; --err-bd:#fecaca;
+  --r:12px; --sh:0 1px 2px rgba(15,23,42,.04); --sh-md:0 14px 34px rgba(15,23,42,.14);
 }
 *{box-sizing:border-box}
-html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif;-webkit-font-smoothing:antialiased}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font:14.5px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
@@ -30,39 +30,97 @@ button{cursor:pointer}
 
 /* Layout limpo mobile-first */
 .shell{min-height:100vh;display:flex;flex-direction:column}
-.top{position:sticky;top:0;z-index:30;background:#fff;border-bottom:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px}
-.top-brand{display:flex;align-items:center;gap:9px;cursor:pointer}
-.top-brand img{width:30px;height:30px;border-radius:7px;object-fit:contain}
-.top-brand b{font-size:16px;color:var(--brand);letter-spacing:-.02em}
-.desk-nav{display:flex;gap:4px;background:var(--subtle);padding:3px;border-radius:10px}
-.desk-nav button{border:0;background:transparent;padding:7px 14px;border-radius:8px;font-weight:600;font-size:13.5px;color:var(--muted);display:inline-flex;align-items:center;gap:6px}
-.desk-nav button:hover{color:var(--ink)}
-.desk-nav button.on{background:#fff;color:var(--brand);box-shadow:0 1px 2px rgba(15,23,42,.08)}
-.desk-nav .dot{background:var(--acc);color:#fff;font-size:11px;font-weight:700;padding:0 6px;border-radius:99px}
+.top{position:sticky;top:0;z-index:35;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:9px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.top-left{display:flex;align-items:center;gap:16px}
+.top-brand{display:flex;align-items:center;gap:8px;cursor:pointer}
+.top-brand img{width:28px;height:28px;border-radius:7px;object-fit:contain}
+.top-brand b{font-size:15.5px;color:var(--ink);letter-spacing:-.025em}
+.desk-nav{display:flex;gap:2px}
+.desk-nav button{border:0;background:transparent;padding:7px 12px;border-radius:8px;font-weight:600;font-size:13.5px;color:var(--muted);display:inline-flex;align-items:center;gap:6px;transition:.12s}
+.desk-nav button:hover{color:var(--ink);background:var(--subtle)}
+.desk-nav button.on{background:var(--brand-soft);color:var(--brand)}
+.desk-nav .dot{background:var(--acc);color:#fff;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:99px}
 
-.wrap{width:100%;max-width:1040px;margin:0 auto;padding:18px 16px 90px;flex:1}
+/* Busca global instantânea no topo */
+.gsearch{position:relative;flex:1;max-width:300px}
+.gsearch input{width:100%;padding:7px 11px 7px 32px;border:1px solid var(--line);border-radius:9px;background:var(--bg);font-size:13.5px;transition:.12s}
+.gsearch input:focus{outline:none;background:#fff;border-color:var(--brand);box-shadow:0 0 0 3px rgba(11,61,82,.09)}
+.gsearch-ic{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none;display:flex}
+.gsearch-ic svg{width:15px;height:15px}
+.gsearch-drop{position:absolute;top:calc(100% + 6px);right:0;left:0;min-width:320px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh-md);z-index:80;max-height:380px;overflow-y:auto;padding:6px}
+.gsearch-grp{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding:6px 8px 3px}
+.gsearch-it{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;border:0;background:transparent;padding:8px 9px;border-radius:8px;text-align:left;font-size:13px}
+.gsearch-it:hover{background:var(--bg)}
 
-.mnav{display:none;position:fixed;inset:auto 0 0 0;background:#fff;border-top:1px solid var(--line);z-index:50;padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -3px 14px rgba(15,23,42,.06)}
+.wrap{width:100%;max-width:1120px;margin:0 auto;padding:20px 18px 96px;flex:1}
+
+.mnav{display:none;position:fixed;inset:auto 0 0 0;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-top:1px solid var(--line);z-index:50;padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -2px 10px rgba(15,23,42,.05)}
 .mnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:transparent;color:var(--muted);font-size:11px;font-weight:600;padding:4px 2px;position:relative}
 .mnav button.on{color:var(--brand)}
 .mnav button svg{width:20px;height:20px}
 .mnav .mdot{position:absolute;top:1px;right:calc(50% - 18px);background:var(--acc);color:#fff;font-size:10px;font-weight:700;padding:0 5px;border-radius:99px}
 
-/* Ações rápidas no Início (compactas no desktop, área grande no mobile) */
-.hero-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
-.act-big{border:0;border-radius:14px;padding:13px 14px;text-align:left;display:flex;align-items:center;gap:11px;box-shadow:var(--sh);transition:transform .12s,box-shadow .12s}
-.act-big:hover{transform:translateY(-1px);box-shadow:0 8px 18px rgba(15,23,42,.1)}
-.act-big:active{transform:scale(.98)}
-.act-big svg{width:22px;height:22px;flex:none}
-.act-big b{font-size:14.5px;display:block;line-height:1.15}
-.act-big span{font-size:11.5px;opacity:.88;display:block;margin-top:2px}
-.act-big.pri{background:var(--brand);color:#fff}
-.act-big.acc{background:var(--acc);color:#fff}
-.act-big.ok{background:var(--ok);color:#fff}
-.act-big.lite{background:#fff;color:var(--ink);border:1.5px solid var(--line-2)}
-.act-big.lite span{color:var(--muted)}
-.act-big.purp{background:#f5f3ff;color:#5b21b6;border:1.5px solid #ddd6fe}
-.act-big.purp span{color:#6d28d9}
+/* Ações rápidas sóbrias (brancas elegantes com ícone suave — zero carnaval visual) */
+.hero-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.act-big{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#fff;color:var(--ink);text-align:left;display:flex;align-items:center;gap:11px;box-shadow:var(--sh);transition:.14s}
+.act-big:hover{border-color:var(--brand);background:#fcfdfe;transform:translateY(-1px)}
+.act-big:active{transform:scale(.99)}
+.act-ic{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;flex:none}
+.act-ic svg{width:18px;height:18px}
+.act-big.pri .act-ic{background:var(--brand-soft);color:var(--brand)}
+.act-big.acc .act-ic{background:#fef3c7;color:#b45309}
+.act-big.ok .act-ic{background:var(--ok-bg);color:var(--ok)}
+.act-big.purp .act-ic{background:#f3e8ff;color:#6d28d9}
+.act-big b{font-size:14px;font-weight:700;display:block;line-height:1.2;letter-spacing:-.01em}
+.act-big span{font-size:12px;color:var(--muted);display:block;margin-top:1px}
+
+/* Faixa única de KPIs (estilo Stripe Dashboard — 1 superfície dividida por hairlines) */
+.kpi-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);margin-bottom:16px;overflow:hidden}
+.kpi-cell{border:0;border-right:1px solid var(--line);background:#fff;padding:15px 16px;text-align:left;transition:.12s}
+.kpi-cell:last-child{border-right:0}
+.kpi-cell:hover{background:#fafbfc}
+.kpi-l{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.kpi-v{font-size:26px;font-weight:700;letter-spacing:-.03em;color:var(--ink);margin-top:4px;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi-s{font-size:12px;color:var(--muted);margin-top:4px}
+
+/* Pipeline horizontal do ciclo (escala para 465+ cilindros!) */
+.pipe-bar{display:flex;gap:8px;overflow-x:auto;padding:2px 1px 8px;margin-bottom:10px;-webkit-overflow-scrolling:touch}
+.pipe-step{flex:0 0 auto;min-width:116px;background:#fff;border:1px solid var(--line);border-radius:11px;padding:9px 12px;text-align:left;transition:.12s;box-shadow:var(--sh)}
+.pipe-step:hover{border-color:var(--line-2)}
+.pipe-step.on{border-color:var(--brand);background:var(--brand-soft);box-shadow:0 0 0 1px var(--brand)}
+.pipe-top{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--ink-2);white-space:nowrap}
+.pipe-num{font-size:20px;font-weight:700;letter-spacing:-.025em;color:var(--ink);margin-top:3px;line-height:1.1;font-variant-numeric:tabular-nums}
+.pipe-sub{font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* Lista compacta de cilindros (estilo Linear — cabem 12+ linhas na tela no desktop) */
+.clist{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);overflow:hidden}
+.clist-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 14px;background:#fafbfc;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+.crow{display:grid;grid-template-columns:28px minmax(145px,1.1fr) minmax(110px,.75fr) minmax(160px,1.3fr) minmax(115px,.8fr) auto;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #f1f3f5;transition:background .1s}
+.crow:last-child{border-bottom:0}
+.crow:hover{background:#f9fafb}
+.crow.sel{background:#f0f7fa}
+.crow-chk{display:flex;align-items:center;justify-content:center}
+.crow-chk input{width:16px;height:16px;accent-color:var(--brand);cursor:pointer}
+.crow-id{cursor:pointer}
+.crow-id b{font-size:13.5px;color:var(--ink)}
+.crow-act{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+
+/* Barra flutuante de ação em lote */
+.bulk-bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:65;background:#111827;color:#fff;padding:10px 14px;border-radius:14px;box-shadow:0 16px 40px rgba(15,23,42,.32);display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:calc(100vw - 24px)}
+.bulk-bar b{font-size:13.5px;white-space:nowrap}
+.bulk-bar .btn{border-color:rgba(255,255,255,.18);background:rgba(255,255,255,.1);color:#fff;padding:6px 11px;font-size:12.5px}
+.bulk-bar .btn:hover{background:rgba(255,255,255,.2)}
+.bulk-bar .btn.pri{background:#0ea5e9;border-color:#0ea5e9;color:#fff}
+.bulk-bar .btn.ok{background:#10b981;border-color:#10b981;color:#fff}
+
+/* Tabela limpa de capacidades no Início */
+.cap-tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.cap-tbl th{padding:9px 14px;text-align:left;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);background:#fafbfc;border-bottom:1px solid var(--line)}
+.cap-tbl th.r,.cap-tbl td.r{text-align:right}
+.cap-tbl td{padding:11px 14px;border-bottom:1px solid #f1f3f5}
+.cap-tbl tr:last-child td{border-bottom:0}
+.cap-tbl tbody tr{cursor:pointer;transition:background .1s}
+.cap-tbl tbody tr:hover{background:#f9fafb}
 
 /* Cards & listas limpas */
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--sh);margin-bottom:14px}
@@ -238,15 +296,25 @@ details.more[open] > summary{margin-bottom:10px;padding-bottom:8px;border-bottom
 
 @media (max-width:860px){
   html,body{overflow-x:hidden}
-  .desk-nav{display:none}.mnav{display:flex}
-  .hero-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .desk-nav,.gsearch{display:none}.mnav{display:flex}
+  .wrap{padding:14px 12px 96px}
+  .hero-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .act-big{padding:12px}
+  .kpi-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kpi-cell{border-bottom:1px solid var(--line)}
+  .kpi-cell:nth-child(2n){border-right:0}
   .esteira3,.g3,.g2,.g4{grid-template-columns:1fr}
-  .input,select.input,textarea.input{font-size:16px;min-height:46px}
-  .btn{min-height:46px;padding:11px 15px;font-size:14.5px}
-  .btn.sm{min-height:44px;padding:10px 13px;font-size:14px}
-  .btn.xs{min-height:40px;padding:8px 12px;font-size:13px}
-  .pills button{min-height:40px;padding:8px 14px;font-size:13.5px}
-  .ccard-act .btn-main{flex:1;min-height:48px}
+  .crow{grid-template-columns:28px 1fr;gap:6px 8px;padding:12px}
+  .crow-act{grid-column:1 / -1;justify-content:stretch;padding-top:6px;border-top:1px solid #f1f3f5}
+  .crow-act .btn-main{flex:1;min-height:46px}
+  .cap-tbl th:nth-child(4),.cap-tbl td:nth-child(4),.cap-tbl th:nth-child(5),.cap-tbl td:nth-child(5){display:none}
+  .bulk-bar{bottom:70px;left:10px;right:10px;transform:none;justify-content:space-between}
+  .input,select.input,textarea.input{font-size:16px;min-height:44px}
+  .btn{min-height:44px;padding:10px 14px;font-size:14px}
+  .btn.sm{min-height:42px;padding:9px 12px;font-size:13.5px}
+  .btn.xs{min-height:38px;padding:7px 11px;font-size:13px}
+  .pills button{min-height:38px;padding:7px 13px;font-size:13px}
+  .ccard-act .btn-main{flex:1;min-height:46px}
   .gv-col{flex:0 0 84vw;max-height:70vh}
   .toasts{bottom:78px;left:12px;right:12px}
 }
@@ -282,6 +350,8 @@ const S = {
   // Indicadores & Configurações
   utilData: null, utilDias: 30, utilPeriodo: '30', utilTab: 'parados_em_clientes',
   histCat: 'todas',
+  selCils: [], // seleção múltipla para ações em lote (encher / localizar / manutenção)
+  gBusca: '',
   cfgSub: 'geral', // 'geral' | 'modelos' | 'auditoria'
   cfgParams: null, cfgUsers: null, auditLista: [],
 };
@@ -300,6 +370,7 @@ const IC = {
   plus: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>`,
   send: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>`,
   dl: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`,
+  search: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>`,
 };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -502,25 +573,64 @@ function render() {
 
   root.innerHTML = `<div class="shell">
     <header class="top">
-      <div class="top-brand" onclick="ir('${isMot ? 'fluxo' : 'inicio'}')">
-        <img src="/logo.png" alt="Play">
-        <b>Play OS</b>
+      <div class="top-left">
+        <div class="top-brand" onclick="ir('${isMot ? 'fluxo' : 'inicio'}')">
+          <img src="/logo.png" alt="Play">
+          <b>Play OS</b>
+        </div>
+        <nav class="desk-nav">
+          ${abas.map((a) => `<button class="${S.aba === a.id ? 'on' : ''}" onclick="ir('${a.id}')">${a.label}${a.badge ? `<span class="dot">${a.badge}</span>` : ''}</button>`).join('')}
+        </nav>
       </div>
-      <nav class="desk-nav">
-        ${abas.map((a) => `<button class="${S.aba === a.id ? 'on' : ''}" onclick="ir('${a.id}')">${a.label}${a.badge ? `<span class="dot">${a.badge}</span>` : ''}</button>`).join('')}
-      </nav>
-      <div class="row">
-        <button class="btn sm" onclick="abrirLeitorQR()">${IC.qr} Identificar</button>
-        ${S.eu.gestao ? `<button class="btn sm ${S.aba === 'config' ? 'pri' : 'ghost'}" title="Configurações do sistema (Capacidades, Equipe, Modelos e Auditoria)" aria-label="Configurações" onclick="ir('config')">${IC.cog}</button>` : ''}
+      <div class="gsearch">
+        <span class="gsearch-ic">${IC.search}</span>
+        <input id="g-search" placeholder="Buscar PB-..., série ou cliente..." value="${esc(S.gBusca)}" oninput="atualizarBuscaGlobal(this.value)" onfocus="atualizarBuscaGlobal(this.value)" autocomplete="off">
+        <div id="g-drop"></div>
+      </div>
+      <div class="row" style="gap:6px">
+        <button class="btn sm" onclick="abrirLeitorQR()">${IC.qr} <span class="hide-sm">Identificar</span></button>
+        ${S.eu.gestao ? `<button class="btn sm ${S.aba === 'config' ? 'pri' : 'ghost'}" title="Configurações" aria-label="Configurações" onclick="ir('config')">${IC.cog}</button>` : ''}
         <button class="btn xs ghost" onclick="sairApp()">Sair</button>
       </div>
     </header>
     <main class="wrap">${corpo}</main>
+    ${renderBarraLote()}
     <nav class="mnav">
       ${abas.map((a) => `<button class="${S.aba === a.id ? 'on' : ''}" onclick="ir('${a.id}')">${a.ic}<span>${a.label}</span>${a.badge ? `<span class="mdot">${a.badge}</span>` : ''}</button>`).join('')}
     </nav>
   </div>`;
 }
+
+function atualizarBuscaGlobal(val) {
+  S.gBusca = val || '';
+  const box = document.getElementById('g-drop');
+  if (!box) return;
+  const q = S.gBusca.trim().toLowerCase();
+  if (!q) { box.innerHTML = ''; return; }
+  const cils = (S.cilData?.cilindros || S.gvData?.cilindros || [])
+    .filter((c) => c.condicao_op !== 'baixado' && `${c.codigo} ${c.numero_gravado || ''} ${c.tipo_nome} ${c.cliente_nome || ''}`.toLowerCase().includes(q))
+    .slice(0, 6);
+  const clis = (S.clientesBase || [])
+    .filter((c) => `${c.nome} ${c.bairro || ''} ${c.whatsapp || ''}`.toLowerCase().includes(q))
+    .slice(0, 4);
+  if (!cils.length && !clis.length) {
+    box.innerHTML = `<div class="gsearch-drop"><div class="small" style="padding:10px;text-align:center">Nenhum resultado para "${esc(S.gBusca)}"</div></div>`;
+    return;
+  }
+  box.innerHTML = `<div class="gsearch-drop">
+    ${cils.length ? `<div class="gsearch-grp">Cilindros</div>${cils.map((c) => `<button class="gsearch-it" onclick="S.gBusca='';document.getElementById('g-drop').innerHTML='';abrirCilindro('${esc(c.codigo)}')">
+      <span><b class="mono">${esc(c.codigo)}</b> · ${esc(c.tipo_nome)} <span class="small">(${numBR(c.m3)} m³)</span>${c.cliente_nome ? ` · <span class="small">${esc(c.cliente_nome)}</span>` : ''}</span>
+      <span class="badge ${badgeCorEtapa(c.etapa)}">${esc(c.estado_atual_label || lbl(c.condicao_op))}</span>
+    </button>`).join('')}` : ''}
+    ${clis.length ? `<div class="gsearch-grp">Clientes</div>${clis.map((c) => `<button class="gsearch-it" onclick="S.gBusca='';document.getElementById('g-drop').innerHTML='';abrirCliente(${c.id})">
+      <span><b>${esc(c.nome)}</b>${c.bairro ? ` <span class="small">· ${esc(c.bairro)}</span>` : ''}</span>
+      <span class="small">Abrir →</span>
+    </button>`).join('')}` : ''}
+  </div>`;
+}
+document.addEventListener('click', (e) => {
+  if (!e.target.closest?.('.gsearch')) { const d = document.getElementById('g-drop'); if (d) d.innerHTML = ''; }
+});
 
 function telaLogin() {
   return `<div class="login-wrap"><form class="login-card" onsubmit="fazerLogin(event)">
@@ -829,16 +939,15 @@ async function concluirFluxo(acao) {
   }
 }
 
-// ======================== 1. INÍCIO (PAINEL DIDÁTICO + INDICADORES DO NEGÓCIO + OPERAÇÃO RÁPIDA) ========================
+// ======================== 1. INÍCIO (PAINEL RESPIRADO, CALMO E DIDÁTICO) ========================
 function telaVisaoGeral() {
   const v = S.visao;
   if (!v) return `<div class="card"><div class="sub">Carregando painel...</div></div>`;
   const pat = v.patrimonial || {}, op = v.operacional || {};
   const d = S.utilData || {};
-  const r = d.resumo || {};
   const retP = d.retornos_periodo || { total_retornados: 0, vazios_qtd: 0, com_gas_qtd: 0, sem_afericao_qtd: 0, gas_retornado_m3: 0, gas_entregue_m3: 0, consumo_estimado_clientes_m3: null };
-  const usoP = d.uso_interno_periodo || { cilindros_usados: 0, em_uso_agora: 0, gas_consumido_m3: 0, ultimos: [] };
-  const risco = d.riscos_patrimoniais || { sem_assinatura_na_rua: 0, contratos_sem_assinatura: 0, taxa_assinatura_pct: 100, contratos_vencidos: 0, extraviados_qtd: pat.extraviados || 0, inspecoes_vencidas: op.inspecoes_vencendo || 0, inspecoes_a_vencer: 0 };
+  const usoP = d.uso_interno_periodo || { cilindros_usados: 0, em_uso_agora: 0, gas_consumido_m3: 0 };
+  const risco = d.riscos_patrimoniais || { sem_assinatura_na_rua: 0, taxa_assinatura_pct: 100, contratos_vencidos: 0, extraviados_qtd: pat.extraviados || 0, inspecoes_vencidas: op.inspecoes_vencendo || 0 };
   const recolh = v.avisos_recolhimento || [];
   const provsQtd = (S.cilData?.provisorios || []).length;
   const cilsAtivos = (S.cilData?.cilindros || []).filter((c) => c.condicao_op !== 'baixado');
@@ -847,18 +956,17 @@ function telaVisaoGeral() {
   const atencaoQtd = (pat.extraviados || 0) + (pat.em_manutencao || 0) + provsQtd;
 
   const cabecalho = `
-    <div class="between" style="margin-bottom:12px">
+    <div class="between" style="margin-bottom:14px">
       <div class="pills">
         <button class="${S.iniSub === 'painel' ? 'on' : ''}" onclick="S.iniSub='painel';render()">Visão Geral</button>
         ${S.eu?.gestao ? `<button class="${S.iniSub === 'giro' ? 'on' : ''}" onclick="S.iniSub='giro';render()">Giro & Parados</button>` : ''}
       </div>
       ${S.eu?.gestao ? `<div class="row">
-        ${[['7', '7d'], ['30', '30d'], ['90', '90d'], ['all', 'Tudo']].map(([k, l]) => `<button class="btn xs ${String(S.utilPeriodo) === k ? 'pri' : ''}" onclick="S.utilPeriodo='${k}';carregar('inicio')">${l}</button>`).join('')}
+        ${[['7', '7d'], ['30', '30d'], ['90', '90d'], ['all', 'Tudo']].map(([k, l]) => `<button class="btn xs ${String(S.utilPeriodo) === k ? 'pri' : 'ghost'}" onclick="S.utilPeriodo='${k}';carregar('inicio')">${l}</button>`).join('')}
         ${S.iniSub === 'giro' ? `<a class="btn xs" href="/api/exportar/utilizacao">${IC.dl} CSV</a>` : ''}
       </div>` : ''}
     </div>`;
 
-  // Sub-visão de auditoria profunda (Giro, Ociosos 30/60/90d e Ranking de Clientes)
   if (S.iniSub === 'giro' && S.eu?.gestao) {
     return cabecalho + telaIndicadores();
   }
@@ -867,152 +975,144 @@ function telaVisaoGeral() {
     if (st === 'critico') return `<span class="badge err">Crítico</span>`;
     if (st === 'alto_giro') return `<span class="badge acc">Alta demanda</span>`;
     if (st === 'ocioso') return `<span class="badge">Ocioso</span>`;
-    if (st === 'sem_frota') return `<span class="badge">Sem frota</span>`;
-    return `<span class="badge ok">Equilibrado</span>`;
+    if (st === 'sem_frota') return `<span class="badge">—</span>`;
+    return `<span class="badge ok">OK</span>`;
   };
 
-  // Lista única por capacidade (usa pressão de demanda se gestor, ou matriz básica)
   const capLista = (d.por_capacidade && d.por_capacidade.length)
     ? d.por_capacidade
     : (v.matriz?.linhas || []).map((x) => ({
         codigo: x.codigo, nome: x.nome, m3: x.m3, total: x.total,
         disponiveis: x.cheios_disponiveis, em_uso: x.nos_clientes, vazios_na_play: x.vazios_na_play,
         extraviados: x.extraviados, utilizacao_pct: x.total ? Math.round((x.nos_clientes / x.total) * 100) : 0,
-        status_demanda: !x.cheios_disponiveis && x.total ? 'critico' : 'equilibrado', recomendacao: '',
+        status_demanda: !x.cheios_disponiveis && x.total ? 'critico' : 'equilibrado',
       }));
+
+  // Pendências consolidadas em 1 único card limpo (em vez de 4 banners empilhados)
+  const alertas = [];
+  if (provsQtd) alertas.push({ cor: '#7c3aed', txt: `<b>${provsQtd} cilindro(s) sem identificação</b> aguardando regularização`, btn: 'Regularizar', fn: `S.gvF.etapa='aguardando_id';S.gvModo='kanban';ir('fluxo')` });
+  if (pat.extraviados) alertas.push({ cor: 'var(--err)', txt: `<b>${pat.extraviados} extraviado(s)</b> para conferência ou localização no galpão`, btn: 'Conferir', fn: `S.gvF.etapa='extraviados';S.gvModo='kanban';ir('fluxo')` });
+  if (risco.sem_assinatura_na_rua) alertas.push({ cor: 'var(--warn)', txt: `<b>${risco.sem_assinatura_na_rua} cilindro(s) na rua sem assinatura</b> de contrato`, btn: 'Ver contratos', fn: `S.cliSub='contratos';S.ctrSit='aguardando_assinatura';ir('clientes')` });
+  if (op.inspecoes_vencendo) alertas.push({ cor: 'var(--warn)', txt: `<b>${op.inspecoes_vencendo} cilindro(s)</b> com teste hidrostático vencido ou a vencer`, btn: 'Ver lista', fn: `S.cilSub='frota';S.cilFiltro='pendencia';S.cilCap='';ir('cilindros')` });
 
   const perLbl = S.utilPeriodo === 'all' ? 'Todo período' : `Últimos ${S.utilPeriodo}d`;
 
   return cabecalho + `
-    <!-- 1. AÇÕES RÁPIDAS DO DIA (1 TOQUE) -->
+    <!-- 1. AÇÕES RÁPIDAS SÓBRIAS -->
     <div class="hero-actions">
-      <button class="act-big pri" onclick="iniciarFluxo('entrega')">${IC.out}<div><b>Entregar</b><span>${pat.disponiveis || 0} pronto(s)</span></div></button>
-      <button class="act-big acc" onclick="iniciarFluxo('troca')">${IC.swap}<div><b>Trocar</b><span>Entrada × Saída</span></div></button>
-      <button class="act-big ok" onclick="iniciarFluxo('retirada')">${IC.in}<div><b>Receber</b><span>Com ou sem QR</span></div></button>
-      <button class="act-big purp" onclick="abrirModalUsoInterno()">${IC.cil}<div><b>Uso Interno</b><span>Loja / Decoração</span></div></button>
+      <button class="act-big pri" onclick="iniciarFluxo('entrega')"><span class="act-ic">${IC.out}</span><div><b>Entregar</b><span>${pat.disponiveis || 0} pronto(s)</span></div></button>
+      <button class="act-big acc" onclick="iniciarFluxo('troca')"><span class="act-ic">${IC.swap}</span><div><b>Trocar</b><span>Entrada × Saída</span></div></button>
+      <button class="act-big ok" onclick="iniciarFluxo('retirada')"><span class="act-ic">${IC.in}</span><div><b>Receber</b><span>Com ou sem QR</span></div></button>
+      <button class="act-big purp" onclick="abrirModalUsoInterno()"><span class="act-ic">${IC.cil}</span><div><b>Uso Interno</b><span>Loja / Decoração</span></div></button>
     </div>
 
-    <!-- 2. PULSO DA FROTA AGORA (4 NÚMEROS VITAIS — SEM REDUNDÂNCIA) -->
-    <div class="grid g4" style="margin-bottom:14px">
-      <button class="stat click" onclick="S.cilSub='frota';S.cilFiltro='prontos';S.cilCap='';ir('cilindros')">
-        <div class="stat-l">Prontos p/ sair</div>
-        <div class="stat-v" style="color:var(--ok)">${pat.disponiveis || 0}</div>
-        <div class="stat-s num">${numBR(gasProntos || pat.m3_disponivel || 0)} m³ aferido</div>
+    <!-- 2. FAIXA ÚNICA DE KPIS DA FROTA -->
+    <div class="kpi-strip">
+      <button class="kpi-cell" onclick="S.gvF.etapa='prontos';S.gvModo='kanban';ir('fluxo')">
+        <div class="kpi-l"><span class="sdot" style="background:var(--ok)"></span>Prontos p/ sair</div>
+        <div class="kpi-v">${pat.disponiveis || 0}</div>
+        <div class="kpi-s num">${numBR(gasProntos || pat.m3_disponivel || 0)} m³ aferido</div>
       </button>
-      <button class="stat click" onclick="S.gvF.etapa='nos_clientes';S.gvModo='kanban';ir('fluxo')">
-        <div class="stat-l">Nos clientes</div>
-        <div class="stat-v" style="color:var(--brand)">${pat.em_clientes || 0}</div>
-        <div class="stat-s">${risco.contratos_vencidos ? `<b style="color:var(--err)">${risco.contratos_vencidos} vencido(s)</b>` : risco.sem_assinatura_na_rua ? `<b style="color:var(--warn)">${risco.sem_assinatura_na_rua} s/ assinatura</b>` : `${numBR(pat.m3_em_clientes || 0)} m³ em custódia`}</div>
+      <button class="kpi-cell" onclick="S.gvF.etapa='nos_clientes';S.gvModo='kanban';ir('fluxo')">
+        <div class="kpi-l"><span class="sdot" style="background:var(--brand)"></span>Nos clientes</div>
+        <div class="kpi-v">${pat.em_clientes || 0}</div>
+        <div class="kpi-s">${risco.contratos_vencidos ? `<span style="color:var(--err);font-weight:600">${risco.contratos_vencidos} vencido(s)</span>` : `${numBR(pat.m3_em_clientes || 0)} m³ em custódia`}</div>
       </button>
-      <button class="stat click" onclick="S.cilSub='frota';S.cilFiltro='vazios';S.cilCap='';ir('cilindros')">
-        <div class="stat-l">Vazios / Retorno</div>
-        <div class="stat-v">${vaziosRetQtd}</div>
-        <div class="stat-s">Para encher ou conferir</div>
+      <button class="kpi-cell" onclick="S.gvF.etapa='vazios';S.gvModo='kanban';ir('fluxo')">
+        <div class="kpi-l"><span class="sdot" style="background:#94a3b8"></span>Vazios / Retorno</div>
+        <div class="kpi-v">${vaziosRetQtd}</div>
+        <div class="kpi-s">Para encher ou conferir</div>
       </button>
-      <button class="stat click" style="${atencaoQtd ? 'border-color:var(--err-bd);background:#fffafa' : ''}" onclick="S.cilSub='frota';S.cilFiltro='atencao';S.cilCap='';ir('cilindros')">
-        <div class="stat-l">Exigem atenção</div>
-        <div class="stat-v" style="color:${atencaoQtd ? 'var(--err)' : 'var(--ok)'}">${atencaoQtd}</div>
-        <div class="stat-s">${pat.extraviados || 0} extr. · ${pat.em_manutencao || 0} manut.${provsQtd ? ` · ${provsQtd} s/ ID` : ''}</div>
+      <button class="kpi-cell" onclick="S.gvF.etapa='extraviados';S.gvModo='kanban';ir('fluxo')">
+        <div class="kpi-l"><span class="sdot" style="background:${atencaoQtd ? 'var(--err)' : 'var(--ok)'}"></span>Atenção</div>
+        <div class="kpi-v" style="color:${atencaoQtd ? 'var(--err)' : 'var(--ink)'}">${atencaoQtd}</div>
+        <div class="kpi-s">${pat.extraviados || 0} extr. · ${pat.em_manutencao || 0} manut.${provsQtd ? ` · ${provsQtd} s/ ID` : ''}</div>
       </button>
     </div>
 
-    <!-- 3. FLUXO DE GÁS (CLIENTES × USO INTERNO NA LOJA) -->
+    <!-- 3. GÁS & OPERAÇÃO NO PERÍODO (2 COLUNAS LIMPAS, ZERO BORDA BERRANTE) -->
     ${S.eu?.gestao ? `
-    <div class="grid g2" style="margin-bottom:14px">
-      <div class="card" style="margin:0;border-left:4px solid var(--brand)">
-        <div class="between" style="margin-bottom:8px">
-          <b>Retorno de Clientes & Gás Residual</b>
-          <span class="badge brand">${perLbl}</span>
+    <div class="grid g2" style="margin-bottom:16px">
+      <div class="card" style="margin:0">
+        <div class="between" style="margin-bottom:10px">
+          <b style="font-size:14px">Gás em Clientes & Retornos</b>
+          <span class="small">${perLbl}</span>
         </div>
-        <div class="grid g2" style="gap:6px 12px;font-size:13.5px">
-          <div>Retornaram: <b>${retP.total_retornados} cil.</b></div>
-          <div>Gás residual que voltou: <b style="color:var(--ok)">${numBR(retP.gas_retornado_m3)} m³</b></div>
-          <div>Voltaram vazios: <b>${retP.vazios_qtd}</b></div>
-          <div>Voltaram com gás: <b>${retP.com_gas_qtd}</b>${retP.sem_afericao_qtd ? ` <span class="small">(${retP.sem_afericao_qtd} s/ afer.)</span>` : ''}</div>
-          <div>Gás entregue: <b>${numBR(retP.gas_entregue_m3)} m³</b></div>
-          <div>Consumo estimado: <b>${retP.consumo_estimado_clientes_m3 != null ? numBR(retP.consumo_estimado_clientes_m3) + ' m³' : '—'}</b></div>
+        <div class="grid g2" style="gap:8px 14px;font-size:13.5px">
+          <div><div class="small">Retornaram</div><b class="num">${retP.total_retornados} cil.</b> <span class="small">(${retP.vazios_qtd} vaz. · ${retP.com_gas_qtd} c/ gás)</span></div>
+          <div><div class="small">Residual retornado</div><b class="num" style="color:var(--ok)">${numBR(retP.gas_retornado_m3)} m³</b></div>
+          <div><div class="small">Gás entregue</div><b class="num">${numBR(retP.gas_entregue_m3)} m³</b></div>
+          <div><div class="small">Consumo estimado</div><b class="num">${retP.consumo_estimado_clientes_m3 != null ? numBR(retP.consumo_estimado_clientes_m3) + ' m³' : '—'}</b></div>
         </div>
       </div>
-      <div class="card" style="margin:0;border-left:4px solid #6d28d9">
-        <div class="between" style="margin-bottom:8px">
-          <b>Uso Interno — Loja / Decoração</b>
-          <span class="badge" style="background:#ede9fe;color:#6d28d9">${perLbl}</span>
+      <div class="card" style="margin:0">
+        <div class="between" style="margin-bottom:10px">
+          <b style="font-size:14px">Uso Interno (Loja) & Contratos</b>
+          <span class="small">${perLbl}</span>
         </div>
-        <div class="grid g2" style="gap:6px 12px;font-size:13.5px">
-          <div>Gás consumido na loja: <b style="color:#6d28d9">${numBR(usoP.gas_consumido_m3)} m³</b></div>
-          <div>Usos concluídos: <b>${usoP.cilindros_usados}</b></div>
-          <div>Em uso agora: <b>${usoP.em_uso_agora} cil.</b></div>
-          <div>Contratos assinados: <b style="color:${risco.taxa_assinatura_pct < 100 ? 'var(--warn)' : 'var(--ok)'}">${numBR(risco.taxa_assinatura_pct, 0)}%</b></div>
+        <div class="grid g2" style="gap:8px 14px;font-size:13.5px">
+          <div><div class="small">Consumido na loja</div><b class="num" style="color:#6d28d9">${numBR(usoP.gas_consumido_m3)} m³</b></div>
+          <div><div class="small">Usos internos</div><b class="num">${usoP.cilindros_usados}</b> <span class="small">(${usoP.em_uso_agora} em uso)</span></div>
+          <div><div class="small">Contratos assinados</div><b class="num" style="color:${risco.taxa_assinatura_pct < 100 ? 'var(--warn)' : 'var(--ok)'}">${numBR(risco.taxa_assinatura_pct, 0)}%</b></div>
+          <div><div class="small">Frota ativa total</div><b class="num">${pat.total_ativos || 0} cil.</b> <span class="small">(${numBR(pat.m3_total_frota || 0)} m³)</span></div>
         </div>
       </div>
     </div>` : ''}
 
-    <!-- 4. O QUE PRECISA DE AÇÃO HOJE (SÓ APARECE SE HOUVER PENDÊNCIA REAL) -->
-    ${provsQtd ? `
-      <div class="notice" style="border-color:#ddd6fe;background:#f5f3ff;color:#5b21b6">
-        <span><b>${provsQtd} cilindro(s) recebido(s) sem identificação</b> aguardando conferência e vínculo.</span>
-        <button class="btn sm pri" onclick="S.gvF.etapa='aguardando_id';S.gvModo='kanban';ir('fluxo')">Regularizar agora →</button>
-      </div>` : ''}
-
-    ${(pat.extraviados || 0) > 0 ? `
-      <div class="notice err">
-        <span><b>${pat.extraviados} cilindro(s) extraviado(s)</b> aguardando conferência física ou localização.</span>
-        <button class="btn sm danger-solid" onclick="S.gvF.etapa='extraviados';S.gvModo='kanban';ir('fluxo')">Ver extraviados →</button>
-      </div>` : ''}
-
-    ${(op.inspecoes_vencendo || 0) > 0 ? `
-      <div class="notice warn">
-        <span><b>${op.inspecoes_vencendo} cilindro(s)</b> com teste hidrostático vencido ou próximo do vencimento.</span>
-        <button class="btn sm" onclick="S.cilSub='frota';S.cilFiltro='pendencia';S.cilCap='';ir('cilindros')">Ver →</button>
-      </div>` : ''}
-
-    ${recolh.length ? `
-      <div class="card flush" style="border-left:4px solid var(--acc)">
-        <div class="item-row" style="background:#fffdf9">
-          <div><b>Para Recolher Hoje (${recolh.length})</b><div class="small">Vencidos, vencendo hoje ou parados há +30 dias em cliente</div></div>
-          <button class="btn sm pri" onclick="ir('fluxo','rotas')">Ver Rotas →</button>
-        </div>
-        ${recolh.slice(0, 5).map((a) => `<div class="item-row">
-          <div>
-            <div><b class="mono" style="cursor:pointer" onclick="abrirCilindro('${esc(a.codigo)}')">${esc(a.codigo)}</b> · <b>${esc(a.cliente_nome)}</b></div>
-            <div class="small">${esc(a.tipo_nome)} · <span class="badge ${a.urgencia === 'atrasado' ? 'err' : 'acc'}">${a.urgencia === 'atrasado' ? `Atrasado ${a.dias_atraso}d` : a.urgencia === 'hoje' ? 'Vence HOJE' : a.urgencia === 'em_breve' ? `Vence em ${a.dias_para_vencer}d` : `Parado ${a.dias_no_cliente}d`}</span></div>
-          </div>
-          <div class="row">
-            ${a.ja_na_esteira
-              ? `<button class="btn sm" onclick="ir('fluxo','rotas')">Em rota →</button>`
-              : `<button class="btn sm pri" onclick="iniciarFluxo('retirada',{cilindro_retorno:'${esc(a.codigo)}',cliente_id:${a.cliente_id},cliente_nome:'${esc(a.cliente_nome).replace(/'/g, '')}'})">Receber</button>
-                 <button class="btn sm" onclick="mandarRecolhimentoParaEsteira(${a.cliente_id},'${esc(a.codigo)}','retirada')">+ Rota</button>`}
-            <button class="btn sm ghost" onclick="abrirWhatsApp('${esc(a.whatsapp)}','${esc(a.msg_whatsapp).replace(/'/g, '')}','${esc(a.cliente_nome).replace(/'/g, '')}')">WhatsApp</button>
-          </div>
-        </div>`).join('')}
-      </div>` : ''}
-
-    <!-- 5. RAIO-X POR CAPACIDADE (m³) — ESTOQUE + PRESSÃO DE DEMANDA EM 1 ÚNICO QUADRO -->
-    <div class="card flush">
-      <div class="item-row" style="background:#fafbfd">
+    <!-- 4. PRIORIDADES CONSOLIDADAS (APENAS SE EXISTIREM) -->
+    ${(alertas.length || recolh.length) ? `
+    <div class="card flush" style="margin-bottom:16px">
+      <div class="clist-head">
+        <b style="color:var(--ink)">Pendências do Dia</b>
+        ${recolh.length ? `<button class="btn xs ghost" onclick="ir('fluxo','rotas')">Ver Rotas (${recolh.length}) →</button>` : ''}
+      </div>
+      ${alertas.map((al) => `<div class="item-row" style="padding:10px 14px">
+        <span class="row" style="gap:8px;font-size:13.5px"><span class="sdot" style="background:${al.cor}"></span><span>${al.txt}</span></span>
+        <button class="btn xs" onclick="${al.fn}">${al.btn} →</button>
+      </div>`).join('')}
+      ${recolh.slice(0, 4).map((a) => `<div class="item-row" style="padding:10px 14px">
         <div>
-          <b>Estoque & Demanda por Capacidade (${pat.total_ativos || 0} ativos · ${numBR(pat.m3_total_frota || 0)} m³)</b>
-          <div class="small">Toque em um tamanho para abrir os cilindros filtrados</div>
+          <span class="mono" style="font-weight:700;cursor:pointer" onclick="abrirCilindro('${esc(a.codigo)}')">${esc(a.codigo)}</span> · <b>${esc(a.cliente_nome)}</b>
+          <span class="badge ${a.urgencia === 'atrasado' ? 'err' : 'acc'}" style="margin-left:6px">${a.urgencia === 'atrasado' ? `Atrasado ${a.dias_atraso}d` : a.urgencia === 'hoje' ? 'Vence hoje' : `Parado ${a.dias_no_cliente}d`}</span>
         </div>
         <div class="row">
-          <button class="btn xs" onclick="S.gvModo='matriz';ir('fluxo')">Abrir Matriz</button>
+          <button class="btn xs pri" onclick="iniciarFluxo('retirada',{cilindro_retorno:'${esc(a.codigo)}',cliente_id:${a.cliente_id},cliente_nome:'${esc(a.cliente_nome).replace(/'/g, '')}'})">Receber</button>
+          <button class="btn xs ghost" onclick="abrirWhatsApp('${esc(a.whatsapp)}','${esc(a.msg_whatsapp).replace(/'/g, '')}','${esc(a.cliente_nome).replace(/'/g, '')}')">WhatsApp</button>
+        </div>
+      </div>`).join('')}
+    </div>` : ''}
+
+    <!-- 5. FROTA POR CAPACIDADE (TABELA LIMPA E ESCANEÁVEL) -->
+    <div class="card flush">
+      <div class="clist-head">
+        <b style="color:var(--ink)">Frota por Capacidade (${pat.total_ativos || 0} ativos)</b>
+        <div class="row">
+          <button class="btn xs" onclick="S.gvModo='matriz';ir('fluxo')">Matriz completa</button>
           <button class="btn xs pri" onclick="abrirModalNovoCilindro()">${IC.plus} Cadastrar</button>
         </div>
       </div>
-      ${capLista.map((x) => `<div class="item-row click" onclick="S.cilSub='frota';S.cilCap='${esc(x.codigo)}';S.cilFiltro='todos';ir('cilindros')">
-        <div style="flex:1;min-width:220px">
-          <div class="between" style="margin-bottom:4px">
-            <span class="row" style="gap:6px"><b>${esc(x.nome)}</b> <span class="small num">(${numBR(x.m3)} m³)</span> ${badgeDemanda(x.status_demanda)}</span>
-            <span class="small num">
-              <b style="color:${x.disponiveis ? 'var(--ok)' : 'var(--err)'}">${x.disponiveis} pronto${x.disponiveis === 1 ? '' : 's'}</b>
-              · ${x.em_uso} cliente · ${x.vazios_na_play} vazio${x.extraviados ? ` · <b style="color:var(--err)">${x.extraviados} extr.</b>` : ''}
-            </span>
-          </div>
-          <div class="pbar"><div style="width:${Math.min(100, x.utilizacao_pct || 0)}%;background:${x.status_demanda === 'critico' ? 'var(--err)' : x.utilizacao_pct >= 65 ? 'var(--acc)' : 'var(--brand)'}"></div></div>
-          ${x.recomendacao ? `<div class="small" style="margin-top:3px">${esc(x.recomendacao)}</div>` : ''}
-        </div>
-        <span class="badge ${x.utilizacao_pct >= 65 ? 'acc' : 'brand'}" style="min-width:44px;justify-content:center">${numBR(x.utilizacao_pct || 0, 0)}%</span>
-      </div>`).join('')}
+      <div style="overflow-x:auto">
+        <table class="cap-tbl num">
+          <thead><tr>
+            <th>Tamanho</th>
+            <th class="r">Prontos</th>
+            <th class="r">Clientes</th>
+            <th class="r">Vazios</th>
+            <th class="r">Extr.</th>
+            <th class="r">Situação</th>
+          </tr></thead>
+          <tbody>
+            ${capLista.map((x) => `<tr onclick="S.gvF.cap='${esc(x.codigo)}';S.gvF.etapa='';S.gvModo='kanban';ir('fluxo')">
+              <td><b>${esc(x.nome)}</b> <span class="small">(${numBR(x.m3)} m³)</span></td>
+              <td class="r"><b style="color:${x.disponiveis ? 'var(--ok)' : 'var(--err)'}">${x.disponiveis}</b></td>
+              <td class="r">${x.em_uso}</td>
+              <td class="r">${x.vazios_na_play}</td>
+              <td class="r" style="color:${x.extraviados ? 'var(--err)' : 'var(--muted)'}">${x.extraviados || '—'}</td>
+              <td class="r">${badgeDemanda(x.status_demanda)}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
     </div>`;
 }
 
@@ -1066,6 +1166,109 @@ function badgeCorEtapa(etapa) {
   if (['manutencao', 'em_conferencia', 'em_entrega', 'em_retorno'].includes(etapa)) return 'warn';
   if (['nos_clientes', 'reservados', 'residual', 'preparacao'].includes(etapa)) return 'brand';
   return '';
+}
+
+// Linha compacta padronizada (escala para 465+ cilindros — 12+ por tela no desktop, card tátil limpo no celular)
+function linhaCilindro(c) {
+  const g = c.gas_info || { capacidade_nominal_m3: Number(c.m3) || 0, gas_aferido_m3: null, gas_label: 'Não aferido' };
+  const act = c.proxima_acao_gv || { acao: 'detalhe', label: 'Abrir ficha', estilo: 'sec' };
+  const btnCls = act.estilo === 'pri' ? 'pri' : '';
+  const sel = S.selCils.includes(c.codigo);
+  const pends = (c.pendencias || []).map((p) => `<span class="badge ${p.severidade === 'err' ? 'err' : 'warn'}">${esc(p.label)}</span>`).join(' ');
+  const ctxHtml = c.etapa === 'nos_clientes'
+    ? `<div><b>${esc(c.cliente_nome || 'Cliente')}</b>${c.contrato_codigo ? ` <span class="mono small">· ${esc(c.contrato_codigo)}</span>` : ''}</div>`
+    : `<div>${esc(c.localizacao_label || 'Na Play')}${c.numero_gravado ? ` <span class="mono small">· ${esc(c.numero_gravado)}</span>` : ''}</div>`;
+  const gasCor = g.gas_aferido_m3 == null ? 'var(--muted)' : g.gas_aferido_m3 > 0 ? 'var(--ok)' : 'var(--ink-2)';
+
+  return `<div class="crow ${sel ? 'sel' : ''}">
+    <label class="crow-chk" onclick="event.stopPropagation()">
+      <input type="checkbox" ${sel ? 'checked' : ''} onchange="toggleSelCil('${esc(c.codigo)}',this.checked)">
+    </label>
+    <div class="crow-id" onclick="abrirCilindro('${esc(c.codigo)}')">
+      <div><b class="mono">${esc(c.codigo)}</b> <span style="font-weight:600">${esc(c.tipo_nome)}</span> <span class="small num">(${numBR(c.m3)} m³)</span></div>
+      <div class="small num">há ${c.dias_na_situacao || 0}d</div>
+    </div>
+    <div onclick="abrirCilindro('${esc(c.codigo)}')" style="cursor:pointer">
+      <span class="badge ${badgeCorEtapa(c.etapa)}">${esc(c.estado_atual_label || c.etapa_nome || lbl(c.condicao_op))}</span>
+    </div>
+    <div onclick="abrirCilindro('${esc(c.codigo)}')" style="cursor:pointer;font-size:13px">
+      ${ctxHtml}
+      ${pends ? `<div class="row" style="margin-top:3px;gap:4px">${pends}</div>` : ''}
+    </div>
+    <div class="num" onclick="abrirCilindro('${esc(c.codigo)}')" style="cursor:pointer;font-size:13px;font-weight:600;color:${gasCor}">
+      ${esc(g.gas_label)}
+    </div>
+    <div class="crow-act" onclick="event.stopPropagation()">
+      <button class="btn xs ${btnCls} btn-main" onclick="executarAcaoCilindro('${esc(act.acao)}','${esc(c.codigo)}')">${esc(act.label)} →</button>
+      <button class="btn xs ghost" onclick="abrirCilindro('${esc(c.codigo)}')">Ficha</button>
+    </div>
+  </div>`;
+}
+
+function toggleSelCil(codigo, checked) {
+  if (checked) { if (!S.selCils.includes(codigo)) S.selCils.push(codigo); }
+  else S.selCils = S.selCils.filter((x) => x !== codigo);
+  render();
+}
+function selTodosVisiveis(codigos, checked) {
+  if (checked) S.selCils = [...new Set([...S.selCils, ...codigos])];
+  else { const set = new Set(codigos); S.selCils = S.selCils.filter((x) => !set.has(x)); }
+  render();
+}
+function limparSelCils() { S.selCils = []; render(); }
+
+function renderBarraLote() {
+  const n = S.selCils.length;
+  if (!n) return '';
+  return `<div class="bulk-bar">
+    <b>${n} selecionado${n === 1 ? '' : 's'}</b>
+    <button class="btn ok" onclick="abrirModalAcaoMassa('encher')">Marcar cheios</button>
+    <button class="btn pri" onclick="abrirModalAcaoMassa('localizar')">Confirmar no galpão</button>
+    <button class="btn" onclick="abrirModalAcaoMassa('envio_fornecedor')">Envio enchimento</button>
+    <button class="btn" onclick="abrirModalAcaoMassa('manutencao')">Manutenção</button>
+    <button class="btn" onclick="limparSelCils()">Limpar</button>
+  </div>`;
+}
+
+function abrirModalAcaoMassa(acao) {
+  const n = S.selCils.length;
+  if (!n) return;
+  const tit = {
+    encher: `Marcar ${n} cilindro(s) como Cheios / Prontos`,
+    localizar: `Confirmar ${n} cilindro(s) no Galpão`,
+    envio_fornecedor: `Enviar ${n} cilindro(s) para Enchimento`,
+    manutencao: `Encaminhar ${n} cilindro(s) para Manutenção`,
+  }[acao];
+  abrirModal(`
+    <div class="dh"><div><h3>${tit}</h3><div class="small mono">${esc(S.selCils.slice(0, 8).join(', '))}${n > 8 ? ` +${n - 8} outros` : ''}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" id="f-massa" onsubmit="event.preventDefault();confirmarAcaoMassaSub('${acao}',this)">
+      ${acao === 'localizar' ? `
+        <div class="field"><label>Onde foram conferidos? *</label><input class="input" name="localizacao_real" value="Galpão Play Balão" required></div>
+        <div class="field"><label>Condição do gás na conferência *</label>
+          <select class="input" name="condicao_op">
+            <option value="cheio">Cheios — prontos para entrega</option>
+            <option value="vazio">Vazios</option>
+            <option value="bloqueado_inspecao">Com avaria / bloquear</option>
+          </select>
+        </div>` : ''}
+      <div class="field" style="margin:0"><label>Observação / referência do lote</label><input class="input" name="obs" placeholder="${acao === 'encher' ? 'Ex.: Retorno do fornecedor hoje' : 'Ex.: Conferência física do galpão'}"></div>
+    </form>
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-massa').requestSubmit()">Aplicar em ${n} cilindro(s) ✓</button></div>`);
+}
+
+async function confirmarAcaoMassaSub(acao, f) {
+  const b = Object.fromEntries(new FormData(f).entries());
+  try {
+    const r = await api('/api/operacoes/massa', {
+      method: 'POST',
+      body: { acao, codigos: S.selCils, ...b },
+    });
+    fecharModal();
+    S.selCils = [];
+    const msgErr = r.erros?.length ? ` (${r.erros.length} ignorado(s): ${r.erros[0].erro})` : '';
+    toast(`${r.processados.length} de ${r.total} cilindro(s) atualizados!${msgErr}`, r.processados.length ? 'ok' : 'err');
+    await carregar(S.aba);
+  } catch (e) { toast(e.message, 'err'); }
 }
 
 // Card único padronizado — compacto, zero redundância e com Estado separado da Próxima Ação
@@ -1429,7 +1632,7 @@ function abrirCelulaMatriz(cap, etapaId) {
   S.gvF.cap = cap;
   S.gvF.etapa = etapaId;
   S.gvModo = 'kanban';
-  S.gvEtapaLista = etapaId;
+  S.gvEtapaLista = '';
   render();
 }
 
@@ -1447,7 +1650,7 @@ function telaGestaoVista() {
   const topo = `
     <div class="between" style="margin-bottom:10px">
       <div class="pills">
-        <button class="${S.gvModo === 'kanban' ? 'on' : ''}" onclick="S.gvModo='kanban';render()">Quadro</button>
+        <button class="${S.gvModo === 'kanban' ? 'on' : ''}" onclick="S.gvModo='kanban';render()">Ciclo</button>
         <button class="${S.gvModo === 'matriz' ? 'on' : ''}" onclick="S.gvModo='matriz';render()">Matriz</button>
         <button class="${S.gvModo === 'rotas' ? 'on' : ''}" onclick="S.gvModo='rotas';S.modoMotorista=false;render()">Rotas do Dia (${(S.gvData.paradas || []).filter((p) => p.status !== 'concluido' && p.status !== 'cancelado').length})</button>
       </div>
@@ -1575,32 +1778,72 @@ function renderGVCorpo() {
     }
   }
 
-  return faixa + `
-    <div class="gv-board">
-      ${etapasVisiveis.map((e) => {
-        const lim = S.gvLimitesCol[e.id] || 15;
-        const capsAtivos = tipos.filter((t) => e.por_cap[t.codigo] > 0);
-        const capDetalhes = capsAtivos.length >= 2 ? capsAtivos.map((t) => `<span>${esc(t.nome)}: ${e.por_cap[t.codigo]}</span>`).join('') : '';
-        return `<section class="gv-col" ondragover="event.preventDefault();this.classList.add('drop-over')" ondragleave="this.classList.remove('drop-over')" ondrop="gvDrop(event,'${esc(e.id)}')">
-          <header class="gv-col-h" style="border-top-color:${e.cor}">
-            <div class="between" style="cursor:pointer" title="Abrir lista focada desta etapa" onclick="S.gvEtapaLista='${esc(e.id)}';atualizarGVCorpo()">
-              <b style="font-size:14px">${esc(e.nome)}</b>
-              <span class="badge brand num">${e.qtd}</span>
-            </div>
-            <div class="small num" style="margin-top:3px">
-              <b>${numBR(e.gas_aferido_m3)} m³</b> afer. · ${numBR(e.nominal_m3)} m³ nom. · ${numBR(e.tempo_medio_dias, 0)}d${e.pendencias_qtd ? ` · <b style="color:var(--err)">${e.pendencias_qtd} pend.</b>` : ''}
-            </div>
-            ${capDetalhes ? `<details class="gv-caps"><summary>Por tamanho (${capsAtivos.length}) ▾</summary><div class="gv-caps-grid">${capDetalhes}</div></details>` : ''}
-          </header>
-          <div class="gv-col-body">
-            ${e.id === 'aguardando_id'
-              ? ((e.provisorios || []).map((pr) => cardProvisorio(pr)).join('') || `<div class="small" style="text-align:center;padding:18px">Nenhum registro provisório pendente</div>`)
-              : (e.itens.slice(0, lim).map((c) => cardCilindro(c, { draggable: true, inColumn: true })).join('') || `<div class="small" style="text-align:center;padding:18px">Nenhum cilindro</div>`)}
-            ${e.id !== 'aguardando_id' && e.itens.length > lim ? `<button class="btn sm" style="width:100%" onclick="S.gvLimitesCol['${esc(e.id)}']=${lim + 25};atualizarGVCorpo()">Ver mais +25 (${e.itens.length - lim} restantes)</button>` : ''}
-          </div>
-        </section>`;
-      }).join('')}
+  // Pipeline horizontal do ciclo + Lista compacta densa (escala para 465+ cilindros!)
+  const semEtapa = (S.gvData?.cilindros || []).filter((c) => {
+    if (c.condicao_op === 'baixado') return false;
+    const f = S.gvF, q = (f.q || '').trim().toLowerCase(), dMin = Number(f.diasMin || 0);
+    if (f.cap && c.tipo !== f.cap) return false;
+    if (f.cliente_id && String(c.cliente_id || '') !== String(f.cliente_id)) return false;
+    if (f.gas && (c.gas_info?.gas_situacao || 'nao_aferido') !== f.gas) return false;
+    if (dMin > 0 && Number(c.dias_na_situacao || 0) < dMin) return false;
+    if (f.atrasados && !(c.diasAtraso > 0)) return false;
+    if (f.pendencias && !c.tem_pendencia) return false;
+    if (q && !`${c.codigo} ${c.numero_gravado || ''} ${c.tipo_nome} ${c.cliente_nome || ''} ${c.localizacao_label || ''}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const pipeAll = calcularMatrizLocal(tipos, semEtapa, etapasMeta, provs);
+  const etapasPipe = pipeAll.etapas.filter((e) => S.gvMostrarVazias || e.qtd > 0 || S.gvF.etapa === e.id);
+  const totPipe = calcTotaisLista(semEtapa);
+  const etapaAtiva = S.gvF.etapa || '';
+
+  const pipeHtml = `
+    <div class="pipe-bar">
+      <button class="pipe-step ${!etapaAtiva ? 'on' : ''}" onclick="S.gvF.etapa='';S.gvEtapaLista='';render()">
+        <div class="pipe-top"><span class="sdot" style="background:var(--brand)"></span>Todos</div>
+        <div class="pipe-num">${totPipe.total}</div>
+        <div class="pipe-sub">${numBR(totPipe.gasAferido)} m³ afer.</div>
+      </button>
+      ${etapasPipe.map((e) => `<button class="pipe-step ${etapaAtiva === e.id ? 'on' : ''}" onclick="S.gvF.etapa=S.gvF.etapa==='${esc(e.id)}'?'':'${esc(e.id)}';S.gvEtapaLista='';render()">
+        <div class="pipe-top"><span class="sdot" style="background:${e.cor}"></span>${esc(e.nome)}</div>
+        <div class="pipe-num">${e.qtd}</div>
+        <div class="pipe-sub">${e.gas_aferido_m3 > 0 ? numBR(e.gas_aferido_m3) + ' m³ afer.' : numBR(e.nominal_m3) + ' m³ nom.'}</div>
+      </button>`).join('')}
     </div>`;
+
+  if (etapaAtiva === 'aguardando_id') {
+    const colProv = pipeAll.etapas.find((e) => e.id === 'aguardando_id');
+    const listaProv = colProv?.provisorios || [];
+    return pipeHtml + `<div class="clist">
+      <div class="clist-head"><b style="color:var(--ink)">Aguardando identificação (${listaProv.length})</b><span>Recebidos sem QR/etiqueta pendentes de regularização</span></div>
+      ${listaProv.map((pr) => `<div class="item-row">
+        <div>
+          <div><b class="mono" style="color:#6d28d9">${esc(pr.codigo_temp)}</b> · <b>${esc(pr.cliente_nome || 'Origem não informada')}</b> <span class="badge">${esc(pr.tipo_estimado || 'Cap. indefinida')}</span></div>
+          <div class="small">${esc(pr.gas_situacao)}${pr.gas_m3_aferido != null ? ` (${numBR(pr.gas_m3_aferido)} m³)` : ''} · ${esc(pr.condicao_fisica)}${pr.obs ? ' · ' + esc(pr.obs) : ''}</div>
+        </div>
+        <button class="btn sm pri" onclick="abrirModalRegularizarProv(${pr.id})">Regularizar →</button>
+      </div>`).join('') || `<div class="empty"><b>Nenhum cilindro provisório pendente</b></div>`}
+    </div>`;
+  }
+
+  const lim = S.gvLimitesCol[etapaAtiva || 'all'] || 40;
+  const vis = filtrados.slice(0, lim);
+  const visCodigos = vis.map((c) => c.codigo);
+  const todosMarcados = visCodigos.length > 0 && visCodigos.every((cod) => S.selCils.includes(cod));
+  const totRec = calcTotaisLista(filtrados);
+
+  return pipeHtml + `
+    <div class="clist">
+      <div class="clist-head">
+        <label class="row" style="cursor:pointer;gap:8px;color:var(--ink)">
+          <input type="checkbox" style="width:16px;height:16px;accent-color:var(--brand)" ${todosMarcados ? 'checked' : ''} onchange="selTodosVisiveis(${JSON.stringify(visCodigos).replace(/"/g, '&quot;')},this.checked)">
+          <b>${totRec.total} cilindro${totRec.total === 1 ? '' : 's'}</b>
+          ${totRec.pendencias ? `<span class="badge warn">${totRec.pendencias} pendência(s)</span>` : ''}
+        </label>
+        <span class="num">Gás aferido: <b style="color:var(--ok)">${numBR(totRec.gasAferido)} m³</b> · Nominal: <b style="color:var(--ink)">${numBR(totRec.nominal)} m³</b>${totRec.semAfericao ? ` · ${totRec.semAfericao} s/ afer.` : ''}</span>
+      </div>
+      ${vis.map((c) => linhaCilindro(c)).join('') || `<div class="empty"><b>Nenhum cilindro neste filtro</b>Ajuste os filtros ou selecione outra etapa acima.</div>`}
+    </div>
+    ${filtrados.length > lim ? `<div style="text-align:center;margin-top:12px"><button class="btn sm" onclick="S.gvLimitesCol['${etapaAtiva || 'all'}']=${lim + 40};atualizarGVCorpo()">Carregar mais +40 (${filtrados.length - lim} restantes)</button></div>` : ''}`;
 }
 
 function telaRotasDia() {
@@ -1825,8 +2068,19 @@ function renderListaCils(listaArg = null) {
   const lista = listaArg || filtrarCils();
   if (!lista.length) return `<div class="card empty"><b>Nenhum cilindro encontrado</b>Ajuste os filtros ou toque em <b>+ Novo Cilindro</b>.</div>`;
   const vis = lista.slice(0, S.cilLimite);
-  return `<div class="grid g2">${vis.map((c) => cardCilindro(c)).join('')}</div>
-    ${lista.length > S.cilLimite ? `<div style="text-align:center;margin-top:14px"><button class="btn" onclick="S.cilLimite+=40;atualizarListaCil()">Carregar mais (${lista.length - S.cilLimite} restantes)</button></div>` : ''}`;
+  const visCodigos = vis.map((c) => c.codigo);
+  const todosMarcados = visCodigos.length > 0 && visCodigos.every((cod) => S.selCils.includes(cod));
+  return `<div class="clist">
+      <div class="clist-head">
+        <label class="row" style="cursor:pointer;gap:8px;color:var(--ink)">
+          <input type="checkbox" style="width:16px;height:16px;accent-color:var(--brand)" ${todosMarcados ? 'checked' : ''} onchange="selTodosVisiveis(${JSON.stringify(visCodigos).replace(/"/g, '&quot;')},this.checked)">
+          <span>Selecionar visíveis (${vis.length})</span>
+        </label>
+        <span>Toque em qualquer linha para abrir a ficha ou marque vários para ação em lote</span>
+      </div>
+      ${vis.map((c) => linhaCilindro(c)).join('')}
+    </div>
+    ${lista.length > S.cilLimite ? `<div style="text-align:center;margin-top:12px"><button class="btn sm" onclick="S.cilLimite+=40;atualizarListaCil()">Carregar mais +40 (${lista.length - S.cilLimite} restantes)</button></div>` : ''}`;
 }
 
 async function acaoRapidaCil(tipo, codigo, condicao_op = 'cheio') {

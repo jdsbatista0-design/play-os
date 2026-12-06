@@ -997,3 +997,67 @@ export async function registrarOperacaoLote(env, u, b, opc = {}) {
   resultados.contrato_id = contratoCompartilhado;
   return resultados;
 }
+
+// ---------- AÇÕES EM MASSA NO PÁTIO (ENCHER / LOCALIZAR / FORNECEDOR / MANUTENÇÃO EM 1 CLIQUE) ----------
+export async function executarAcaoMassa(env, u, b) {
+  const acao = String(b.acao || '').trim();
+  if (!['encher', 'localizar', 'envio_fornecedor', 'manutencao'].includes(acao)) {
+    throw new Erro(400, 'Ação em lote inválida.');
+  }
+  const codigos = [...new Set((Array.isArray(b.codigos) ? b.codigos : []).map((x) => String(x || '').trim()).filter(Boolean))];
+  if (!codigos.length) throw new Erro(400, 'Selecione ao menos 1 cilindro.');
+  if (codigos.length > 100) throw new Erro(400, 'Selecione no máximo 100 cilindros por vez.');
+
+  const loteId = `LOTE-${Date.now().toString(36).toUpperCase()}`;
+  const obsBase = limpo(b.obs);
+  const processados = [];
+  const erros = [];
+
+  for (let i = 0; i < codigos.length; i++) {
+    const cod = codigos[i];
+    try {
+      const idem = `${loteId}-${i}`;
+      if (acao === 'encher') {
+        await registrarOperacao(env, u, {
+          idempotency_key: idem,
+          tipo: 'preparacao',
+          cilindro_id: cod,
+          condicao_op: 'cheio',
+          obs: obsBase ? `[${loteId}] ${obsBase}` : `[${loteId}] Enchimento em lote`,
+        });
+      } else if (acao === 'localizar') {
+        const cond = ['cheio', 'vazio', 'bloqueado_inspecao'].includes(b.condicao_op) ? b.condicao_op : 'vazio';
+        await registrarOperacao(env, u, {
+          idempotency_key: idem,
+          tipo: 'recebimento',
+          cilindro_id: cod,
+          condicao_op: cond,
+          localizacao_real: limpo(b.localizacao_real) || 'Galpão Play Balão',
+          nao_aferido: !!b.nao_aferido,
+          obs: obsBase ? `[${loteId}] ${obsBase}` : `[${loteId}] Conferência / localização em lote`,
+        });
+      } else if (acao === 'envio_fornecedor') {
+        await registrarOperacao(env, u, {
+          idempotency_key: idem,
+          tipo: 'envio_fornecedor',
+          cilindro_id: cod,
+          condicao_op: 'aguardando_envase',
+          obs: obsBase ? `[${loteId}] ${obsBase}` : `[${loteId}] Envio em lote p/ enchimento`,
+        });
+      } else if (acao === 'manutencao') {
+        await registrarOperacao(env, u, {
+          idempotency_key: idem,
+          tipo: 'manutencao',
+          cilindro_id: cod,
+          subtipo: b.subtipo || 'visual',
+          resultado: 'em_andamento',
+          obs: obsBase ? `[${loteId}] ${obsBase}` : `[${loteId}] Encaminhado em lote p/ manutenção`,
+        });
+      }
+      processados.push(cod);
+    } catch (e) {
+      erros.push({ codigo: cod, erro: e.message || 'Falha' });
+    }
+  }
+  return { lote_id: loteId, acao, total: codigos.length, processados, erros };
+}
