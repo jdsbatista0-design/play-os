@@ -706,6 +706,26 @@ export async function estornarOperacao(env, u, opId, b = {}) {
       env.DB.prepare(`UPDATE cilindros SET local = 'loja', localizacao = 'na_play', situacao_com = 'disponivel', cliente_id = NULL, contrato_ativo_id = NULL, ultima_mov_em = datetime('now') WHERE id = ?`).bind(op.cilindro_saida_id),
       await movSql(env, u, { cilindro_id: op.cilindro_saida_id, tipo: 'estorno', local_antes: 'cliente', local_depois: 'loja', cliente_id: op.cliente_id, obs: `Estorno mov #${op.id}: ${motivo}` }),
     );
+  } else if (['retirada', 'devolucao'].includes(op.tipo) && op.cilindro_retorno_id) {
+    // C4: estorno de devolução recoloca o cilindro no cliente e reabre comodato e contrato
+    const cilAtual = await env.DB.prepare(`SELECT id, localizacao, cliente_id FROM cilindros WHERE id = ?`).bind(op.cilindro_retorno_id).first();
+    if (cilAtual && cilAtual.localizacao === 'no_cliente' && Number(cilAtual.cliente_id) !== Number(op.cliente_id)) {
+      throw new Erro(409, 'Não é possível estornar esta devolução porque o cilindro já foi entregue para outro cliente.');
+    }
+    if (op.comodato_id) {
+      batchOps.push(env.DB.prepare(`UPDATE comodatos SET status = 'aberto', devolvido_em = NULL, recebido_por = NULL WHERE id = ?`).bind(op.comodato_id));
+    }
+    if (op.contrato_id) {
+      batchOps.push(
+        env.DB.prepare(`UPDATE contrato_cilindros SET papel = 'ativo', devolvido_em = NULL WHERE contrato_id = ? AND cilindro_id = ?`).bind(op.contrato_id, op.cilindro_retorno_id),
+        env.DB.prepare(`UPDATE contratos SET status = CASE WHEN assinado_em IS NOT NULL THEN 'ativo' ELSE 'aguardando_assinatura' END, devolvido_em = NULL, arquivado_em = NULL, atualizado_em = datetime('now') WHERE id = ? AND status = 'arquivado'`).bind(op.contrato_id),
+      );
+    }
+    batchOps.push(
+      env.DB.prepare(`UPDATE cilindros SET local = 'cliente', localizacao = 'no_cliente', situacao_com = 'em_comodato', cliente_id = ?, contrato_ativo_id = ?, ultima_mov_em = datetime('now') WHERE id = ?`)
+        .bind(op.cliente_id, op.contrato_id || null, op.cilindro_retorno_id),
+      await movSql(env, u, { cilindro_id: op.cilindro_retorno_id, tipo: 'estorno', local_antes: 'loja', local_depois: 'cliente', cliente_id: op.cliente_id, comodato_id: op.comodato_id || null, obs: `Estorno devolução #${op.id}: ${motivo}` }),
+    );
   } else if (op.tipo === 'extravio' && op.cilindro_destino_id) {
     batchOps.push(
       env.DB.prepare(`UPDATE cilindros SET local = 'loja', localizacao = 'na_play', condicao_op = 'vazio', situacao_com = 'disponivel', ultima_mov_em = datetime('now') WHERE id = ?`).bind(op.cilindro_destino_id),

@@ -275,3 +275,24 @@ test('C3: impede cancelar contrato enquanto houver cilindro ainda no cliente', a
   const ok = await Ctr.cancelar(env, jow, ctrAvulso.contrato.id, { motivo: 'Cliente desistiu antes da entrega' });
   assert.equal(ok.ok, true);
 });
+
+test('C4: estorno de devolução desfaz de verdade (volta cilindro para cliente e reabre comodato/contrato)', async () => {
+  const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente C4', documento: cpfValido(40), whatsapp: '41999990013' });
+  const c = (await Cil.criar(env, jow, { tipo: 'G', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
+  const ent = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c });
+  const dev = await Ops.registrarOperacao(env, alvaro, { tipo: 'retirada', cilindro_retorno: c, bar: 0 });
+
+  const naPlay = await env.DB.prepare(`SELECT localizacao, cliente_id FROM cilindros WHERE codigo = ?`).bind(c).first();
+  assert.equal(naPlay.localizacao, 'na_play');
+
+  // Gestão estorna a devolução
+  await Ops.estornarOperacao(env, jow, dev.operacao.id, { motivo: 'Devolução lançada no cilindro errado' });
+
+  const noCli = await env.DB.prepare(`SELECT localizacao, cliente_id FROM cilindros WHERE codigo = ?`).bind(c).first();
+  assert.equal(noCli.localizacao, 'no_cliente', 'estorno de devolução deve recolocar cilindro no cliente');
+  assert.equal(noCli.cliente_id, cli.id);
+
+  const comReaberto = await env.DB.prepare(`SELECT status, devolvido_em FROM comodatos WHERE id = ?`).bind(ent.comodato_id).first();
+  assert.equal(comReaberto.status, 'aberto', 'comodato deve ser reaberto');
+  assert.equal(comReaberto.devolvido_em, null);
+});
