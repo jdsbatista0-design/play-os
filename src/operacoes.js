@@ -80,6 +80,30 @@ function condicaoPorVolume(m3, cap, pedida) {
 }
 
 // ---------- CENTRAL ÚNICA DE MOVIMENTAÇÕES PATRIMONIAIS ----------
+async function encerrarCustodiaAberta(env, u, cilId, dataIso, motivo) {
+  const kAbertos = (await env.DB.prepare(`SELECT id FROM comodatos WHERE cilindro_id = ? AND status = 'aberto'`).bind(cilId).all()).results;
+  if (kAbertos.length) {
+    await env.DB.prepare(`UPDATE comodatos SET status = 'encerrado', devolvido_em = COALESCE(devolvido_em, ?), recebido_por = COALESCE(recebido_por, ?) WHERE cilindro_id = ? AND status = 'aberto'`)
+      .bind(dataIso, u?.id || null, cilId).run();
+  }
+  const ctrs = (await env.DB.prepare(`SELECT DISTINCT contrato_id FROM contrato_cilindros WHERE cilindro_id = ? AND papel = 'ativo'`).bind(cilId).all()).results;
+  await env.DB.prepare(`UPDATE contrato_cilindros SET papel = 'devolvido', devolvido_em = COALESCE(devolvido_em, ?) WHERE cilindro_id = ? AND papel = 'ativo'`).bind(dataIso, cilId).run();
+  for (const k of kAbertos) {
+    await Ctr.arquivarPorComodato(env, u, k.id, dataIso, motivo).catch(() => {});
+  }
+  for (const ct of ctrs) {
+    const restam = await env.DB.prepare(`SELECT count(*) n FROM contrato_cilindros WHERE contrato_id = ? AND papel = 'ativo'`).bind(ct.contrato_id).first('n');
+    if (restam === 0) {
+      const cRow = await env.DB.prepare(`SELECT id, contrato_mae, status FROM contratos WHERE id = ?`).bind(ct.contrato_id).first();
+      if (cRow && !cRow.contrato_mae && !['arquivado', 'cancelado'].includes(cRow.status)) {
+        await env.DB.prepare(`UPDATE contratos SET status = 'arquivado', devolvido_em = COALESCE(devolvido_em, ?), arquivado_por = COALESCE(arquivado_por, ?), conferencia_obs = COALESCE(conferencia_obs, ?), atualizado_em = datetime('now') WHERE id = ?`)
+          .bind(dataIso, u?.id || null, motivo, cRow.id).run();
+        await env.DB.prepare(`INSERT INTO contrato_eventos (contrato_id, acao, detalhe, usuario_id) VALUES (?, 'arquivado', ?, ?)`).bind(cRow.id, motivo, u?.id || null).run();
+      }
+    }
+  }
+}
+
 export async function registrarOperacao(env, u, b, opc = {}) {
   let tipo = String(b.tipo || '').trim();
   if (tipo === 'envase') tipo = 'preparacao'; // compatibilidade de API
@@ -151,6 +175,10 @@ export async function registrarOperacao(env, u, b, opc = {}) {
 
     let comodatoId = null;
     let contratoId = ctrAssinado ? ctrAssinado.id : (b.contrato_id ? Number(b.contrato_id) : null);
+    // B2: garante que nunca sobra comodato órfão aberto para um cilindro que está sendo entregue da Play
+    if (cil.propriedade === 'play') {
+      await encerrarCustodiaAberta(env, u, cil.id, hoje, 'Saneamento automático antes de nova entrega');
+    }
     const ops = [];
     if (!emTransito && cil.propriedade === 'play') {
       ops.push(
@@ -237,6 +265,8 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     if (!valSai3d.ok) throw new Erro(400, valSai3d.erro);
 
     const kAberto = await env.DB.prepare(`SELECT * FROM comodatos WHERE cilindro_id = ? AND status = 'aberto'`).bind(ret.id).first();
+    // B2: saneia eventual comodato órfão aberto no cilindro de saída antes da troca
+    await encerrarCustodiaAberta(env, u, sai.id, hoje, 'Saneamento automático antes de saída em troca');
     const contratoVinculado = b.contrato_id ? Number(b.contrato_id) : (ret.contrato_ativo_id || (kAberto ? await env.DB.prepare(`SELECT id FROM contratos WHERE comodato_id = ? AND status NOT IN ('arquivado','cancelado') ORDER BY id DESC LIMIT 1`).bind(kAberto.id).first('id') : null));
 
     const dias = Number.isFinite(parseInt(b.dias_livres, 10)) ? parseInt(b.dias_livres, 10) : num(p.dias_livres || 5);
@@ -372,16 +402,11 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     const val3d = validarEstado3D('na_play', cond, sit);
     if (!val3d.ok) throw new Erro(400, val3d.erro);
     const leg = paraCamposLegados('na_play', cond);
-    const kAberto = await env.DB.prepare(`SELECT id FROM comodatos WHERE cilindro_id = ? AND status = 'aberto'`).bind(cil.id).first();
-    const ops = [];
-    if (kAberto) ops.push(env.DB.prepare(`UPDATE comodatos SET status = 'encerrado', devolvido_em = ?, recebido_por = ? WHERE id = ?`).bind(hoje, u.id, kAberto.id));
     const locInformada = limpo(b.localizacao_real);
-    ops.push(
-      env.DB.prepare(`UPDATE cilindros SET local = ?, gas = ?, gas_m3 = ?, gas_aferido_em = CASE WHEN ? IS NOT NULL THEN datetime('now') ELSE NULL END, ultima_localizacao = COALESCE(?, ultima_localizacao), localizacao = 'na_play', condicao_op = ?, situacao_com = ?, cliente_id = NULL, contrato_ativo_id = NULL, ultima_mov_em = datetime('now') WHERE id = ?`)
-        .bind(leg.local, leg.gas, vol, vol, locInformada, cond, sit, cil.id),
-    );
-    await env.DB.batch(ops);
     const obsFinal = obs || (leitura.motivo ? `Não medido: ${leitura.motivo}` : `${LABELS_CONDICAO[cond]}${locInformada ? ' · ' + locInformada : ''}`);
+    await encerrarCustodiaAberta(env, u, cil.id, hoje, `Recebimento na Play: ${obsFinal}`);
+    await env.DB.prepare(`UPDATE cilindros SET local = ?, gas = ?, gas_m3 = ?, gas_aferido_em = CASE WHEN ? IS NOT NULL THEN datetime('now') ELSE NULL END, ultima_localizacao = COALESCE(?, ultima_localizacao), localizacao = 'na_play', condicao_op = ?, situacao_com = ?, cliente_id = NULL, contrato_ativo_id = NULL, ultima_mov_em = datetime('now') WHERE id = ?`)
+      .bind(leg.local, leg.gas, vol, vol, locInformada, cond, sit, cil.id).run();
     const rOp = await env.DB.prepare(`
       INSERT INTO cilindro_operacoes (idempotency_key, tipo, status, cilindro_destino_id, volume_depois, tipo_medicao, obs, usuario_id, em)
       VALUES (?,?,?,?,?,?,?,?,?)
@@ -522,6 +547,7 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     const cliResp = cil.cliente_id || (b.cliente_id ? Number(b.cliente_id) : null);
     const ultLoc = limpo(b.ultima_localizacao) || LABELS_LOCALIZACAO[est.localizacao] || 'Play';
 
+    await encerrarCustodiaAberta(env, u, cil.id, hoje, `Extravio registrado: ${obs}`);
     await env.DB.batch([
       env.DB.prepare(`UPDATE cilindros SET local = ?, gas = ?, gas_m3 = NULL, gas_aferido_em = NULL, ultima_localizacao = ?, localizacao = 'desconhecida', condicao_op = 'extraviado', situacao_com = 'sem_vinculo', cliente_id = NULL, contrato_ativo_id = NULL, ultima_mov_em = datetime('now') WHERE id = ?`)
         .bind(leg.local, leg.gas, ultLoc, cil.id),
@@ -549,6 +575,9 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     const volNovo = calcVolumeRef(condNova, cil.m3);
     const leg = paraCamposLegados(locNova, condNova);
 
+    if (locNova !== 'no_cliente') {
+      await encerrarCustodiaAberta(env, u, cil.id, hoje, `${tipo === 'baixa' ? 'Baixa patrimonial' : 'Ajuste de inventário'}: ${obs}`);
+    }
     await env.DB.batch([
       env.DB.prepare(`UPDATE cilindros SET local = ?, gas = ?, gas_m3 = ?, localizacao = ?, condicao_op = ?, situacao_com = ?, cliente_id = ?, contrato_ativo_id = CASE WHEN ? = 'no_cliente' THEN contrato_ativo_id ELSE NULL END, ultima_mov_em = datetime('now') WHERE id = ?`)
         .bind(leg.local, leg.gas, volNovo, locNova, condNova, sitNova, cliNovo, locNova, cil.id),
@@ -655,8 +684,8 @@ export async function estornarOperacao(env, u, opId, b = {}) {
   ];
 
   if (op.tipo === 'entrega' && op.cilindro_saida_id) {
+    await encerrarCustodiaAberta(env, u, op.cilindro_saida_id, hojeBR(), `Estorno entrega #${op.id}: ${motivo}`);
     batchOps.push(
-      env.DB.prepare(`UPDATE comodatos SET status = 'encerrado', devolvido_em = ? WHERE id = ? AND status = 'aberto'`).bind(hojeBR(), op.comodato_id || 0),
       env.DB.prepare(`UPDATE cilindros SET local = 'loja', localizacao = 'na_play', situacao_com = 'disponivel', cliente_id = NULL, contrato_ativo_id = NULL, ultima_mov_em = datetime('now') WHERE id = ?`).bind(op.cilindro_saida_id),
       await movSql(env, u, { cilindro_id: op.cilindro_saida_id, tipo: 'estorno', local_antes: 'cliente', local_depois: 'loja', cliente_id: op.cliente_id, obs: `Estorno mov #${op.id}: ${motivo}` }),
     );
