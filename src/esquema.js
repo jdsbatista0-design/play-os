@@ -470,6 +470,8 @@ export async function garantirEsquema(env) {
     `).run();
   } catch {}
   await addCols('cilindro_operacoes', [
+    ['nota', 'TEXT'],
+    ['fornecedor', 'TEXT'],
     ['categoria_mov', "TEXT NOT NULL DEFAULT 'fisica'"],
     ['destino_uso', 'TEXT'],
   ]);

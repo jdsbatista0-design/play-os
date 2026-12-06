@@ -164,6 +164,7 @@ async function rotear(req, env) {
     ['POST', /^\/api\/operacoes$/, () => Ops.registrarOperacao(env, u, b, { origin: url.origin })],
     ['POST', /^\/api\/operacoes\/lote$/, () => Ops.registrarOperacaoLote(env, u, b, { origin: url.origin })],
     ['POST', /^\/api\/operacoes\/massa$/, () => Ops.executarAcaoMassa(env, u, b)],
+    ['POST', /^\/api\/operacoes\/fornecedor$/, () => Ops.registrarEntradaFornecedor(env, u, b)],
     ['POST', /^\/api\/operacoes\/(\d+)\/estornar$/, (id) => Ops.estornarOperacao(env, u, id, b)],
     ['GET', /^\/api\/provisorios$/, () => Ops.listarProvisorios(env, q)],
     ['POST', /^\/api\/provisorios$/, () => Ops.criarProvisorio(env, u, b)],

@@ -88,3 +88,20 @@ test('Regra 6: localizar extraviado como cheio só para gestão com motivo e pai
   const ut = await Intel.utilizacaoAtivos(env, gestao, new URLSearchParams('periodo=30'));
   assert.ok(ut.enchimentos_periodo.perda_m3 > 0, 'Painel deve mostrar a perda de gás nos enchimentos');
 });
+
+test('Regra 7: entrada do fornecedor registra fornecedor, nº da nota, m³, custo R$ 165/m³ e cilindros', async () => {
+  const cA = (await Cil.criar(env, gestao, { tipo: 'T', quantidade: 1, condicao_op: 'vazio', validade_teste: '2030-01-01' })).criados[0];
+  const cB = (await Cil.criar(env, gestao, { tipo: 'R', quantidade: 1, condicao_op: 'vazio', validade_teste: '2030-01-01' })).criados[0];
+
+  const ent = await Ops.registrarEntradaFornecedor(env, estoque, {
+    fornecedor: 'White Martins',
+    nota: 'NF-998877',
+    itens: [{ codigo: cA, bar: 200 }, { codigo: cB, bar: 200 }],
+  });
+  assert.equal(ent.fornecedor, 'White Martins');
+  assert.equal(ent.nota, 'NF-998877');
+  assert.equal(ent.custo_m3, 165);
+  assert.equal(ent.total_m3, 13.1); // 7.8 + 5.3
+  assert.equal(ent.operacoes.length, 2);
+  assert.equal(ent.operacoes[0].fornecedor, 'White Martins');
+});

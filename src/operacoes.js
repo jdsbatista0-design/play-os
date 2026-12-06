@@ -421,42 +421,30 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     return { operacao: await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first() };
   }
 
-  // 4C) RETORNO DO FORNECEDOR
+  // 4C) RETORNO / ENTRADA DO FORNECEDOR (exige nº da nota fiscal + leitura do manômetro + custo por m³)
   if (tipo === 'retorno_fornecedor') {
     const cil = await buscarCilindro(env, b.cilindro_destino || b.cilindro_id || b.codigo || b.cilindro_retorno);
     const est = derivarEstado3D(cil);
-    if (tipo === 'preparacao') {
-      if (est.localizacao !== 'na_play' && est.localizacao !== 'no_fornecedor') throw new Erro(400, `O cilindro ${cil.codigo} precisa estar na Play ou no fornecedor.`);
-      if (situacaoTeste(cil.validade_teste, hoje) === 'vencido') throw new Erro(400, 'Teste hidrostático vencido: bloqueado até inspeção.');
-    }
-    const condPadrao = (tipo === 'retorno_fornecedor' || tipo === 'preparacao') ? 'cheio' : 'vazio';
-    const cond = CONDICOES_OP.includes(b.condicao_op) ? b.condicao_op : condPadrao;
-    const naoAferido = b.nao_aferido === true || b.gas_m3 === 'nao_aferido';
-    const vol = naoAferido
-      ? null
-      : (b.gas_m3 != null && b.gas_m3 !== '' ? round2(Math.min(num(cil.m3), Math.max(0, num(b.gas_m3)))) : calcVolumeRef(cond, cil.m3));
+    const nota = limpo(b.nota);
+    if (!nota) throw new Erro(400, 'Informe o nº da nota fiscal do fornecedor.');
+    const fornecedor = limpo(b.fornecedor);
+    const precoM3 = num(b.custo_m3) || num(p.custo_m3) || 165;
+    const leitura = await lerManometro(env, cil, b);
+    const vol = leitura.m3;
+    const cond = condicaoPorVolume(vol, cil.m3, b.condicao_op);
     const sit = ['cheio', 'parcial', 'vazio', 'aguardando_envase'].includes(cond) && cil.propriedade === 'play' ? 'disponivel' : 'sem_vinculo';
     const val3d = validarEstado3D('na_play', cond, sit);
     if (!val3d.ok) throw new Erro(400, val3d.erro);
     const leg = paraCamposLegados('na_play', cond);
-    const locInformada = limpo(b.localizacao_real) || 'Play';
-
-    const kAberto = await env.DB.prepare(`SELECT id FROM comodatos WHERE cilindro_id = ? AND status = 'aberto'`).bind(cil.id).first();
-    const ops = [];
-    if (kAberto) ops.push(env.DB.prepare(`UPDATE comodatos SET status = 'encerrado', devolvido_em = ?, recebido_por = ? WHERE id = ?`).bind(hoje, u.id, kAberto.id));
-    ops.push(
-      env.DB.prepare(`UPDATE cilindros SET local = ?, gas = ?, gas_m3 = ?, gas_aferido_em = CASE WHEN ? IS NOT NULL THEN datetime('now') ELSE NULL END, ultima_localizacao = ?, localizacao = 'na_play', condicao_op = ?, situacao_com = ?, cliente_id = NULL, contrato_ativo_id = NULL, ultima_mov_em = datetime('now') WHERE id = ?`)
-        .bind(leg.local, leg.gas, vol, vol, locInformada, cond, sit, cil.id),
-    );
-    await env.DB.batch(ops);
-
+    await env.DB.prepare(`UPDATE cilindros SET local = ?, gas = ?, gas_m3 = ?, gas_aferido_em = CASE WHEN ? IS NOT NULL THEN datetime('now') ELSE NULL END, localizacao = 'na_play', condicao_op = ?, situacao_com = ?, cliente_id = NULL, contrato_ativo_id = NULL, ultima_mov_em = datetime('now') WHERE id = ?`)
+      .bind(leg.local, leg.gas, vol, vol, cond, sit, cil.id).run();
+    const obsFinal = obs || `${fornecedor ? fornecedor + ' · ' : ''}NF ${nota} · ${LABELS_CONDICAO[cond]}`;
     const rOp = await env.DB.prepare(`
-      INSERT INTO cilindro_operacoes (idempotency_key, tipo, status, cilindro_destino_id, volume_depois, obs, usuario_id, em)
-      VALUES (?,?,?,?,?,?,?,?)
-    `).bind(idem, tipo, 'concluido', cil.id, vol, obs || `${LABELS_CONDICAO[cond]}${locInformada ? ' · ' + locInformada : ''}`, u.id, tsNow).run();
-
-    await env.DB.batch([await movSql(env, u, { cilindro_id: cil.id, tipo, local_antes: cil.local, local_depois: leg.local, gas_antes: cil.gas, gas_depois: leg.gas, obs: obs || LABELS_CONDICAO[cond] })]);
-    await registrar(env, u.id, `mov_${tipo}`, cil.codigo, LABELS_CONDICAO[cond], { antes: est, depois: { localizacao: 'na_play', condicao_op: cond, situacao_com: sit, gas_m3: vol }, motivo: obs });
+      INSERT INTO cilindro_operacoes (idempotency_key, tipo, status, cilindro_destino_id, volume_depois, preco_m3, nota, fornecedor, tipo_medicao, obs, usuario_id, em)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+    `).bind(idem, 'retorno_fornecedor', 'concluido', cil.id, vol, precoM3, nota, fornecedor, leitura.aferido ? 'manometro' : 'nao_aferido', obsFinal, u.id, tsNow).run();
+    await env.DB.batch([await movSql(env, u, { cilindro_id: cil.id, tipo: 'retorno_fornecedor', local_antes: cil.local, local_depois: leg.local, gas_antes: cil.gas, gas_depois: leg.gas, obs: obsFinal })]);
+    await registrar(env, u.id, 'mov_retorno_fornecedor', cil.codigo, `${fornecedor || 'Fornecedor'} · ${nota} · ${vol ?? 0} m³ (R$ ${precoM3}/m³)`, { antes: est, depois: { localizacao: 'na_play', condicao_op: cond, gas_m3: vol, nota, fornecedor, preco_m3: precoM3 }, motivo: obsFinal });
     return { operacao: await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first() };
   }
 
@@ -1215,4 +1203,35 @@ export async function executarAcaoMassa(env, u, b) {
     }
   }
   return { lote_id: loteId, acao, total: codigos.length, processados, erros };
+}
+
+// ---------- ENTRADA DO FORNECEDOR EM LOTE (FORNECEDOR + NOTA FISCAL + CUSTO m³ + CILINDROS) ----------
+export async function registrarEntradaFornecedor(env, u, b) {
+  const nota = limpo(b.nota);
+  if (!nota) throw new Erro(400, 'Informe o nº da nota fiscal do fornecedor.');
+  const fornecedor = limpo(b.fornecedor);
+  if (!fornecedor) throw new Erro(400, 'Informe o nome do fornecedor.');
+  const itens = Array.isArray(b.itens) ? b.itens : [];
+  if (!itens.length) throw new Erro(400, 'Informe os cilindros que chegaram do fornecedor.');
+  const p = await params(env);
+  const custoM3 = num(b.custo_m3) || num(p.custo_m3) || 165;
+  const loteId = `NF-${Date.now().toString(36).toUpperCase()}`;
+  const operacoes = [];
+  let totalM3 = 0;
+  for (let i = 0; i < itens.length; i++) {
+    const it = itens[i];
+    const r = await registrarOperacao(env, u, {
+      idempotency_key: `${loteId}-${i}`,
+      tipo: 'retorno_fornecedor',
+      cilindro_id: it.codigo || it.cilindro_id,
+      bar: it.bar,
+      nota,
+      fornecedor,
+      custo_m3: custoM3,
+      obs: limpo(b.obs) || `${fornecedor} · NF ${nota}`,
+    });
+    operacoes.push(r.operacao);
+    totalM3 = round2(totalM3 + num(r.operacao?.volume_depois));
+  }
+  return { lote_id: loteId, fornecedor, nota, custo_m3: custoM3, total_m3: totalM3, valor_total: round2(totalM3 * custoM3), operacoes };
 }
