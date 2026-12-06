@@ -109,7 +109,7 @@ export async function registrarOperacao(env, u, b, opc = {}) {
       ops.push(
         env.DB.prepare(`INSERT INTO comodatos (cilindro_id, cliente_id, entregue_em, dias_livres, diaria, termo_token, entregue_por, obs)
           SELECT ?,?,?,?,?,?,?,? FROM cilindros WHERE id = ? AND localizacao IN ('na_play','em_transporte')`)
-          .bind(cil.id, cliente.id, hoje, dias, num(p.diaria || 100), token, u.id, obs, cil.id),
+          .bind(cil.id, cliente.id, hoje, dias, num(p.diaria || 30), token, u.id, obs, cil.id),
       );
     }
     ops.push(
@@ -129,7 +129,7 @@ export async function registrarOperacao(env, u, b, opc = {}) {
         try {
           contratoId = await Ctr.criarDoComodato(env, u, {
             comodatoId, cilindro: { ...cil, tipo_nome: cil.tipo_nome }, cliente,
-            entregueEm: hoje, diasLivres: dias, diaria: num(p.diaria || 100), token, origin: opc.origin || '',
+            entregueEm: hoje, diasLivres: dias, diaria: num(p.diaria || 30), token, origin: opc.origin || '',
           });
         } catch (e) { console.error('contrato entrega', e?.message || e); }
       }
@@ -206,7 +206,7 @@ export async function registrarOperacao(env, u, b, opc = {}) {
         WHERE id = ? AND localizacao IN ('no_cliente','em_transporte')`).bind(legRet.local, legRet.gas, volRet, condRet, sitRet, ret.id),
       env.DB.prepare(`INSERT INTO comodatos (cilindro_id, cliente_id, entregue_em, dias_livres, diaria, termo_token, troca_de, entregue_por, obs)
         SELECT ?,?,?,?,?,?,?,?,? FROM cilindros WHERE id = ? AND localizacao IN ('na_play','em_transporte')`)
-        .bind(sai.id, clienteId, hoje, dias, num(p.diaria || 100), token, kAberto?.id || null, u.id, obs, sai.id),
+        .bind(sai.id, clienteId, hoje, dias, num(p.diaria || 30), token, kAberto?.id || null, u.id, obs, sai.id),
       env.DB.prepare(`UPDATE cilindros SET local = ?, gas = ?, localizacao = 'no_cliente', condicao_op = ?, situacao_com = ?, cliente_id = ?, contrato_ativo_id = ?, ultima_mov_em = datetime('now')
         WHERE id = ? AND localizacao IN ('na_play','em_transporte')`).bind(legSai.local, legSai.gas, estSai.condicao_op, sitSai, clienteId, contratoVinculado, sai.id),
     );

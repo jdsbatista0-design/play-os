@@ -22,9 +22,17 @@ export function semAcento(t) {
 }
 
 // Comodato: o cliente tem `dias_livres` dias corridos depois do dia da entrega,
-// mais os dias de prorrogação.
+// mais os dias de prorrogação. Prazo que cai no sábado ou domingo passa para segunda.
 export function prazoComodato(c) {
-  return somarDias(c.entregue_em, (c.dias_livres || 0) + (c.prorrogacao_dias || 0));
+  return ajustarFimDeSemana(somarDias(c.entregue_em, (c.dias_livres || 0) + (c.prorrogacao_dias || 0)));
+}
+
+export function ajustarFimDeSemana(data) {
+  const [a, m, d] = data.split('-').map(Number);
+  const dia = new Date(Date.UTC(a, m - 1, d)).getUTCDay();
+  if (dia === 6) return somarDias(data, 2);
+  if (dia === 0) return somarDias(data, 1);
+  return data;
 }
 
 export function situacaoComodato(c, hoje = hojeBR()) {

@@ -303,7 +303,7 @@ async function trocarSenha(env, u, b) {
   return { ok: true };
 }
 
-const NUMERICOS = ['dias_livres', 'diaria', 'aviso_teste_dias'];
+const NUMERICOS = ['dias_livres', 'diaria', 'aviso_teste_dias', 'custo_m3'];
 async function salvarParametros(env, u, b) {
   const ops = [];
   for (const [k, v] of Object.entries(b)) {

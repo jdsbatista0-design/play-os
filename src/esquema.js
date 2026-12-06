@@ -1,7 +1,7 @@
 // Esquema do banco D1 do Play OS — v20 (Gestão à Vista, Controle Real de Gás e Blindagem de Custódia).
 // 100% independente de ERP/Olist · Migrações estritamente aditivas (nunca apaga tabelas ou dados existentes).
 
-const VERSAO = '20';
+const VERSAO = '21';
 
 const SQL = `
 CREATE TABLE IF NOT EXISTS meta (chave TEXT PRIMARY KEY, valor TEXT);
@@ -382,7 +382,8 @@ Endereço/Contato: {endereco} · {telefone}.`;
 
 const PARAMETROS_PADRAO = {
   dias_livres: '5',
-  diaria: '100',
+  diaria: '30',
+  custo_m3: '165',
   aviso_teste_dias: '90',
   prefixo_cilindro: 'PB',
   termo_texto: TERMO_COMODATO_PADRAO,
@@ -423,8 +424,10 @@ export async function garantirEsquema(env) {
     try { await db.prepare(sql).run(); } catch {}
   }
 
-  // Migrações aditivas para bancos vindos de versões anteriores (v14–v19)
+  // Migrações aditivas para bancos vindos de versões anteriores (v14–v20)
   await addCols('cilindro_tipos', [['ativo', 'INTEGER NOT NULL DEFAULT 1']]);
+  // v21: diária decidida pelo Jow é R$ 30 (produção nasceu com 100)
+  try { await db.prepare(`UPDATE parametros SET valor = '30' WHERE chave = 'diaria' AND CAST(valor AS REAL) = 100`).run(); } catch {}
   await addCols('cilindros', [
     ['gas_m3', 'REAL'],
     ['gas_aferido_em', 'TEXT'],

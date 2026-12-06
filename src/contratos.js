@@ -5,7 +5,7 @@
 
 import { Erro, params } from './util.js';
 import { tokenAleatorio, registrar } from './acesso.js';
-import { hojeBR, somarDias, diasEntre, num, round2 } from './regras.js';
+import { hojeBR, somarDias, diasEntre, num, round2, prazoComodato, ajustarFimDeSemana } from './regras.js';
 
 export const TIPOS_CONTRATO = {
   cilindro: 'Comodato de Cilindro + Regulador',
@@ -24,7 +24,7 @@ export const PRESETS_CONTRATO = {
   cilindro: {
     titulo: 'Comodato de Cilindro + Regulador',
     dias: 5,
-    diaria_atraso: 100,
+    diaria_atraso: 30,
     valor_locacao: 0,
     valor_caucao: 0,
     valor_reposicao: 3000,
@@ -36,7 +36,7 @@ export const PRESETS_CONTRATO = {
   locacao_cilindro: {
     titulo: 'Locação de Cilindro de Gás',
     dias: 30,
-    diaria_atraso: 100,
+    diaria_atraso: 30,
     valor_locacao: 0,
     valor_caucao: 0,
     valor_reposicao: 3000,
@@ -47,7 +47,7 @@ export const PRESETS_CONTRATO = {
   custodia: {
     titulo: 'Termo de Custódia de Cilindro',
     dias: 15,
-    diaria_atraso: 100,
+    diaria_atraso: 30,
     valor_locacao: 0,
     valor_caucao: 0,
     valor_reposicao: 3000,
@@ -399,14 +399,14 @@ export async function criar(env, u, b, origin = '') {
 
   const retirada = String(b.data_retirada || hojeBR()).slice(0, 10);
   const diasPadrao = tipo === 'cilindro' ? num(p.dias_livres || 5) : (preset.dias || num(p.dias_locacao || 3));
-  const devolucao = String(b.data_devolucao || somarDias(retirada, diasPadrao)).slice(0, 10);
+  const devolucao = String(b.data_devolucao || (tipo === 'cilindro' ? prazoComodato({ entregue_em: retirada, dias_livres: diasPadrao, prorrogacao_dias: 0 }) : somarDias(retirada, diasPadrao))).slice(0, 10);
   if (devolucao < retirada) throw new Erro(400, 'A data de devolução não pode ser anterior à retirada/entrega.');
 
   const itens = normalizarItens(b.itens);
   const titulo = String(b.titulo || '').trim() || (itens.length ? `${TIPOS_CONTRATO[tipo]} — ${itens[0].nome}` : preset.titulo);
   const valorLocacao = round2(num(b.valor_locacao ?? itens.reduce((s, i) => s + i.valor_locacao * i.qtd, 0)));
   const valorCaucao = round2(num(b.valor_caucao ?? preset.valor_caucao ?? 0));
-  const diariaAtraso = round2(num(b.diaria_atraso ?? (tipo === 'cilindro' ? p.diaria : preset.diaria_atraso ?? p.diaria_locacao) ?? 100));
+  const diariaAtraso = round2(num(b.diaria_atraso ?? (tipo === 'cilindro' ? p.diaria : preset.diaria_atraso ?? p.diaria) ?? 30));
   const valorReposicao = round2(num(b.valor_reposicao ?? (itens.reduce((s, i) => s + i.valor_reposicao * i.qtd, 0) || preset.valor_reposicao || 0)));
   const codigo = await proximoCodigo(env);
   const token = b.token || tokenAleatorio(16);
@@ -472,7 +472,7 @@ export async function criar(env, u, b, origin = '') {
 export async function criarDoComodato(env, u, { comodatoId, cilindro, cliente, pedidoOlist, entregueEm, diasLivres, diaria, token, origin = '' }) {
   const ja = await env.DB.prepare(`SELECT id FROM contratos WHERE comodato_id = ?`).bind(comodatoId).first('id');
   if (ja) return ja;
-  const devolucao = somarDias(entregueEm, num(diasLivres));
+  const devolucao = prazoComodato({ entregue_em: entregueEm, dias_livres: num(diasLivres), prorrogacao_dias: 0 });
   const res = await criar(env, u, {
     tipo: 'cilindro',
     cliente_id: cliente.id,
@@ -561,7 +561,7 @@ export async function renovar(env, u, id, b, origin = '') {
 
   const dias = parseInt(b.dias || 0, 10);
   let novaData = b.nova_data ? String(b.nova_data).slice(0, 10) : '';
-  if (!novaData && dias > 0) novaData = somarDias(c.data_devolucao, dias);
+  if (!novaData && dias > 0) novaData = ajustarFimDeSemana(somarDias(c.data_devolucao, dias));
   if (!novaData) throw new Erro(400, 'Informe quantos dias renovar ou a nova data de devolução.');
   if (novaData <= c.data_devolucao) throw new Erro(400, 'A nova data precisa ser posterior à devolução atual.');
 
