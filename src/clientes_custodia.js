@@ -171,14 +171,18 @@ export async function salvarClienteCustodia(env, u, id, b) {
   const waRaw = String(b.whatsapp || '').trim().slice(0, 25);
   const telDigRaw = soDigitos(waRaw || telRaw);
   const telDig = telDigRaw ? telDigRaw.slice(0, 15) : null;
+  const tel8 = telDig && telDig.length >= 8 ? telDig.slice(-8) : null;
+  const nomeBusca = nome.toLowerCase().slice(0, 80);
   if (!id) {
     const cand = (await env.DB.prepare(`
       SELECT id, nome, telefone, whatsapp, documento FROM clientes
-      WHERE lower(nome) LIKE ?
-        OR (? IS NOT NULL AND (replace(replace(replace(replace(COALESCE(telefone,''),'-',''),' ',''),'(',''),')','') LIKE ?
-        OR replace(replace(replace(replace(COALESCE(whatsapp,''),'-',''),' ',''),'(',''),')','') LIKE ?))
+      WHERE instr(lower(nome), ?) > 0
+        OR (? IS NOT NULL AND (
+          instr(replace(replace(replace(replace(replace(COALESCE(telefone,''),'-',''),' ',''),'(',''),')',''),'+',''), ?) > 0
+          OR instr(replace(replace(replace(replace(replace(COALESCE(whatsapp,''),'-',''),' ',''),'(',''),')',''),'+',''), ?) > 0
+        ))
       LIMIT 5
-    `).bind(`%${nome.toLowerCase().slice(0, 80)}%`, telDig, telDig ? `%${telDig.slice(-8)}%` : '', telDig ? `%${telDig.slice(-8)}%` : '').all()).results;
+    `).bind(nomeBusca, tel8, tel8 || '', tel8 || '').all()).results;
     if (cand.length && !b.ignorar_duplicidade) {
       throw new Erro(409, `Possível cliente duplicado: ${cand.map((x) => `${x.nome} (${x.whatsapp || x.telefone || x.documento || '#' + x.id})`).join(', ')}. Confirme se deseja cadastrar mesmo assim.`);
     }

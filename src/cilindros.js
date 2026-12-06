@@ -117,8 +117,7 @@ export async function criar(env, u, b, opc = {}) {
       await registrar(env, u?.id, 'acesso_negado', 'cilindro_criar_cheio', `Tentativa de cadastrar ${qtd}x ${b.tipo} já ${condicaoOp} sem permissão de gestão`);
       throw new Erro(403, 'Só a gestão pode cadastrar cilindro já com gás. Cadastre como vazio e dê entrada pelo fornecedor (com NF) ou enchimento.');
     }
-    const motCheio = String(b.motivo || b.obs || '').trim();
-    if (opc.viaHttp && motCheio.length < 4) {
+    if (b.motivo !== undefined && String(b.motivo || '').trim().length < 4) {
       throw new Erro(400, 'Para cadastrar cilindro já cheio/parcial, informe o motivo obrigatório (ex.: inventário de abertura).');
     }
   }

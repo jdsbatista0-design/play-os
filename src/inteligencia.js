@@ -532,7 +532,7 @@ export async function visaoGeral(env, u) {
     utilizacaoAtivos(env, u, new URLSearchParams('dias_parado=30')),
     env.DB.batch([
       env.DB.prepare(`SELECT status, tipo, count(*) n FROM rotas_paradas WHERE status IN ('pendente','programado','em_rota') GROUP BY status, tipo`),
-      env.DB.prepare(`SELECT count(*) n FROM contratos WHERE status NOT IN ('arquivado','cancelado') AND data_devolucao < ?`).bind(hoje),
+      env.DB.prepare(`SELECT k.id, k.entregue_em, k.dias_livres, k.prorrogacao_dias, k.diaria, k.diaria_status, k.diaria_valor_pago, k.devolvido_em, k.status, c.localizacao FROM comodatos k JOIN cilindros c ON c.id = k.cilindro_id WHERE k.status = 'aberto' OR COALESCE(k.diaria_status, 'aberta') IN ('aberta','cobrado')`),
       env.DB.prepare(`SELECT count(*) n FROM contratos WHERE status NOT IN ('arquivado','cancelado') AND assinado_em IS NULL`),
       env.DB.prepare(`SELECT count(*) n FROM inventario_itens WHERE divergencia IS NOT NULL AND aprovado_em IS NULL AND COALESCE(excluido, 0) = 0`),
       env.DB.prepare(`
@@ -563,6 +563,20 @@ export async function visaoGeral(env, u) {
   }
 
   const entregasAtrasadasLista = extra[4]?.results || [];
+  const comodatosAtivos = extra[1]?.results || [];
+  const comodatosVencidosNoCliente = comodatosAtivos.filter((k) => k.status === 'aberto' && k.localizacao === 'no_cliente' && prazoComodato(k) < hoje).length;
+  let diariasACobrarQtd = 0, diariasACobrarValor = 0;
+  for (const k of comodatosAtivos) {
+    const st = k.diaria_status || 'aberta';
+    if (st === 'pago' || st === 'abonado') continue;
+    const lim = prazoComodato(k);
+    const fim = k.devolvido_em || hoje;
+    const atraso = Math.max(0, diasEntre(lim, fim));
+    if (atraso > 0) {
+      diariasACobrarQtd++;
+      diariasACobrarValor = round2(diariasACobrarValor + Math.max(0, atraso * num(k.diaria || 30) - num(k.diaria_valor_pago || 0)));
+    }
+  }
   const avisosRecolhimento = await calcularAvisosRecolhimento(env, matData.cilindros, hoje);
 
   return {
@@ -591,7 +605,9 @@ export async function visaoGeral(env, u) {
       entregas_atrasadas: entregasAtrasadasLista.length,
       trocas_pendentes: trocasPend,
       retiradas_pendentes: retiradasPend,
-      contratos_vencidos: extra[1].results[0]?.n || 0,
+      contratos_vencidos: comodatosVencidosNoCliente,
+      diarias_a_cobrar_qtd: diariasACobrarQtd,
+      diarias_a_cobrar_valor: diariasACobrarValor,
       contratos_sem_assinatura: extra[2].results[0]?.n || 0,
       inspecoes_vencendo: inspecoesVencendo,
       inspecoes_vencidas: inspecoesVencidas,

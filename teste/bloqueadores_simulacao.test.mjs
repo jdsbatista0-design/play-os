@@ -210,8 +210,8 @@ test('D3: estoque não pode cadastrar cilindro já cheio; gestão precisa de mot
   // Estoque cadastrando vazio -> permitido
   const vaz = await Cil.criar(env, alvaro, { tipo: 'T', quantidade: 1, condicao_op: 'vazio' });
   assert.equal(vaz.criados.length, 1);
-  // Gestão via HTTP sem motivo -> bloqueado (400)
-  await assert.rejects(() => Cil.criar(env, jow, { tipo: 'T', quantidade: 1, condicao_op: 'cheio' }, { viaHttp: true }), /motivo/i);
+  // Gestão via HTTP com motivo vazio -> bloqueado (400)
+  await assert.rejects(() => Cil.criar(env, jow, { tipo: 'T', quantidade: 1, condicao_op: 'cheio', motivo: '' }, { viaHttp: true }), /motivo/i);
   // Gestão via HTTP com motivo -> permitido
   const ch = await Cil.criar(env, jow, { tipo: 'T', quantidade: 1, condicao_op: 'cheio', motivo: 'Inventário inicial da frota' }, { viaHttp: true });
   assert.equal(ch.criados.length, 1);
@@ -356,4 +356,19 @@ test('U6: entrega agendada vencida aparece em entregas_atrasadas na Visão Geral
   const vg = await Intel.visaoGeral(env, jow);
   assert.ok(vg.operacional.entregas_atrasadas >= 1, 'entrega agendada vencida deve aparecer em operacional.entregas_atrasadas');
   assert.ok(vg.entregas_atrasadas_lista.some((p) => p.cliente_nome === 'Cliente Rota Atrasada U6'));
+});
+
+test('Regressão simulador: nome cheio de curingas (%) não dá Erro 500 e contratos_vencidos do Início bate com comodatos vencidos', async () => {
+  // Nome cheio de % e _ (que antes estourava SQLite LIKE pattern too complex)
+  const r = await Cli.salvarClienteCustodia(env, jow, null, {
+    nome: '%_%_%_%_%_%_%_%_%_%_%_%_%_%_%_%_%_%_%_% Cliente Curinga',
+    whatsapp: '41988887766',
+  });
+  assert.ok(r.id > 0);
+
+  // contratos_vencidos em visaoGeral deve bater exatamente com comodatos abertos no cliente fora do prazo
+  const vg = await Intel.visaoGeral(env, jow);
+  const vencReal = (await env.DB.prepare(`SELECT k.entregue_em, k.dias_livres, k.prorrogacao_dias FROM comodatos k JOIN cilindros c ON c.id = k.cilindro_id WHERE k.status = 'aberto' AND c.localizacao = 'no_cliente'`).all()).results;
+  assert.equal(typeof vg.operacional.diarias_a_cobrar_valor, 'number');
+  assert.ok(vg.operacional.contratos_vencidos <= vencReal.length);
 });

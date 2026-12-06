@@ -370,7 +370,7 @@ OBJETO (CILINDROS LOCADOS):
 
 1. PRAZO: Vigência de {data_retirada} até {data_devolucao}, podendo ser renovado mediante aditivo.
 2. CUSTÓDIA: O locatário é fiel depositário do(s) cilindro(s) listado(s), responsabilizando-se pela integridade física, guarda segura e devolução na data acordada.
-3. EXTRAVIO OU AVARIA: Em caso de perda, extravio ou dano estrutural, aplica-se a reposição patrimonial prevista neste termo.`;
+3. EXTRAVIO OU AVARIA: Em caso de perda, extravio ou dano físico irreparável, aplica-se a reposição patrimonial prevista neste termo.`;
 
 const TERMO_CUSTODIA_PADRAO = `TERMO DE CUSTÓDIA DE CILINDRO DE CLIENTE / TERCEIRO
 
