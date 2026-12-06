@@ -807,7 +807,7 @@ export async function dispararWebhook(env, contratoId, evento, origin = '', usua
   }
 }
 
-// Verifica se existe contrato assinado (específico ou contrato-mãe recorrente) cobrindo o cliente.
+// Verifica se existe contrato assinado (específico, contrato-mãe recorrente ou contrato assinado aberto do cliente).
 export async function buscarContratoAssinadoCliente(env, clienteId, contratoId = null) {
   if (contratoId) {
     const esp = await env.DB.prepare(`SELECT id, codigo, contrato_mae, assinado_em, aceite_entrega_tecnica FROM contratos WHERE id = ? AND status NOT IN ('arquivado','cancelado') AND assinado_em IS NOT NULL`).bind(Number(contratoId)).first();
@@ -816,6 +816,8 @@ export async function buscarContratoAssinadoCliente(env, clienteId, contratoId =
   if (clienteId) {
     const mae = await env.DB.prepare(`SELECT id, codigo, contrato_mae, assinado_em, aceite_entrega_tecnica FROM contratos WHERE cliente_id = ? AND (contrato_mae = 1 OR tipo = 'contrato_mae') AND status NOT IN ('arquivado','cancelado') AND assinado_em IS NOT NULL ORDER BY id DESC LIMIT 1`).bind(Number(clienteId)).first();
     if (mae) return mae;
+    const aberto = await env.DB.prepare(`SELECT id, codigo, contrato_mae, assinado_em, aceite_entrega_tecnica FROM contratos WHERE cliente_id = ? AND status NOT IN ('arquivado','cancelado') AND assinado_em IS NOT NULL ORDER BY id DESC LIMIT 1`).bind(Number(clienteId)).first();
+    if (aberto) return aberto;
   }
   return null;
 }

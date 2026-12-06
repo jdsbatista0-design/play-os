@@ -781,6 +781,15 @@ export async function criarParada(env, u, b) {
   if (!cl) throw new Erro(400, 'Selecione o cliente.');
   const cilEnt = b.cilindro_entrega ? await buscarCilindro(env, b.cilindro_entrega) : null;
   const cilRec = b.cilindro_recolha ? await buscarCilindro(env, b.cilindro_recolha) : null;
+  // B4: não agendar rota de entrega/troca para cliente sem contrato assinado (evita motorista descobrir na porta do cliente)
+  let contratoId = b.contrato_id ? Number(b.contrato_id) : null;
+  if ((tipo === 'entrega' || tipo === 'troca') && (!cilEnt || cilEnt.propriedade === 'play')) {
+    const ctrAss = await Ctr.buscarContratoAssinadoCliente(env, cl.id, contratoId);
+    if (!ctrAss) {
+      throw new Erro(400, 'Cliente sem contrato assinado (ou contrato-mãe). Gere e colha a assinatura do contrato antes de agendar a entrega na rota.');
+    }
+    contratoId = ctrAss.id;
+  }
   const status = (b.motorista_id || cilEnt) ? 'programado' : 'pendente';
 
   const r = await env.DB.prepare(`
@@ -795,7 +804,7 @@ export async function criarParada(env, u, b) {
     limpo(b.municipio) || cl.cidade || 'Curitiba', limpo(b.bairro) || cl.bairro || null,
     limpo(b.endereco) || cl.endereco || null, cl.id, b.motorista_id ? Number(b.motorista_id) : null,
     limpo(b.capacidade_solicitada) || cilEnt?.tipo || null, cilEnt?.id || null, cilRec?.id || null,
-    b.contrato_id ? Number(b.contrato_id) : null, limpo(b.obs), u.id,
+    contratoId, limpo(b.obs), u.id,
   ).run();
 
   if (cilEnt && derivarEstado3D(cilEnt).localizacao === 'na_play' && derivarEstado3D(cilEnt).situacao_com === 'disponivel') {

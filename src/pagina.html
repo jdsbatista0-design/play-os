@@ -1058,10 +1058,23 @@ function renderFluxo() {
       <span class="small">${esc(w.cliente_nome || '')}</span>
     </div>` : '';
 
+  const alertaCtr = w.precisaContrato ? `
+    <div class="card" style="padding:12px;margin-top:10px;border-left:4px solid var(--err);background:#fef2f2">
+      <div style="font-weight:700;color:var(--err);font-size:13.5px;margin-bottom:4px">Contrato assinado necessário para liberar a saída</div>
+      <div class="small" style="margin-bottom:8px">${esc(w.erroContrato || 'Gere o contrato agora e peça ao cliente para assinar pelo celular ou aqui no balcão.')}</div>
+      ${w.ctrGerado ? `<div class="small" style="margin-bottom:8px">Contrato <b class="mono">${esc(w.ctrGerado.codigo)}</b> pronto: <a href="${esc(w.ctrGerado.link)}" target="_blank" style="color:var(--brand);font-weight:700">Abrir página de assinatura ↗</a></div>` : ''}
+      <div class="row" style="gap:6px;flex-wrap:wrap">
+        <button type="button" class="btn sm pri" onclick="gerarContratoNoFluxo('whatsapp',false)">${IC.send} Gerar contrato e enviar no WhatsApp</button>
+        <button type="button" class="btn sm ok" onclick="gerarContratoNoFluxo('balcao',false)">Cliente assina aqui agora</button>
+        <button type="button" class="btn sm" onclick="gerarContratoNoFluxo('whatsapp',true)">Gerar Contrato-Mãe (recorrente)</button>
+        ${w.ctrGerado ? `<button type="button" class="btn sm ghost" onclick="copiar('${esc(w.ctrGerado.link)}','Link de assinatura copiado!')">Copiar link</button>` : ''}
+      </div>
+    </div>` : '';
+
   const podeRota = (w.modo === 'entrega' && w.cliente_id) || (w.modo === 'troca' && w.cliente_id) || (w.modo === 'retirada' && w.cliente_id && !w.entradas.some((e) => e.sem_identificacao));
 
   abrirModal(`<div class="dh"><h3>${titulos[w.modo]}</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
-    <div class="db">${blocoCliente}${blocoEntrada}${blocoSaida}${resumo}</div>
+    <div class="db">${blocoCliente}${blocoEntrada}${blocoSaida}${resumo}${alertaCtr}</div>
     <div class="df">
       <button class="btn sm ghost" onclick="fecharModal()">Cancelar</button>
       <div class="row">
@@ -1164,8 +1177,51 @@ async function concluirFluxo(acao) {
     await carregar(S.aba);
     if (r.contrato_id) enviarCtr(r.contrato_id);
   } catch (e) {
-    w.salvando = false; renderFluxo(); toast(e.message, 'err');
+    w.salvando = false;
+    if (/contrato assinado/i.test(String(e.message || ''))) {
+      w.precisaContrato = true;
+      w.erroContrato = e.message;
+    }
+    renderFluxo();
+    toast(e.message, 'err');
   }
+}
+
+async function gerarContratoNoFluxo(destino, mae = false) {
+  const w = _W; if (!w || !w.cliente_id) return toast('Selecione o cliente primeiro.', 'err');
+  const cli = (S.clientesBase || []).find((x) => Number(x.id) === Number(w.cliente_id));
+  const cilsAll = S.cilData?.cilindros || [];
+  const cilsSel = w.saidas.map((s) => cilsAll.find((c) => c.codigo === s.codigo)).filter(Boolean);
+  const itens = cilsSel.map((c) => ({ codigo: c.codigo, nome: `Cilindro ${c.codigo} (${c.tipo_nome} · ${numBR(c.m3)} m³)`, qtd: 1, valor_reposicao: 2500 }));
+  const dr = hojeIso();
+  try {
+    const r = await api('/api/contratos', {
+      method: 'POST',
+      body: {
+        tipo: mae ? 'contrato_mae' : 'cilindro',
+        contrato_mae: mae ? 1 : 0,
+        cliente_id: w.cliente_id,
+        cliente_nome: cli?.nome || w.cliente_nome,
+        cliente_telefone: cli?.whatsapp || cli?.telefone || '',
+        data_retirada: dr,
+        data_devolucao: somarDiasIso(dr, mae ? 365 : 5),
+        cilindro_ids: cilsSel.map((c) => c.id),
+        itens,
+      },
+    });
+    const link = `${location.origin}/contrato/${r.contrato.token}`;
+    w.ctrGerado = { id: r.contrato.id, codigo: r.contrato.codigo, token: r.contrato.token, link };
+    renderFluxo();
+    if (destino === 'balcao') {
+      window.open(link, '_blank');
+      toast(`Contrato ${r.contrato.codigo} aberto para assinatura! Após assinar, clique em Concluir agora ✓.`, 'ok');
+    } else {
+      const tel = cli?.whatsapp || cli?.telefone || '';
+      const msg = `Olá ${cli?.nome || w.cliente_nome}! Para liberar a entrega do seu cilindro, confira e assine o contrato (${r.contrato.codigo}) da Play Balão pelo celular:\n${link}`;
+      if (tel) window.open(`https://wa.me/${String(tel).replace(/\D+/g, '')}?text=${encodeURIComponent(msg)}`, '_blank');
+      copiar(link, `Contrato ${r.contrato.codigo} criado e link copiado!`);
+    }
+  } catch (e) { toast(e.message, 'err'); }
 }
 
 // ======================== 1. INÍCIO (PAINEL RESPIRADO, CALMO E DIDÁTICO) ========================
