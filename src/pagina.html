@@ -121,6 +121,7 @@ button{cursor:pointer}
 .cap-tbl tr:last-child td{border-bottom:0}
 .cap-tbl tbody tr{cursor:pointer;transition:background .1s}
 .cap-tbl tbody tr:hover{background:#f9fafb}
+.cap-tbl tfoot td{padding:11px 14px;background:#fafbfc;border-top:1.5px solid var(--line);font-weight:700;color:var(--ink)}
 
 /* Cards & listas limpas */
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--sh);margin-bottom:14px}
@@ -1092,13 +1093,27 @@ function telaVisaoGeral() {
         </div>
       </div>
       <div style="overflow-x:auto">
-        <table class="cap-tbl num">
+        ${(() => {
+          const totCap = capLista.reduce((acc, x) => {
+            const m3 = Number(x.m3) || 0;
+            acc.disp += Number(x.disponiveis || 0);
+            acc.dispM3 += Number(x.disponiveis || 0) * m3;
+            acc.uso += Number(x.em_uso || 0);
+            acc.usoM3 += Number(x.em_uso || 0) * m3;
+            acc.vaz += Number(x.vazios_na_play || 0);
+            acc.extr += Number(x.extraviados || 0);
+            acc.total += Number(x.total || 0);
+            acc.totalM3 += Number(x.total || 0) * m3;
+            return acc;
+          }, { disp: 0, dispM3: 0, uso: 0, usoM3: 0, vaz: 0, extr: 0, total: 0, totalM3: 0 });
+          return `<table class="cap-tbl num">
           <thead><tr>
             <th>Tamanho</th>
             <th class="r">Prontos</th>
             <th class="r">Clientes</th>
             <th class="r">Vazios</th>
             <th class="r">Extr.</th>
+            <th class="r">Total</th>
             <th class="r">Situação</th>
           </tr></thead>
           <tbody>
@@ -1108,10 +1123,21 @@ function telaVisaoGeral() {
               <td class="r">${x.em_uso}</td>
               <td class="r">${x.vazios_na_play}</td>
               <td class="r" style="color:${x.extraviados ? 'var(--err)' : 'var(--muted)'}">${x.extraviados || '—'}</td>
+              <td class="r"><b>${x.total}</b></td>
               <td class="r">${badgeDemanda(x.status_demanda)}</td>
             </tr>`).join('')}
           </tbody>
-        </table>
+          <tfoot><tr>
+            <td>TOTAL GERAL <span class="small" style="font-weight:500">(${numBR(totCap.totalM3)} m³ nom.)</span></td>
+            <td class="r" style="color:var(--ok)">${totCap.disp}<div class="small" style="font-weight:600;color:var(--ok)">${numBR(totCap.dispM3)} m³</div></td>
+            <td class="r">${totCap.uso}${totCap.uso ? `<div class="small" style="font-weight:500">${numBR(totCap.usoM3)} m³</div>` : ''}</td>
+            <td class="r">${totCap.vaz}</td>
+            <td class="r" style="color:${totCap.extr ? 'var(--err)' : 'var(--muted)'}">${totCap.extr || '—'}</td>
+            <td class="r">${totCap.total}</td>
+            <td class="r"><span class="small" style="font-weight:600">${totCap.total ? Math.round((totCap.disp / totCap.total) * 100) : 0}% prontos</span></td>
+          </tr></tfoot>
+        </table>`;
+        })()}
       </div>
     </div>`;
 }
