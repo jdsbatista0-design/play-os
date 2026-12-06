@@ -92,20 +92,24 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     if (ja) return { operacao: ja, duplicada: true };
   }
 
-  // Permissão por tipo de movimentação (RBAC)
+  // Permissão por tipo de movimentação (RBAC + auditoria de tentativas negadas)
   if (['ajuste_inventario', 'baixa', 'extravio'].includes(tipo) && !pode(u, 'inventario_aprovar') && !u.gestao) {
+    await registrar(env, u?.id, 'acesso_negado', `operacao:${tipo}`, 'Tentativa de extravio/ajuste/baixa sem permissão de gestão');
     throw new Erro(403, 'Extravio, ajuste de inventário e baixa patrimonial exigem perfil Gestor ou Administrador.');
   }
   if (['entrega', 'troca', 'retirada', 'devolucao'].includes(tipo)) {
     if (!pode(u, 'operacoes') && !pode(u, 'operacoes_externas') && !pode(u, 'logistica')) {
+      await registrar(env, u?.id, 'acesso_negado', `operacao:${tipo}`, `Função ${u?.funcao || 'desconhecida'} sem permissão para movimentação`);
       throw new Erro(403, 'Sem permissão para registrar esta movimentação.');
     }
   } else if (!pode(u, 'operacoes') && !u.gestao) {
+    await registrar(env, u?.id, 'acesso_negado', `operacao:${tipo}`, `Função ${u?.funcao || 'desconhecida'} sem permissão para movimentação interna`);
     throw new Erro(403, 'Sem permissão para movimentações internas de cilindros.');
   }
 
   const p = await params(env);
   if (b.data && String(b.data).slice(0, 10) !== hojeBR() && !u.gestao) {
+    await registrar(env, u?.id, 'acesso_negado', `operacao:${tipo}`, `Tentativa de data retroativa/alterada (${b.data})`);
     throw new Erro(403, 'Só a gestão registra operação com data diferente de hoje.');
   }
   const hoje = b.data || hojeBR();
@@ -299,7 +303,10 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     if (!['no_cliente', 'em_transporte'].includes(est.localizacao)) {
       throw new Erro(400, `O cilindro ${cil.codigo} não está em cliente ou transporte (está em: ${LABELS_LOCALIZACAO[est.localizacao]}).`);
     }
-    const concluirNaPlay = b.concluir_recebimento !== false;
+    // Separação de funções (REGRAS.md / GESTAO.md): motorista não mede gás na loja;
+    // coleta na rua entra sempre como em_transporte até o Estoque receber e medir o manômetro.
+    const somenteMotorista = !u.gestao && !pode(u, 'operacoes') && ['motorista', 'entrega'].includes(u.funcao);
+    const concluirNaPlay = somenteMotorista ? false : (b.concluir_recebimento !== false);
     let condRet;
     let volRet;
     let tipoMed = 'manometro';
@@ -629,7 +636,10 @@ export async function registrarOperacao(env, u, b, opc = {}) {
 
 // ESTORNO AUDITÁVEL (movimentações concluídas nunca são apagadas; corrigem-se via estorno)
 export async function estornarOperacao(env, u, opId, b = {}) {
-  if (!pode(u, 'estorno') && !u.gestao) throw new Erro(403, 'Somente Gestor ou Administrador pode estornar movimentações.');
+  if (!pode(u, 'estorno') && !u.gestao) {
+    await registrar(env, u?.id, 'acesso_negado', `estorno #${opId}`, `Tentativa de estorno sem permissão de gestão (${u?.funcao || ''})`);
+    throw new Erro(403, 'Somente Gestor ou Administrador pode estornar movimentações.');
+  }
   const motivo = String(b.motivo || '').trim();
   if (motivo.length < 4) throw new Erro(400, 'Informe o motivo do estorno (mínimo 4 caracteres).');
   const op = await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(opId).first();
@@ -817,7 +827,7 @@ export async function concluirParada(env, u, id, b, opc = {}) {
     bar: b.bar,
     nao_aferido: !!b.nao_aferido,
     motivo: b.motivo || b.obs,
-    concluir_recebimento: true,
+    concluir_recebimento: (!u.gestao && !pode(u, 'operacoes') && ['motorista', 'entrega'].includes(u.funcao)) ? false : true,
     contrato_id: p.contrato_id || undefined,
     obs: b.obs || p.obs || `Concluído na rota #${id}`,
     evidencia: b.evidencia || `Confirmado por ${u.nome}`,

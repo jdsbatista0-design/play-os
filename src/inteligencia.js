@@ -706,3 +706,111 @@ export async function listarAuditoria(env, u, q) {
   const res = acao ? await stmt.bind(`%${acao}%`, lim).all() : await stmt.bind(lim).all();
   return res.results;
 }
+
+// ---------- 7. RELATÓRIO ANTIFRAUDE E EXCEÇÕES (SÓ GESTÃO / JOW) ----------
+export async function relatorioExcecoes(env, u, q = null) {
+  if (!u?.gestao) throw new Erro(403, 'Relatório antifraude e exceções é exclusivo da Gestão.');
+  const dias = Math.min(365, Math.max(1, parseInt(q?.get('dias') || '30', 10)));
+  const desde = somarDias(hojeBR(), -dias);
+  const p = await params(env);
+  const custoM3 = num(p.custo_m3) || 165;
+
+  const [invMexidos, itensMexidos, naoMedidos, estornos, perdas, negados, sensiveis] = await env.DB.batch([
+    env.DB.prepare(`
+      SELECT s.id, s.localizacao, s.status, s.criado_em, s.editado, s.editado_em, s.editado_motivo, s.edicoes_qtd,
+        s.excluido, s.excluido_em, s.excluido_motivo,
+        uc.nome criado_nome, ue.nome editado_nome, ux.nome excluido_nome
+      FROM inventario_sessoes s
+      LEFT JOIN usuarios uc ON uc.id = s.criado_por
+      LEFT JOIN usuarios ue ON ue.id = s.editado_por
+      LEFT JOIN usuarios ux ON ux.id = s.excluido_por
+      WHERE COALESCE(s.editado, 0) = 1 OR COALESCE(s.excluido, 0) = 1
+      ORDER BY COALESCE(s.excluido_em, s.editado_em, s.criado_em) DESC LIMIT 60
+    `),
+    env.DB.prepare(`
+      SELECT i.id, i.sessao_id, i.codigo, i.editado, i.editado_em, i.editado_motivo,
+        i.excluido, i.excluido_em, i.excluido_motivo,
+        ue.nome editado_nome, ux.nome excluido_nome
+      FROM inventario_itens i
+      LEFT JOIN usuarios ue ON ue.id = i.editado_por
+      LEFT JOIN usuarios ux ON ux.id = i.excluido_por
+      WHERE COALESCE(i.editado, 0) = 1 OR COALESCE(i.excluido, 0) = 1
+      ORDER BY COALESCE(i.excluido_em, i.editado_em) DESC LIMIT 80
+    `),
+    env.DB.prepare(`
+      SELECT op.id, op.em, op.tipo, op.obs, us.nome usuario_nome,
+        COALESCE(cr.codigo, cd.codigo) cilindro_codigo
+      FROM cilindro_operacoes op
+      LEFT JOIN usuarios us ON us.id = op.usuario_id
+      LEFT JOIN cilindros cr ON cr.id = op.cilindro_retorno_id
+      LEFT JOIN cilindros cd ON cd.id = op.cilindro_destino_id
+      WHERE op.tipo_medicao = 'nao_aferido' AND substr(op.em, 1, 10) >= ?
+      ORDER BY op.id DESC LIMIT 60
+    `).bind(desde),
+    env.DB.prepare(`
+      SELECT op.id, op.em, op.estorno_de, op.obs, us.nome usuario_nome,
+        COALESCE(cs.codigo, cr.codigo, cd.codigo) cilindro_codigo
+      FROM cilindro_operacoes op
+      LEFT JOIN usuarios us ON us.id = op.usuario_id
+      LEFT JOIN cilindros cs ON cs.id = op.cilindro_saida_id
+      LEFT JOIN cilindros cr ON cr.id = op.cilindro_retorno_id
+      LEFT JOIN cilindros cd ON cd.id = op.cilindro_destino_id
+      WHERE op.tipo = 'estorno' AND substr(op.em, 1, 10) >= ?
+      ORDER BY op.id DESC LIMIT 60
+    `).bind(desde),
+    env.DB.prepare(`
+      SELECT op.id, op.em, op.volume_transferido, op.perda_m3, op.obs, us.nome usuario_nome,
+        co.codigo origem_codigo, cd.codigo destino_codigo
+      FROM cilindro_operacoes op
+      LEFT JOIN usuarios us ON us.id = op.usuario_id
+      LEFT JOIN cilindros co ON co.id = op.cilindro_origem_id
+      LEFT JOIN cilindros cd ON cd.id = op.cilindro_destino_id
+      WHERE op.tipo = 'preparacao' AND COALESCE(op.perda_m3, 0) > 0 AND substr(op.em, 1, 10) >= ?
+      ORDER BY op.id DESC LIMIT 60
+    `).bind(desde),
+    env.DB.prepare(`
+      SELECT a.id, a.em, a.alvo, a.detalhe, a.ip, u.nome usuario_nome, u.funcao
+      FROM auditoria a LEFT JOIN usuarios u ON u.id = a.usuario_id
+      WHERE a.acao = 'acesso_negado' AND substr(a.em, 1, 10) >= ?
+      ORDER BY a.id DESC LIMIT 80
+    `).bind(desde),
+    env.DB.prepare(`
+      SELECT a.id, a.em, a.acao, a.alvo, a.detalhe, a.motivo, a.estado_antes, a.estado_depois, a.ip, u.nome usuario_nome
+      FROM auditoria a LEFT JOIN usuarios u ON u.id = a.usuario_id
+      WHERE a.acao IN (
+        'inventario_editado','inventario_excluido','inventario_item_editado','inventario_item_excluido',
+        'mov_estornada','usuario_desativado','usuario_permissoes_alteradas','parametros',
+        'contrato_renovado','contrato_arquivado','acesso_negado'
+      ) AND substr(a.em, 1, 10) >= ?
+      ORDER BY a.id DESC LIMIT 100
+    `).bind(desde),
+  ]);
+
+  const perdasList = perdas.results.map((x) => ({
+    ...x,
+    custo_perda: round2(num(x.perda_m3) * custoM3),
+  }));
+  const perdaTotalM3 = round2(perdasList.reduce((s, x) => s + num(x.perda_m3), 0));
+
+  return {
+    periodo_dias: dias,
+    resumo: {
+      inventarios_mexidos: invMexidos.results.length,
+      itens_inventario_mexidos: itensMexidos.results.length,
+      devolucoes_nao_medidas: naoMedidos.results.length,
+      estornos: estornos.results.length,
+      perdas_enchimento_qtd: perdasList.length,
+      perda_total_m3: perdaTotalM3,
+      perda_total_reais: round2(perdaTotalM3 * custoM3),
+      acessos_negados: negados.results.length,
+      total_alertas: invMexidos.results.length + naoMedidos.results.length + estornos.results.length + negados.results.length,
+    },
+    inventarios_mexidos: invMexidos.results,
+    itens_inventario_mexidos: itensMexidos.results,
+    devolucoes_nao_medidas: naoMedidos.results,
+    estornos: estornos.results,
+    perdas_enchimento: perdasList,
+    acessos_negados: negados.results,
+    alteracoes_sensiveis: sensiveis.results,
+  };
+}

@@ -5,6 +5,8 @@ import { garantirEsquema } from '../src/esquema.js';
 import * as Cil from '../src/cilindros.js';
 import * as Ops from '../src/operacoes.js';
 import * as Usr from '../src/usuarios.js';
+import * as Cli from '../src/clientes_custodia.js';
+import * as Intel from '../src/inteligencia.js';
 import { pode } from '../src/acesso.js';
 
 function criarEnvMemoria() {
@@ -145,4 +147,48 @@ test('Funcionários e permissões: cadastro direto, perfis da Play, permissões 
   assert.ok(Array.isArray(reg.permissoes_efetivas));
   const auditBloq = await env.DB.prepare(`SELECT * FROM auditoria WHERE acao = 'usuario_desativado' AND alvo = 'karen@play.local'`).first();
   assert.ok(auditBloq && auditBloq.motivo.includes('Desligamento'));
+});
+
+test('Blindagem antifraude: motorista volta sempre em transporte, coordenação não estorna nem enche, e relatório de exceções consolida alertas', async () => {
+  const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente Antifraude', whatsapp: '41999991111' });
+  const c = await Cil.criar(env, jow, { tipo: 'T', quantidade: 1, localizacao: 'na_play', condicao_op: 'cheio', validade_teste: '2030-01-01' });
+  const cod = c.criados[0];
+
+  // Entrega para o cliente
+  const ent = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: cod });
+
+  // 1) Motorista recolhe na rua — mesmo tentando forçar concluir_recebimento: true, sistema obriga ficar em_transporte até o Estoque medir
+  const retMot = await Ops.registrarOperacao(env, wagner, {
+    tipo: 'retirada',
+    cilindro_retorno: cod,
+    concluir_recebimento: true,
+    bar: 0,
+  });
+  assert.equal(retMot.operacao.status, 'em_rota');
+  const cilDepoisMot = await env.DB.prepare(`SELECT localizacao, gas_m3 FROM cilindros WHERE codigo = ?`).bind(cod).first();
+  assert.equal(cilDepoisMot.localizacao, 'em_transporte', 'coleta do motorista deve ficar em_transporte até o estoque conferir');
+  assert.equal(cilDepoisMot.gas_m3, null, 'motorista não define saldo de gás medido na loja');
+
+  // 2) Motorista NÃO pode executar recebimento na loja nem enchimento nem estorno
+  await assert.rejects(() => Ops.registrarOperacao(env, wagner, { tipo: 'recebimento', cilindro_id: cod, bar: 0 }), /permissão/i);
+  await assert.rejects(() => Ops.estornarOperacao(env, wagner, ent.operacao.id, { motivo: 'tentar sumir entrega' }), /Gestor|Administrador/i);
+
+  // 3) Coordenação (Alzira) NÃO pode estornar, nem encher cilindro, nem acessar relatório antifraude
+  await assert.rejects(() => Ops.estornarOperacao(env, alzira, ent.operacao.id, { motivo: 'tentativa indevida' }), /Gestor|Administrador/i);
+  await assert.rejects(() => Ops.registrarOperacao(env, alzira, { tipo: 'recebimento', cilindro_id: cod, bar: 0 }), /permissão/i);
+  await assert.rejects(() => Intel.relatorioExcecoes(env, alzira), /Gestão/i);
+
+  // 4) Estoque (Álvaro) conclui recebimento medindo no manômetro (0 bar) — agora sim vai para na_play
+  await Ops.registrarOperacao(env, alvaro, { tipo: 'recebimento', cilindro_id: cod, bar: 0 });
+  const cilNaPlay = await env.DB.prepare(`SELECT localizacao, condicao_op, gas_m3 FROM cilindros WHERE codigo = ?`).bind(cod).first();
+  assert.equal(cilNaPlay.localizacao, 'na_play');
+  assert.equal(cilNaPlay.condicao_op, 'vazio');
+  assert.equal(cilNaPlay.gas_m3, 0);
+
+  // 5) Relatório de Exceções (exclusivo Gestão) consolida inventários mexidos e tentativas de acesso negado
+  const rel = await Intel.relatorioExcecoes(env, jow);
+  assert.ok(rel.resumo.inventarios_mexidos >= 1, 'deve apontar inventário editado/excluído');
+  assert.ok(rel.resumo.itens_inventario_mexidos >= 1, 'deve apontar item de inventário mexido');
+  assert.ok(rel.resumo.acessos_negados >= 6, 'deve apontar todas as tentativas bloqueadas');
+  assert.ok(rel.alteracoes_sensiveis.length >= 1, 'deve listar alterações sensíveis');
 });

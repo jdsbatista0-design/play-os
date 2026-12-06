@@ -208,6 +208,7 @@ async function rotear(req, env) {
 
     // 6. Indicadores de utilização dos ativos, equipe, parâmetros e auditoria
     ['GET', /^\/api\/gestao\/utilizacao$/, () => Intel.utilizacaoAtivos(env, u, q)],
+    ['GET', /^\/api\/gestao\/excecoes$/, () => soGestao(u, () => Intel.relatorioExcecoes(env, u, q), env, req, caminho)],
     ['GET', /^\/api\/auditoria$/, () => Intel.listarAuditoria(env, u, q)],
     ['GET', /^\/api\/usuarios$/, () => soGestao(u, () => Usr.listarUsuarios(env))],
     ['GET', /^\/api\/usuarios\/permissoes$/, () => soGestao(u, () => Usr.metadadosPermissoes())],
@@ -301,8 +302,16 @@ async function salvarParametros(env, u, b) {
 
 const ESTOQUE = ['admin', 'gestao', 'estoque', 'operacao'];
 const CLIENTES = ['admin', 'gestao', 'estoque', 'operacao', 'coordenacao', 'motorista', 'entrega', 'comercial', 'vendas'];
-function so(u, funcoes, fn) { if (u.gestao || funcoes.includes(u.funcao)) return fn(); throw new Erro(403, 'Esta ação exige outra permissão.'); }
-function soGestao(u, fn) { if (!u.gestao) throw new Erro(403, 'Somente a gestão tem acesso.'); return fn(); }
+async function so(u, funcoes, fn, env = null, req = null, alvo = null) {
+  if (u.gestao || funcoes.includes(u.funcao)) return fn();
+  if (env) await registrar(env, u?.id, 'acesso_negado', alvo || 'rota', `Função ${u?.funcao || ''} bloqueada`, { ip: req?.headers?.get('CF-Connecting-IP') || null });
+  throw new Erro(403, 'Esta ação exige outra permissão.');
+}
+async function soGestao(u, fn, env = null, req = null, alvo = null) {
+  if (u.gestao) return fn();
+  if (env) await registrar(env, u?.id, 'acesso_negado', alvo || 'rota_gestao', `Tentativa de acesso exclusivo de gestão (${u?.funcao || ''})`, { ip: req?.headers?.get('CF-Connecting-IP') || null });
+  throw new Erro(403, 'Somente a gestão tem acesso.');
+}
 
 async function paginaConvite(env, req, token) {
   const c = await env.DB.prepare(`SELECT id, nome, funcao FROM usuarios WHERE convite = ? AND convite_expira > datetime('now') AND ativo = 1`).bind(token).first();
