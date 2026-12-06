@@ -1240,17 +1240,37 @@ export async function regularizarProvisorio(env, u, id, b) {
 
   if (acao === 'vincular') {
     const cil = await buscarCilindro(env, b.cilindro_id || b.codigo);
+    const estCil = derivarEstado3D(cil);
+    // C8: impede vincular dois provisórios ao mesmo cilindro que já está fisicamente na Play
+    if (estCil.localizacao === 'na_play' && estCil.condicao_op !== 'extraviado') {
+      throw new Erro(409, `O cilindro ${cil.codigo} já consta fisicamente na Play e não pode receber outra vinculação provisória duplicada.`);
+    }
     const condOp = pr.condicao_fisica === 'avaria' || pr.condicao_fisica === 'manutencao'
       ? 'bloqueado_inspecao'
-      : (pr.gas_situacao === 'cheio' ? 'cheio' : pr.gas_situacao === 'residual' ? 'parcial' : 'vazio');
-    const naoAf = pr.gas_situacao === 'nao_aferido';
+      : (b.condicao_op || (pr.gas_situacao === 'cheio' ? 'cheio' : pr.gas_situacao === 'residual' ? 'parcial' : 'vazio'));
+    const temBar = b.bar !== undefined && b.bar !== null && b.bar !== '';
+    let barFinal = temBar ? Number(b.bar) : undefined;
+    let naoAf = temBar ? false : (b.nao_aferido === true || pr.gas_situacao === 'nao_aferido');
+    // Se não veio bar novo mas o provisório já tinha sido aferido como vazio ou m³ conhecido, calcula bar equivalente
+    if (!temBar && !naoAf) {
+      if (pr.gas_situacao === 'vazio') barFinal = 0;
+      else if (pr.gas_m3_aferido != null && num(cil.m3) > 0) {
+        const bc = num(cil.bar_cheio) || 200;
+        barFinal = Math.round((num(pr.gas_m3_aferido) / num(cil.m3)) * bc);
+      } else {
+        naoAf = true;
+      }
+    }
+    const motivoFinal = limpo(b.motivo) || limpo(b.obs) || limpo(pr.obs) || `Regularização de ${pr.codigo_temp}`;
     await registrarOperacao(env, u, {
       idempotency_key: `reg-${pr.id}-${cil.id}`,
       tipo: 'recebimento',
       cilindro_id: cil.id,
       condicao_op: condOp,
+      bar: naoAf ? undefined : barFinal,
       gas_m3: naoAf ? 'nao_aferido' : pr.gas_m3_aferido,
       nao_aferido: naoAf,
+      motivo: motivoFinal,
       localizacao_real: 'Play Balão (regularização de provisório)',
       obs: `${pr.codigo_temp} vinculado a ${cil.codigo}${pr.cliente_nome ? ' · origem: ' + pr.cliente_nome : ''}. ${obs}`,
     });

@@ -1731,11 +1731,15 @@ function abrirModalRegularizarProv(id) {
           <option value="divergencia">4. Registrar divergência patrimonial p/ análise</option>
         </select>
       </div>
-      <div id="rp-vinc" class="field"><label>Cilindro existente no cadastro *</label>
-        <select class="input" name="codigo">
-          <option value="">Selecione o cilindro...</option>
-          ${candidatos.slice(0, 120).map((c) => `<option value="${esc(c.codigo)}">${esc(c.codigo)} · ${esc(c.tipo_nome)} (${esc(c.estado_atual_label || lbl(c.localizacao))})${c.numero_gravado ? ' · Série ' + esc(c.numero_gravado) : ''}</option>`).join('')}
-        </select>
+      <div id="rp-vinc">
+        <div class="field"><label>Cilindro existente no cadastro *</label>
+          <select class="input" name="codigo">
+            <option value="">Selecione o cilindro...</option>
+            ${candidatos.filter((c) => c.localizacao !== 'na_play' || c.extraviado).slice(0, 120).map((c) => `<option value="${esc(c.codigo)}">${esc(c.codigo)} · ${esc(c.tipo_nome)} (${esc(c.estado_atual_label || lbl(c.localizacao))})${c.numero_gravado ? ' · Série ' + esc(c.numero_gravado) : ''}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field" id="rp-bar-w"><label>Leitura do manômetro (bar) — 0 = vazio</label><input class="input num" name="bar" type="number" step="1" min="0" placeholder="Ex.: 0, 60, 150..."></div>
+        <label class="row small" style="margin-bottom:8px;cursor:pointer"><input type="checkbox" name="nao_aferido" ${pr.gas_situacao === 'nao_aferido' ? 'checked' : ''} onchange="document.getElementById('rp-bar-w').style.display=this.checked?'none':'block'"> Não medi (informe o motivo abaixo)</label>
       </div>
       <div id="rp-novo" style="display:none">
         <div class="grid g2">
@@ -1743,12 +1747,16 @@ function abrirModalRegularizarProv(id) {
           <div class="field"><label>Nº de série</label><input class="input mono" name="numero_gravado" value="${esc(pr.numero_serie_informado || '')}"></div>
         </div>
       </div>
-      <div class="field" style="margin:0"><label>Observação / justificativa</label><input class="input" name="obs" placeholder="Ex.: Conferido número de série gravado na calota"></div>
+      <div class="field" style="margin:0"><label>Observação / motivo *</label><input class="input" name="motivo" placeholder="Ex.: Conferido número de série gravado na calota" value="${esc(pr.obs || '')}"></div>
     </form>
     <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-rpr').requestSubmit()">Confirmar Regularização</button></div>`);
 }
 async function confirmarRegularizarProvSub(id, f) {
   const b = Object.fromEntries(new FormData(f).entries());
+  b.nao_aferido = !!f.nao_aferido?.checked;
+  if (b.bar !== undefined && b.bar !== '') { b.bar = Number(b.bar); b.nao_aferido = false; }
+  else delete b.bar;
+  b.obs = b.motivo || b.obs;
   try {
     const r = await api(`/api/provisorios/${id}/regularizar`, { method: 'POST', body: b });
     fecharModal(); toast(`Regularizado (${r.status}${r.codigo ? ': ' + r.codigo : ''})!`, 'ok'); await carregar(S.aba);

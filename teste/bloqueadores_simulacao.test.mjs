@@ -99,3 +99,30 @@ test('B2 e C2: ajuste de inventário (sobra) e extravio encerram comodato e cont
   const entC = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cliA.id, cilindro_saida: cod });
   assert.ok(entC.comodato_id);
 });
+
+test('B3 e C8: provisório sem etiqueta e não medido regulariza com bar ou motivo, e impede vincular dois provisórios ao mesmo cilindro', async () => {
+  const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente Prov B3', documento: '39053344705', whatsapp: '41999990004' });
+  const c1 = await Cil.criar(env, jow, { tipo: 'T', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' });
+  const c2 = await Cil.criar(env, jow, { tipo: 'T', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' });
+  await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c1.criados[0] });
+  await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c2.criados[0] });
+
+  // Caso 1: provisório recebido como "nao_aferido" regularizado com leitura em bar
+  const pr1 = await Ops.criarProvisorio(env, alvaro, { tipo_estimado: 'T', cliente_id: cli.id, gas_situacao: 'nao_aferido', obs: 'Voltou sem etiqueta' });
+  const r1 = await Ops.regularizarProvisorio(env, alvaro, pr1.id, { acao: 'vincular', codigo: c1.criados[0], bar: 100, motivo: 'Identificado pelo número de série' });
+  assert.equal(r1.status, 'vinculado');
+  const cil1 = await env.DB.prepare(`SELECT localizacao, gas_m3 FROM cilindros WHERE codigo = ?`).bind(c1.criados[0]).first();
+  assert.equal(cil1.localizacao, 'na_play');
+  assert.equal(cil1.gas_m3, 3.9);
+
+  // C8: segundo provisório NÃO pode ser vinculado ao mesmo cilindro c1 que já está na Play!
+  const prDup = await Ops.criarProvisorio(env, alvaro, { tipo_estimado: 'T', cliente_id: cli.id, gas_situacao: 'nao_aferido', obs: 'Outro sem etiqueta' });
+  await assert.rejects(() => Ops.regularizarProvisorio(env, alvaro, prDup.id, { acao: 'vincular', codigo: c1.criados[0], bar: 0, motivo: 'tentativa duplicada' }), /já consta fisicamente na Play/i);
+
+  // Caso 2: provisório "nao_aferido" regularizado sem bar mas com motivo válido -> funciona e vira pendência
+  const r2 = await Ops.regularizarProvisorio(env, alvaro, prDup.id, { acao: 'vincular', codigo: c2.criados[0], nao_aferido: true, motivo: 'Manômetro em manutenção hoje' });
+  assert.equal(r2.status, 'vinculado');
+  const cil2 = await env.DB.prepare(`SELECT localizacao, gas_m3 FROM cilindros WHERE codigo = ?`).bind(c2.criados[0]).first();
+  assert.equal(cil2.localizacao, 'na_play');
+  assert.equal(cil2.gas_m3, null);
+});
