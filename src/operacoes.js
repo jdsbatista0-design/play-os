@@ -165,7 +165,7 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     if (ret.id === sai.id) throw new Erro(400, 'O cilindro que retorna e o cilindro que sai não podem ser o mesmo.');
     const estRet = derivarEstado3D(ret);
     const estSai = derivarEstado3D(sai);
-    if (estRet.localizacao !== 'no_cliente') throw new Erro(400, `O cilindro de retorno ${ret.codigo} precisa estar no cliente.`);
+    if (!['no_cliente', 'em_transporte'].includes(estRet.localizacao)) throw new Erro(400, `O cilindro de retorno ${ret.codigo} precisa estar no cliente ou em retirada.`);
     if (!['na_play', 'em_transporte'].includes(estSai.localizacao)) throw new Erro(400, `O cilindro de saída ${sai.codigo} precisa estar na Play ou em transporte.`);
     if (!['cheio', 'parcial'].includes(estSai.condicao_op)) throw new Erro(400, `O cilindro de saída ${sai.codigo} está "${LABELS_CONDICAO[estSai.condicao_op]}".`);
     if (situacaoTeste(sai.validade_teste, hoje) === 'vencido') throw new Erro(400, `Cilindro ${sai.codigo} com teste hidrostático vencido.`);
@@ -203,7 +203,7 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     }
     batchOps.push(
       env.DB.prepare(`UPDATE cilindros SET local = ?, gas = ?, gas_m3 = ?, localizacao = 'na_play', condicao_op = ?, situacao_com = ?, cliente_id = NULL, contrato_ativo_id = NULL, ultima_mov_em = datetime('now')
-        WHERE id = ? AND localizacao = 'no_cliente'`).bind(legRet.local, legRet.gas, volRet, condRet, sitRet, ret.id),
+        WHERE id = ? AND localizacao IN ('no_cliente','em_transporte')`).bind(legRet.local, legRet.gas, volRet, condRet, sitRet, ret.id),
       env.DB.prepare(`INSERT INTO comodatos (cilindro_id, cliente_id, entregue_em, dias_livres, diaria, termo_token, troca_de, entregue_por, obs)
         SELECT ?,?,?,?,?,?,?,?,? FROM cilindros WHERE id = ? AND localizacao IN ('na_play','em_transporte')`)
         .bind(sai.id, clienteId, hoje, dias, num(p.diaria || 100), token, kAberto?.id || null, u.id, obs, sai.id),
@@ -657,13 +657,19 @@ export async function atualizarParada(env, u, id, b) {
       .bind(st, b.motorista_id !== undefined ? (b.motorista_id ? Number(b.motorista_id) : null) : p.motorista_id,
         limpo(b.data_programada) || p.data_programada, b.prioridade || p.prioridade, cilEnt, cilRec, limpo(b.ocorrencia), limpo(b.obs), id),
   ];
-  // Ao sair para a rua: cilindro de saída entra oficialmente em EM ROTA (em_transporte)
+  // Ao sair para a rua: saída entra em EM ENTREGA e recolha entra em EM RETIRADA
   if (st === 'em_rota' && cilEnt) {
     ops.push(env.DB.prepare(`UPDATE cilindros SET localizacao = 'em_transporte', situacao_com = 'reservado', ultima_mov_em = datetime('now') WHERE id = ? AND localizacao IN ('na_play','em_transporte')`).bind(cilEnt));
   }
-  // Ao cancelar ou frustrar: devolve cilindro de saída da van para NA PLAY (disponível) sem deixar preso em rota fantasma
+  if (st === 'em_rota' && cilRec) {
+    ops.push(env.DB.prepare(`UPDATE cilindros SET localizacao = 'em_transporte', situacao_com = 'aguardando_retirada', ultima_mov_em = datetime('now') WHERE id = ? AND localizacao IN ('no_cliente','em_transporte')`).bind(cilRec));
+  }
+  // Ao cancelar ou frustrar: devolve saída p/ NA PLAY e recolha p/ NO CLIENTE (nunca fica preso em rota)
   if ((st === 'cancelado' || st === 'frustrado') && p.cilindro_entrega_id) {
     ops.push(env.DB.prepare(`UPDATE cilindros SET localizacao = 'na_play', situacao_com = 'disponivel', ultima_mov_em = datetime('now') WHERE id = ? AND localizacao IN ('na_play','em_transporte') AND situacao_com IN ('reservado','disponivel')`).bind(p.cilindro_entrega_id));
+  }
+  if ((st === 'cancelado' || st === 'frustrado') && p.cilindro_recolha_id) {
+    ops.push(env.DB.prepare(`UPDATE cilindros SET localizacao = 'no_cliente', situacao_com = 'em_comodato', ultima_mov_em = datetime('now') WHERE id = ? AND localizacao = 'em_transporte' AND situacao_com = 'aguardando_retirada'`).bind(p.cilindro_recolha_id));
   }
   await env.DB.batch(ops);
   await registrar(env, u.id, 'parada_atualizada', `rota #${id}`, `${p.status} → ${st}`, { motivo: b.ocorrencia || b.obs });

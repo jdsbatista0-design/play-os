@@ -28,21 +28,43 @@ button{cursor:pointer}
 .sub{font-size:13px;color:var(--muted)}
 .small{font-size:12px;color:var(--muted)}
 
-/* Layout limpo mobile-first */
-.shell{min-height:100vh;display:flex;flex-direction:column}
-.top{position:sticky;top:0;z-index:35;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:9px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px}
-.top-left{display:flex;align-items:center;gap:16px}
-.top-brand{display:flex;align-items:center;gap:8px;cursor:pointer}
-.top-brand img{width:28px;height:28px;border-radius:7px;object-fit:contain}
-.top-brand b{font-size:15.5px;color:var(--ink);letter-spacing:-.025em}
-.desk-nav{display:flex;gap:2px}
-.desk-nav button{border:0;background:transparent;padding:7px 12px;border-radius:8px;font-weight:600;font-size:13.5px;color:var(--muted);display:inline-flex;align-items:center;gap:6px;transition:.12s}
-.desk-nav button:hover{color:var(--ink);background:var(--subtle)}
-.desk-nav button.on{background:var(--brand-soft);color:var(--brand)}
-.desk-nav .dot{background:var(--acc);color:#fff;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:99px}
+/* Layout com Menu Lateral em Cascata (Sidebar fixa no desktop + gaveta no mobile) */
+.shell{min-height:100vh;display:flex;background:var(--bg)}
+.sidebar{width:244px;flex:none;background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;z-index:45}
+.sb-brand{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sb-brand-l{display:flex;align-items:center;gap:9px;cursor:pointer}
+.sb-brand img{width:28px;height:28px;border-radius:7px;object-fit:contain}
+.sb-brand b{font-size:15.5px;color:var(--ink);letter-spacing:-.025em}
+.sb-nav{flex:1;overflow-y:auto;padding:10px 8px;display:flex;flex-direction:column;gap:3px}
+.sb-grp{display:flex;flex-direction:column}
+.sb-btn{width:100%;border:0;background:transparent;padding:9px 10px;border-radius:9px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13.5px;font-weight:600;color:var(--ink-2);transition:.12s;text-align:left}
+.sb-btn:hover{background:var(--bg);color:var(--ink)}
+.sb-btn.on{color:var(--brand);background:var(--brand-soft)}
+.sb-btn-l{display:flex;align-items:center;gap:9px;min-width:0}
+.sb-btn-l svg{width:17px;height:17px;flex:none;opacity:.85}
+.sb-chev{font-size:11px;color:var(--muted);transition:transform .15s}
+.sb-grp.open .sb-chev{transform:rotate(90deg)}
+.sb-subs{display:none;flex-direction:column;gap:2px;margin:2px 0 6px 20px;padding-left:10px;border-left:1.5px solid var(--line)}
+.sb-grp.open .sb-subs{display:flex}
+.sb-sub{width:100%;border:0;background:transparent;padding:7px 10px;border-radius:8px;display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13px;font-weight:500;color:var(--muted);text-align:left;transition:.12s}
+.sb-sub:hover{background:var(--bg);color:var(--ink)}
+.sb-sub.on{background:var(--brand);color:#fff;font-weight:600}
+.sb-sub .dot{background:var(--acc);color:#fff;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:99px}
+.sb-sub.on .dot{background:rgba(255,255,255,.25);color:#fff}
+.sb-foot{padding:11px 14px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px;background:#fafbfc}
+.sb-bg{display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:44}
+
+.main-area{flex:1;min-width:0;display:flex;flex-direction:column}
+.top{position:sticky;top:0;z-index:35;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.top-left{display:flex;align-items:center;gap:10px;min-width:0}
+.mob-menu-btn{display:none;border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 9px;color:var(--ink)}
+.mob-menu-btn svg{width:18px;height:18px;display:block}
+.crumb{display:flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crumb span{color:var(--muted);font-weight:500}
+.crumb b{color:var(--ink);font-weight:700;letter-spacing:-.01em}
 
 /* Busca global instantânea no topo */
-.gsearch{position:relative;flex:1;max-width:300px}
+.gsearch{position:relative;flex:1;max-width:320px}
 .gsearch input{width:100%;padding:7px 11px 7px 32px;border:1px solid var(--line);border-radius:9px;background:var(--bg);font-size:13.5px;transition:.12s}
 .gsearch input:focus{outline:none;background:#fff;border-color:var(--brand);box-shadow:0 0 0 3px rgba(11,61,82,.09)}
 .gsearch-ic{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none;display:flex}
@@ -52,9 +74,9 @@ button{cursor:pointer}
 .gsearch-it{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;border:0;background:transparent;padding:8px 9px;border-radius:8px;text-align:left;font-size:13px}
 .gsearch-it:hover{background:var(--bg)}
 
-.wrap{width:100%;max-width:1120px;margin:0 auto;padding:20px 18px 96px;flex:1}
+.wrap{width:100%;max-width:1160px;margin:0 auto;padding:18px 20px 96px;flex:1}
 
-.mnav{display:none;position:fixed;inset:auto 0 0 0;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-top:1px solid var(--line);z-index:50;padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -2px 10px rgba(15,23,42,.05)}
+.mnav{display:none;position:fixed;inset:auto 0 0 0;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-top:1px solid var(--line);z-index:40;padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -2px 10px rgba(15,23,42,.05)}
 .mnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:transparent;color:var(--muted);font-size:11px;font-weight:600;padding:4px 2px;position:relative}
 .mnav button.on{color:var(--brand)}
 .mnav button svg{width:20px;height:20px}
@@ -83,18 +105,23 @@ button{cursor:pointer}
 .kpi-v{font-size:26px;font-weight:700;letter-spacing:-.03em;color:var(--ink);margin-top:4px;line-height:1.1;font-variant-numeric:tabular-nums}
 .kpi-s{font-size:12px;color:var(--muted);margin-top:4px}
 
-/* Mapa Fechado de 4 Localizações (Na Play → Em Rota → No Cliente | Extraviado) */
-.loc-map{display:grid;grid-template-columns:1fr 22px 1fr 22px 1fr 14px 1fr;align-items:stretch;gap:4px;margin-bottom:12px}
-.loc-arrow{display:grid;place-items:center;color:var(--muted);font-weight:700;font-size:15px;user-select:none}
+/* Mapa Fechado de 5 Localizações (Na Play → Em Entrega → No Cliente → Em Retirada | Extraviado) */
+.loc-map{display:grid;grid-template-columns:1fr 18px 1fr 18px 1fr 18px 1fr 12px 1fr;align-items:stretch;gap:3px;margin-bottom:12px}
+.loc-arrow{display:grid;place-items:center;color:var(--muted);font-weight:700;font-size:14px;user-select:none}
 .loc-sep{display:grid;place-items:center}
 .loc-sep::after{content:'';width:1px;height:70%;background:var(--line)}
-.loc-node{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;text-align:left;transition:.14s;box-shadow:var(--sh);display:flex;flex-direction:column;justify-content:space-between}
+.loc-node{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;text-align:left;transition:.14s;box-shadow:var(--sh);display:flex;flex-direction:column;justify-content:space-between;min-width:0}
 .loc-node:hover{border-color:var(--line-2);background:#fafbfc}
 .loc-node.on{border-color:var(--brand);background:var(--brand-soft);box-shadow:0 0 0 1px var(--brand)}
 .loc-node.err.on{border-color:var(--err);background:#fef2f2;box-shadow:0 0 0 1px var(--err)}
-.loc-h{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--muted)}
-.loc-n{font-size:26px;font-weight:700;letter-spacing:-.03em;color:var(--ink);line-height:1.1;margin:4px 0 3px;font-variant-numeric:tabular-nums}
-.loc-s{font-size:11.5px;color:var(--muted);line-height:1.3}
+.loc-h{display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.025em;color:var(--muted)}
+.loc-n{font-size:24px;font-weight:700;letter-spacing:-.03em;color:var(--ink);line-height:1.1;margin:4px 0 3px;font-variant-numeric:tabular-nums}
+.loc-s{font-size:11px;color:var(--muted);line-height:1.3}
+
+/* Tabela de Movimentações & Inventário */
+.mrow{display:grid;grid-template-columns:118px minmax(145px,.95fr) minmax(135px,.9fr) minmax(140px,1.1fr) minmax(115px,.8fr) auto;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #f1f3f5;font-size:13px}
+.mrow:last-child{border-bottom:0}
+.mrow:hover{background:#f9fafb}
 
 /* Pipeline horizontal secundário (sub-estados dentro da localização) */
 .pipe-bar{display:flex;gap:8px;overflow-x:auto;padding:2px 1px 8px;margin-bottom:10px;-webkit-overflow-scrolling:touch}
@@ -308,9 +335,15 @@ details.more[open] > summary{margin-bottom:10px;padding-bottom:8px;border-bottom
 .login-card h1{text-align:center;font-size:20px;margin:0}
 .login-card p{text-align:center;color:var(--muted);margin:4px 0 18px;font-size:13.5px}
 
-@media (max-width:860px){
+@media (max-width:920px){
   html,body{overflow-x:hidden}
-  .desk-nav,.gsearch{display:none}.mnav{display:flex}
+  .sidebar{position:fixed;inset:0 auto 0 0;transform:translateX(-100%);transition:transform .18s ease;box-shadow:var(--sh-md);width:268px}
+  .sidebar.open{transform:translateX(0)}
+  .sb-bg.open{display:block}
+  .mob-menu-btn{display:inline-flex}
+  .gsearch,.hide-sm{display:none}
+  .mnav{display:flex}
+  .top{padding:9px 12px}
   .wrap{padding:14px 12px 96px}
   .hero-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .act-big{padding:12px}
@@ -320,7 +353,8 @@ details.more[open] > summary{margin-bottom:10px;padding-bottom:8px;border-bottom
   .loc-map{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .loc-arrow,.loc-sep{display:none}
   .esteira3,.g3,.g2,.g4{grid-template-columns:1fr}
-  .crow{grid-template-columns:28px 1fr;gap:6px 8px;padding:12px}
+  .crow,.mrow{grid-template-columns:28px 1fr;gap:6px 8px;padding:12px}
+  .mrow{grid-template-columns:1fr}
   .crow-act{grid-column:1 / -1;justify-content:stretch;padding-top:6px;border-top:1px solid #f1f3f5}
   .crow-act .btn-main{flex:1;min-height:46px}
   .cap-tbl th:nth-child(4),.cap-tbl td:nth-child(4),.cap-tbl th:nth-child(5),.cap-tbl td:nth-child(5){display:none}
@@ -366,7 +400,10 @@ const S = {
   ctrDados: null, ctrSit: 'abertos', ctrBusca: '', ctrModelos: [],
   // Indicadores & Configurações
   utilData: null, utilDias: 30, utilPeriodo: '30', utilTab: 'parados_em_clientes',
-  histCat: 'todas',
+  histCat: 'todas', histTipo: '', histBusca: '',
+  invFiltro: 'todos', invBusca: '', invCond: '',
+  sbAbertos: { inicio: true, fluxo: false, cilindros: false, clientes: false, config: false },
+  sbMob: false,
   selCils: [], // seleção múltipla para ações em lote (encher / localizar / manutenção)
   gBusca: '',
   cfgSub: 'geral', // 'geral' | 'modelos' | 'auditoria'
@@ -388,6 +425,7 @@ const IC = {
   send: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>`,
   dl: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`,
   search: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>`,
+  menu: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>`,
 };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -474,6 +512,8 @@ function ir(aba, sub = '') {
   if (aba === 'esteira' || aba === 'gestao_vista') aba = 'fluxo';
   if (aba === 'indicadores') { aba = 'inicio'; if (!sub) sub = 'giro'; }
   S.aba = aba;
+  S.sbAbertos[aba] = true;
+  S.sbMob = false;
   if (aba === 'inicio' && ['painel', 'giro'].includes(sub)) S.iniSub = sub;
   if (aba === 'cilindros' && sub) S.cilSub = sub;
   if (aba === 'clientes' && sub) S.cliSub = sub;
@@ -483,6 +523,16 @@ function ir(aba, sub = '') {
   if (location.hash !== h) location.hash = h;
   render();
   carregar(aba);
+}
+function toggleMenuGrp(id) {
+  const jaAberto = !!S.sbAbertos[id];
+  if (S.aba !== id) {
+    S.sbAbertos[id] = true;
+    ir(id);
+    return;
+  }
+  S.sbAbertos[id] = !jaAberto;
+  render();
 }
 async function aplicarHash() {
   if (!S.eu) return;
@@ -568,18 +618,62 @@ async function carregar(aba) {
   } catch (e) { toast(e.message, 'err'); }
 }
 
-// ======================== SHELL ========================
+// ======================== SHELL (MENU LATERAL EM CASCATA + TOPBAR LIMPA) ========================
 function render() {
   const root = document.getElementById('root');
   if (!S.eu) { root.innerHTML = telaLogin(); return; }
   const isMot = ['motorista', 'entrega'].includes(S.eu.funcao);
-  const gvBadge = (S.visao?.operacional?.esteira_aberta || 0) + (S.visao?.recolhimentos_contadores?.fora_esteira || 0);
-  const abas = [
-    { id: 'inicio', label: 'Início', ic: IC.home, show: !isMot },
-    { id: 'fluxo', label: 'Fluxo', ic: IC.gv, show: true, badge: gvBadge || '' },
-    { id: 'cilindros', label: 'Cilindros', ic: IC.cil, show: true },
-    { id: 'clientes', label: 'Clientes', ic: IC.cli, show: !isMot },
+  const rotasQtd = (S.gvData?.paradas || []).filter((p) => p.status !== 'concluido' && p.status !== 'cancelado').length
+    || ((S.visao?.operacional?.esteira_aberta || 0) + (S.visao?.recolhimentos_contadores?.fora_esteira || 0));
+  const frotaQtd = (S.cilData?.cilindros || []).filter((c) => c.condicao_op !== 'baixado').length || (S.visao?.patrimonial?.total_ativos || 0);
+  const ctrAbertos = S.ctrDados?.contadores?.total_abertos || 0;
+
+  const menu = [
+    {
+      id: 'inicio', label: 'Início', ic: IC.home, show: !isMot,
+      subs: [
+        { id: 'painel', label: 'Visão Geral', on: S.aba === 'inicio' && S.iniSub === 'painel', go: () => "ir('inicio','painel')" },
+        ...(S.eu.gestao ? [{ id: 'giro', label: 'Giro & Parados', on: S.aba === 'inicio' && S.iniSub === 'giro', go: () => "ir('inicio','giro')" }] : []),
+      ],
+    },
+    {
+      id: 'fluxo', label: 'Fluxo', ic: IC.gv, show: true, badge: rotasQtd || '',
+      subs: [
+        { id: 'kanban', label: 'Mapa de Localização', on: S.aba === 'fluxo' && S.gvModo === 'kanban', go: () => "ir('fluxo','kanban')" },
+        { id: 'rotas', label: 'Rotas do Dia', badge: rotasQtd || '', on: S.aba === 'fluxo' && S.gvModo === 'rotas', go: () => "ir('fluxo','rotas')" },
+        { id: 'matriz', label: 'Matriz (m³)', on: S.aba === 'fluxo' && S.gvModo === 'matriz', go: () => "ir('fluxo','matriz')" },
+      ],
+    },
+    {
+      id: 'cilindros', label: 'Cilindros', ic: IC.cil, show: true,
+      subs: [
+        { id: 'frota', label: frotaQtd ? `Frota (${frotaQtd})` : 'Frota', on: S.aba === 'cilindros' && S.cilSub === 'frota', go: () => "ir('cilindros','frota')" },
+        { id: 'inventario', label: 'Inventário QR', on: S.aba === 'cilindros' && S.cilSub === 'inventario', go: () => "ir('cilindros','inventario')" },
+        { id: 'historico', label: 'Movimentações', on: S.aba === 'cilindros' && S.cilSub === 'historico', go: () => "ir('cilindros','historico')" },
+      ],
+    },
+    {
+      id: 'clientes', label: 'Clientes', ic: IC.cli, show: !isMot,
+      subs: [
+        { id: 'clientes', label: 'Cadastro & Custódia', on: S.aba === 'clientes' && S.cliSub === 'clientes', go: () => "ir('clientes','clientes')" },
+        { id: 'contratos', label: 'Contratos', badge: ctrAbertos || '', on: S.aba === 'clientes' && S.cliSub === 'contratos', go: () => "ir('clientes','contratos')" },
+      ],
+    },
+    {
+      id: 'config', label: 'Configurações', ic: IC.cog, show: !isMot && S.eu.gestao,
+      subs: [
+        { id: 'geral', label: 'Capacidades & Equipe', on: S.aba === 'config' && S.cfgSub === 'geral', go: () => "ir('config','geral')" },
+        { id: 'modelos', label: 'Modelos de Contrato', on: S.aba === 'config' && S.cfgSub === 'modelos', go: () => "ir('config','modelos')" },
+        { id: 'auditoria', label: 'Auditoria & CSV', on: S.aba === 'config' && S.cfgSub === 'auditoria', go: () => "ir('config','auditoria')" },
+      ],
+    },
   ].filter((x) => x.show);
+
+  // Garantir grupo ativo expandido
+  S.sbAbertos[S.aba] = true;
+
+  const grpAtivo = menu.find((m) => m.id === S.aba);
+  const subAtivo = grpAtivo?.subs?.find((s) => s.on);
 
   let corpo = '';
   if (S.aba === 'inicio') corpo = telaVisaoGeral();
@@ -588,32 +682,63 @@ function render() {
   else if (S.aba === 'clientes') corpo = telaClientes();
   else if (S.aba === 'config') corpo = telaConfiguracoes();
 
+  const mobTabs = menu.filter((m) => m.id !== 'config');
+
   root.innerHTML = `<div class="shell">
-    <header class="top">
-      <div class="top-left">
-        <div class="top-brand" onclick="ir('${isMot ? 'fluxo' : 'inicio'}')">
+    <div class="sb-bg ${S.sbMob ? 'open' : ''}" onclick="S.sbMob=false;render()"></div>
+    <aside class="sidebar ${S.sbMob ? 'open' : ''}">
+      <div class="sb-brand">
+        <div class="sb-brand-l" onclick="ir('${isMot ? 'fluxo' : 'inicio'}')">
           <img src="/logo.png" alt="Play">
           <b>Play OS</b>
         </div>
-        <nav class="desk-nav">
-          ${abas.map((a) => `<button class="${S.aba === a.id ? 'on' : ''}" onclick="ir('${a.id}')">${a.label}${a.badge ? `<span class="dot">${a.badge}</span>` : ''}</button>`).join('')}
-        </nav>
+        ${S.sbMob ? `<button class="btn xs ghost" onclick="S.sbMob=false;render()">✕</button>` : ''}
       </div>
-      <div class="gsearch">
-        <span class="gsearch-ic">${IC.search}</span>
-        <input id="g-search" placeholder="Buscar PB-..., série ou cliente..." value="${esc(S.gBusca)}" oninput="atualizarBuscaGlobal(this.value)" onfocus="atualizarBuscaGlobal(this.value)" autocomplete="off">
-        <div id="g-drop"></div>
-      </div>
-      <div class="row" style="gap:6px">
-        <button class="btn sm" onclick="abrirLeitorQR()">${IC.qr} <span class="hide-sm">Identificar</span></button>
-        ${S.eu.gestao ? `<button class="btn sm ${S.aba === 'config' ? 'pri' : 'ghost'}" title="Configurações" aria-label="Configurações" onclick="ir('config')">${IC.cog}</button>` : ''}
+      <nav class="sb-nav">
+        ${menu.map((g) => {
+          const open = !!S.sbAbertos[g.id];
+          return `<div class="sb-grp ${open ? 'open' : ''}">
+            <button class="sb-btn ${S.aba === g.id ? 'on' : ''}" onclick="toggleMenuGrp('${g.id}')">
+              <span class="sb-btn-l">${g.ic}<span>${g.label}</span></span>
+              <span class="row" style="gap:5px">${!open && g.badge ? `<span class="badge acc" style="padding:1px 6px;font-size:10.5px">${g.badge}</span>` : ''}<span class="sb-chev">▸</span></span>
+            </button>
+            <div class="sb-subs">
+              ${g.subs.map((s) => `<button class="sb-sub ${s.on ? 'on' : ''}" onclick="${s.go()}">
+                <span>${s.label}</span>
+                ${s.badge ? `<span class="dot">${s.badge}</span>` : ''}
+              </button>`).join('')}
+            </div>
+          </div>`;
+        }).join('')}
+      </nav>
+      <div class="sb-foot">
+        <div style="min-width:0"><div style="font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(S.eu.nome)}</div><div class="small">${esc(lbl(S.eu.funcao))}</div></div>
         <button class="btn xs ghost" onclick="sairApp()">Sair</button>
       </div>
-    </header>
-    <main class="wrap">${corpo}</main>
+    </aside>
+    <div class="main-area">
+      <header class="top">
+        <div class="top-left">
+          <button class="mob-menu-btn" aria-label="Menu" onclick="S.sbMob=!S.sbMob;render()">${IC.menu}</button>
+          <div class="crumb">
+            <span>${esc(grpAtivo?.label || 'Play OS')}</span>
+            ${subAtivo ? `<span style="opacity:.5">/</span><b>${esc(subAtivo.label)}</b>` : ''}
+          </div>
+        </div>
+        <div class="gsearch">
+          <span class="gsearch-ic">${IC.search}</span>
+          <input id="g-search" placeholder="Buscar PB-..., série ou cliente..." value="${esc(S.gBusca)}" oninput="atualizarBuscaGlobal(this.value)" onfocus="atualizarBuscaGlobal(this.value)" autocomplete="off">
+          <div id="g-drop"></div>
+        </div>
+        <div class="row" style="gap:6px">
+          <button class="btn sm" onclick="abrirLeitorQR()">${IC.qr} <span class="hide-sm">Identificar</span></button>
+        </div>
+      </header>
+      <main class="wrap">${corpo}</main>
+    </div>
     ${renderBarraLote()}
     <nav class="mnav">
-      ${abas.map((a) => `<button class="${S.aba === a.id ? 'on' : ''}" onclick="ir('${a.id}')">${a.ic}<span>${a.label}</span>${a.badge ? `<span class="mdot">${a.badge}</span>` : ''}</button>`).join('')}
+      ${mobTabs.map((a) => `<button class="${S.aba === a.id ? 'on' : ''}" onclick="ir('${a.id}')">${a.ic}<span>${a.label}</span>${a.badge ? `<span class="mdot">${a.badge}</span>` : ''}</button>`).join('')}
     </nav>
   </div>`;
 }
@@ -993,17 +1118,14 @@ function telaVisaoGeral() {
   const vaziosRetQtd = (pat.vazios_na_play || 0) + (pat.em_transporte || 0) + (pat.no_fornecedor || 0);
   const atencaoQtd = (pat.extraviados || 0) + (pat.em_manutencao || 0) + provsQtd;
 
-  const cabecalho = `
+  const cabecalho = S.eu?.gestao ? `
     <div class="between" style="margin-bottom:14px">
-      <div class="pills">
-        <button class="${S.iniSub === 'painel' ? 'on' : ''}" onclick="S.iniSub='painel';render()">Visão Geral</button>
-        ${S.eu?.gestao ? `<button class="${S.iniSub === 'giro' ? 'on' : ''}" onclick="S.iniSub='giro';render()">Giro & Parados</button>` : ''}
-      </div>
-      ${S.eu?.gestao ? `<div class="row">
+      <div class="small" style="font-weight:600">${S.iniSub === 'giro' ? 'Análise de giro, permanência e ociosidade' : 'Resumo operacional e fluxo de gás'}</div>
+      <div class="row">
         ${[['7', '7d'], ['30', '30d'], ['90', '90d'], ['all', 'Tudo']].map(([k, l]) => `<button class="btn xs ${String(S.utilPeriodo) === k ? 'pri' : 'ghost'}" onclick="S.utilPeriodo='${k}';carregar('inicio')">${l}</button>`).join('')}
         ${S.iniSub === 'giro' ? `<a class="btn xs" href="/api/exportar/utilizacao">${IC.dl} CSV</a>` : ''}
-      </div>` : ''}
-    </div>`;
+      </div>
+    </div>` : '';
 
   if (S.iniSub === 'giro' && S.eu?.gestao) {
     return cabecalho + telaIndicadores();
@@ -1044,33 +1166,43 @@ function telaVisaoGeral() {
       <button class="act-big purp" onclick="abrirModalUsoInterno()"><span class="act-ic">${IC.cil}</span><div><b>Uso Interno</b><span>Loja / Decoração</span></div></button>
     </div>
 
-    <!-- 2. MAPA FECHADO DE LOCALIZAÇÃO DA FROTA (NA PLAY · EM ROTA · NO CLIENTE · EXTRAVIADO) -->
+    <!-- 2. MAPA FECHADO DE LOCALIZAÇÃO DA FROTA (NA PLAY · EM ENTREGA · NO CLIENTE · EM RETIRADA · EXTRAVIADO) -->
     ${(() => {
       const naPlayQtd = cilsAtivos.filter((c) => !['nos_clientes', 'em_entrega', 'em_retorno', 'extraviados'].includes(c.etapa)).length;
-      const emRotaQtd = cilsAtivos.filter((c) => c.etapa === 'em_entrega' || c.etapa === 'em_retorno').length;
+      const emEntQtd = cilsAtivos.filter((c) => c.etapa === 'em_entrega').length;
       const noCliQtd = cilsAtivos.filter((c) => c.etapa === 'nos_clientes').length;
+      const emRetQtd = cilsAtivos.filter((c) => c.etapa === 'em_retorno').length;
       const extrQtd = cilsAtivos.filter((c) => c.etapa === 'extraviados').length;
       const paradasAb = op.esteira_aberta || 0;
-      return `<div class="kpi-strip">
-      <button class="kpi-cell" onclick="S.gvMacro='play';S.gvF.etapa='';S.gvModo='kanban';ir('fluxo')">
-        <div class="kpi-l"><span class="sdot" style="background:var(--ok)"></span>1. Na Play</div>
-        <div class="kpi-v">${naPlayQtd}</div>
-        <div class="kpi-s num"><b>${pat.disponiveis || 0}</b> prontos (${numBR(gasProntos || pat.m3_disponivel || 0)} m³) · ${vaziosRetQtd} vaz.</div>
+      return `<div class="loc-map">
+      <button class="loc-node" onclick="S.gvMacro='play';S.gvF.etapa='';ir('fluxo','kanban')">
+        <div class="loc-h"><span>1. Na Play</span><span class="sdot" style="background:var(--ok)"></span></div>
+        <div class="loc-n">${naPlayQtd}</div>
+        <div class="loc-s num"><b>${pat.disponiveis || 0}</b> prontos · ${numBR(gasProntos || pat.m3_disponivel || 0)} m³</div>
       </button>
-      <button class="kpi-cell" onclick="ir('fluxo','rotas')">
-        <div class="kpi-l"><span class="sdot" style="background:var(--acc)"></span>2. Em Rota</div>
-        <div class="kpi-v">${emRotaQtd}</div>
-        <div class="kpi-s">${paradasAb ? `<b>${paradasAb}</b> parada(s) em Rotas do Dia` : 'Nenhuma saída na van'}</div>
+      <div class="loc-arrow">→</div>
+      <button class="loc-node" onclick="S.gvMacro='entrega';S.gvF.etapa='';ir('fluxo','kanban')">
+        <div class="loc-h"><span>2. Em Entrega</span><span class="sdot" style="background:var(--acc)"></span></div>
+        <div class="loc-n">${emEntQtd}</div>
+        <div class="loc-s">${paradasAb ? `${paradasAb} em Rotas` : 'Indo p/ cliente'}</div>
       </button>
-      <button class="kpi-cell" onclick="S.gvMacro='cliente';S.gvF.etapa='';S.gvModo='kanban';ir('fluxo')">
-        <div class="kpi-l"><span class="sdot" style="background:var(--brand)"></span>3. No Cliente</div>
-        <div class="kpi-v">${noCliQtd}</div>
-        <div class="kpi-s">${risco.contratos_vencidos ? `<span style="color:var(--err);font-weight:600">${risco.contratos_vencidos} vencido(s)</span>` : `${numBR(pat.m3_em_clientes || 0)} m³ em custódia`}</div>
+      <div class="loc-arrow">→</div>
+      <button class="loc-node" onclick="S.gvMacro='cliente';S.gvF.etapa='';ir('fluxo','kanban')">
+        <div class="loc-h"><span>3. No Cliente</span><span class="sdot" style="background:var(--brand)"></span></div>
+        <div class="loc-n">${noCliQtd}</div>
+        <div class="loc-s">${risco.contratos_vencidos ? `<b style="color:var(--err)">${risco.contratos_vencidos} vencido(s)</b>` : `${numBR(pat.m3_em_clientes || 0)} m³`}</div>
       </button>
-      <button class="kpi-cell" onclick="S.gvMacro='extraviado';S.gvF.etapa='';S.gvModo='kanban';ir('fluxo')">
-        <div class="kpi-l"><span class="sdot" style="background:${extrQtd ? 'var(--err)' : 'var(--ok)'}"></span>4. Extraviados</div>
-        <div class="kpi-v" style="color:${extrQtd ? 'var(--err)' : 'var(--ink)'}">${extrQtd}</div>
-        <div class="kpi-s">${provsQtd ? `${provsQtd} sem ID · ` : ''}A conferir no galpão</div>
+      <div class="loc-arrow">→</div>
+      <button class="loc-node" onclick="S.gvMacro='retirada';S.gvF.etapa='';ir('fluxo','kanban')">
+        <div class="loc-h"><span>4. Em Retirada</span><span class="sdot" style="background:#ea580c"></span></div>
+        <div class="loc-n">${emRetQtd}</div>
+        <div class="loc-s">Voltando p/ Play</div>
+      </button>
+      <div class="loc-sep"></div>
+      <button class="loc-node err" onclick="S.gvMacro='extraviado';S.gvF.etapa='';ir('fluxo','kanban')">
+        <div class="loc-h"><span>5. Extraviado</span><span class="sdot" style="background:${extrQtd ? 'var(--err)' : 'var(--ok)'}"></span></div>
+        <div class="loc-n" style="color:${extrQtd ? 'var(--err)' : 'var(--ink)'}">${extrQtd}</div>
+        <div class="loc-s">${provsQtd ? `${provsQtd} sem ID` : 'A localizar'}</div>
       </button>
     </div>`;
     })()}
@@ -1608,7 +1740,8 @@ async function mandarRecolhimentoParaEsteira(clienteId, codigoCilindro, tipo = '
 function macroLocCil(c) {
   if (c.etapa === 'extraviados') return 'extraviado';
   if (c.etapa === 'nos_clientes') return 'cliente';
-  if (c.etapa === 'em_entrega' || c.etapa === 'em_retorno') return 'rota';
+  if (c.etapa === 'em_entrega') return 'entrega';
+  if (c.etapa === 'em_retorno') return 'retirada';
   return 'play';
 }
 
@@ -1726,20 +1859,22 @@ function telaGestaoVista() {
   const etapasMeta = S.gvData.etapas_meta || ETAPAS_GV_FALLBACK;
   const nFiltros = contarFiltrosGV();
 
+  if (S.gvModo === 'rotas') return telaRotasDia();
+
   const topo = `
     <div class="between" style="margin-bottom:10px">
-      <div class="pills">
-        <button class="${S.gvModo === 'kanban' ? 'on' : ''}" onclick="S.gvModo='kanban';render()">Mapa de Localização</button>
-        <button class="${S.gvModo === 'rotas' ? 'on' : ''}" onclick="S.gvModo='rotas';S.modoMotorista=false;render()">Rotas do Dia (${(S.gvData.paradas || []).filter((p) => p.status !== 'concluido' && p.status !== 'cancelado').length})</button>
-        <button class="${S.gvModo === 'matriz' ? 'on' : ''}" onclick="S.gvModo='matriz';render()">Matriz</button>
+      <div class="row" style="flex:1">
+        <input class="input" style="flex:1;min-width:170px;max-width:340px" placeholder="Filtrar código, série ou cliente..." value="${esc(S.gvF.q)}" oninput="S.gvF.q=this.value;atualizarGVCorpo()">
+        <select class="input" style="width:auto" onchange="S.gvF.cap=this.value;render()">
+          <option value="">Todas capacidades</option>
+          ${tipos.map((t) => `<option value="${esc(t.codigo)}" ${S.gvF.cap === t.codigo ? 'selected' : ''}>${esc(t.nome)} (${numBR(t.m3)} m³)</option>`).join('')}
+        </select>
       </div>
       <div class="row">
         <button class="btn sm ${nFiltros ? 'pri' : ''}" onclick="S.gvFiltrosAbertos=!S.gvFiltrosAbertos;render()">Filtros${nFiltros ? ` (${nFiltros})` : ''}</button>
         ${nFiltros ? `<button class="btn sm ghost" onclick="limparFiltrosGV()">Limpar</button>` : ''}
       </div>
     </div>`;
-
-  if (S.gvModo === 'rotas') return topo + telaRotasDia();
 
   const painelFiltros = S.gvFiltrosAbertos ? `
     <div class="card" style="background:#fafbfd">
@@ -1775,17 +1910,9 @@ function telaGestaoVista() {
       <div class="row" style="margin-top:4px">
         <label class="row small" style="cursor:pointer;font-weight:600"><input type="checkbox" ${S.gvF.atrasados ? 'checked' : ''} onchange="S.gvF.atrasados=this.checked;render()"> Somente devolução em atraso</label>
         <label class="row small" style="cursor:pointer;font-weight:600"><input type="checkbox" ${S.gvF.pendencias ? 'checked' : ''} onchange="S.gvF.pendencias=this.checked;render()"> Somente com pendências</label>
-        <label class="row small" style="cursor:pointer;font-weight:600"><input type="checkbox" ${S.gvMostrarVazias ? 'checked' : ''} onchange="S.gvMostrarVazias=this.checked;render()"> Mostrar etapas vazias (${etapasMeta.length})</label>
+        <label class="row small" style="cursor:pointer;font-weight:600"><input type="checkbox" ${S.gvMostrarVazias ? 'checked' : ''} onchange="S.gvMostrarVazias=this.checked;render()"> Mostrar etapas zeradas</label>
       </div>
-    </div>` : `
-    <div class="row" style="margin-bottom:10px">
-      <input class="input" style="flex:1;min-width:170px" placeholder="Filtrar código, série ou cliente..." value="${esc(S.gvF.q)}" oninput="S.gvF.q=this.value;atualizarGVCorpo()">
-      <select class="input" style="width:auto" onchange="S.gvF.cap=this.value;render()">
-        <option value="">Todas capacidades</option>
-        ${tipos.map((t) => `<option value="${esc(t.codigo)}" ${S.gvF.cap === t.codigo ? 'selected' : ''}>${esc(t.nome)} (${numBR(t.m3)} m³)</option>`).join('')}
-      </select>
-      <label class="row small" style="cursor:pointer;font-weight:600"><input type="checkbox" ${S.gvMostrarVazias ? 'checked' : ''} onchange="S.gvMostrarVazias=this.checked;render()"> Vazias</label>
-    </div>`;
+    </div>` : '';
 
   return topo + painelFiltros + `<div id="gv-corpo">${renderGVCorpo()}</div>`;
 }
@@ -1857,7 +1984,7 @@ function renderGVCorpo() {
     }
   }
 
-  // Mapa Fechado de 4 Localizações (100% da frota: Na Play → Em Rota → No Cliente | Extraviado) + Sub-estados + Lista compacta
+  // Mapa Fechado de 5 Localizações (100% da frota: Na Play → Em Entrega → No Cliente → Em Retirada | Extraviado)
   const semEtapa = (S.gvData?.cilindros || []).filter((c) => {
     if (c.condicao_op === 'baixado') return false;
     const f = S.gvF, q = (f.q || '').trim().toLowerCase(), dMin = Number(f.diasMin || 0);
@@ -1873,32 +2000,31 @@ function renderGVCorpo() {
   const pipeAll = calcularMatrizLocal(tipos, semEtapa, etapasMeta, provs);
   const etapaAtiva = S.gvF.etapa || '';
   const macroEfetivo = etapaAtiva
-    ? (etapaAtiva === 'extraviados' ? 'extraviado' : etapaAtiva === 'nos_clientes' ? 'cliente' : ['em_entrega', 'em_retorno'].includes(etapaAtiva) ? 'rota' : 'play')
+    ? (etapaAtiva === 'extraviados' ? 'extraviado' : etapaAtiva === 'nos_clientes' ? 'cliente' : etapaAtiva === 'em_entrega' ? 'entrega' : etapaAtiva === 'em_retorno' ? 'retirada' : 'play')
     : (S.gvMacro || 'todos');
 
   const naPlayCils = semEtapa.filter((c) => macroLocCil(c) === 'play');
-  const emRotaCils = semEtapa.filter((c) => macroLocCil(c) === 'rota');
+  const emEntCils = semEtapa.filter((c) => macroLocCil(c) === 'entrega');
   const noCliCils = semEtapa.filter((c) => macroLocCil(c) === 'cliente');
+  const emRetCils = semEtapa.filter((c) => macroLocCil(c) === 'retirada');
   const extrCils = semEtapa.filter((c) => macroLocCil(c) === 'extraviado');
 
   const tPlay = calcTotaisLista(naPlayCils);
-  const tRota = calcTotaisLista(emRotaCils);
   const tCli = calcTotaisLista(noCliCils);
   const paradasAtivas = (S.gvData?.paradas || []).filter((p) => !['concluido', 'cancelado'].includes(p.status));
-  const paradasNaRua = paradasAtivas.filter((p) => p.status === 'em_rota').length;
 
   const mapaHtml = `
     <div class="loc-map">
       <button class="loc-node ${macroEfetivo === 'play' ? 'on' : ''}" onclick="S.gvMacro=S.gvMacro==='play'&&!S.gvF.etapa?'todos':'play';S.gvF.etapa='';render()">
         <div class="loc-h"><span>1. Na Play</span><span class="sdot" style="background:var(--ok)"></span></div>
         <div class="loc-n">${naPlayCils.length}</div>
-        <div class="loc-s num">${tPlay.porEtapa.prontos || 0} prontos · ${numBR(tPlay.gasAferido)} m³ afer.${tPlay.porEtapa.reservados ? ` · ${tPlay.porEtapa.reservados} res.` : ''}</div>
+        <div class="loc-s num">${tPlay.porEtapa.prontos || 0} prontos · ${numBR(tPlay.gasAferido)} m³${tPlay.porEtapa.reservados ? ` · ${tPlay.porEtapa.reservados} res.` : ''}</div>
       </button>
       <div class="loc-arrow">→</div>
-      <button class="loc-node ${macroEfetivo === 'rota' ? 'on' : ''}" onclick="S.gvMacro=S.gvMacro==='rota'&&!S.gvF.etapa?'todos':'rota';S.gvF.etapa='';render()">
-        <div class="loc-h"><span>2. Em Rota</span><span class="sdot" style="background:var(--acc)"></span></div>
-        <div class="loc-n">${emRotaCils.length}</div>
-        <div class="loc-s">${paradasAtivas.length ? `${paradasNaRua} na rua · ${paradasAtivas.length} rota(s)` : 'Nenhuma saída ativa'}</div>
+      <button class="loc-node ${macroEfetivo === 'entrega' ? 'on' : ''}" onclick="S.gvMacro=S.gvMacro==='entrega'&&!S.gvF.etapa?'todos':'entrega';S.gvF.etapa='';render()">
+        <div class="loc-h"><span>2. Em Entrega</span><span class="sdot" style="background:var(--acc)"></span></div>
+        <div class="loc-n">${emEntCils.length}</div>
+        <div class="loc-s">Indo p/ cliente</div>
       </button>
       <div class="loc-arrow">→</div>
       <button class="loc-node ${macroEfetivo === 'cliente' ? 'on' : ''}" onclick="S.gvMacro=S.gvMacro==='cliente'&&!S.gvF.etapa?'todos':'cliente';S.gvF.etapa='';render()">
@@ -1906,17 +2032,22 @@ function renderGVCorpo() {
         <div class="loc-n">${noCliCils.length}</div>
         <div class="loc-s num">${numBR(tCli.nominal)} m³${tCli.pendencias ? ` · <b style="color:var(--err)">${tCli.pendencias} pend.</b>` : ''}</div>
       </button>
+      <div class="loc-arrow">→</div>
+      <button class="loc-node ${macroEfetivo === 'retirada' ? 'on' : ''}" onclick="S.gvMacro=S.gvMacro==='retirada'&&!S.gvF.etapa?'todos':'retirada';S.gvF.etapa='';render()">
+        <div class="loc-h"><span>4. Em Retirada</span><span class="sdot" style="background:#ea580c"></span></div>
+        <div class="loc-n">${emRetCils.length}</div>
+        <div class="loc-s">Voltando p/ Play</div>
+      </button>
       <div class="loc-sep"></div>
       <button class="loc-node err ${macroEfetivo === 'extraviado' ? 'on' : ''}" onclick="S.gvMacro=S.gvMacro==='extraviado'&&!S.gvF.etapa?'todos':'extraviado';S.gvF.etapa='';render()">
-        <div class="loc-h"><span>4. Extraviado</span><span class="sdot" style="background:${extrCils.length ? 'var(--err)' : 'var(--ok)'}"></span></div>
+        <div class="loc-h"><span>5. Extraviado</span><span class="sdot" style="background:${extrCils.length ? 'var(--err)' : 'var(--ok)'}"></span></div>
         <div class="loc-n" style="color:${extrCils.length ? 'var(--err)' : 'var(--ink)'}">${extrCils.length}</div>
-        <div class="loc-s">${provs.length ? `${provs.length} sem ID · ` : ''}Sem localização</div>
+        <div class="loc-s">${provs.length ? `${provs.length} sem ID` : 'Sem local'}</div>
       </button>
     </div>`;
 
-  // Sub-estados contextuais (aparecem limpos conforme a localização escolhida, sem poluir!)
+  // Sub-estados contextuais
   const playSubIds = ['prontos', 'reservados', 'vazios', 'residual', 'preparacao', 'uso_interno', 'em_conferencia', 'manutencao', 'aguardando_id'];
-  const rotaSubIds = ['em_entrega', 'em_retorno'];
   let subBarHtml = '';
   if (macroEfetivo === 'play') {
     const subs = pipeAll.etapas.filter((e) => playSubIds.includes(e.id) && (S.gvMostrarVazias || e.qtd > 0 || etapaAtiva === e.id));
@@ -1924,14 +2055,10 @@ function renderGVCorpo() {
       <button class="${!etapaAtiva ? 'on' : ''}" onclick="S.gvF.etapa='';render()">Todos na Play (${naPlayCils.length})</button>
       ${subs.map((e) => `<button class="${etapaAtiva === e.id ? 'on' : ''}" onclick="S.gvF.etapa=S.gvF.etapa==='${esc(e.id)}'?'':'${esc(e.id)}';render()"><span class="sdot" style="background:${e.cor};width:7px;height:7px;margin-right:5px"></span>${esc(e.nome)} (${e.qtd})</button>`).join('')}
     </div>`;
-  } else if (macroEfetivo === 'rota') {
-    const subs = pipeAll.etapas.filter((e) => rotaSubIds.includes(e.id));
+  } else if (macroEfetivo === 'entrega' || macroEfetivo === 'retirada') {
     subBarHtml = `<div class="between" style="margin-bottom:10px">
-      <div class="pills">
-        <button class="${!etapaAtiva ? 'on' : ''}" onclick="S.gvF.etapa='';render()">Todos em Rota (${emRotaCils.length})</button>
-        ${subs.map((e) => `<button class="${etapaAtiva === e.id ? 'on' : ''}" onclick="S.gvF.etapa=S.gvF.etapa==='${esc(e.id)}'?'':'${esc(e.id)}';render()">${esc(e.nome)} (${e.qtd})</button>`).join('')}
-      </div>
-      <button class="btn xs pri" onclick="S.gvModo='rotas';render()">Abrir Rotas do Dia (${paradasAtivas.length}) →</button>
+      <span class="small">${macroEfetivo === 'entrega' ? 'Cilindros na van saindo para entrega.' : 'Cilindros sendo recolhidos de clientes para retornar à Play.'}</span>
+      <button class="btn xs pri" onclick="ir('fluxo','rotas')">Abrir Rotas do Dia (${paradasAtivas.length}) →</button>
     </div>`;
   } else if (macroEfetivo === 'cliente') {
     subBarHtml = `<div class="pills" style="margin-bottom:10px">
@@ -2130,23 +2257,18 @@ function filtrarCils() {
 
 function telaCilindros() {
   if (!S.cilData) return `<div class="card"><div class="sub">Carregando cilindros...</div></div>`;
+  if (S.cilSub === 'inventario') return telaInventario();
+  if (S.cilSub === 'historico') return telaHistorico();
+
   const ativos = (S.cilData.cilindros || []).filter((c) => c.condicao_op !== 'baixado');
   const subBar = `
-    <div class="between" style="margin-bottom:12px">
-      <div class="pills">
-        <button class="${S.cilSub === 'frota' ? 'on' : ''}" onclick="S.cilSub='frota';render()">Frota (${ativos.length})</button>
-        <button class="${S.cilSub === 'inventario' ? 'on' : ''}" onclick="S.cilSub='inventario';render()">Inventário QR</button>
-        <button class="${S.cilSub === 'historico' ? 'on' : ''}" onclick="S.cilSub='historico';render()">Movimentações</button>
+    <div class="between" style="margin-bottom:10px">
+      <div class="small" style="font-weight:600">${ativos.length} cilindro(s) ativo(s) no patrimônio</div>
+      <div class="row">
+        <a class="btn sm" href="/api/exportar/cilindros">${IC.dl} CSV</a>
+        <button class="btn sm pri" onclick="abrirModalNovoCilindro()">${IC.plus} Novo Cilindro</button>
       </div>
-      ${S.cilSub === 'frota'
-        ? `<button class="btn sm pri" onclick="abrirModalNovoCilindro()">${IC.plus} Novo Cilindro</button>`
-        : S.cilSub === 'inventario'
-          ? `<button class="btn sm pri" onclick="iniciarInvRapido()">${IC.qr} Nova Conferência</button>`
-          : `<a class="btn sm" href="/api/exportar/operacoes">${IC.dl} CSV</a>`}
     </div>`;
-
-  if (S.cilSub === 'inventario') return subBar + telaInventario();
-  if (S.cilSub === 'historico') return subBar + telaHistorico();
 
   const baseRecorte = (S.cilData.cilindros || []).filter((c) => {
     if (c.condicao_op === 'baixado') return false;
@@ -2337,16 +2459,12 @@ function filtrarClientes() {
 
 function telaClientes() {
   if (!S.cliData) return `<div class="card"><div class="sub">Carregando...</div></div>`;
-  const cc = S.ctrDados?.contadores || {};
   return `
-    <div class="between" style="margin-bottom:12px">
-      <div class="pills">
-        <button class="${S.cliSub === 'clientes' ? 'on' : ''}" onclick="S.cliSub='clientes';render()">Clientes (${S.cliData.resumo?.total_clientes || 0})</button>
-        <button class="${S.cliSub === 'contratos' ? 'on' : ''}" onclick="S.cliSub='contratos';render()">Contratos (${cc.total_abertos || 0})</button>
-      </div>
+    <div class="between" style="margin-bottom:10px">
+      <div class="small" style="font-weight:600">${S.cliSub === 'contratos' ? `${S.ctrDados?.contadores?.total_abertos || 0} contrato(s) em aberto` : `${S.cliData.resumo?.total_clientes || 0} cliente(s) cadastrados para custódia`}</div>
       ${S.cliSub === 'clientes'
-        ? `<button class="btn sm pri" onclick="abrirModalNovoCliente()">${IC.plus} Novo Cliente</button>`
-        : `<button class="btn sm pri" onclick="abrirNovoContrato()">${IC.plus} Contrato</button>`}
+        ? `<div class="row"><button class="btn sm" onclick="abrirModalImportarCSV()">Importar CSV</button><button class="btn sm pri" onclick="abrirModalNovoCliente()">${IC.plus} Novo Cliente</button></div>`
+        : `<button class="btn sm pri" onclick="abrirNovoContrato()">${IC.plus} Novo Contrato</button>`}
     </div>
     ${S.cliSub === 'contratos' ? telaContratosLista() : telaClientesLista()}`;
 }
@@ -2866,32 +2984,143 @@ function telaIndicadores() {
 function telaInventario() {
   if (S.invSessao) {
     const s = S.invSessao.sessao, its = S.invSessao.itens || [];
+    const bipados = its.filter((x) => x.encontrado).length;
+    const faltando = its.filter((x) => !x.encontrado).length;
+    const divs = its.filter((x) => x.divergencia).length;
+    const okQtd = its.filter((x) => x.encontrado && !x.divergencia).length;
+    const pct = its.length ? Math.round((bipados / its.length) * 100) : 0;
+    const q = (S.invBusca || '').trim().toLowerCase();
+    const filtrados = its.filter((it) => {
+      if (S.invFiltro === 'div' && !it.divergencia) return false;
+      if (S.invFiltro === 'falta' && it.encontrado) return false;
+      if (S.invFiltro === 'ok' && !(it.encontrado && !it.divergencia)) return false;
+      if (q && !`${it.codigo} ${it.tipo || ''} ${it.numero_gravado || ''}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
     return `
-      <div class="between" style="margin-bottom:10px">
-        <button class="btn sm ghost" onclick="S.invSessao=null;render()">← Voltar</button>
-        <span class="badge brand">Conferência #${s.id} · ${esc(lbl(s.localizacao))}</span>
-        ${s.status === 'aberta' ? `<button class="btn sm pri" onclick="api('/api/inventarios/${s.id}/fechar',{method:'POST',body:{}}).then(r=>{S.invSessao=r;carregar('cilindros');toast('Encerrada!','ok')})">Encerrar</button>` : ''}
-      </div>
-      ${s.status === 'aberta' ? `<div class="card"><div class="row">
-        <input class="input mono" id="inv-q" style="flex:1" placeholder="Bipe QR ou digite código..." onkeydown="if(event.key==='Enter'){event.preventDefault();escanearInv(${s.id},this.value);this.value=''}">
-        <button class="btn pri" onclick="const i=document.getElementById('inv-q');escanearInv(${s.id},i.value);i.value=''">Bipar</button>
-        <button class="btn" onclick="abrirLeitorQR((c)=>escanearInv(${s.id},c))">${IC.qr}</button>
-      </div></div>` : ''}
-      <div class="card flush">${its.map((it) => `<div class="item-row">
-        <div><b class="mono">${esc(it.codigo)}</b> <span class="badge">${esc(it.tipo)}</span><div class="small">${it.encontrado ? 'Bipado ✓' : 'Ainda não bipado'}</div></div>
+      <div class="between" style="margin-bottom:12px">
         <div class="row">
-          <span class="badge ${it.divergencia ? 'err' : 'ok'}">${it.divergencia ? esc(lbl(it.divergencia)) : 'OK'}</span>
-          ${it.divergencia && !it.aprovado_em ? `<button class="btn xs danger" onclick="conciliarInv(${it.id},'${esc(it.codigo)}','${esc(it.divergencia)}')">${it.divergencia === 'falta' ? 'Extraviado' : 'Ajustar'}</button>` : ''}
+          <button class="btn sm" onclick="S.invSessao=null;S.invFiltro='todos';S.invBusca='';render()">← Conferências</button>
+          <div><b>Conferência #${s.id} · ${esc(lbl(s.localizacao))}</b><div class="small">${esc(String(s.criado_em || '').slice(0, 16))} · Status: <b>${esc(lbl(s.status))}</b></div></div>
         </div>
-      </div>`).join('')}</div>`;
+        ${s.status === 'aberta' ? `<button class="btn sm pri" onclick="api('/api/inventarios/${s.id}/fechar',{method:'POST',body:{}}).then(r=>{S.invSessao=r;carregar('cilindros');toast('Conferência encerrada!','ok')})">Encerrar Conferência</button>` : `<span class="badge ok">Encerrada ✓</span>`}
+      </div>
+
+      <div class="kpi-strip" style="margin-bottom:12px">
+        <button class="kpi-cell" onclick="S.invFiltro='todos';render()"><div class="kpi-l">Esperados</div><div class="kpi-v">${its.length}</div><div class="kpi-s">${pct}% conferido</div></button>
+        <button class="kpi-cell" onclick="S.invFiltro='ok';render()"><div class="kpi-l"><span class="sdot" style="background:var(--ok)"></span>Conferidos OK</div><div class="kpi-v" style="color:var(--ok)">${okQtd}</div><div class="kpi-s">${bipados} bipado(s)</div></button>
+        <button class="kpi-cell" onclick="S.invFiltro='falta';render()"><div class="kpi-l"><span class="sdot" style="background:#94a3b8"></span>Faltando bipar</div><div class="kpi-v">${faltando}</div><div class="kpi-s">Ainda não lidos</div></button>
+        <button class="kpi-cell" onclick="S.invFiltro='div';render()"><div class="kpi-l"><span class="sdot" style="background:${divs ? 'var(--err)' : 'var(--ok)'}"></span>Divergências</div><div class="kpi-v" style="color:${divs ? 'var(--err)' : 'var(--ink)'}">${divs}</div><div class="kpi-s">Para conciliar</div></button>
+      </div>
+
+      <div class="pbar" style="margin-bottom:14px;height:10px"><div style="width:${pct}%;background:${pct === 100 ? 'var(--ok)' : 'var(--brand)'}"></div></div>
+
+      ${s.status === 'aberta' ? `<div class="card" style="padding:12px;margin-bottom:12px">
+        <div class="small" style="font-weight:700;margin-bottom:6px;color:var(--ink-2)">Bipar cilindro (leitor QR, câmera ou código manual)</div>
+        <div class="row">
+          <input class="input mono" id="inv-q" style="flex:1;min-width:170px" placeholder="Bipe QR ou digite PB-..." onkeydown="if(event.key==='Enter'){event.preventDefault();escanearInv(${s.id},this.value);this.value=''}">
+          <select class="input" style="width:auto" onchange="S.invCond=this.value">
+            <option value="" ${!S.invCond ? 'selected' : ''}>Manter condição atual</option>
+            <option value="cheio" ${S.invCond === 'cheio' ? 'selected' : ''}>Cheio (Pronto)</option>
+            <option value="vazio" ${S.invCond === 'vazio' ? 'selected' : ''}>Vazio</option>
+            <option value="parcial" ${S.invCond === 'parcial' ? 'selected' : ''}>Com residual</option>
+            <option value="bloqueado_inspecao" ${S.invCond === 'bloqueado_inspecao' ? 'selected' : ''}>Com avaria</option>
+          </select>
+          <button class="btn pri" onclick="const i=document.getElementById('inv-q');escanearInv(${s.id},i.value);i.value=''">Bipar ✓</button>
+          <button class="btn" onclick="abrirLeitorQR((c)=>escanearInv(${s.id},c))">${IC.qr} Câmera</button>
+        </div>
+      </div>` : ''}
+
+      <div class="between" style="margin-bottom:10px">
+        <div class="pills">
+          ${[['todos', `Todos (${its.length})`], ['div', `Divergências (${divs})`], ['falta', `Faltando (${faltando})`], ['ok', `OK (${okQtd})`]].map(([k, l]) => `<button class="${S.invFiltro === k ? 'on' : ''}" onclick="S.invFiltro='${k}';render()">${l}</button>`).join('')}
+        </div>
+        <input class="input" style="max-width:240px;padding:7px 10px" placeholder="Filtrar código na lista..." value="${esc(S.invBusca)}" oninput="S.invBusca=this.value;render()">
+      </div>
+
+      <div class="clist">
+        <div class="clist-head"><b style="color:var(--ink)">Itens da conferência (${filtrados.length})</b><span>Toque no código para abrir a ficha</span></div>
+        ${filtrados.slice(0, 120).map((it) => `<div class="item-row" style="padding:10px 14px">
+          <div style="cursor:pointer" onclick="abrirCilindro('${esc(it.codigo)}')">
+            <div class="row" style="gap:6px">
+              <b class="mono">${esc(it.codigo)}</b>
+              <span class="badge">${esc(it.tipo || '—')}</span>
+              ${it.numero_gravado ? `<span class="small mono">Série ${esc(it.numero_gravado)}</span>` : ''}
+            </div>
+            <div class="small">${it.encontrado ? `Bipado ✓ (${esc(lbl(it.condicao_encontrada || it.cond_atual))})` : `Esperado em ${esc(lbl(it.localizacao_registrada))} · ainda não bipado`}</div>
+          </div>
+          <div class="row">
+            <span class="badge ${it.divergencia ? (it.aprovado_em ? 'ok' : 'err') : (it.encontrado ? 'ok' : '')}">${it.aprovado_em ? 'Conciliado ✓' : it.divergencia ? esc(lbl(it.divergencia)) : it.encontrado ? 'OK ✓' : 'Pendente'}</span>
+            ${it.divergencia && !it.aprovado_em ? `<button class="btn xs ${it.divergencia === 'falta' ? 'danger' : 'pri'}" onclick="conciliarInv(${it.id},'${esc(it.codigo)}','${esc(it.divergencia)}')">${it.divergencia === 'falta' ? 'Marcar extraviado' : 'Ajustar cadastro'}</button>` : ''}
+          </div>
+        </div>`).join('') || `<div class="empty"><b>Nenhum item neste filtro</b></div>`}
+        ${filtrados.length > 120 ? `<div class="small" style="padding:10px;text-align:center">Mostrando 120 de ${filtrados.length} itens — use a busca ou os filtros acima.</div>` : ''}
+      </div>`;
   }
-  return `<div class="card flush">${(S.invLista || []).map((s) => `<div class="item-row click" onclick="api('/api/inventarios/${s.id}').then(r=>{S.invSessao=r;render()})">
-    <div><b>Conferência #${s.id} · ${esc(lbl(s.localizacao))}</b><div class="small">${esc(String(s.criado_em || '').slice(0, 16))} · ${s.escaneados_qtd}/${s.esperados_qtd} bipados</div></div>
-    <span class="badge ${s.divergencias_qtd ? 'err' : 'ok'}">${s.divergencias_qtd} div.</span>
-  </div>`).join('') || `<div class="empty"><b>Nenhuma conferência QR ainda</b>Clique em <b>Nova Conferência</b> para bipar os cascos do galpão.</div>`}</div>`;
+
+  const sessoes = S.invLista || [];
+  const abertas = sessoes.filter((x) => x.status === 'aberta').length;
+  return `
+    <div class="between" style="margin-bottom:12px">
+      <div class="small" style="font-weight:600">${sessoes.length} conferência(s) registrada(s)${abertas ? ` · <b style="color:var(--brand)">${abertas} aberta(s)</b>` : ''}</div>
+      <div class="row">
+        <button class="btn sm pri" onclick="abrirNovaConferenciaModal()">${IC.qr} Nova Conferência QR</button>
+      </div>
+    </div>
+
+    <div class="clist">
+      <div class="clist-head"><b style="color:var(--ink)">Histórico de Conferências Físicas</b><span>Bipe os QR Codes para conciliar estoque e extraviados</span></div>
+      ${sessoes.map((s) => {
+        const pct = s.esperados_qtd ? Math.round((s.escaneados_qtd / s.esperados_qtd) * 100) : 0;
+        return `<div class="item-row click" onclick="api('/api/inventarios/${s.id}').then(r=>{S.invSessao=r;S.invFiltro='todos';S.invBusca='';render()})">
+          <div style="flex:1;min-width:220px">
+            <div class="row" style="gap:8px">
+              <b>Conferência #${s.id} · ${esc(lbl(s.localizacao))}</b>
+              <span class="badge ${s.status === 'aberta' ? 'brand' : 'ok'}">${esc(lbl(s.status))}</span>
+            </div>
+            <div class="small" style="margin-top:3px">${esc(String(s.criado_em || '').slice(0, 16))} · ${esc(s.criado_nome || 'Equipe')} · <b>${s.escaneados_qtd}/${s.esperados_qtd}</b> bipados (${pct}%)</div>
+            <div class="pbar" style="margin-top:6px;max-width:280px"><div style="width:${pct}%;background:${s.divergencias_qtd ? 'var(--acc)' : 'var(--ok)'}"></div></div>
+          </div>
+          <div class="row">
+            <span class="badge ${s.divergencias_qtd ? 'err' : 'ok'}">${s.divergencias_qtd} divergência(s)</span>
+            <span class="small">Abrir →</span>
+          </div>
+        </div>`;
+      }).join('') || `<div class="empty"><b>Nenhuma conferência QR ainda</b>Toque em <b>Nova Conferência QR</b> para auditar os cilindros físicos do galpão.</div>`}
+    </div>`;
 }
-async function iniciarInvRapido() { try { S.invSessao = await api('/api/inventarios', { method: 'POST', body: { localizacao: 'na_play' } }); S.invLista = await api('/api/inventarios'); render(); toast('Conferência aberta!', 'ok'); } catch (e) { toast(e.message, 'err'); } }
-async function escanearInv(id, cod) { if (!cod?.trim()) return; try { S.invSessao = await api(`/api/inventarios/${id}/escanear`, { method: 'POST', body: { codigo: cod } }); render(); toast(`Bipado: ${cod}`, 'ok'); } catch (e) { toast(e.message, 'err'); } }
+function abrirNovaConferenciaModal() {
+  abrirModal(`<div class="dh"><h3>Nova Conferência QR</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" id="f-ninv" onsubmit="event.preventDefault();iniciarInvRapido(this.localizacao.value,this.obs.value)">
+      <div class="field"><label>Qual local você vai conferir? *</label>
+        <select class="input" name="localizacao">
+          <option value="na_play">Na Play (Galpão / Pátio)</option>
+          <option value="em_manutencao">Em manutenção</option>
+          <option value="no_fornecedor">No fornecedor</option>
+        </select>
+      </div>
+      <div class="field" style="margin:0"><label>Observação (opcional)</label><input class="input" name="obs" placeholder="Ex.: Conferência mensal de estoque"></div>
+    </form>
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-ninv').requestSubmit()">Iniciar Conferência →</button></div>`);
+}
+async function iniciarInvRapido(loc = 'na_play', obs = '') {
+  try {
+    fecharModal();
+    S.invSessao = await api('/api/inventarios', { method: 'POST', body: { localizacao: loc, obs } });
+    S.invLista = await api('/api/inventarios');
+    S.invFiltro = 'todos'; S.invBusca = '';
+    render(); toast('Conferência aberta!', 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function escanearInv(id, cod) {
+  if (!cod?.trim()) return;
+  try {
+    S.invSessao = await api(`/api/inventarios/${id}/escanear`, { method: 'POST', body: { codigo: cod, condicao_op: S.invCond || undefined } });
+    render(); toast(`Bipado: ${cod}`, 'ok');
+    setTimeout(() => document.getElementById('inv-q')?.focus(), 20);
+  } catch (e) { toast(e.message, 'err'); }
+}
 async function conciliarInv(itemId, cod, div) {
   const j = await pedirConfirmacao({ titulo: div === 'falta' ? `Marcar ${cod} como Extraviado?` : `Ajustar ${cod}?`, botao: 'Confirmar', perigo: div === 'falta', campo: { label: 'Justificativa', obrigatorio: true } });
   if (!j) return;
@@ -2900,35 +3129,96 @@ async function conciliarInv(itemId, cod, div) {
 
 function telaHistorico() {
   const todas = S.opLista || [];
+  const q = (S.histBusca || '').trim().toLowerCase();
   const lista = todas.filter((o) => {
     const cat = o.categoria_mov || (['entrega', 'troca', 'retirada', 'devolucao', 'uso_interno', 'encerrar_uso_interno', 'envio_fornecedor', 'retorno_fornecedor'].includes(o.tipo) ? 'fisica' : 'status');
-    if (S.histCat === 'fisica') return cat === 'fisica';
-    if (S.histCat === 'status') return cat !== 'fisica';
-    if (S.histCat === 'uso_interno') return ['uso_interno', 'encerrar_uso_interno'].includes(o.tipo) || o.destino_uso === 'loja_decoracao';
+    if (S.histCat === 'fisica' && cat !== 'fisica') return false;
+    if (S.histCat === 'status' && cat === 'fisica') return false;
+    if (S.histCat === 'uso_interno' && !(['uso_interno', 'encerrar_uso_interno'].includes(o.tipo) || o.destino_uso === 'loja_decoracao')) return false;
+    if (S.histTipo && o.tipo !== S.histTipo) return false;
+    if (q && !`${o.cil_saida_codigo || ''} ${o.cil_retorno_codigo || ''} ${o.cil_destino_codigo || ''} ${o.cliente_nome || ''} ${o.usuario_nome || ''} ${o.obs || ''} ${lbl(o.tipo)}`.toLowerCase().includes(q)) return false;
     return true;
   });
+
+  const cntEnt = lista.filter((o) => o.tipo === 'entrega').length;
+  const cntTr = lista.filter((o) => o.tipo === 'troca').length;
+  const cntDev = lista.filter((o) => ['retirada', 'devolucao'].includes(o.tipo)).length;
+  const cntUI = lista.filter((o) => ['uso_interno', 'encerrar_uso_interno'].includes(o.tipo)).length;
+
   return `
-    <div class="pills" style="margin-bottom:10px">
-      ${[['todas', `Todas (${todas.length})`], ['fisica', 'Movimentação Física'], ['status', 'Status & Conferência'], ['uso_interno', 'Uso Interno (Decoração)']].map(([k, l]) => `<button class="${S.histCat === k ? 'on' : ''}" onclick="S.histCat='${k}';render()">${l}</button>`).join('')}
+    <div class="between" style="margin-bottom:10px">
+      <div class="pills">
+        ${[['todas', `Todas (${todas.length})`], ['fisica', 'Físicas'], ['status', 'Status & Conferência'], ['uso_interno', 'Uso Interno']].map(([k, l]) => `<button class="${S.histCat === k ? 'on' : ''}" onclick="S.histCat='${k}';render()">${l}</button>`).join('')}
+      </div>
+      <a class="btn sm" href="/api/exportar/operacoes">${IC.dl} Exportar CSV</a>
     </div>
-    <div class="card flush">${lista.map((o) => {
-      const cat = o.categoria_mov || (['entrega', 'troca', 'retirada', 'devolucao', 'uso_interno', 'encerrar_uso_interno'].includes(o.tipo) ? 'fisica' : 'status');
-      const volInfo = o.volume_transferido > 0
-        ? ` · Consumo: <b>${numBR(o.volume_transferido)} m³</b>`
-        : (o.volume_depois != null ? ` · Gás aferido: <b>${numBR(o.volume_depois)} m³</b>` : (o.volume_antes != null ? ` · Saída: <b>${numBR(o.volume_antes)} m³</b>` : ''));
-      return `<div class="item-row">
-        <div>
-          <div class="row" style="gap:6px">
-            <span class="badge ${cat === 'fisica' ? 'brand' : ''}">${cat === 'fisica' ? 'Física' : 'Status'}</span>
-            <span class="badge ${o.status === 'cancelado' || o.tipo === 'extravio' ? 'err' : o.tipo.includes('uso_interno') ? 'acc' : 'ok'}">${esc(lbl(o.tipo))}</span>
-            <b class="mono small">${o.cil_retorno_codigo ? '← ' + esc(o.cil_retorno_codigo) : ''} ${o.cil_saida_codigo ? '→ ' + esc(o.cil_saida_codigo) : ''} ${o.cil_destino_codigo ? esc(o.cil_destino_codigo) : ''}</b>
-          </div>
-          <div class="small" style="margin-top:3px">${esc(o.cliente_nome || (o.destino_uso === 'loja_decoracao' ? 'Uso interno Loja/Decoração' : 'Interno'))} · ${esc(String(o.em || '').slice(0, 16))} · ${esc(o.usuario_nome || '')}${volInfo}</div>
-          ${o.obs ? `<div class="small">${esc(o.obs)}</div>` : ''}
+
+    <div class="row" style="margin-bottom:10px">
+      <input class="input" style="flex:1;min-width:180px" placeholder="Buscar cilindro (PB-...), cliente, operador ou observação..." value="${esc(S.histBusca)}" oninput="S.histBusca=this.value;atualizarHistLista()">
+      <select class="input" style="width:auto" onchange="S.histTipo=this.value;render()">
+        <option value="">Todos os tipos</option>
+        ${['entrega', 'troca', 'retirada', 'recebimento', 'preparacao', 'uso_interno', 'encerrar_uso_interno', 'manutencao', 'inspecao', 'extravio', 'estorno'].map((t) => `<option value="${t}" ${S.histTipo === t ? 'selected' : ''}>${esc(lbl(t))}</option>`).join('')}
+      </select>
+    </div>
+
+    <div id="hist-list">${renderHistLista(lista, { cntEnt, cntTr, cntDev, cntUI })}</div>`;
+}
+function atualizarHistLista() {
+  const todas = S.opLista || [];
+  const q = (S.histBusca || '').trim().toLowerCase();
+  const lista = todas.filter((o) => {
+    const cat = o.categoria_mov || (['entrega', 'troca', 'retirada', 'devolucao', 'uso_interno', 'encerrar_uso_interno', 'envio_fornecedor', 'retorno_fornecedor'].includes(o.tipo) ? 'fisica' : 'status');
+    if (S.histCat === 'fisica' && cat !== 'fisica') return false;
+    if (S.histCat === 'status' && cat === 'fisica') return false;
+    if (S.histCat === 'uso_interno' && !(['uso_interno', 'encerrar_uso_interno'].includes(o.tipo) || o.destino_uso === 'loja_decoracao')) return false;
+    if (S.histTipo && o.tipo !== S.histTipo) return false;
+    if (q && !`${o.cil_saida_codigo || ''} ${o.cil_retorno_codigo || ''} ${o.cil_destino_codigo || ''} ${o.cliente_nome || ''} ${o.usuario_nome || ''} ${o.obs || ''} ${lbl(o.tipo)}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const el = document.getElementById('hist-list');
+  if (el) el.innerHTML = renderHistLista(lista, {
+    cntEnt: lista.filter((o) => o.tipo === 'entrega').length,
+    cntTr: lista.filter((o) => o.tipo === 'troca').length,
+    cntDev: lista.filter((o) => ['retirada', 'devolucao'].includes(o.tipo)).length,
+    cntUI: lista.filter((o) => ['uso_interno', 'encerrar_uso_interno'].includes(o.tipo)).length,
+  });
+}
+function renderHistLista(lista, { cntEnt, cntTr, cntDev, cntUI }) {
+  return `<div class="clist">
+    <div class="clist-head">
+      <b style="color:var(--ink)">${lista.length} registro(s)</b>
+      <span class="num">${cntEnt} entregas · ${cntTr} trocas · ${cntDev} devoluções · ${cntUI} uso interno</span>
+    </div>
+    ${lista.map((o) => {
+      const cat = o.categoria_mov || (['entrega', 'troca', 'retirada', 'devolucao', 'uso_interno', 'encerrar_uso_interno', 'envio_fornecedor', 'retorno_fornecedor'].includes(o.tipo) ? 'fisica' : 'status');
+      const cilCodClick = o.cil_saida_codigo || o.cil_retorno_codigo || o.cil_destino_codigo || '';
+      const gasTxt = o.volume_transferido > 0
+        ? `<span style="color:#6d28d9;font-weight:700">-${numBR(o.volume_transferido)} m³</span>`
+        : (o.volume_antes != null && o.volume_depois != null
+          ? `${numBR(o.volume_antes)} → <b>${numBR(o.volume_depois)} m³</b>`
+          : (o.volume_depois != null ? `<b>${numBR(o.volume_depois)} m³</b>` : (o.volume_antes != null ? `${numBR(o.volume_antes)} m³` : '<span class="small">—</span>')));
+      return `<div class="mrow">
+        <div class="small num">${esc(String(o.em || '').slice(0, 16))}<div style="color:var(--ink-2)">${esc(o.usuario_nome || '')}</div></div>
+        <div class="row" style="gap:5px">
+          <span class="badge ${o.status === 'cancelado' || o.tipo === 'extravio' ? 'err' : o.tipo.includes('uso_interno') ? 'acc' : cat === 'fisica' ? 'brand' : ''}">${esc(lbl(o.tipo))}</span>
+          <span class="small">${cat === 'fisica' ? 'Física' : 'Status'}</span>
         </div>
-        ${S.eu.gestao && o.status !== 'cancelado' && o.tipo !== 'estorno' ? `<button class="btn xs danger" onclick="estornarOp(${o.id})">Estornar</button>` : ''}
+        <div class="mono" style="font-weight:700;cursor:pointer" onclick="${cilCodClick ? `abrirCilindro('${esc(cilCodClick)}')` : ''}">
+          ${o.cil_retorno_codigo ? `<span style="color:var(--ok)">← ${esc(o.cil_retorno_codigo)}</span> ` : ''}
+          ${o.cil_saida_codigo ? `<span style="color:var(--brand)">→ ${esc(o.cil_saida_codigo)}</span> ` : ''}
+          ${!o.cil_saida_codigo && !o.cil_retorno_codigo && o.cil_destino_codigo ? esc(o.cil_destino_codigo) : ''}
+        </div>
+        <div>
+          <div style="font-weight:600">${esc(o.cliente_nome || (o.destino_uso === 'loja_decoracao' ? 'Loja / Decoração' : 'Interno'))}</div>
+          ${o.obs ? `<div class="small" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px" title="${esc(o.obs)}">${esc(o.obs)}</div>` : ''}
+        </div>
+        <div class="num">${gasTxt}</div>
+        <div style="text-align:right">
+          ${S.eu.gestao && o.status !== 'cancelado' && o.tipo !== 'estorno' ? `<button class="btn xs danger" onclick="estornarOp(${o.id})">Estornar</button>` : (o.status === 'cancelado' ? `<span class="badge err">Estornado</span>` : '')}
+        </div>
       </div>`;
-    }).join('') || `<div class="empty"><b>Sem movimentações neste recorte</b></div>`}</div>`;
+    }).join('') || `<div class="empty"><b>Nenhuma movimentação neste filtro</b></div>`}
+  </div>`;
 }
 async function estornarOp(id) {
   const m = await pedirConfirmacao({ titulo: `Estornar #${id}?`, botao: 'Estornar', perigo: true, campo: { label: 'Motivo', obrigatorio: true } });
@@ -2940,16 +3230,6 @@ async function estornarOp(id) {
 function telaConfiguracoes() {
   const mods = (S.ctrModelos || []).filter((m) => ['cilindro', 'locacao_cilindro', 'custodia'].includes(m.tipo));
   return `
-    <div class="between" style="margin-bottom:14px">
-      <div>
-        <h2 style="margin:0;font-size:19px">Configurações do Sistema</h2>
-        <div class="small">Parâmetros administrativos, capacidades de cilindros, equipe, modelos e auditoria</div>
-      </div>
-      <div class="pills">
-        ${[['geral', 'Capacidades & Equipe'], ['modelos', 'Modelos de Contrato'], ['auditoria', 'Auditoria & CSV']].map(([k, l]) => `<button class="${S.cfgSub === k ? 'on' : ''}" onclick="S.cfgSub='${k}';render()">${l}</button>`).join('')}
-      </div>
-    </div>
-
     ${S.cfgSub === 'geral' ? `<div class="grid g2">
       <div class="card">
         <div class="sec-h"><h2>Capacidades de Cilindros (m³)</h2><button class="btn xs pri" onclick="abrirNovaCap()">+ Nova</button></div>
