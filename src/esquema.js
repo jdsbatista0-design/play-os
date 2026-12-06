@@ -1,7 +1,7 @@
 // Esquema do banco D1 do Play OS — v20 (Gestão à Vista, Controle Real de Gás e Blindagem de Custódia).
 // 100% independente de ERP/Olist · Migrações estritamente aditivas (nunca apaga tabelas ou dados existentes).
 
-const VERSAO = '22';
+const VERSAO = '23';
 
 const SQL = `
 CREATE TABLE IF NOT EXISTS meta (chave TEXT PRIMARY KEY, valor TEXT);
@@ -539,6 +539,8 @@ export async function garantirEsquema(env) {
     ['permissoes_json', 'TEXT'],
   ]);
   await addCols('inventario_sessoes', [
+    ['tipo', "TEXT NOT NULL DEFAULT 'completo'"],
+    ['saldo_gas_medido_m3', 'REAL'],
     ['editado', 'INTEGER NOT NULL DEFAULT 0'],
     ['editado_por', 'INTEGER'],
     ['editado_em', 'TEXT'],
@@ -550,6 +552,8 @@ export async function garantirEsquema(env) {
     ['excluido_motivo', 'TEXT'],
   ]);
   await addCols('inventario_itens', [
+    ['bar_lido', 'REAL'],
+    ['gas_m3_medido', 'REAL'],
     ['editado', 'INTEGER NOT NULL DEFAULT 0'],
     ['editado_por', 'INTEGER'],
     ['editado_em', 'TEXT'],
@@ -559,6 +563,24 @@ export async function garantirEsquema(env) {
     ['excluido_em', 'TEXT'],
     ['excluido_motivo', 'TEXT'],
   ]);
+  try {
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS prorrogacao_pedidos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        contrato_id INTEGER REFERENCES contratos(id),
+        comodato_id INTEGER REFERENCES comodatos(id),
+        cliente_id INTEGER REFERENCES clientes(id),
+        dias INTEGER NOT NULL,
+        motivo TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pendente' CHECK (status IN ('pendente','aprovado','recusado')),
+        solicitado_por INTEGER REFERENCES usuarios(id),
+        solicitado_em TEXT NOT NULL DEFAULT (datetime('now')),
+        decidido_por INTEGER REFERENCES usuarios(id),
+        decidido_em TEXT,
+        decisao_motivo TEXT
+      )
+    `).run();
+  } catch {}
 
   // Normaliza 3D e documentos limpos sem sobrescrever estados já migrados (tolerante a dados legados)
   for (const sqlNorm of [

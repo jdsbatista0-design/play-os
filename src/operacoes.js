@@ -589,7 +589,9 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     const cliNovo = locNova === 'no_cliente' ? (b.cliente_id ? Number(b.cliente_id) : cil.cliente_id) : null;
     const val3d = validarEstado3D(locNova, condNova, sitNova, { cliente_id: cliNovo });
     if (!val3d.ok) throw new Erro(400, val3d.erro);
-    const volNovo = calcVolumeRef(condNova, cil.m3);
+    const volNovo = b.gas_m3 !== undefined && b.gas_m3 !== null && b.gas_m3 !== ''
+      ? round2(Math.min(num(cil.m3), Math.max(0, num(b.gas_m3))))
+      : calcVolumeRef(condNova, cil.m3);
     const leg = paraCamposLegados(locNova, condNova);
 
     if (locNova !== 'no_cliente') {
@@ -936,22 +938,61 @@ export async function listarInventarios(env) {
   `).all()).results;
 }
 
-export async function iniciarInventario(env, u, b) {
+export async function iniciarInventario(env, u, b = {}) {
   if (!pode(u, 'inventario') && !u.gestao) {
     await registrar(env, u?.id, 'acesso_negado', 'inventario_iniciar', 'Tentativa sem permissão de iniciar inventário');
     throw new Erro(403, 'Sem acesso para iniciar inventário.');
   }
+  const tipo = ['completo', 'ciclico', 'abertura'].includes(b.tipo) ? b.tipo : 'completo';
+  if (tipo === 'abertura' && !u.gestao) {
+    await registrar(env, u?.id, 'acesso_negado', 'inventario_abertura', 'Apenas a gestão pode abrir inventário de abertura');
+    throw new Erro(403, 'Só a gestão pode iniciar um inventário de abertura.');
+  }
   const loc = LOCALIZACOES.includes(b.localizacao) ? b.localizacao : 'na_play';
   const esperados = (await env.DB.prepare(`SELECT id, codigo, localizacao, condicao_op FROM cilindros WHERE localizacao = ? AND condicao_op != 'baixado'`).bind(loc).all()).results;
-  const r = await env.DB.prepare(`INSERT INTO inventario_sessoes (localizacao, esperados_qtd, obs, criado_por) VALUES (?,?,?,?)`)
-    .bind(loc, esperados.length, limpo(b.obs), u.id).run();
+  const r = await env.DB.prepare(`INSERT INTO inventario_sessoes (tipo, localizacao, esperados_qtd, obs, criado_por) VALUES (?,?,?,?,?)`)
+    .bind(tipo, loc, esperados.length, limpo(b.obs), u.id).run();
   const sessId = r.meta.last_row_id;
   if (esperados.length) {
     const ops = esperados.map((c) => env.DB.prepare(`INSERT INTO inventario_itens (sessao_id, cilindro_id, codigo, esperado, encontrado, localizacao_registrada, divergencia) VALUES (?,?,?,1,0,?, 'falta')`)
       .bind(sessId, c.id, c.codigo, c.localizacao));
     for (let i = 0; i < ops.length; i += 60) await env.DB.batch(ops.slice(i, i + 60));
   }
-  await registrar(env, u.id, 'inventario_iniciado', `sessao #${sessId}`, `${LABELS_LOCALIZACAO[loc]} (${esperados.length} esperados)`);
+  await registrar(env, u.id, 'inventario_iniciado', `sessao #${sessId}`, `${tipo} · ${LABELS_LOCALIZACAO[loc]} (${esperados.length} esperados)`);
+  return detalheInventario(env, sessId);
+}
+
+// Nível 3 (GESTAO.md): inventário cíclico automático — sorteia cilindros na Play priorizando os há mais tempo sem contagem (fecha 1 volta por mês útil).
+export async function iniciarInventarioCiclico(env, u, b = {}) {
+  if (!pode(u, 'inventario') && !u.gestao) {
+    await registrar(env, u?.id, 'acesso_negado', 'inventario_ciclico', 'Tentativa sem permissão de iniciar inventário cíclico');
+    throw new Erro(403, 'Sem acesso para iniciar inventário cíclico.');
+  }
+  const loc = LOCALIZACOES.includes(b.localizacao) ? b.localizacao : 'na_play';
+  const candidatos = (await env.DB.prepare(`
+    SELECT c.id, c.codigo, c.localizacao, c.condicao_op,
+      (SELECT max(i.escaneado_em) FROM inventario_itens i JOIN inventario_sessoes s ON s.id = i.sessao_id
+       WHERE i.cilindro_id = c.id AND i.encontrado = 1 AND COALESCE(s.excluido, 0) = 0 AND COALESCE(i.excluido, 0) = 0) ultima_contagem
+    FROM cilindros c
+    WHERE c.localizacao = ? AND c.condicao_op != 'baixado'
+    ORDER BY (ultima_contagem IS NOT NULL) ASC, ultima_contagem ASC, c.id ASC
+  `).bind(loc).all()).results;
+  if (!candidatos.length) throw new Erro(400, 'Nenhum cilindro encontrado neste local para sorteio cíclico.');
+
+  const qtdAuto = Math.max(5, Math.ceil(candidatos.length / 22));
+  const qtdSolic = parseInt(b.quantidade || 0, 10);
+  const qtd = Math.min(candidatos.length, Math.max(1, Math.min(100, qtdSolic > 0 ? qtdSolic : qtdAuto)));
+  const sorteados = candidatos.slice(0, qtd);
+
+  const obs = limpo(b.obs) || `Inventário cíclico do dia (${qtd} de ${candidatos.length} cilindros · ciclo ~22 dias úteis)`;
+  const r = await env.DB.prepare(`INSERT INTO inventario_sessoes (tipo, localizacao, esperados_qtd, obs, criado_por) VALUES ('ciclico',?,?,?,?)`)
+    .bind(loc, sorteados.length, obs, u.id).run();
+  const sessId = r.meta.last_row_id;
+  const ops = sorteados.map((c) => env.DB.prepare(`INSERT INTO inventario_itens (sessao_id, cilindro_id, codigo, esperado, encontrado, localizacao_registrada, divergencia) VALUES (?,?,?,1,0,?, 'falta')`)
+    .bind(sessId, c.id, c.codigo, c.localizacao));
+  for (let i = 0; i < ops.length; i += 60) await env.DB.batch(ops.slice(i, i + 60));
+
+  await registrar(env, u.id, 'inventario_ciclico_iniciado', `sessao #${sessId}`, `${qtd}/${candidatos.length} cilindros sorteados (${LABELS_LOCALIZACAO[loc]})`);
   return detalheInventario(env, sessId);
 }
 
@@ -964,17 +1005,31 @@ export async function escanearInventario(env, u, sessId, b) {
   if (!s) throw new Erro(404, 'Sessão de inventário aberta não encontrada (pode estar fechada ou excluída).');
   const cil = await buscarCilindro(env, b.codigo || b.cilindro_id);
   const est = derivarEstado3D(cil);
-  const condEncontrada = CONDICOES_OP.includes(b.condicao_op) ? b.condicao_op : est.condicao_op;
+
+  let barLido = null;
+  let gasMedido = null;
+  if (b.bar !== undefined && b.bar !== null && b.bar !== '') {
+    const barVal = Number(b.bar);
+    if (!Number.isFinite(barVal) || barVal < 0) throw new Erro(400, 'Leitura do manômetro (bar) inválida.');
+    const bc = num(cil.bar_cheio) || 200;
+    barLido = barVal;
+    gasMedido = m3PeloManometro(cil.m3, barVal, bc);
+  }
+  const condEncontrada = gasMedido != null
+    ? condicaoPorVolume(gasMedido, cil.m3, b.condicao_op)
+    : (CONDICOES_OP.includes(b.condicao_op) ? b.condicao_op : est.condicao_op);
+
+  const gasDif = gasMedido != null && cil.gas_m3 != null && Math.abs(gasMedido - num(cil.gas_m3)) > 0.15;
   const ja = await env.DB.prepare(`SELECT * FROM inventario_itens WHERE sessao_id = ? AND cilindro_id = ?`).bind(sessId, cil.id).first();
 
   if (ja) {
     if (ja.excluido) throw new Erro(400, `Item ${cil.codigo} foi excluído pela gestão neste inventário e não pode ser alterado sem edição da gestão.`);
-    const div = ja.esperado ? (condEncontrada !== est.condicao_op ? 'condicao_diferente' : null) : 'sobra';
-    await env.DB.prepare(`UPDATE inventario_itens SET encontrado = 1, condicao_encontrada = ?, divergencia = ?, escaneado_em = datetime('now') WHERE id = ?`)
-      .bind(condEncontrada, div, ja.id).run();
+    const div = ja.esperado ? (condEncontrada !== est.condicao_op || gasDif ? 'condicao_diferente' : null) : 'sobra';
+    await env.DB.prepare(`UPDATE inventario_itens SET encontrado = 1, condicao_encontrada = ?, bar_lido = COALESCE(?, bar_lido), gas_m3_medido = COALESCE(?, gas_m3_medido), divergencia = ?, escaneado_em = datetime('now') WHERE id = ?`)
+      .bind(condEncontrada, barLido, gasMedido, div, ja.id).run();
   } else {
-    await env.DB.prepare(`INSERT INTO inventario_itens (sessao_id, cilindro_id, codigo, esperado, encontrado, localizacao_registrada, condicao_encontrada, divergencia, escaneado_em) VALUES (?,?,?,0,1,?,?,'sobra',datetime('now'))`)
-      .bind(sessId, cil.id, cil.codigo, est.localizacao, condEncontrada).run();
+    await env.DB.prepare(`INSERT INTO inventario_itens (sessao_id, cilindro_id, codigo, esperado, encontrado, localizacao_registrada, condicao_encontrada, bar_lido, gas_m3_medido, divergencia, escaneado_em) VALUES (?,?,?,0,1,?,?,?,?, 'sobra',datetime('now'))`)
+      .bind(sessId, cil.id, cil.codigo, est.localizacao, condEncontrada, barLido, gasMedido).run();
   }
   await recalcularSessaoInv(env, sessId);
   return detalheInventario(env, sessId);
@@ -1168,8 +1223,9 @@ export async function aprovarDivergenciaInventario(env, u, itemId, b) {
       cilindro_id: it.cilindro_id,
       localizacao: it.sess_loc,
       condicao_op: it.condicao_encontrada,
+      gas_m3: it.gas_m3_medido != null ? it.gas_m3_medido : undefined,
       situacao_com: it.sess_loc === 'na_play' ? 'disponivel' : 'sem_vinculo',
-      obs: `Inventário #${it.sessao_id} (condição conciliada): ${just}`,
+      obs: `Inventário #${it.sessao_id} (condição/gás conciliado): ${just}`,
     });
   }
   await env.DB.prepare(`UPDATE inventario_itens SET aprovado_em = datetime('now'), aprovado_por = ?, justificativa = ? WHERE id = ?`).bind(u.id, just, itemId).run();
@@ -1196,11 +1252,14 @@ async function recalcularSessaoInv(env, sessId) {
     SELECT
       sum(CASE WHEN COALESCE(excluido, 0) = 0 AND esperado = 1 THEN 1 ELSE 0 END) esp,
       sum(CASE WHEN COALESCE(excluido, 0) = 0 AND encontrado = 1 THEN 1 ELSE 0 END) esc,
-      sum(CASE WHEN COALESCE(excluido, 0) = 0 AND divergencia IS NOT NULL AND aprovado_em IS NULL THEN 1 ELSE 0 END) div
+      sum(CASE WHEN COALESCE(excluido, 0) = 0 AND divergencia IS NOT NULL AND aprovado_em IS NULL THEN 1 ELSE 0 END) div,
+      sum(CASE WHEN COALESCE(excluido, 0) = 0 AND encontrado = 1 AND gas_m3_medido IS NOT NULL THEN gas_m3_medido ELSE 0 END) gas_med,
+      sum(CASE WHEN COALESCE(excluido, 0) = 0 AND encontrado = 1 AND gas_m3_medido IS NOT NULL THEN 1 ELSE 0 END) gas_cnt
     FROM inventario_itens WHERE sessao_id = ?
   `).bind(sessId).first();
-  await env.DB.prepare(`UPDATE inventario_sessoes SET esperados_qtd = ?, escaneados_qtd = ?, divergencias_qtd = ? WHERE id = ?`)
-    .bind(r?.esp || 0, r?.esc || 0, r?.div || 0, sessId).run();
+  const saldoGas = (r?.gas_cnt || 0) > 0 ? round2(r.gas_med || 0) : null;
+  await env.DB.prepare(`UPDATE inventario_sessoes SET esperados_qtd = ?, escaneados_qtd = ?, divergencias_qtd = ?, saldo_gas_medido_m3 = ? WHERE id = ?`)
+    .bind(r?.esp || 0, r?.esc || 0, r?.div || 0, saldoGas, sessId).run();
 }
 
 export async function detalheInventario(env, sessId) {

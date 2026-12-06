@@ -176,6 +176,7 @@ async function rotear(req, env) {
     ['POST', /^\/api\/logistica\/(\d+)\/concluir$/, (id) => Ops.concluirParada(env, u, id, b, { origin: url.origin })],
     ['GET', /^\/api\/inventarios$/, () => Ops.listarInventarios(env)],
     ['POST', /^\/api\/inventarios$/, () => Ops.iniciarInventario(env, u, b)],
+    ['POST', /^\/api\/inventarios\/ciclico$/, () => Ops.iniciarInventarioCiclico(env, u, b)],
     ['GET', /^\/api\/inventarios\/(\d+)$/, (id) => Ops.detalheInventario(env, id)],
     ['POST', /^\/api\/inventarios\/(\d+)\/escanear$/, (id) => Ops.escanearInventario(env, u, id, b)],
     ['POST', /^\/api\/inventarios\/(\d+)\/editar$/, (id) => Ops.editarInventario(env, u, id, b)],
