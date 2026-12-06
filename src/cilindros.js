@@ -96,7 +96,7 @@ export async function detalhe(env, u, codigo) {
   };
 }
 
-export async function criar(env, u, b) {
+export async function criar(env, u, b, opc = {}) {
   const p = await params(env);
   const tipo = await env.DB.prepare(`SELECT codigo, m3 FROM cilindro_tipos WHERE codigo = ?`).bind(b.tipo).first();
   if (!tipo) throw new Erro(400, 'Escolha a capacidade do cilindro.');
@@ -111,6 +111,17 @@ export async function criar(env, u, b) {
   }
 
   const condicaoOp = b.condicao_op || (['cheio', 'parcial', 'vazio'].includes(b.gas) ? b.gas : 'vazio');
+  // D3: gás não nasce do nada no cadastro — só a gestão pode cadastrar cilindro já cheio/parcial (com motivo na auditoria).
+  if (['cheio', 'parcial'].includes(condicaoOp)) {
+    if (!u?.gestao) {
+      await registrar(env, u?.id, 'acesso_negado', 'cilindro_criar_cheio', `Tentativa de cadastrar ${qtd}x ${b.tipo} já ${condicaoOp} sem permissão de gestão`);
+      throw new Erro(403, 'Só a gestão pode cadastrar cilindro já com gás. Cadastre como vazio e dê entrada pelo fornecedor (com NF) ou enchimento.');
+    }
+    const motCheio = String(b.motivo || b.obs || '').trim();
+    if (opc.viaHttp && motCheio.length < 4) {
+      throw new Erro(400, 'Para cadastrar cilindro já cheio/parcial, informe o motivo obrigatório (ex.: inventário de abertura).');
+    }
+  }
   const localizacao = b.localizacao || 'na_play';
   const situacaoCom = b.situacao_com || (propriedade === 'play' && localizacao === 'na_play' && ['cheio', 'parcial', 'vazio', 'aguardando_envase'].includes(condicaoOp) ? 'disponivel' : 'sem_vinculo');
   const val3d = validarEstado3D(localizacao, condicaoOp, situacaoCom, { cliente_id: b.cliente_id || null });

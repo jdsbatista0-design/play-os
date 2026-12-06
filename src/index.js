@@ -154,7 +154,7 @@ async function rotear(req, env) {
     // 2. Cilindros (cadastro individual, matriz por capacidade m³, série única, QR Code)
     ['GET', /^\/api\/cilindros\/matriz$/, () => Intel.matrizCilindros(env, u, q)],
     ['GET', /^\/api\/cilindros$/, () => Cil.listar(env, u, q)],
-    ['POST', /^\/api\/cilindros$/, () => so(u, ESTOQUE, () => Cil.criar(env, u, b))],
+    ['POST', /^\/api\/cilindros$/, () => so(u, ESTOQUE, () => Cil.criar(env, u, b, { viaHttp: true }))],
     ['GET', /^\/api\/cilindros\/([A-Za-z0-9-]+)$/, (c) => Cil.detalhe(env, u, c)],
     ['POST', /^\/api\/cilindros\/([A-Za-z0-9-]+)\/editar$/, (c) => so(u, ESTOQUE, () => Cil.editar(env, u, c, b))],
     ['POST', /^\/api\/capacidades$/, () => soGestao(u, () => Cil.salvarCapacidade(env, u, b))],

@@ -191,3 +191,16 @@ test('D2: casco pertencente a um cliente nunca pode ser entregue a outro cliente
   const ok = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: dono.id, cilindro_saida: cCasco });
   assert.ok(ok.operacao.id > 0);
 });
+
+test('D3: estoque não pode cadastrar cilindro já cheio; gestão precisa de motivo via HTTP', async () => {
+  // Estoque tentando cadastrar cheio -> bloqueado (403)
+  await assert.rejects(() => Cil.criar(env, alvaro, { tipo: 'T', quantidade: 1, condicao_op: 'cheio' }), /gestão/i);
+  // Estoque cadastrando vazio -> permitido
+  const vaz = await Cil.criar(env, alvaro, { tipo: 'T', quantidade: 1, condicao_op: 'vazio' });
+  assert.equal(vaz.criados.length, 1);
+  // Gestão via HTTP sem motivo -> bloqueado (400)
+  await assert.rejects(() => Cil.criar(env, jow, { tipo: 'T', quantidade: 1, condicao_op: 'cheio' }, { viaHttp: true }), /motivo/i);
+  // Gestão via HTTP com motivo -> permitido
+  const ch = await Cil.criar(env, jow, { tipo: 'T', quantidade: 1, condicao_op: 'cheio', motivo: 'Inventário inicial da frota' }, { viaHttp: true });
+  assert.equal(ch.criados.length, 1);
+});
