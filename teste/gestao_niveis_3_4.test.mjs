@@ -148,3 +148,39 @@ test('Nível 4 (Pedidos de prorrogação): Alzira pede, prazo não muda enquanto
   const comProrr = await env.DB.prepare(`SELECT prorrogacao_dias FROM comodatos WHERE id = ?`).bind(ent.comodato_id).first('prorrogacao_dias');
   assert.ok(comProrr >= 5, 'aprovação deve sincronizar prorrogação no comodato');
 });
+
+test('Nível 4 (Fila do Dia e Regras Zero): cada pessoa vê apenas a própria fila; Jow vê exceções e pode inspecionar todas', async () => {
+  // Cada perfil vê automaticamente sua própria fila e NÃO pode espiar a fila de exceções do Jow
+  const fAlvaro = await Intel.filaDoDia(env, alvaro, new URLSearchParams('pessoa=jow'));
+  assert.equal(fAlvaro.pessoa, 'alvaro', 'Álvaro não pode forçar visão do Jow');
+  assert.equal(fAlvaro.pode_trocar_visao, false);
+  assert.equal(fAlvaro.regras_zero.length, 4);
+  assert.ok(Array.isArray(fAlvaro.fila.devolucoes_a_medir));
+  assert.ok(Array.isArray(fAlvaro.fila.estoque_por_tamanho));
+
+  const fWagner = await Intel.filaDoDia(env, wagner);
+  assert.equal(fWagner.pessoa, 'wagner');
+  assert.ok(Array.isArray(fWagner.fila.paradas));
+  assert.ok(Array.isArray(fWagner.fila.retiradas_vencidas));
+
+  const fAlzira = await Intel.filaDoDia(env, alzira);
+  assert.equal(fAlzira.pessoa, 'alzira');
+  assert.ok(Array.isArray(fAlzira.fila.diarias_a_cobrar));
+  assert.ok(Array.isArray(fAlzira.fila.contratos_sem_assinatura));
+  assert.ok(Array.isArray(fAlzira.fila.pedidos_prorrogacao));
+
+  const fKaren = await Intel.filaDoDia(env, karen);
+  assert.equal(fKaren.pessoa, 'vendedoras');
+  assert.ok(Array.isArray(fKaren.fila.vencendo_hoje_amanha));
+  assert.ok(Array.isArray(fKaren.fila.devolveram_recente));
+
+  // Jow vê a visão de exceções e pode alternar para qualquer pessoa
+  const fJow = await Intel.filaDoDia(env, jow);
+  assert.equal(fJow.pessoa, 'jow');
+  assert.equal(fJow.pode_trocar_visao, true);
+  assert.ok(fJow.fila.balanco_gas_7d);
+  assert.ok(fJow.fila.excecoes_resumo);
+
+  const fJowOlhandoAlvaro = await Intel.filaDoDia(env, jow, new URLSearchParams('pessoa=alvaro'));
+  assert.equal(fJowOlhandoAlvaro.pessoa, 'alvaro');
+});

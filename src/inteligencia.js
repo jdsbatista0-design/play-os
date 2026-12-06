@@ -991,3 +991,199 @@ export async function balancoGas(env, u, q = null) {
   }
   return out;
 }
+
+// ---------- 9. NÍVEL 4 (GESTAO.md): FILA DO DIA POR PESSOA + REGRAS ZERO ----------
+function mapearPessoaFila(u, pedida) {
+  const validas = ['jow', 'alvaro', 'wagner', 'alzira', 'vendedoras'];
+  if (u?.gestao) return validas.includes(pedida) ? pedida : 'jow';
+  if (['estoque', 'operacao'].includes(u?.funcao)) return 'alvaro';
+  if (['motorista', 'entrega'].includes(u?.funcao)) return 'wagner';
+  if (['coordenacao', 'financeiro'].includes(u?.funcao)) return 'alzira';
+  return 'vendedoras';
+}
+
+export async function filaDoDia(env, u, q = null) {
+  const hoje = hojeBR();
+  const amanha = somarDias(hoje, 1);
+  const ha15d = somarDias(hoje, -15);
+  const pessoa = mapearPessoaFila(u, q?.get('pessoa') || '');
+
+  const [
+    entAtrasRes,
+    semAssRes,
+    semManoRes,
+    divInvRes,
+    paradasRes,
+    cilsRes,
+    comAbRes,
+    ctrsSemAssRes,
+    pedProrrRes,
+    invCicRes,
+    devRecRes,
+  ] = await env.DB.batch([
+    env.DB.prepare(`SELECT count(*) n FROM rotas_paradas WHERE status NOT IN ('concluido','cancelado') AND data_programada IS NOT NULL AND data_programada < ?`).bind(hoje),
+    env.DB.prepare(`SELECT count(*) n FROM cilindros c LEFT JOIN contratos ct ON ct.id = c.contrato_ativo_id WHERE c.localizacao = 'no_cliente' AND c.propriedade = 'play' AND c.condicao_op != 'baixado' AND (ct.id IS NULL OR ct.assinado_em IS NULL)`),
+    env.DB.prepare(`SELECT count(*) n FROM cilindros WHERE localizacao IN ('na_play','em_transporte') AND condicao_op != 'baixado' AND gas_m3 IS NULL`),
+    env.DB.prepare(`SELECT count(*) n FROM inventario_itens i JOIN inventario_sessoes s ON s.id = i.sessao_id WHERE COALESCE(s.excluido, 0) = 0 AND COALESCE(i.excluido, 0) = 0 AND i.divergencia IS NOT NULL AND i.aprovado_em IS NULL`),
+    env.DB.prepare(`
+      SELECT r.id, r.tipo, r.status, r.prioridade, r.data_programada, r.endereco, r.bairro, r.obs,
+        cl.nome cliente_nome, cl.whatsapp cliente_whatsapp,
+        ce.codigo cil_entrega_codigo, cr.codigo cil_recolha_codigo,
+        ct.assinado_em contrato_assinado_em
+      FROM rotas_paradas r
+      JOIN clientes cl ON cl.id = r.cliente_id
+      LEFT JOIN cilindros ce ON ce.id = r.cilindro_entrega_id
+      LEFT JOIN cilindros cr ON cr.id = r.cilindro_recolha_id
+      LEFT JOIN contratos ct ON ct.id = r.contrato_id
+      WHERE r.status NOT IN ('concluido','cancelado')
+      ORDER BY (r.data_programada < ?) DESC, COALESCE(r.data_programada, '9999') ASC, r.id ASC
+      LIMIT 60
+    `).bind(hoje),
+    env.DB.prepare(`
+      SELECT c.id, c.codigo, c.tipo, c.localizacao, c.condicao_op, c.gas_m3, c.validade_teste,
+        t.nome tipo_nome, t.m3, cl.nome cliente_nome
+      FROM cilindros c
+      JOIN cilindro_tipos t ON t.codigo = c.tipo
+      LEFT JOIN clientes cl ON cl.id = c.cliente_id
+      WHERE c.condicao_op != 'baixado'
+      ORDER BY t.ordem, c.codigo
+    `),
+    env.DB.prepare(`
+      SELECT k.*, c.codigo cilindro_codigo, t.nome tipo_nome, cl.nome cliente_nome, cl.whatsapp cliente_whatsapp, cl.telefone cliente_telefone
+      FROM comodatos k
+      JOIN cilindros c ON c.id = k.cilindro_id
+      JOIN cilindro_tipos t ON t.codigo = c.tipo
+      JOIN clientes cl ON cl.id = k.cliente_id
+      WHERE k.status = 'aberto' OR COALESCE(k.diaria_status, 'aberta') IN ('aberta','cobrado')
+      ORDER BY k.entregue_em ASC LIMIT 200
+    `),
+    env.DB.prepare(`
+      SELECT ct.id, ct.codigo, ct.cliente_nome, ct.cliente_telefone, ct.data_devolucao, ct.token,
+        (SELECT count(*) FROM cilindros c WHERE c.contrato_ativo_id = ct.id AND c.localizacao = 'no_cliente') na_rua
+      FROM contratos ct
+      WHERE ct.status NOT IN ('arquivado','cancelado') AND ct.assinado_em IS NULL
+      ORDER BY na_rua DESC, ct.id DESC LIMIT 40
+    `),
+    env.DB.prepare(`
+      SELECT p.id, p.contrato_id, p.comodato_id, p.dias, p.motivo, p.solicitado_em,
+        cl.nome cliente_nome, ct.codigo contrato_codigo, ct.data_devolucao,
+        ci.codigo cilindro_codigo, us.nome solicitado_por_nome
+      FROM prorrogacao_pedidos p
+      LEFT JOIN clientes cl ON cl.id = p.cliente_id
+      LEFT JOIN contratos ct ON ct.id = p.contrato_id
+      LEFT JOIN comodatos k ON k.id = p.comodato_id
+      LEFT JOIN cilindros ci ON ci.id = COALESCE(k.cilindro_id, ct.cilindro_id)
+      LEFT JOIN usuarios us ON us.id = p.solicitado_por
+      WHERE p.status = 'pendente'
+      ORDER BY p.id ASC LIMIT 40
+    `),
+    env.DB.prepare(`SELECT id, tipo, localizacao, esperados_qtd, escaneados_qtd, divergencias_qtd, criado_em FROM inventario_sessoes WHERE status = 'aberta' AND COALESCE(excluido, 0) = 0 ORDER BY id DESC LIMIT 5`),
+    env.DB.prepare(`
+      SELECT cl.id cliente_id, cl.nome cliente_nome, cl.whatsapp, cl.telefone, max(k.devolvido_em) ultima_devolucao
+      FROM comodatos k
+      JOIN clientes cl ON cl.id = k.cliente_id
+      WHERE k.status = 'encerrado' AND k.devolvido_em >= ?
+        AND NOT EXISTS (SELECT 1 FROM cilindros c WHERE c.cliente_id = cl.id AND c.localizacao = 'no_cliente')
+      GROUP BY cl.id
+      ORDER BY ultima_devolucao DESC LIMIT 30
+    `).bind(ha15d),
+  ]);
+
+  const regrasZero = [
+    { chave: 'entregas_atrasadas', titulo: 'Entregas/retiradas atrasadas', dono: 'Wagner', valor: entAtrasRes.results[0]?.n || 0, meta: 0 },
+    { chave: 'saidas_sem_contrato_assinado', titulo: 'Saídas sem contrato assinado', dono: 'Wagner / Alzira', valor: semAssRes.results[0]?.n || 0, meta: 0 },
+    { chave: 'devolucoes_sem_manometro', titulo: 'Devoluções sem leitura do manômetro', dono: 'Álvaro', valor: semManoRes.results[0]?.n || 0, meta: 0 },
+    { chave: 'divergencias_inventario', titulo: 'Divergências de inventário sem decisão', dono: 'Álvaro / Jow', valor: divInvRes.results[0]?.n || 0, meta: 0 },
+  ];
+
+  const cils = cilsRes.results;
+  const coms = comAbRes.results;
+  const paradas = paradasRes.results.map((p) => ({
+    ...p,
+    atrasada: !!(p.data_programada && p.data_programada < hoje),
+  }));
+
+  // Monta fila específica para a pessoa selecionada
+  const fila = {};
+
+  if (pessoa === 'alvaro') {
+    const aMedir = cils.filter((c) => c.localizacao === 'em_transporte' || (c.localizacao === 'na_play' && c.gas_m3 == null));
+    const testes = cils.filter((c) => ['vencido', 'a_vencer'].includes(situacaoTeste(c.validade_teste, hoje, 90)));
+    const porTam = new Map();
+    for (const c of cils.filter((x) => x.localizacao === 'na_play')) {
+      const it = porTam.get(c.tipo) || { tipo: c.tipo, nome: c.tipo_nome, prontos: 0, vazios: 0 };
+      if (c.condicao_op === 'cheio' || c.condicao_op === 'parcial') it.prontos++;
+      else if (c.condicao_op === 'vazio' || c.condicao_op === 'aguardando_envase') it.vazios++;
+      porTam.set(c.tipo, it);
+    }
+    fila.devolucoes_a_medir = aMedir.slice(0, 40);
+    fila.inventarios_abertos = invCicRes.results;
+    fila.testes_vencendo = testes.slice(0, 30);
+    fila.estoque_por_tamanho = [...porTam.values()];
+  } else if (pessoa === 'wagner') {
+    const vencidosSemRota = [];
+    const cilsEmRota = new Set(paradas.map((p) => p.cil_recolha_codigo).filter(Boolean));
+    for (const k of coms.filter((x) => x.status === 'aberto')) {
+      const lim = prazoComodato(k);
+      if (lim <= hoje && !cilsEmRota.has(k.cilindro_codigo)) {
+        vencidosSemRota.push({
+          cilindro_codigo: k.cilindro_codigo, tipo_nome: k.tipo_nome, cliente_nome: k.cliente_nome,
+          limite: lim, dias_atraso: Math.max(0, diasEntre(lim, hoje)),
+        });
+      }
+    }
+    fila.paradas = paradas;
+    fila.retiradas_vencidas = vencidosSemRota.slice(0, 30);
+  } else if (pessoa === 'alzira') {
+    const diarias = [];
+    for (const k of coms) {
+      const st = k.diaria_status || 'aberta';
+      if (st === 'pago' || st === 'abonado') continue;
+      const lim = prazoComodato(k);
+      const fim = k.devolvido_em || hoje;
+      const atraso = Math.max(0, diasEntre(lim, fim));
+      if (atraso <= 0) continue;
+      const saldo = round2(Math.max(0, atraso * num(k.diaria || 30) - num(k.diaria_valor_pago || 0)));
+      diarias.push({
+        comodato_id: k.id, cliente_nome: k.cliente_nome, whatsapp: k.cliente_whatsapp || k.cliente_telefone || '',
+        cilindro_codigo: k.cilindro_codigo, dias_atraso: atraso, saldo_cobrar: saldo, status: st, limite: lim,
+      });
+    }
+    fila.diarias_a_cobrar = diarias.slice(0, 40);
+    fila.contratos_sem_assinatura = ctrsSemAssRes.results;
+    fila.pedidos_prorrogacao = pedProrrRes.results;
+  } else if (pessoa === 'vendedoras') {
+    const vencendo = [];
+    for (const k of coms.filter((x) => x.status === 'aberto')) {
+      const lim = prazoComodato(k);
+      if (lim >= hoje && lim <= amanha) {
+        vencendo.push({
+          cliente_id: k.cliente_id, cliente_nome: k.cliente_nome, whatsapp: k.cliente_whatsapp || k.cliente_telefone || '',
+          cilindro_codigo: k.cilindro_codigo, tipo_nome: k.tipo_nome, limite: lim,
+          quando: lim === hoje ? 'Vence hoje' : 'Vence amanhã',
+        });
+      }
+    }
+    fila.vencendo_hoje_amanha = vencendo.slice(0, 30);
+    fila.devolveram_recente = devRecRes.results;
+  } else if (pessoa === 'jow') {
+    const [bal, exc] = await Promise.all([
+      balancoGas(env, u, new URLSearchParams('dias=7')),
+      relatorioExcecoes(env, u, new URLSearchParams('dias=30')),
+    ]);
+    fila.pedidos_prorrogacao = pedProrrRes.results;
+    fila.balanco_gas_7d = bal;
+    fila.excecoes_resumo = exc.resumo;
+    fila.acessos_negados = (exc.acessos_negados || []).slice(0, 10);
+    fila.inventarios_mexidos = (exc.inventarios_mexidos || []).slice(0, 10);
+  }
+
+  return {
+    hoje,
+    pessoa,
+    pode_trocar_visao: !!u?.gestao,
+    regras_zero: regrasZero,
+    regras_zero_violadas: regrasZero.filter((r) => r.valor > r.meta).length,
+    fila,
+  };
+}

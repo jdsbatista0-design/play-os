@@ -215,6 +215,7 @@ async function rotear(req, env) {
     // 6. Indicadores de utilização dos ativos, equipe, parâmetros e auditoria
     ['GET', /^\/api\/gestao\/utilizacao$/, () => Intel.utilizacaoAtivos(env, u, q)],
     ['GET', /^\/api\/gestao\/balanco-gas$/, () => Intel.balancoGas(env, u, q)],
+    ['GET', /^\/api\/fila-dia$/, () => Intel.filaDoDia(env, u, q)],
     ['GET', /^\/api\/gestao\/excecoes$/, () => soGestao(u, () => Intel.relatorioExcecoes(env, u, q), env, req, caminho)],
     ['GET', /^\/api\/auditoria$/, () => Intel.listarAuditoria(env, u, q)],
     ['GET', /^\/api\/usuarios$/, () => soGestao(u, () => Usr.listarUsuarios(env))],
