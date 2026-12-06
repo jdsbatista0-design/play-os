@@ -404,11 +404,12 @@ const S = {
   utilData: null, utilDias: 30, utilPeriodo: '30', utilTab: 'parados_em_clientes',
   histCat: 'todas', histTipo: '', histBusca: '',
   invFiltro: 'todos', invBusca: '', invCond: '',
-  sbAbertos: { inicio: true, fluxo: false, cilindros: false, clientes: false, config: false },
+  sbAbertos: { inicio: true, rotas: false, cilindros: false, clientes: false, gestao: false },
   sbMob: false,
   selCils: [], // seleção múltipla para ações em lote
   gBusca: '',
-  cfgSub: 'geral', // 'geral' | 'modelos' | 'auditoria'
+  cfgSub: 'indicadores', // 'indicadores' | 'regras' | 'auditoria'
+  cfgTab: 'geral', // 'geral' | 'modelos'
   cfgParams: null, cfgUsers: null, cfgPermMeta: null, cfgExcecoes: null, auditLista: [],
 };
 
@@ -510,24 +511,38 @@ function abrirWhatsApp(tel, msg, nome = '') {
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { const c = document.getElementById('confirm-root'); if (c.innerHTML) c.innerHTML = ''; else fecharModal(); } });
 
-// ======================== NAVEGAÇÃO (INÍCIO · FLUXO · CILINDROS · CLIENTES + ⚙️) ========================
+// ======================== NAVEGAÇÃO (5 ÁREAS DIRETAS: INÍCIO · ROTAS · CILINDROS · CLIENTES · GESTÃO) ========================
 function ir(aba, sub = '') {
   fecharModal();
-  if (aba === 'esteira' || aba === 'gestao_vista') aba = 'fluxo';
-  if (aba === 'indicadores') { aba = 'inicio'; sub = 'indicadores'; }
+  // Compatibilidade com atalhos e hashes legados
+  if (aba === 'esteira' || aba === 'gestao_vista' || aba === 'fluxo') {
+    if (sub === 'rotas') { aba = 'rotas'; sub = ''; }
+    else { aba = 'cilindros'; S.cilSub = 'frota'; S.gvModo = sub === 'matriz' ? 'matriz' : 'kanban'; sub = 'frota'; }
+  }
+  if (aba === 'indicadores' || (aba === 'inicio' && ['indicadores', 'balanco', 'giro'].includes(sub))) {
+    aba = 'gestao';
+    if (sub === 'giro') S.indTab = 'giro';
+    else if (sub === 'balanco') S.indTab = 'balanco';
+    sub = 'indicadores';
+  }
+  if (aba === 'config') {
+    aba = 'gestao';
+    if (sub === 'modelos') { S.cfgSub = 'regras'; S.cfgTab = 'modelos'; sub = 'regras'; }
+    else if (sub === 'geral') { S.cfgSub = 'regras'; S.cfgTab = 'geral'; sub = 'regras'; }
+    else if (sub === 'auditoria') { S.cfgSub = 'auditoria'; sub = 'auditoria'; }
+    else sub = 'regras';
+  }
   S.aba = aba;
   S.sbAbertos[aba] = true;
   S.sbMob = false;
-  if (aba === 'inicio') {
-    if (sub === 'hoje' || sub === 'painel' || sub === 'fila') S.iniSub = 'hoje';
-    else if (sub === 'indicadores') S.iniSub = 'indicadores';
-    else if (sub === 'balanco') { S.iniSub = 'indicadores'; S.indTab = 'balanco'; }
-    else if (sub === 'giro') { S.iniSub = 'indicadores'; S.indTab = 'giro'; }
-  }
   if (aba === 'cilindros' && ['frota', 'inventario', 'historico'].includes(sub)) S.cilSub = sub;
   if (aba === 'clientes' && ['clientes', 'contratos', 'diarias'].includes(sub)) S.cliSub = sub;
-  if (aba === 'config' && ['geral', 'modelos', 'auditoria'].includes(sub)) S.cfgSub = sub;
-  if (aba === 'fluxo' && ['kanban', 'matriz', 'rotas'].includes(sub)) S.gvModo = sub;
+  if (aba === 'gestao') {
+    if (sub === 'indicadores') S.cfgSub = 'indicadores';
+    else if (sub === 'regras' || sub === 'geral' || sub === 'modelos') { S.cfgSub = 'regras'; if (sub === 'modelos') S.cfgTab = 'modelos'; else if (sub === 'geral') S.cfgTab = 'geral'; }
+    else if (sub === 'auditoria') S.cfgSub = 'auditoria';
+    else if (!['indicadores', 'regras', 'auditoria'].includes(S.cfgSub)) S.cfgSub = 'indicadores';
+  }
   const h = '#/' + aba + (sub ? '/' + sub : '');
   if (location.hash !== h) location.hash = h;
   render();
@@ -549,25 +564,37 @@ async function aplicarHash() {
   const p = (location.hash || '').replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean);
   const r0 = p[0] || '', r1 = p[1] || '';
   if (r0 === 'cilindro' && r1) { S.aba = 'cilindros'; S.cilSub = 'frota'; render(); await carregar('cilindros'); abrirCilindro(r1); return; }
-  const map = { visao: 'inicio', operacoes: 'fluxo', esteira: 'fluxo', gestao_vista: 'fluxo', contratos: 'clientes', diarias: 'clientes', gestao: 'inicio', indicadores: 'inicio' };
   const isMot = ['motorista', 'entrega'].includes(S.eu.funcao);
-  let aba = map[r0] || r0;
-  if (r0 === 'contratos') S.cliSub = 'contratos';
-  if (r0 === 'diarias') S.cliSub = 'diarias';
-  if (r0 === 'indicadores' || r0 === 'gestao') { S.iniSub = 'indicadores'; S.indTab = 'giro'; }
-  if (aba === 'inicio') {
-    if (r1 === 'hoje' || r1 === 'painel' || r1 === 'fila') S.iniSub = 'hoje';
-    else if (r1 === 'indicadores') S.iniSub = 'indicadores';
-    else if (r1 === 'balanco') { S.iniSub = 'indicadores'; S.indTab = 'balanco'; }
-    else if (r1 === 'giro') { S.iniSub = 'indicadores'; S.indTab = 'giro'; }
+  const podeBalanco = S.eu.gestao || ['estoque', 'operacao'].includes(S.eu.funcao);
+  let aba = r0;
+  if (['visao', 'inicio'].includes(r0)) {
+    if (['indicadores', 'balanco', 'giro'].includes(r1)) {
+      aba = 'gestao'; S.cfgSub = 'indicadores'; S.indTab = r1 === 'giro' ? 'giro' : 'balanco';
+    } else aba = 'inicio';
+  } else if (['operacoes', 'esteira', 'gestao_vista', 'fluxo'].includes(r0)) {
+    if (r1 === 'rotas') aba = 'rotas';
+    else { aba = 'cilindros'; S.cilSub = 'frota'; S.gvModo = r1 === 'matriz' ? 'matriz' : 'kanban'; }
+  } else if (r0 === 'rotas') {
+    aba = 'rotas';
+  } else if (r0 === 'contratos') {
+    aba = 'clientes'; S.cliSub = 'contratos';
+  } else if (r0 === 'diarias') {
+    aba = 'clientes'; S.cliSub = 'diarias';
+  } else if (r0 === 'indicadores') {
+    aba = 'gestao'; S.cfgSub = 'indicadores'; S.indTab = 'giro';
+  } else if (r0 === 'config' || r0 === 'gestao') {
+    aba = 'gestao';
+    if (r1 === 'modelos') { S.cfgSub = 'regras'; S.cfgTab = 'modelos'; }
+    else if (r1 === 'geral' || r1 === 'regras') { S.cfgSub = 'regras'; S.cfgTab = 'geral'; }
+    else if (r1 === 'auditoria') S.cfgSub = 'auditoria';
+    else S.cfgSub = 'indicadores';
   }
   if (aba === 'cilindros' && ['frota', 'inventario', 'historico'].includes(r1)) S.cilSub = r1;
   if (aba === 'clientes' && ['clientes', 'contratos', 'diarias'].includes(r1)) S.cliSub = r1;
-  if (aba === 'config' && ['geral', 'modelos', 'auditoria'].includes(r1)) S.cfgSub = r1;
-  if (aba === 'fluxo' && ['kanban', 'matriz', 'rotas'].includes(r1)) S.gvModo = r1;
-  if (!['inicio', 'fluxo', 'cilindros', 'clientes', 'config'].includes(aba)) aba = isMot ? 'fluxo' : 'inicio';
-  if (aba === 'config' && !S.eu.gestao) aba = isMot ? 'fluxo' : 'inicio';
-  if (isMot && aba === 'fluxo') { S.gvModo = 'rotas'; S.modoMotorista = true; }
+  if (!['inicio', 'rotas', 'cilindros', 'clientes', 'gestao'].includes(aba)) aba = isMot ? 'rotas' : 'inicio';
+  if (aba === 'gestao' && !podeBalanco) aba = isMot ? 'rotas' : 'inicio';
+  if (aba === 'gestao' && !S.eu.gestao) S.cfgSub = 'indicadores';
+  if (isMot && aba === 'rotas') S.modoMotorista = true;
   S.aba = aba;
   render();
   await carregar(aba);
@@ -590,34 +617,29 @@ async function boot() {
   }
 }
 async function carregar(aba) {
-  if (aba === 'esteira' || aba === 'gestao_vista') aba = 'fluxo';
-  if (aba === 'indicadores') aba = 'inicio';
+  if (aba === 'esteira' || aba === 'gestao_vista' || aba === 'fluxo') aba = 'cilindros';
+  if (aba === 'config' || aba === 'indicadores') aba = 'gestao';
   try {
     if (aba === 'inicio') {
-      const reqs = [
+      const [v, c, cl, fl] = await Promise.allSettled([
         api('/api/visao-geral'),
         api('/api/cilindros/matriz'),
         api('/api/clientes'),
-        S.eu?.gestao ? api('/api/gestao/utilizacao?dias_parado=' + S.utilDias + '&periodo=' + S.utilPeriodo) : Promise.resolve(null),
         api('/api/fila-dia' + (S.filaPessoa ? '?pessoa=' + encodeURIComponent(S.filaPessoa) : '')),
-        (S.eu?.gestao || ['estoque', 'operacao'].includes(S.eu?.funcao)) ? api('/api/gestao/balanco-gas?dias=' + (S.balDias || 7)) : Promise.resolve(null),
-      ];
-      const [v, c, cl, ut, fl, bg] = await Promise.allSettled(reqs);
+      ]);
       if (v.status === 'fulfilled') S.visao = v.value;
       if (c.status === 'fulfilled') { S.cilData = c.value; S.tipos = c.value.tipos || S.tipos; }
       if (cl.status === 'fulfilled') S.clientesBase = cl.value;
-      if (ut.status === 'fulfilled' && ut.value) S.utilData = ut.value;
       if (fl.status === 'fulfilled' && fl.value) S.filaData = fl.value;
-      if (bg.status === 'fulfilled' && bg.value) S.balancoData = bg.value;
-    } else if (aba === 'fluxo') {
+    } else if (aba === 'rotas') {
       const [gv, cl] = await Promise.all([api('/api/gestao-vista'), api('/api/clientes')]);
       S.gvData = gv; S.cilData = gv; S.tipos = gv.tipos || S.tipos; S.clientesBase = cl;
     } else if (aba === 'cilindros') {
-      const [c, cl, inv, ops] = await Promise.allSettled([
-        api('/api/cilindros/matriz'), api('/api/clientes'), api('/api/inventarios'), api('/api/operacoes?limit=80'),
+      const [gv, cl, inv, ops] = await Promise.allSettled([
+        api('/api/gestao-vista'), api('/api/clientes'), api('/api/inventarios'), api('/api/operacoes?limit=80'),
       ]);
-      if (c.status === 'fulfilled') { S.cilData = c.value; S.tipos = c.value.tipos || S.tipos; }
-      else throw c.reason;
+      if (gv.status === 'fulfilled') { S.gvData = gv.value; S.cilData = gv.value; S.tipos = gv.value.tipos || S.tipos; }
+      else throw gv.reason;
       if (cl.status === 'fulfilled') S.clientesBase = cl.value;
       if (inv.status === 'fulfilled') S.invLista = inv.value;
       if (ops.status === 'fulfilled') S.opLista = ops.value;
@@ -633,29 +655,41 @@ async function carregar(aba) {
       if (mods.status === 'fulfilled') S.ctrModelos = mods.value;
       if (c.status === 'fulfilled') { S.cilData = c.value; S.tipos = c.value.tipos || S.tipos; }
       if (cl.status === 'fulfilled') S.clientesBase = cl.value;
-    } else if (aba === 'config') {
-      const [c, p, us, pm, mods, au, ex] = await Promise.allSettled([
-        api('/api/cilindros/matriz'), api('/api/parametros'), api('/api/usuarios'),
-        api('/api/usuarios/permissoes'), api('/api/contratos/modelos'), api('/api/auditoria?limit=80'),
-        api('/api/gestao/excecoes?dias=30'),
-      ]);
+    } else if (aba === 'gestao') {
+      const reqs = [
+        api('/api/visao-geral'),
+        api('/api/cilindros/matriz'),
+        api('/api/gestao/balanco-gas?dias=' + (S.balDias || 7)),
+        S.eu?.gestao ? api('/api/gestao/utilizacao?dias_parado=' + S.utilDias + '&periodo=' + S.utilPeriodo) : Promise.resolve(null),
+        S.eu?.gestao ? api('/api/parametros') : Promise.resolve(null),
+        S.eu?.gestao ? api('/api/usuarios') : Promise.resolve(null),
+        S.eu?.gestao ? api('/api/usuarios/permissoes') : Promise.resolve(null),
+        S.eu?.gestao ? api('/api/contratos/modelos') : Promise.resolve(null),
+        S.eu?.gestao ? api('/api/auditoria?limit=80') : Promise.resolve(null),
+        S.eu?.gestao ? api('/api/gestao/excecoes?dias=30') : Promise.resolve(null),
+      ];
+      const [v, c, bg, ut, p, us, pm, mods, au, ex] = await Promise.allSettled(reqs);
+      if (v.status === 'fulfilled') S.visao = v.value;
       if (c.status === 'fulfilled') { S.cilData = c.value; S.tipos = c.value.tipos || S.tipos; }
-      if (p.status === 'fulfilled') S.cfgParams = p.value;
-      if (us.status === 'fulfilled') S.cfgUsers = us.value;
-      if (pm.status === 'fulfilled') S.cfgPermMeta = pm.value;
-      if (mods.status === 'fulfilled') S.ctrModelos = mods.value;
-      if (au.status === 'fulfilled') S.auditLista = au.value;
-      if (ex.status === 'fulfilled') S.cfgExcecoes = ex.value;
+      if (bg.status === 'fulfilled' && bg.value) S.balancoData = bg.value;
+      if (ut.status === 'fulfilled' && ut.value) S.utilData = ut.value;
+      if (p.status === 'fulfilled' && p.value) S.cfgParams = p.value;
+      if (us.status === 'fulfilled' && us.value) S.cfgUsers = us.value;
+      if (pm.status === 'fulfilled' && pm.value) S.cfgPermMeta = pm.value;
+      if (mods.status === 'fulfilled' && mods.value) S.ctrModelos = mods.value;
+      if (au.status === 'fulfilled' && au.value) S.auditLista = au.value;
+      if (ex.status === 'fulfilled' && ex.value) S.cfgExcecoes = ex.value;
     }
     render();
   } catch (e) { toast(e.message, 'err'); }
 }
 
-// ======================== SHELL (MENU LATERAL EM CASCATA + TOPBAR LIMPA) ========================
+// ======================== SHELL (5 ÁREAS DIRETAS E SEM DUPLICAÇÃO) ========================
 function render() {
   const root = document.getElementById('root');
   if (!S.eu) { root.innerHTML = telaLogin(); return; }
   const isMot = ['motorista', 'entrega'].includes(S.eu.funcao);
+  const podeBalanco = S.eu.gestao || ['estoque', 'operacao'].includes(S.eu.funcao);
   const rotasQtd = (S.gvData?.paradas || []).filter((p) => p.status !== 'concluido' && p.status !== 'cancelado').length
     || ((S.visao?.operacional?.esteira_aberta || 0) + (S.visao?.recolhimentos_contadores?.fora_esteira || 0));
   const frotaQtd = (S.cilData?.cilindros || []).filter((c) => c.condicao_op !== 'baixado').length || (S.visao?.patrimonial?.total_ativos || 0);
@@ -664,18 +698,11 @@ function render() {
   const menu = [
     {
       id: 'inicio', label: 'Início', ic: IC.home, show: true, badge: (S.filaData?.regras_zero_violadas || ''),
-      subs: [
-        { id: 'hoje', label: 'Hoje', badge: (S.filaData?.regras_zero_violadas || ''), on: S.aba === 'inicio' && S.iniSub === 'hoje', go: () => "ir('inicio','hoje')" },
-        ...((S.eu.gestao || ['estoque', 'operacao'].includes(S.eu.funcao)) ? [{ id: 'indicadores', label: 'Indicadores & Gás', on: S.aba === 'inicio' && S.iniSub === 'indicadores', go: () => "ir('inicio','indicadores')" }] : []),
-      ],
+      subs: [],
     },
     {
-      id: 'fluxo', label: 'Fluxo', ic: IC.gv, show: true, badge: rotasQtd || '',
-      subs: [
-        { id: 'kanban', label: 'Mapa & Etapas', on: S.aba === 'fluxo' && S.gvModo === 'kanban', go: () => "ir('fluxo','kanban')" },
-        { id: 'rotas', label: 'Rotas do Dia', badge: rotasQtd || '', on: S.aba === 'fluxo' && S.gvModo === 'rotas', go: () => "ir('fluxo','rotas')" },
-        { id: 'matriz', label: 'Matriz (m³)', on: S.aba === 'fluxo' && S.gvModo === 'matriz', go: () => "ir('fluxo','matriz')" },
-      ],
+      id: 'rotas', label: 'Rotas', ic: IC.gv, show: true, badge: rotasQtd || '',
+      subs: [],
     },
     {
       id: 'cilindros', label: 'Cilindros', ic: IC.cil, show: true,
@@ -688,18 +715,18 @@ function render() {
     {
       id: 'clientes', label: 'Clientes', ic: IC.cli, show: !isMot,
       subs: [
-        { id: 'clientes', label: 'Cadastro & Custódia', on: S.aba === 'clientes' && S.cliSub === 'clientes', go: () => "ir('clientes','clientes')" },
+        { id: 'clientes', label: 'Clientes', on: S.aba === 'clientes' && S.cliSub === 'clientes', go: () => "ir('clientes','clientes')" },
         { id: 'contratos', label: 'Contratos', badge: ctrAbertos || '', on: S.aba === 'clientes' && S.cliSub === 'contratos', go: () => "ir('clientes','contratos')" },
-        { id: 'diarias', label: 'Diárias a Cobrar', badge: (S.diariasDados?.resumo?.pendentes_qtd || ''), on: S.aba === 'clientes' && S.cliSub === 'diarias', go: () => "ir('clientes','diarias')" },
+        { id: 'diarias', label: 'Diárias', badge: (S.diariasDados?.resumo?.pendentes_qtd || ''), on: S.aba === 'clientes' && S.cliSub === 'diarias', go: () => "ir('clientes','diarias')" },
       ],
     },
     {
-      id: 'config', label: 'Configurações', ic: IC.cog, show: !isMot && S.eu.gestao,
-      subs: [
-        { id: 'geral', label: 'Geral & Equipe', on: S.aba === 'config' && S.cfgSub === 'geral', go: () => "ir('config','geral')" },
-        { id: 'modelos', label: 'Modelos de Contrato', on: S.aba === 'config' && S.cfgSub === 'modelos', go: () => "ir('config','modelos')" },
-        { id: 'auditoria', label: 'Auditoria & Antifraude', on: S.aba === 'config' && S.cfgSub === 'auditoria', go: () => "ir('config','auditoria')" },
-      ],
+      id: 'gestao', label: S.eu.gestao ? 'Gestão' : 'Balanço de Gás', ic: S.eu.gestao ? IC.cog : IC.chart, show: !isMot && podeBalanco,
+      subs: S.eu.gestao ? [
+        { id: 'indicadores', label: 'Balanço & Giro', on: S.aba === 'gestao' && S.cfgSub === 'indicadores', go: () => "ir('gestao','indicadores')" },
+        { id: 'regras', label: 'Equipe & Regras', on: S.aba === 'gestao' && S.cfgSub === 'regras', go: () => "ir('gestao','regras')" },
+        { id: 'auditoria', label: 'Auditoria', on: S.aba === 'gestao' && S.cfgSub === 'auditoria', go: () => "ir('gestao','auditoria')" },
+      ] : [],
     },
   ].filter((x) => x.show);
 
@@ -712,22 +739,22 @@ function render() {
   let corpo = '';
   try {
     if (S.aba === 'inicio') corpo = telaVisaoGeral();
-    else if (S.aba === 'fluxo') corpo = telaGestaoVista();
+    else if (S.aba === 'rotas') corpo = telaRotasDia();
     else if (S.aba === 'cilindros') corpo = telaCilindros();
     else if (S.aba === 'clientes') corpo = telaClientes();
-    else if (S.aba === 'config') corpo = telaConfiguracoes();
+    else if (S.aba === 'gestao') corpo = telaConfiguracoes();
   } catch (err) {
     console.error('Erro ao renderizar aba:', S.aba, err);
     corpo = `<div class="card"><b>Não foi possível exibir esta tela</b><p class="sub">${esc(err?.message || 'Erro inesperado')}</p><button class="btn sm pri" onclick="carregar(S.aba)">Tentar novamente</button></div>`;
   }
 
-  const mobTabs = menu.filter((m) => m.id !== 'config');
+  const mobTabs = menu.filter((m) => m.id !== 'gestao');
 
   root.innerHTML = `<div class="shell">
     <div class="sb-bg ${S.sbMob ? 'open' : ''}" onclick="S.sbMob=false;render()"></div>
     <aside class="sidebar ${S.sbMob ? 'open' : ''}">
       <div class="sb-brand">
-        <div class="sb-brand-l" onclick="ir('${isMot ? 'fluxo' : 'inicio'}')">
+        <div class="sb-brand-l" onclick="ir('${isMot ? 'rotas' : 'inicio'}')">
           <img src="/logo.png" alt="Play">
           <b>Play OS</b>
         </div>
@@ -735,18 +762,19 @@ function render() {
       </div>
       <nav class="sb-nav">
         ${menu.map((g) => {
-          const open = !!S.sbAbertos[g.id];
+          const temSubs = g.subs.length > 0;
+          const open = temSubs && !!S.sbAbertos[g.id];
           return `<div class="sb-grp ${open ? 'open' : ''}">
-            <button class="sb-btn ${S.aba === g.id ? 'on' : ''}" onclick="toggleMenuGrp('${g.id}')">
+            <button class="sb-btn ${S.aba === g.id ? 'on' : ''}" onclick="${temSubs ? `toggleMenuGrp('${g.id}')` : `ir('${g.id}')`}">
               <span class="sb-btn-l">${g.ic}<span>${g.label}</span></span>
-              <span class="row" style="gap:5px">${!open && g.badge ? `<span class="badge acc" style="padding:1px 6px;font-size:10.5px">${g.badge}</span>` : ''}<span class="sb-chev">▸</span></span>
+              <span class="row" style="gap:5px">${g.badge ? `<span class="badge acc" style="padding:1px 6px;font-size:10.5px">${g.badge}</span>` : ''}${temSubs ? `<span class="sb-chev">▸</span>` : ''}</span>
             </button>
-            <div class="sb-subs">
+            ${temSubs ? `<div class="sb-subs">
               ${g.subs.map((s) => `<button class="sb-sub ${s.on ? 'on' : ''}" onclick="${s.go()}">
                 <span>${s.label}</span>
                 ${s.badge ? `<span class="dot">${s.badge}</span>` : ''}
               </button>`).join('')}
-            </div>
+            </div>` : ''}
           </div>`;
         }).join('')}
       </nav>
@@ -1270,50 +1298,14 @@ async function gerarContratoNoFluxo(destino, mae = false) {
   } catch (e) { toast(e.message, 'err'); }
 }
 
-// ======================== 1. INÍCIO (HOJE UNIFICADO · INDICADORES & GÁS) ========================
+// ======================== 1. INÍCIO (CALMO, LIMPO E DIRETO AO PONTO) ========================
 function telaVisaoGeral() {
-  if (S.iniSub === 'indicadores') {
-    const podeGiro = !!S.eu?.gestao;
-    const tab = podeGiro ? (S.indTab || 'balanco') : 'balanco';
-    const switcher = podeGiro ? `
-      <div class="between" style="margin-bottom:14px">
-        <div class="pills">
-          <button class="${tab === 'balanco' ? 'on' : ''}" onclick="S.indTab='balanco';render()">Balanço de Gás</button>
-          <button class="${tab === 'giro' ? 'on' : ''}" onclick="S.indTab='giro';render()">Giro & Parados</button>
-        </div>
-        ${tab === 'giro' ? `<div class="row">
-          ${[['7', '7d'], ['30', '30d'], ['90', '90d'], ['all', 'Tudo']].map(([k, l]) => `<button class="btn xs ${String(S.utilPeriodo) === k ? 'pri' : 'ghost'}" onclick="S.utilPeriodo='${k}';carregar('inicio')">${l}</button>`).join('')}
-          <a class="btn xs" href="/api/exportar/utilizacao">${IC.dl} CSV</a>
-        </div>` : ''}
-      </div>` : '';
-    return switcher + (tab === 'giro' && podeGiro ? telaIndicadores() : telaBalancoGas());
-  }
-
   const v = S.visao;
   if (!v) return `<div class="card"><div class="sub">Carregando painel...</div></div>`;
   const pat = v.patrimonial || {}, op = v.operacional || {};
-  const d = S.utilData || {};
-  const risco = d.riscos_patrimoniais || { contratos_vencidos: 0 };
   const provsQtd = (S.cilData?.provisorios || []).length;
   const cilsAtivos = (S.cilData?.cilindros || []).filter((c) => c.condicao_op !== 'baixado');
   const gasProntos = cilsAtivos.filter((c) => c.etapa === 'prontos' || c.etapa === 'residual').reduce((s, c) => s + (Number(c.gas_info?.gas_aferido_m3) || 0), 0);
-
-  const badgeDemanda = (st) => {
-    if (st === 'critico') return `<span class="badge err">Crítico</span>`;
-    if (st === 'alto_giro') return `<span class="badge acc">Alta demanda</span>`;
-    if (st === 'ocioso') return `<span class="badge">Ocioso</span>`;
-    if (st === 'sem_frota') return `<span class="badge">—</span>`;
-    return `<span class="badge ok">OK</span>`;
-  };
-
-  const capLista = (d.por_capacidade && d.por_capacidade.length)
-    ? d.por_capacidade
-    : (v.matriz?.linhas || []).map((x) => ({
-        codigo: x.codigo, nome: x.nome, m3: x.m3, total: x.total,
-        disponiveis: x.cheios_disponiveis, em_uso: x.nos_clientes, vazios_na_play: x.vazios_na_play,
-        extraviados: x.extraviados, utilizacao_pct: x.total ? Math.round((x.nos_clientes / x.total) * 100) : 0,
-        status_demanda: !x.cheios_disponiveis && x.total ? 'critico' : 'equilibrado',
-      }));
 
   return `
     <!-- 1. AÇÕES RÁPIDAS -->
@@ -1324,7 +1316,7 @@ function telaVisaoGeral() {
       <button class="act-big purp" onclick="abrirModalUsoInterno()"><span class="act-ic">${IC.cil}</span><div><b>Uso Interno</b><span>Loja / Decoração</span></div></button>
     </div>
 
-    <!-- 2. MAPA FECHADO DE LOCALIZAÇÃO DA FROTA -->
+    <!-- 2. ONDE ESTÁ A FROTA (5 LOCALIZAÇÕES — CLIQUE ABRE CILINDROS FILTRADO) -->
     ${(() => {
       const naPlayQtd = cilsAtivos.filter((c) => !['nos_clientes', 'em_entrega', 'em_retorno', 'extraviados'].includes(c.etapa)).length;
       const emEntQtd = cilsAtivos.filter((c) => c.etapa === 'em_entrega').length;
@@ -1333,98 +1325,40 @@ function telaVisaoGeral() {
       const extrQtd = cilsAtivos.filter((c) => c.etapa === 'extraviados').length;
       const paradasAb = op.esteira_aberta || 0;
       return `<div class="loc-map">
-      <button class="loc-node" onclick="S.gvMacro='play';S.gvF.etapa='';ir('fluxo','kanban')">
-        <div class="loc-h"><span>1. Na Play</span><span class="sdot" style="background:var(--ok)"></span></div>
+      <button class="loc-node" onclick="S.gvMacro='play';S.gvF.etapa='';S.gvModo='kanban';ir('cilindros','frota')">
+        <div class="loc-h"><span>Na Play</span><span class="sdot" style="background:var(--ok)"></span></div>
         <div class="loc-n">${naPlayQtd}</div>
         <div class="loc-s num"><b>${pat.disponiveis || 0}</b> prontos · ${numBR(gasProntos || pat.m3_disponivel || 0)} m³</div>
       </button>
       <div class="loc-arrow">→</div>
-      <button class="loc-node" onclick="S.gvMacro='entrega';S.gvF.etapa='';ir('fluxo','kanban')">
-        <div class="loc-h"><span>2. Em Entrega</span><span class="sdot" style="background:var(--acc)"></span></div>
+      <button class="loc-node" onclick="S.gvMacro='entrega';S.gvF.etapa='';S.gvModo='kanban';ir('cilindros','frota')">
+        <div class="loc-h"><span>Em Entrega</span><span class="sdot" style="background:var(--acc)"></span></div>
         <div class="loc-n">${emEntQtd}</div>
         <div class="loc-s">${paradasAb ? `${paradasAb} em Rotas` : 'Indo p/ cliente'}</div>
       </button>
       <div class="loc-arrow">→</div>
-      <button class="loc-node" onclick="S.gvMacro='cliente';S.gvF.etapa='';ir('fluxo','kanban')">
-        <div class="loc-h"><span>3. No Cliente</span><span class="sdot" style="background:var(--brand)"></span></div>
+      <button class="loc-node" onclick="S.gvMacro='cliente';S.gvF.etapa='';S.gvModo='kanban';ir('cilindros','frota')">
+        <div class="loc-h"><span>No Cliente</span><span class="sdot" style="background:var(--brand)"></span></div>
         <div class="loc-n">${noCliQtd}</div>
-        <div class="loc-s">${risco.contratos_vencidos ? `<b style="color:var(--err)">${risco.contratos_vencidos} vencido(s)</b>` : `${numBR(pat.m3_em_clientes || 0)} m³`}</div>
+        <div class="loc-s">${numBR(pat.m3_em_clientes || 0)} m³</div>
       </button>
       <div class="loc-arrow">→</div>
-      <button class="loc-node" onclick="S.gvMacro='retirada';S.gvF.etapa='';ir('fluxo','kanban')">
-        <div class="loc-h"><span>4. Em Retirada</span><span class="sdot" style="background:#ea580c"></span></div>
+      <button class="loc-node" onclick="S.gvMacro='retirada';S.gvF.etapa='';S.gvModo='kanban';ir('cilindros','frota')">
+        <div class="loc-h"><span>Em Retirada</span><span class="sdot" style="background:#ea580c"></span></div>
         <div class="loc-n">${emRetQtd}</div>
         <div class="loc-s">Voltando p/ Play</div>
       </button>
       <div class="loc-sep"></div>
-      <button class="loc-node err" onclick="S.gvMacro='extraviado';S.gvF.etapa='';ir('fluxo','kanban')">
-        <div class="loc-h"><span>5. Extraviado</span><span class="sdot" style="background:${extrQtd ? 'var(--err)' : 'var(--ok)'}"></span></div>
+      <button class="loc-node err" onclick="S.gvMacro='extraviado';S.gvF.etapa='';S.gvModo='kanban';ir('cilindros','frota')">
+        <div class="loc-h"><span>Extraviado</span><span class="sdot" style="background:${extrQtd ? 'var(--err)' : 'var(--ok)'}"></span></div>
         <div class="loc-n" style="color:${extrQtd ? 'var(--err)' : 'var(--ink)'}">${extrQtd}</div>
         <div class="loc-s">${provsQtd ? `${provsQtd} sem ID` : 'A localizar'}</div>
       </button>
     </div>`;
     })()}
 
-    <!-- 3. FILA DO DIA & REGRAS ZERO (UNIFICADA, SEM DUPLICAÇÃO) -->
-    <div style="margin-bottom:16px">${telaFilaDoDia()}</div>
-
-    <!-- 4. FROTA POR CAPACIDADE -->
-    <div class="card flush">
-      <div class="clist-head">
-        <b style="color:var(--ink)">Frota por Capacidade (${pat.total_ativos || 0} ativos)</b>
-        <div class="row">
-          <button class="btn xs" onclick="S.gvModo='matriz';ir('fluxo','matriz')">Matriz completa</button>
-          <button class="btn xs pri" onclick="abrirModalNovoCilindro()">${IC.plus} Cadastrar</button>
-        </div>
-      </div>
-      <div style="overflow-x:auto">
-        ${(() => {
-          const totCap = capLista.reduce((acc, x) => {
-            const m3 = Number(x.m3) || 0;
-            acc.disp += Number(x.disponiveis || 0);
-            acc.dispM3 += Number(x.disponiveis || 0) * m3;
-            acc.uso += Number(x.em_uso || 0);
-            acc.usoM3 += Number(x.em_uso || 0) * m3;
-            acc.vaz += Number(x.vazios_na_play || 0);
-            acc.extr += Number(x.extraviados || 0);
-            acc.total += Number(x.total || 0);
-            acc.totalM3 += Number(x.total || 0) * m3;
-            return acc;
-          }, { disp: 0, dispM3: 0, uso: 0, usoM3: 0, vaz: 0, extr: 0, total: 0, totalM3: 0 });
-          return `<table class="cap-tbl num">
-          <thead><tr>
-            <th>Tamanho</th>
-            <th class="r">Prontos</th>
-            <th class="r">Clientes</th>
-            <th class="r">Vazios</th>
-            <th class="r">Extr.</th>
-            <th class="r">Total</th>
-            <th class="r">Situação</th>
-          </tr></thead>
-          <tbody>
-            ${capLista.map((x) => `<tr onclick="S.gvF.cap='${esc(x.codigo)}';S.gvF.etapa='';S.gvModo='kanban';ir('fluxo','kanban')">
-              <td><b>${esc(x.nome)}</b> <span class="small">(${numBR(x.m3)} m³)</span></td>
-              <td class="r"><b style="color:${x.disponiveis ? 'var(--ok)' : 'var(--err)'}">${x.disponiveis}</b></td>
-              <td class="r">${x.em_uso}</td>
-              <td class="r">${x.vazios_na_play}</td>
-              <td class="r" style="color:${x.extraviados ? 'var(--err)' : 'var(--muted)'}">${x.extraviados || '—'}</td>
-              <td class="r"><b>${x.total}</b></td>
-              <td class="r">${badgeDemanda(x.status_demanda)}</td>
-            </tr>`).join('')}
-          </tbody>
-          <tfoot><tr>
-            <td>TOTAL GERAL <span class="small" style="font-weight:500">(${numBR(totCap.totalM3)} m³ nom.)</span></td>
-            <td class="r" style="color:var(--ok)">${totCap.disp}<div class="small" style="font-weight:600;color:var(--ok)">${numBR(totCap.dispM3)} m³</div></td>
-            <td class="r">${totCap.uso}${totCap.uso ? `<div class="small" style="font-weight:500">${numBR(totCap.usoM3)} m³</div>` : ''}</td>
-            <td class="r">${totCap.vaz}</td>
-            <td class="r" style="color:${totCap.extr ? 'var(--err)' : 'var(--muted)'}">${totCap.extr || '—'}</td>
-            <td class="r">${totCap.total}</td>
-            <td class="r"><span class="small" style="font-weight:600">${totCap.total ? Math.round((totCap.disp / totCap.total) * 100) : 0}% prontos</span></td>
-          </tr></tfoot>
-        </table>`;
-        })()}
-      </div>
-    </div>`;
+    <!-- 3. O QUE RESOLVER HOJE -->
+    ${telaFilaDoDia()}`;
 }
 
 // ======================== COMPONENTES COMPARTILHADOS: SOMATÓRIOS DINÂMICOS & CARD DE CILINDRO ========================
@@ -2080,25 +2014,30 @@ function atualizarGVCorpo() {
 }
 
 function telaGestaoVista() {
-  if (!S.gvData) return `<div class="card"><div class="sub">Carregando fluxo...</div></div>`;
+  if (!S.gvData) return `<div class="card"><div class="sub">Carregando frota...</div></div>`;
   const tipos = S.gvData.tipos || S.tipos || [];
   const etapasMeta = S.gvData.etapas_meta || ETAPAS_GV_FALLBACK;
   const nFiltros = contarFiltrosGV();
-
-  if (S.gvModo === 'rotas') return telaRotasDia();
+  const modo = S.gvModo === 'matriz' ? 'matriz' : 'kanban';
 
   const topo = `
-    <div class="between" style="margin-bottom:10px">
-      <div class="row" style="flex:1">
-        <input class="input" style="flex:1;min-width:170px;max-width:340px" placeholder="Filtrar código, série ou cliente..." value="${esc(S.gvF.q)}" oninput="S.gvF.q=this.value;atualizarGVCorpo()">
+    <div class="between" style="margin-bottom:10px;gap:8px;flex-wrap:wrap">
+      <div class="row" style="flex:1;min-width:220px">
+        <input class="input" style="flex:1;min-width:160px;max-width:300px" placeholder="Buscar código, série ou cliente..." value="${esc(S.gvF.q)}" oninput="S.gvF.q=this.value;atualizarGVCorpo()">
         <select class="input" style="width:auto" onchange="S.gvF.cap=this.value;render()">
-          <option value="">Todas capacidades</option>
+          <option value="">Todos tamanhos</option>
           ${tipos.map((t) => `<option value="${esc(t.codigo)}" ${S.gvF.cap === t.codigo ? 'selected' : ''}>${esc(t.nome)} (${numBR(t.m3)} m³)</option>`).join('')}
         </select>
       </div>
-      <div class="row">
+      <div class="row" style="gap:6px">
+        <div class="pills">
+          <button class="${modo === 'kanban' ? 'on' : ''}" onclick="S.gvModo='kanban';render()">Lista</button>
+          <button class="${modo === 'matriz' ? 'on' : ''}" onclick="S.gvModo='matriz';render()">Por Tamanho</button>
+        </div>
         <button class="btn sm ${nFiltros ? 'pri' : ''}" onclick="S.gvFiltrosAbertos=!S.gvFiltrosAbertos;render()">Filtros${nFiltros ? ` (${nFiltros})` : ''}</button>
         ${nFiltros ? `<button class="btn sm ghost" onclick="limparFiltrosGV()">Limpar</button>` : ''}
+        <a class="btn sm" href="/api/exportar/cilindros">${IC.dl} CSV</a>
+        <button class="btn sm pri" onclick="abrirModalNovoCilindro()">${IC.plus} Novo</button>
       </div>
     </div>`;
 
@@ -2481,66 +2420,10 @@ function filtrarCils() {
 }
 
 function telaCilindros() {
-  if (!S.cilData) return `<div class="card"><div class="sub">Carregando cilindros...</div></div>`;
-  if (S.cilSub === 'inventario') return telaInventario();
-  if (S.cilSub === 'historico') return telaHistorico();
-
-  const ativos = (S.cilData.cilindros || []).filter((c) => c.condicao_op !== 'baixado');
-  const subBar = `
-    <div class="between" style="margin-bottom:10px">
-      <div class="small" style="font-weight:600">${ativos.length} cilindro(s) ativo(s) no patrimônio</div>
-      <div class="row">
-        <a class="btn sm" href="/api/exportar/cilindros">${IC.dl} CSV</a>
-        <button class="btn sm pri" onclick="abrirModalNovoCilindro()">${IC.plus} Novo Cilindro</button>
-      </div>
-    </div>`;
-
-  const baseRecorte = (S.cilData.cilindros || []).filter((c) => {
-    if (c.condicao_op === 'baixado') return false;
-    if (S.cilCap && c.tipo !== S.cilCap) return false;
-    if (S.cilGas && (c.gas_info?.gas_situacao || 'nao_aferido') !== S.cilGas) return false;
-    return true;
-  });
-  const cnt = (k) => {
-    if (k === 'todos') return baseRecorte.length;
-    if (k === 'prontos') return baseRecorte.filter((c) => c.etapa === 'prontos').length;
-    if (k === 'vazios') return baseRecorte.filter((c) => c.etapa === 'vazios').length;
-    if (k === 'residual') return baseRecorte.filter((c) => c.etapa === 'residual').length;
-    if (k === 'clientes') return baseRecorte.filter((c) => c.etapa === 'nos_clientes').length;
-    if (k === 'manutencao') return baseRecorte.filter((c) => c.etapa === 'manutencao').length;
-    if (k === 'extraviados') return baseRecorte.filter((c) => c.etapa === 'extraviados').length;
-    if (k === 'pendencia') return baseRecorte.filter((c) => c.tem_pendencia).length;
-    return 0;
-  };
-
-  const lista = filtrarCils();
-  const capObj = (S.tipos || []).find((t) => t.codigo === S.cilCap);
-  const titResumo = capObj ? `${capObj.nome} (${numBR(capObj.m3)} m³)` : '';
-  return subBar + `
-    <div class="pills" style="margin-bottom:10px">
-      ${[
-        ['todos', 'Todos'], ['prontos', 'Prontos'], ['vazios', 'Vazios'], ['residual', 'Residual'],
-        ['clientes', 'Nos clientes'], ['manutencao', 'Manutenção'], ['extraviados', 'Extraviados'], ['pendencia', 'Pendências'],
-      ].map(([k, l]) => `<button class="${S.cilFiltro === k ? 'on' : ''}" onclick="S.cilFiltro='${k}';S.cilLimite=40;render()">${l} (${cnt(k)})</button>`).join('')}
-    </div>
-
-    <div class="row" style="margin-bottom:10px">
-      <input class="input" style="flex:1;min-width:180px" placeholder="Buscar código, série ou cliente..." value="${esc(S.cilBusca)}" oninput="S.cilBusca=this.value;S.cilLimite=40;atualizarListaCil()">
-      <select class="input" style="width:auto" onchange="S.cilCap=this.value;S.cilLimite=40;render()">
-        <option value="">Todas capacidades</option>
-        ${(S.tipos || []).map((t) => `<option value="${esc(t.codigo)}" ${S.cilCap === t.codigo ? 'selected' : ''}>${esc(t.nome)} (${numBR(t.m3)} m³)</option>`).join('')}
-      </select>
-      <select class="input" style="width:auto" onchange="S.cilGas=this.value;S.cilLimite=40;render()">
-        <option value="">Qualquer gás</option>
-        <option value="cheio" ${S.cilGas === 'cheio' ? 'selected' : ''}>Cheio</option>
-        <option value="residual" ${S.cilGas === 'residual' ? 'selected' : ''}>Residual</option>
-        <option value="vazio" ${S.cilGas === 'vazio' ? 'selected' : ''}>Vazio</option>
-        <option value="nao_aferido" ${S.cilGas === 'nao_aferido' ? 'selected' : ''}>Não aferido</option>
-      </select>
-    </div>
-
-    <div id="cil-sum">${renderFaixaSomatorio(lista, titResumo)}</div>
-    <div id="cil-list">${renderListaCils(lista)}</div>`;
+  if (S.cilSub === 'inventario') return S.cilData ? telaInventario() : `<div class="card"><div class="sub">Carregando inventário...</div></div>`;
+  if (S.cilSub === 'historico') return S.cilData ? telaHistorico() : `<div class="card"><div class="sub">Carregando movimentações...</div></div>`;
+  if (!S.gvData && S.cilData) S.gvData = S.cilData;
+  return telaGestaoVista();
 }
 
 function atualizarListaCil() {
@@ -3174,7 +3057,9 @@ function abrirEncerrarCtr(id) {
     <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-en').requestSubmit()">Encerrar & Arquivar</button></div>`);
 }
 function abrirModelosContrato() {
-  const mods = (S.ctrModelos || []).filter((m) => ['cilindro', 'locacao_cilindro', 'custodia'].includes(m.tipo));
+  const mods = (Array.isArray(S.ctrModelos) ? S.ctrModelos : []).filter((m) => ['cilindro', 'locacao_cilindro', 'custodia'].includes(m.tipo));
+  const usersLista = Array.isArray(S.cfgUsers) ? S.cfgUsers : [];
+  const auditLista = Array.isArray(S.auditLista) ? S.auditLista : [];
   abrirModal(`<div class="dh"><h3>Modelos Contratuais (Versionados)</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <div class="db">
       <p class="sub" style="margin-top:0">Contratos já assinados nunca mudam. Novas versões entram em uso após validação.</p>
@@ -3203,7 +3088,7 @@ function telaBalancoGas() {
     <div class="between" style="margin-bottom:12px">
       <div><b>Balanço Físico de Gás</b><div class="small">${dataBR(b.desde)} até ${dataBR(b.ate)} · Meta perda ≤ ${b.meta_perda_pct}%</div></div>
       <div class="row" style="gap:6px">
-        ${[[1, 'Hoje'], [7, '7d'], [30, '30d']].map(([d, l]) => `<button class="btn xs ${dias === d ? 'pri' : 'ghost'}" onclick="S.balDias=${d};carregar('inicio')">${l}</button>`).join('')}
+        ${[[1, 'Hoje'], [7, '7d'], [30, '30d']].map(([d, l]) => `<button class="btn xs ${dias === d ? 'pri' : 'ghost'}" onclick="S.balDias=${d};carregar('gestao')">${l}</button>`).join('')}
         <button class="btn xs pri" onclick="iniciarInvCiclicoRapido()">Sortear Cíclico</button>
       </div>
     </div>
@@ -3343,19 +3228,18 @@ function telaFilaDoDia() {
       </div>`;
   }
 
+  const rzAlertas = rz.filter((r) => r.valor > 0);
+  const faixaRz = rzAlertas.length
+    ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px">${rzAlertas.map((r) => `<button class="btn xs" style="border-color:var(--err);color:var(--err)" onclick="${acaoRegraZero(r.codigo)}"><b>${r.valor}</b> ${esc(r.titulo)} →</button>`).join('')}</div>`
+    : `<div class="small" style="color:var(--ok);font-weight:600;margin-bottom:10px">Todas as metas operacionais zeradas ✓</div>`;
+
   return `
-    <div class="between" style="margin-bottom:10px">
-      <b style="font-size:14px">Fila do Dia</b>
+    <div class="between" style="margin-bottom:8px">
+      <b style="font-size:14px">Para resolver hoje</b>
       ${f.pode_trocar_visao ? `<div class="pills">${pessoas.map(([k, l]) => `<button class="${f.pessoa === k ? 'on' : ''}" onclick="S.filaPessoa='${k}';carregar('inicio')">${l}</button>`).join('')}</div>` : `<span class="badge brand">${esc(pessoas.find((x) => x[0] === f.pessoa)?.[1] || f.pessoa)}</span>`}
     </div>
 
-    <div class="kpi-strip" style="margin-bottom:12px">
-      ${rz.map((r) => `<button class="kpi-cell" onclick="${acaoRegraZero(r.codigo)}" style="text-align:left;cursor:pointer;background:transparent;border-top:0;border-bottom:0;border-left:0">
-        <div class="kpi-l">${esc(r.titulo)}</div>
-        <div class="kpi-v num" style="color:${r.valor > 0 ? 'var(--err)' : 'var(--ok)'}">${r.valor}</div>
-        <div class="kpi-s">Meta 0 · ${esc(r.dono)}</div>
-      </button>`).join('')}
-    </div>
+    ${faixaRz}
 
     ${corpoPessoa}`;
 }
@@ -3855,14 +3739,39 @@ async function estornarOp(id) {
   try { await api(`/api/operacoes/${id}/estornar`, { method: 'POST', body: { motivo: m } }); await carregar('cilindros'); toast('Estornado!', 'ok'); } catch (e) { toast(e.message, 'err'); }
 }
 
-// ======================== 6. CONFIGURAÇÕES DO SISTEMA (SEPARADA NA ENGRENAGEM ⚙️) ========================
+// ======================== 5. GESTÃO (BALANÇO & GIRO · EQUIPE & REGRAS · AUDITORIA) ========================
 function telaConfiguracoes() {
-  const mods = (S.ctrModelos || []).filter((m) => ['cilindro', 'locacao_cilindro', 'custodia'].includes(m.tipo));
+  if (!S.eu?.gestao || S.cfgSub === 'indicadores') {
+    const podeGiro = !!S.eu?.gestao;
+    const tab = podeGiro ? (S.indTab || 'balanco') : 'balanco';
+    const switcher = podeGiro ? `
+      <div class="between" style="margin-bottom:14px">
+        <div class="pills">
+          <button class="${tab === 'balanco' ? 'on' : ''}" onclick="S.indTab='balanco';render()">Balanço de Gás</button>
+          <button class="${tab === 'giro' ? 'on' : ''}" onclick="S.indTab='giro';render()">Giro & Parados</button>
+        </div>
+        ${tab === 'giro' ? `<div class="row">
+          ${[['7', '7d'], ['30', '30d'], ['90', '90d'], ['all', 'Tudo']].map(([k, l]) => `<button class="btn xs ${String(S.utilPeriodo) === k ? 'pri' : 'ghost'}" onclick="S.utilPeriodo='${k}';carregar('gestao')">${l}</button>`).join('')}
+          <a class="btn xs" href="/api/exportar/utilizacao">${IC.dl} CSV</a>
+        </div>` : ''}
+      </div>` : '';
+    return switcher + (tab === 'giro' && podeGiro ? telaIndicadores() : telaBalancoGas());
+  }
+
+  const mods = (Array.isArray(S.ctrModelos) ? S.ctrModelos : []).filter((m) => ['cilindro', 'locacao_cilindro', 'custodia'].includes(m.tipo));
+  const usersLista = Array.isArray(S.cfgUsers) ? S.cfgUsers : [];
+  const auditLista = Array.isArray(S.auditLista) ? S.auditLista : [];
   const pMap = Array.isArray(S.cfgParams)
     ? Object.fromEntries(S.cfgParams.map((p) => [p.chave, p.valor]))
     : (S.cfgParams || {});
+  const tabRegras = S.cfgTab === 'modelos' ? 'modelos' : 'geral';
   return `
-    ${S.cfgSub === 'geral' ? `<div class="grid g2">
+    ${S.cfgSub === 'regras' ? `
+      <div class="pills" style="margin-bottom:12px">
+        <button class="${tabRegras === 'geral' ? 'on' : ''}" onclick="S.cfgTab='geral';render()">Parâmetros & Equipe</button>
+        <button class="${tabRegras === 'modelos' ? 'on' : ''}" onclick="S.cfgTab='modelos';render()">Modelos de Contrato</button>
+      </div>` : ''}
+    ${S.cfgSub === 'regras' && tabRegras === 'geral' ? `<div class="grid g2">
       <div class="card">
         <div class="sec-h"><h2>Capacidades & Manômetro (bar de cheio)</h2><button class="btn xs pri" onclick="abrirNovaCap()">+ Nova</button></div>
         ${(S.tipos || []).map((t) => `<div class="between" style="padding:7px 0;border-bottom:1px solid #f1f5f9">
@@ -3881,13 +3790,13 @@ function telaConfiguracoes() {
       </div>
       <div class="card" style="grid-column:1 / -1">
         <div class="sec-h">
-          <h2>Equipe & Permissões (${(S.cfgUsers || []).length})</h2>
+          <h2>Equipe & Permissões (${usersLista.length})</h2>
           <div class="row" style="gap:6px">
             <button class="btn xs pri" onclick="abrirModalFuncionario(null)">+ Cadastrar Funcionário</button>
             <button class="btn xs" onclick="abrirConvite()">+ Link de Convite</button>
           </div>
         </div>
-        ${(S.cfgUsers || []).map((u) => {
+        ${usersLista.map((u) => {
           const perms = Array.isArray(u.permissoes_efetivas) ? u.permissoes_efetivas : [];
           const ehTotal = perms.includes('*') || u.perfil === 'gestao';
           return `<div class="between" style="padding:9px 0;border-bottom:1px solid #f1f5f9;gap:10px;${!u.ativo ? 'opacity:.6' : ''}">
@@ -3908,7 +3817,7 @@ function telaConfiguracoes() {
       </div>
     </div>` : ''}
 
-    ${S.cfgSub === 'modelos' ? `<div class="card">
+    ${S.cfgSub === 'regras' && tabRegras === 'modelos' ? `<div class="card">
       <div class="sec-h"><h2>Modelos Contratuais (Versionados)</h2><button class="btn xs pri" onclick="abrirModelosContrato()">+ Nova Versão</button></div>
       <p class="sub" style="margin-top:0">Contratos já assinados nunca sofrem alteração. Novas versões passam a valer após validação.</p>
       ${mods.map((m) => `<div class="item-row" style="padding:10px 0">
@@ -3949,8 +3858,8 @@ function telaConfiguracoes() {
         </div>
       </div>
       <div class="card flush">
-        <div class="item-row"><b>Trilha de Auditoria Imutável</b><span class="small">Últimos ${(S.auditLista || []).length} registros</span></div>
-        ${(S.auditLista || []).slice(0, 50).map((a) => `<div class="item-row">
+        <div class="item-row"><b>Trilha de Auditoria Imutável</b><span class="small">Últimos ${auditLista.length} registros</span></div>
+        ${auditLista.slice(0, 50).map((a) => `<div class="item-row">
           <div><span class="badge ${a.acao === 'acesso_negado' || a.acao.includes('excluido') || a.acao.includes('desativado') ? 'err' : a.acao.includes('editado') || a.acao.includes('permissoes') ? 'warn' : 'brand'}">${esc(a.acao)}</span> <b>${esc(a.alvo || 'sistema')}</b><div class="small">${esc(a.usuario_nome || 'Sistema')} · ${esc(String(a.em || '').slice(0, 16))}${a.detalhe ? ` · ${esc(a.detalhe)}` : ''}${a.motivo ? ` — Motivo: <i>"${esc(a.motivo)}"</i>` : ''}</div></div>
           <span class="small mono">${esc(a.ip || '')}</span>
         </div>`).join('') || `<div class="empty"><b>Sem registros de auditoria</b></div>`}

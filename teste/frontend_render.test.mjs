@@ -135,25 +135,24 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
   `, ctx);
 
   const cenarios = [
-    ['inicio/hoje (Jow)', () => { ctx.__fila = filaJow; return `S.aba='inicio';S.iniSub='hoje';S.filaData=__fila;render();`; }],
-    ['inicio/hoje (Álvaro)', () => { ctx.__fila = filaAlvaro; return `S.aba='inicio';S.iniSub='hoje';S.filaData=__fila;render();`; }],
-    ['inicio/hoje (Wagner)', () => { ctx.__fila = filaWagner; return `S.aba='inicio';S.iniSub='hoje';S.filaData=__fila;render();`; }],
-    ['inicio/hoje (Alzira)', () => { ctx.__fila = filaAlzira; return `S.aba='inicio';S.iniSub='hoje';S.filaData=__fila;render();`; }],
-    ['inicio/hoje (Vendedoras)', () => { ctx.__fila = filaVend; return `S.aba='inicio';S.iniSub='hoje';S.filaData=__fila;render();`; }],
-    ['inicio/indicadores (Balanço)', () => `S.aba='inicio';S.iniSub='indicadores';S.indTab='balanco';render();`],
-    ['inicio/indicadores (Giro)', () => `S.aba='inicio';S.iniSub='indicadores';S.indTab='giro';render();`],
-    ['fluxo/kanban', () => `S.aba='fluxo';S.gvModo='kanban';render();`],
-    ['fluxo/rotas', () => `S.aba='fluxo';S.gvModo='rotas';render();`],
-    ['fluxo/matriz', () => `S.aba='fluxo';S.gvModo='matriz';render();`],
-    ['cilindros/frota', () => `S.aba='cilindros';S.cilSub='frota';render();`],
+    ['inicio (Jow)', () => { ctx.__fila = filaJow; return `S.aba='inicio';S.filaData=__fila;render();`; }],
+    ['inicio (Álvaro)', () => { ctx.__fila = filaAlvaro; return `S.aba='inicio';S.filaData=__fila;render();`; }],
+    ['inicio (Wagner)', () => { ctx.__fila = filaWagner; return `S.aba='inicio';S.filaData=__fila;render();`; }],
+    ['inicio (Alzira)', () => { ctx.__fila = filaAlzira; return `S.aba='inicio';S.filaData=__fila;render();`; }],
+    ['inicio (Vendedoras)', () => { ctx.__fila = filaVend; return `S.aba='inicio';S.filaData=__fila;render();`; }],
+    ['rotas', () => `S.aba='rotas';render();`],
+    ['cilindros/frota (Lista)', () => `S.aba='cilindros';S.cilSub='frota';S.gvModo='kanban';render();`],
+    ['cilindros/frota (Por Tamanho)', () => `S.aba='cilindros';S.cilSub='frota';S.gvModo='matriz';render();`],
     ['cilindros/inventario', () => `S.aba='cilindros';S.cilSub='inventario';render();`],
     ['cilindros/historico', () => `S.aba='cilindros';S.cilSub='historico';render();`],
     ['clientes/clientes', () => `S.aba='clientes';S.cliSub='clientes';render();`],
     ['clientes/contratos', () => `S.aba='clientes';S.cliSub='contratos';render();`],
     ['clientes/diarias', () => `S.aba='clientes';S.cliSub='diarias';render();`],
-    ['config/geral', () => `S.aba='config';S.cfgSub='geral';render();`],
-    ['config/modelos', () => `S.aba='config';S.cfgSub='modelos';render();`],
-    ['config/auditoria', () => `S.aba='config';S.cfgSub='auditoria';render();`],
+    ['gestao/indicadores (Balanço)', () => `S.aba='gestao';S.cfgSub='indicadores';S.indTab='balanco';render();`],
+    ['gestao/indicadores (Giro)', () => `S.aba='gestao';S.cfgSub='indicadores';S.indTab='giro';render();`],
+    ['gestao/regras (Parâmetros & Equipe)', () => `S.aba='gestao';S.cfgSub='regras';S.cfgTab='geral';render();`],
+    ['gestao/regras (Modelos)', () => `S.aba='gestao';S.cfgSub='regras';S.cfgTab='modelos';render();`],
+    ['gestao/auditoria', () => `S.aba='gestao';S.cfgSub='auditoria';render();`],
   ];
 
   for (const [nome, fn] of cenarios) {
@@ -165,15 +164,23 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
     assert.ok(!/>\s*undefined\s*</.test(out), `${nome}: contém undefined visível no HTML`);
   }
 
-  // Testa navegação via ir() para sub-abas novas e legadas
+  // Testa navegação nas 5 áreas diretas e compatibilidade com atalhos legados
   vm.runInContext(`
-    ir('inicio', 'hoje');
-    if (S.iniSub !== 'hoje') throw new Error('ir inicio/hoje falhou');
+    ir('inicio');
+    if (S.aba !== 'inicio') throw new Error('ir inicio falhou');
+    ir('rotas');
+    if (S.aba !== 'rotas') throw new Error('ir rotas falhou');
+    ir('fluxo', 'rotas');
+    if (S.aba !== 'rotas') throw new Error('atalho legado fluxo/rotas falhou');
+    ir('fluxo', 'matriz');
+    if (S.aba !== 'cilindros' || S.cilSub !== 'frota' || S.gvModo !== 'matriz') throw new Error('atalho legado fluxo/matriz falhou');
     ir('inicio', 'balanco');
-    if (S.iniSub !== 'indicadores' || S.indTab !== 'balanco') throw new Error('ir inicio/balanco falhou');
+    if (S.aba !== 'gestao' || S.cfgSub !== 'indicadores' || S.indTab !== 'balanco') throw new Error('ir inicio/balanco falhou');
     ir('inicio', 'giro');
-    if (S.iniSub !== 'indicadores' || S.indTab !== 'giro') throw new Error('ir inicio/giro falhou');
+    if (S.aba !== 'gestao' || S.cfgSub !== 'indicadores' || S.indTab !== 'giro') throw new Error('ir inicio/giro falhou');
     ir('clientes', 'diarias');
-    if (S.cliSub !== 'diarias') throw new Error('ir clientes/diarias falhou');
+    if (S.aba !== 'clientes' || S.cliSub !== 'diarias') throw new Error('ir clientes/diarias falhou');
+    ir('config', 'auditoria');
+    if (S.aba !== 'gestao' || S.cfgSub !== 'auditoria') throw new Error('atalho legado config/auditoria falhou');
   `, ctx);
 });
