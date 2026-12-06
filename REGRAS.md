@@ -54,12 +54,11 @@ Este arquivo é a fonte de verdade do sistema. Toda mudança no Play OS precisa 
 
 ## 5. Pessoas e permissões
 
-Equipe: Álvaro e Wagner são os que mais usam (um no estoque, outro como motorista). Às vezes Alzira e o Jow.
-
 | Quem | Faz |
 |---|---|
-| **Estoque** | Recebe do fornecedor, enche, separa, recebe a devolução na loja e **mede o gás**, e faz o fechamento do dia (o sistema bate com o físico) |
-| **Motorista** | Entrega e retira na rua e coleta a assinatura. O cilindro que ele retira volta como "em transporte" até o estoque receber e medir |
+| **Álvaro — estoque** (hélio e cilindros) | Recebe do fornecedor, enche, separa, recebe a devolução na loja e **mede o gás**, e faz o fechamento do dia (o sistema bate com o físico) |
+| **Wagner — motorista** (entregas e coletas) | Entrega e retira na rua e coleta a assinatura. O cilindro que ele retira volta como "em transporte" até o Álvaro receber e medir |
+| **Alzira — coordenação e cobrança** | Cobra as diárias, acompanha contrato sem assinatura e pedido de prorrogação. **Não abona** |
 | **Gestão (Jow)** | É o único que **prorroga prazo, abona diária, registra operação com data passada e encerra contrato com cilindro ainda no cliente**. Sempre com motivo no histórico |
 
 - O operador pode **pedir** prorrogação. O pedido fica pendente até o Jow aprovar pelo celular. **Enquanto não aprova, a diária continua correndo.**
@@ -86,4 +85,5 @@ Equipe: Álvaro e Wagner são os que mais usam (um no estoque, outro como motori
 
 ### Histórico de decisões
 
+- Dez/2026 — Gestão do sistema detalhada em GESTAO.md (10 níveis).
 - Dez/2026 — Só cilindros e gás, sem decoração e sem Olist. 5 dias livres, R$ 30/dia, fim de semana passa para segunda. Gás medido no manômetro (bar). O gás que sobra é da Play. Tamanhos oficiais confirmados (0,5 · 1 · 1,5 · 2,2 · 2,8 · 5,3 · 7,8). Prorrogação, abono, data passada e encerramento com cilindro no cliente: só o Jow.
