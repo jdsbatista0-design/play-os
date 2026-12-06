@@ -266,7 +266,7 @@ export async function utilizacaoAtivos(env, u, q) {
       LEFT JOIN contratos ct ON ct.id = c.contrato_ativo_id
       WHERE c.condicao_op != 'baixado'
     `),
-    env.DB.prepare(`SELECT id, tipo, status, cliente_id, cilindro_saida_id, cilindro_retorno_id, cilindro_destino_id, volume_antes, volume_depois, volume_transferido, destino_uso, obs, em FROM cilindro_operacoes WHERE status != 'cancelado' ORDER BY em ASC`),
+    env.DB.prepare(`SELECT id, tipo, status, cliente_id, cilindro_saida_id, cilindro_retorno_id, cilindro_destino_id, volume_antes, volume_depois, volume_transferido, perda_m3, destino_uso, obs, em FROM cilindro_operacoes WHERE status != 'cancelado' ORDER BY em ASC`),
     env.DB.prepare(`SELECT cilindro_id, tipo, local_depois, em FROM movimentos ORDER BY id ASC`),
     env.DB.prepare(`SELECT codigo, nome, m3, bar_cheio, ordem FROM cilindro_tipos WHERE COALESCE(ativo, 1) = 1 ORDER BY ordem`),
     env.DB.prepare(`SELECT AVG(julianday(devolvido_em) - julianday(entregue_em)) media FROM comodatos WHERE devolvido_em IS NOT NULL AND entregue_em IS NOT NULL`),
@@ -318,6 +318,7 @@ export async function utilizacaoAtivos(env, u, q) {
   let entregas30 = 0, trocas30 = 0, devolucoes30 = 0, manutencoes30 = 0;
   let retTotal = 0, retVazios = 0, retComGas = 0, retSemAfer = 0, gasRetornado = 0, gasEntregue = 0;
   let usoIntOps = 0, usoIntGas = 0;
+  let enchOps = 0, enchTransf = 0, enchPerda = 0;
   const ultimosUsoInt = [];
   const movs90Cli = new Map();
   for (const op of opsRes.results) {
@@ -341,6 +342,11 @@ export async function utilizacaoAtivos(env, u, q) {
           retComGas++;
           gasRetornado = round2(gasRetornado + num(op.volume_depois));
         } else retVazios++;
+      }
+      if (op.tipo === 'preparacao' && op.status === 'concluido') {
+        enchOps++;
+        enchTransf = round2(enchTransf + num(op.volume_transferido));
+        enchPerda = round2(enchPerda + num(op.perda_m3));
       }
       if (op.tipo === 'uso_interno' || op.tipo === 'encerrar_uso_interno') {
         if (op.status === 'concluido') {
@@ -369,6 +375,15 @@ export async function utilizacaoAtivos(env, u, q) {
     gas_retornado_m3: gasRetornado,
     gas_entregue_m3: gasEntregue,
     consumo_estimado_clientes_m3: retTotal > 0 && retSemAfer < retTotal ? round2(Math.max(0, gasEntregue - gasRetornado)) : null,
+  };
+  const p = await params(env);
+  const custoM3 = num(p.custo_m3) || 165;
+  const enchimentosPeriodo = {
+    periodo_dias: periodoDias,
+    qtd: enchOps,
+    transferido_m3: enchTransf,
+    perda_m3: enchPerda,
+    custo_perda: round2(enchPerda * custoM3),
   };
   const usoInternoPeriodo = {
     periodo_dias: periodoDias,
@@ -495,6 +510,7 @@ export async function utilizacaoAtivos(env, u, q) {
     ritmo_30d: ritmo30d,
     retornos_periodo: retornosPeriodo,
     uso_interno_periodo: usoInternoPeriodo,
+    enchimentos_periodo: enchimentosPeriodo,
     riscos_patrimoniais: riscosPatrimoniais,
     mais_utilizados: maisUtilizados,
     menos_utilizados: menosUtilizados,

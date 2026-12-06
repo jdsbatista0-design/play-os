@@ -65,3 +65,26 @@ test('Regras 4 e 5: "Não medi" exige motivo e vira pendência da gestão; resid
   const desc = descreverEstadoCilindro(d1.cilindro);
   assert.ok(desc.pendencias.some((p) => p.codigo === 'gas_nao_aferido'), 'Não medido deve virar pendência da gestão');
 });
+
+test('Regra 6: localizar extraviado como cheio só para gestão com motivo e painel contabiliza perda de enchimento', async () => {
+  const ext = (await Cil.criar(env, gestao, { tipo: 'K50', quantidade: 1, condicao_op: 'vazio', validade_teste: '2030-01-01' })).criados[0];
+  await Ops.registrarOperacao(env, gestao, { tipo: 'extravio', cilindro_id: ext, obs: 'Extravio teste' });
+
+  // Operador não pode localizar como cheio sem origem
+  let passou = false;
+  try { await Ops.registrarOperacao(env, estoque, { tipo: 'recebimento', cilindro_id: ext, bar: 200, motivo: 'Achei cheio' }); passou = true; } catch {}
+  assert.equal(passou, false, 'Operador não pode localizar extraviado como cheio sem origem');
+
+  // Gestão com motivo pode
+  await Ops.registrarOperacao(env, gestao, { tipo: 'recebimento', cilindro_id: ext, bar: 200, motivo: 'Conferido pelo Jow no galpão lacrado' });
+  const det = await Cil.detalhe(env, gestao, ext);
+  assert.equal(Number(det.cilindro.gas_m3), 0.5);
+
+  // Perda de enchimento aparece no painel (utilizacaoAtivos)
+  const orig = (await Cil.criar(env, gestao, { tipo: 'T', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
+  const dst = (await Cil.criar(env, gestao, { tipo: 'G', quantidade: 1, condicao_op: 'vazio', validade_teste: '2030-01-01' })).criados[0];
+  await Ops.registrarOperacao(env, estoque, { tipo: 'preparacao', cilindro_id: dst, cilindro_origem: orig, bar_origem_antes: 200, bar_origem_depois: 170, bar: 200 });
+  const Intel = await import('../src/inteligencia.js');
+  const ut = await Intel.utilizacaoAtivos(env, gestao, new URLSearchParams('periodo=30'));
+  assert.ok(ut.enchimentos_periodo.perda_m3 > 0, 'Painel deve mostrar a perda de gás nos enchimentos');
+});

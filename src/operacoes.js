@@ -346,6 +346,11 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     const leitura = await lerManometro(env, cil, b);
     const vol = leitura.m3;
     const cond = condicaoPorVolume(vol, cil.m3, b.condicao_op);
+    if ((est.condicao_op === 'extraviado' || est.localizacao === 'desconhecida') && cond === 'cheio' && !b.cilindro_origem) {
+      if (!u.gestao || String(b.motivo || b.obs || '').trim().length < 4) {
+        throw new Erro(403, 'Localizar cilindro como cheio exige cilindro de origem ou autorização da gestão com motivo.');
+      }
+    }
     const sit = ['cheio', 'parcial', 'vazio', 'aguardando_envase'].includes(cond) && cil.propriedade === 'play' ? 'disponivel' : 'sem_vinculo';
     const val3d = validarEstado3D('na_play', cond, sit);
     if (!val3d.ok) throw new Erro(400, val3d.erro);
@@ -369,8 +374,55 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     return { operacao: await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first() };
   }
 
-  // 4B) RETORNO DO FORNECEDOR / PREPARAÇÃO (ENCHIMENTO)
-  if (tipo === 'retorno_fornecedor' || tipo === 'preparacao') {
+  // 4B) ENCHIMENTO NA PLAY: sempre a partir de um cilindro de origem (REGRAS.md, regra 4)
+  if (tipo === 'preparacao') {
+    const dest = await buscarCilindro(env, b.cilindro_destino || b.cilindro_id || b.codigo);
+    if (!b.cilindro_origem) throw new Erro(400, 'Informe de qual cilindro saiu o gás (cilindro de origem) e as leituras do manômetro.');
+    const orig = await buscarCilindro(env, b.cilindro_origem);
+    if (orig.id === dest.id) throw new Erro(400, 'Origem e destino não podem ser o mesmo cilindro.');
+    const estD = derivarEstado3D(dest);
+    const estO = derivarEstado3D(orig);
+    if (estD.localizacao !== 'na_play') throw new Erro(400, `O cilindro ${dest.codigo} precisa estar na Play para ser enchido.`);
+    if (estO.localizacao !== 'na_play') throw new Erro(400, `O cilindro de origem ${orig.codigo} precisa estar na Play.`);
+    if (situacaoTeste(dest.validade_teste, hoje) === 'vencido') throw new Erro(400, 'Teste hidrostático vencido: bloqueado até inspeção.');
+    const origAntes = (await lerManometro(env, orig, b, 'bar_origem_antes')).m3;
+    const origDepois = (await lerManometro(env, orig, b, 'bar_origem_depois')).m3;
+    if (origDepois > origAntes) throw new Erro(400, 'A leitura da origem depois do enchimento não pode ser maior que a de antes.');
+    const destAntes = num(dest.gas_m3);
+    const destDepois = (await lerManometro(env, dest, b, 'bar')).m3;
+    const saiu = round2(origAntes - origDepois);
+    const entrou = round2(Math.max(0, destDepois - destAntes));
+    const perda = round2(saiu - entrou);
+    const condD = condicaoPorVolume(destDepois, dest.m3);
+    const condO = condicaoPorVolume(origDepois, orig.m3);
+    const sitD = dest.propriedade === 'play' ? 'disponivel' : 'sem_vinculo';
+    const sitO = orig.propriedade === 'play' ? 'disponivel' : 'sem_vinculo';
+    for (const [l, c, si] of [['na_play', condD, sitD], ['na_play', condO, sitO]]) {
+      const v = validarEstado3D(l, c, si);
+      if (!v.ok) throw new Erro(400, v.erro);
+    }
+    const legD = paraCamposLegados('na_play', condD);
+    const legO = paraCamposLegados('na_play', condO);
+    await env.DB.batch([
+      env.DB.prepare(`UPDATE cilindros SET local = ?, gas = ?, gas_m3 = ?, gas_aferido_em = datetime('now'), condicao_op = ?, situacao_com = ?, ultima_mov_em = datetime('now') WHERE id = ?`)
+        .bind(legD.local, legD.gas, destDepois, condD, sitD, dest.id),
+      env.DB.prepare(`UPDATE cilindros SET local = ?, gas = ?, gas_m3 = ?, gas_aferido_em = datetime('now'), condicao_op = ?, situacao_com = ?, ultima_mov_em = datetime('now') WHERE id = ?`)
+        .bind(legO.local, legO.gas, origDepois, condO, sitO, orig.id),
+    ]);
+    const rOp = await env.DB.prepare(`
+      INSERT INTO cilindro_operacoes (idempotency_key, tipo, status, cilindro_origem_id, cilindro_destino_id, volume_antes, volume_depois, volume_transferido, perda_m3, tipo_medicao, obs, usuario_id, em)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+    `).bind(idem, 'preparacao', 'concluido', orig.id, dest.id, destAntes, destDepois, entrou, perda, 'manometro', obs, u.id, tsNow).run();
+    await env.DB.batch([
+      await movSql(env, u, { cilindro_id: dest.id, tipo: 'envase', local_antes: dest.local, local_depois: legD.local, gas_antes: dest.gas, gas_depois: legD.gas, obs: `Enchido de ${orig.codigo}: +${entrou} m³ (perda ${perda} m³)` }),
+      await movSql(env, u, { cilindro_id: orig.id, tipo: 'origem_envase', local_antes: orig.local, local_depois: legO.local, gas_antes: orig.gas, gas_depois: legO.gas, obs: `Encheu ${dest.codigo}: -${saiu} m³` }),
+    ]);
+    await registrar(env, u.id, 'mov_preparacao', `${orig.codigo}->${dest.codigo}`, `saiu ${saiu} · entrou ${entrou} · perda ${perda} m³`);
+    return { operacao: await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first() };
+  }
+
+  // 4C) RETORNO DO FORNECEDOR
+  if (tipo === 'retorno_fornecedor') {
     const cil = await buscarCilindro(env, b.cilindro_destino || b.cilindro_id || b.codigo || b.cilindro_retorno);
     const est = derivarEstado3D(cil);
     if (tipo === 'preparacao') {
@@ -1097,6 +1149,14 @@ export async function executarAcaoMassa(env, u, b) {
   if (!codigos.length) throw new Erro(400, 'Selecione ao menos 1 cilindro.');
   if (codigos.length > 100) throw new Erro(400, 'Selecione no máximo 100 cilindros por vez.');
 
+  if (acao === 'encher' && !b.cilindro_origem) {
+    throw new Erro(400, 'Enchimento em lote precisa do cilindro de origem e das leituras do manômetro de cada cilindro.');
+  }
+  if (acao === 'localizar' && b.condicao_op === 'cheio' && !b.cilindro_origem) {
+    if (!u.gestao || String(b.motivo || b.obs || '').trim().length < 4) {
+      throw new Erro(403, 'Localizar em lote como cheio exige cilindro de origem ou autorização da gestão com motivo.');
+    }
+  }
   const loteId = `LOTE-${Date.now().toString(36).toUpperCase()}`;
   const obsBase = limpo(b.obs);
   const processados = [];
@@ -1107,11 +1167,15 @@ export async function executarAcaoMassa(env, u, b) {
     try {
       const idem = `${loteId}-${i}`;
       if (acao === 'encher') {
+        const lt = (b.leituras || {})[cod] || {};
         await registrarOperacao(env, u, {
           idempotency_key: idem,
           tipo: 'preparacao',
           cilindro_id: cod,
-          condicao_op: 'cheio',
+          cilindro_origem: b.cilindro_origem,
+          bar_origem_antes: lt.bar_origem_antes,
+          bar_origem_depois: lt.bar_origem_depois,
+          bar: lt.bar,
           obs: obsBase ? `[${loteId}] ${obsBase}` : `[${loteId}] Enchimento em lote`,
         });
       } else if (acao === 'localizar') {
@@ -1122,7 +1186,9 @@ export async function executarAcaoMassa(env, u, b) {
           cilindro_id: cod,
           condicao_op: cond,
           localizacao_real: limpo(b.localizacao_real) || 'Galpão Play Balão',
+          bar: ((b.leituras || {})[cod] || {}).bar,
           nao_aferido: !!b.nao_aferido,
+          motivo: b.motivo || obsBase,
           obs: obsBase ? `[${loteId}] ${obsBase}` : `[${loteId}] Conferência / localização em lote`,
         });
       } else if (acao === 'envio_fornecedor') {
