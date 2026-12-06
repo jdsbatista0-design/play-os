@@ -205,6 +205,8 @@ async function rotear(req, env) {
     ['POST', /^\/api\/contratos\/(\d+)\/devolver-cilindro$/, (id) => Ctr.devolucaoParcialCilindro(env, u, id, b)],
     ['POST', /^\/api\/contratos\/(\d+)\/arquivar$/, (id) => so(u, CLIENTES, () => Ctr.arquivar(env, u, id, b))],
     ['POST', /^\/api\/contratos\/(\d+)\/cancelar$/, (id) => soGestao(u, () => Ctr.cancelar(env, u, id, b))],
+    ['GET', /^\/api\/diarias$/, () => Cil.listarDiariasCobrar(env, u, q)],
+    ['POST', /^\/api\/diarias\/(\d+)$/, (id) => Cil.atualizarDiaria(env, u, id, b)],
 
     // 6. Indicadores de utilização dos ativos, equipe, parâmetros e auditoria
     ['GET', /^\/api\/gestao\/utilizacao$/, () => Intel.utilizacaoAtivos(env, u, q)],

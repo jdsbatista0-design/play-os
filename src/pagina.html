@@ -594,13 +594,14 @@ async function carregar(aba) {
       if (inv.status === 'fulfilled') S.invLista = inv.value;
       if (ops.status === 'fulfilled') S.opLista = ops.value;
     } else if (aba === 'clientes') {
-      const [cd, ct, mods, c, cl] = await Promise.allSettled([
-        api('/api/clientes-custodia'), api('/api/contratos'), api('/api/contratos/modelos'), api('/api/cilindros/matriz'), api('/api/clientes'),
+      const [cd, ct, di, mods, c, cl] = await Promise.allSettled([
+        api('/api/clientes-custodia'), api('/api/contratos'), api('/api/diarias?status=todos'), api('/api/contratos/modelos'), api('/api/cilindros/matriz'), api('/api/clientes'),
       ]);
       if (cd.status === 'fulfilled') S.cliData = cd.value;
       else { S.cliData = { clientes: [], resumo: { total_clientes: 0 } }; toast('Erro ao carregar clientes: ' + (cd.reason?.message || 'falha'), 'err'); }
       if (ct.status === 'fulfilled') S.ctrDados = ct.value;
       else S.ctrDados = S.ctrDados || { contratos: [], contadores: { aguardando_assinatura: 0, ativos: 0, atrasados: 0, arquivados: 0, total_abertos: 0 } };
+      if (di.status === 'fulfilled') S.diariasDados = di.value;
       if (mods.status === 'fulfilled') S.ctrModelos = mods.value;
       if (c.status === 'fulfilled') { S.cilData = c.value; S.tipos = c.value.tipos || S.tipos; }
       if (cl.status === 'fulfilled') S.clientesBase = cl.value;
@@ -661,6 +662,7 @@ function render() {
       subs: [
         { id: 'clientes', label: 'Cadastro & Custódia', on: S.aba === 'clientes' && S.cliSub === 'clientes', go: () => "ir('clientes','clientes')" },
         { id: 'contratos', label: 'Contratos', badge: ctrAbertos || '', on: S.aba === 'clientes' && S.cliSub === 'contratos', go: () => "ir('clientes','contratos')" },
+        { id: 'diarias', label: 'Diárias a Cobrar', badge: (S.diariasDados?.resumo?.pendentes_qtd || ''), on: S.aba === 'clientes' && S.cliSub === 'diarias', go: () => "ir('clientes','diarias')" },
       ],
     },
     {
@@ -2712,7 +2714,69 @@ function telaClientes() {
         ? `<div class="row"><button class="btn sm" onclick="abrirModalImportarCSV()">Importar CSV</button><button class="btn sm pri" onclick="abrirModalNovoCliente()">${IC.plus} Novo Cliente</button></div>`
         : `<button class="btn sm pri" onclick="abrirNovoContrato()">${IC.plus} Novo Contrato</button>`}
     </div>
-    ${S.cliSub === 'contratos' ? telaContratosLista() : telaClientesLista()}`;
+    ${S.cliSub === 'contratos' ? telaContratosLista() : S.cliSub === 'diarias' ? telaDiariasLista() : telaClientesLista()}`;
+}
+
+function telaDiariasLista() {
+  const d = S.diariasDados || { itens: [], resumo: {} };
+  const r = d.resumo || {};
+  const f = S.diariaFiltro || 'pendentes';
+  const lista = (d.itens || []).filter((x) => {
+    if (f === 'pendentes') return x.status === 'aberta' || x.status === 'cobrado';
+    if (f === 'todos') return true;
+    return x.status === f;
+  });
+  return `
+    <div class="kpi-strip" style="margin-bottom:12px">
+      <div class="kpi-cell"><div class="kpi-l">Em aberto</div><div class="kpi-v" style="color:${r.em_aberto_valor ? 'var(--err)' : 'var(--ok)'}">${brl(r.em_aberto_valor || 0)}</div><div class="kpi-s">A cobrar</div></div>
+      <div class="kpi-cell"><div class="kpi-l">Cobradas</div><div class="kpi-v" style="color:var(--warn)">${brl(r.cobrado_valor || 0)}</div><div class="kpi-s">Aguardando pagto</div></div>
+      <div class="kpi-cell"><div class="kpi-l">Pagas</div><div class="kpi-v" style="color:var(--ok)">${brl(r.pago_valor || 0)}</div><div class="kpi-s">Recebidas</div></div>
+      <div class="kpi-cell"><div class="kpi-l">Abonadas</div><div class="kpi-v">${brl(r.abonado_valor || 0)}</div><div class="kpi-s">Só Gestão</div></div>
+    </div>
+    <div class="pills" style="margin-bottom:10px">
+      ${[['pendentes', `Pendentes (${r.pendentes_qtd || 0})`], ['aberta', 'Em aberto'], ['cobrado', 'Cobradas'], ['pago', 'Pagas'], ['abonado', 'Abonadas'], ['todos', `Todas (${r.total_itens || 0})`]].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" onclick="S.diariaFiltro='${k}';render()">${l}</button>`).join('')}
+    </div>
+    <div class="card flush">
+      ${lista.map((x) => `<div class="item-row">
+        <div style="flex:1;min-width:220px">
+          <div class="row" style="gap:6px;flex-wrap:wrap">
+            <b>${esc(x.cliente_nome)}</b>
+            <span class="badge brand mono">${esc(x.cilindro_codigo)} · ${esc(x.tipo_nome)}</span>
+            <span class="badge ${x.status === 'pago' ? 'ok' : x.status === 'abonado' ? '' : x.status === 'cobrado' ? 'warn' : 'err'}">${x.status === 'aberta' ? 'Em aberto' : x.status === 'cobrado' ? 'Cobrado' : x.status === 'pago' ? 'Pago ✓' : 'Abonado'}</span>
+          </div>
+          <div class="small" style="margin-top:3px">Venceu em <b>${dataBR(x.limite)}</b> · <b>${x.dias_atraso} dia(s)</b> de atraso (${brl(x.diaria_unitaria)}/dia) · Total: <b>${brl(x.valor_total)}</b>${x.cilindro_devolvido ? ` · Devolvido ${dataBR(x.devolvido_em)}` : ' · Ainda no cliente'}</div>
+          ${x.abono_motivo ? `<div class="small" style="color:var(--muted)">Abonado por ${esc(x.abonado_por_nome || 'Gestão')}: "${esc(x.abono_motivo)}"</div>` : ''}
+        </div>
+        <div class="row" style="gap:5px;flex-wrap:wrap">
+          ${x.whatsapp && (x.status === 'aberta' || x.status === 'cobrado') ? `<button class="btn xs pri" onclick="abrirWhatsApp('${esc(x.whatsapp)}','${esc(x.msg_whatsapp).replace(/'/g, '')}','${esc(x.cliente_nome).replace(/'/g, '')}')">WhatsApp</button>` : ''}
+          ${x.status === 'aberta' ? `<button class="btn xs" onclick="marcarDiariaSub(${x.comodato_id},'cobrado')">Marcar Cobrado</button>` : ''}
+          ${x.status === 'aberta' || x.status === 'cobrado' ? `<button class="btn xs ok" onclick="marcarDiariaSub(${x.comodato_id},'pago',${x.saldo_cobrar})">Marcar Pago</button>` : ''}
+          ${S.eu?.gestao && (x.status === 'aberta' || x.status === 'cobrado') ? `<button class="btn xs danger" onclick="abonarDiariaSub(${x.comodato_id},'${esc(x.cliente_nome).replace(/'/g, '')}','${esc(x.cilindro_codigo)}')">Abonar</button>` : ''}
+        </div>
+      </div>`).join('') || `<div class="empty"><b>Nenhuma diária neste filtro</b></div>`}
+    </div>`;
+}
+async function marcarDiariaSub(comodatoId, acao, valor = null) {
+  try {
+    await api(`/api/diarias/${comodatoId}`, { method: 'POST', body: { acao, valor } });
+    await carregar('clientes');
+    toast(acao === 'pago' ? 'Diária marcada como paga!' : 'Diária marcada como cobrada!', 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function abonarDiariaSub(comodatoId, cliente, cil) {
+  const m = await pedirConfirmacao({
+    titulo: `Abonar diária de ${cliente} (${cil})?`,
+    subtitulo: 'Ação exclusiva da Gestão — fica gravada na auditoria com seu nome e motivo.',
+    botao: 'Confirmar Abono',
+    perigo: true,
+    campo: { label: 'Motivo obrigatório do abono', obrigatorio: true, placeholder: 'Ex.: Cortesia aprovada pela diretoria' },
+  });
+  if (!m) return;
+  try {
+    await api(`/api/diarias/${comodatoId}`, { method: 'POST', body: { acao: 'abonar', motivo: m } });
+    await carregar('clientes');
+    toast('Diária abonada e registrada na auditoria.', 'ok');
+  } catch (e) { toast(e.message, 'err'); }
 }
 
 function telaClientesLista() {

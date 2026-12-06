@@ -149,3 +149,31 @@ test('B4: não permite agendar entrega/troca na rota sem contrato assinado; apó
   const pRow = await env.DB.prepare(`SELECT contrato_id FROM rotas_paradas WHERE id = ?`).bind(parada.id).first();
   assert.equal(pRow.contrato_id, ctr.contrato.id);
 });
+
+test('D1: Diárias a cobrar lista atrasos com WhatsApp pronto, permite marcar cobrado/pago e trava abono só para gestão', async () => {
+  const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente Diaria D1', documento: '85850861095', whatsapp: '41999990006' });
+  const c1 = (await Cil.criar(env, jow, { tipo: 'G', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
+  const c2 = (await Cil.criar(env, jow, { tipo: 'G', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
+
+  // Entregas antigas (20 dias atrás -> ~15 dias de atraso a R$ 30/dia)
+  const e1 = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c1, data: '2026-11-01' });
+  const e2 = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c2, data: '2026-11-01' });
+
+  const lista = await Cil.listarDiariasCobrar(env, alzira, new URLSearchParams('status=pendentes'));
+  const d1 = lista.itens.find((x) => x.comodato_id === e1.comodato_id);
+  assert.ok(d1 && d1.dias_atraso > 0 && d1.valor_total === d1.dias_atraso * 30);
+  assert.ok(d1.msg_whatsapp.includes(c1), 'mensagem de WhatsApp pronta deve mencionar o cilindro');
+
+  // Alzira marca como cobrado (ok) e pago no e2 (ok), mas NÃO pode abonar!
+  await Cil.atualizarDiaria(env, alzira, e1.comodato_id, { acao: 'cobrado' });
+  await assert.rejects(() => Cil.atualizarDiaria(env, alzira, e1.comodato_id, { acao: 'abonar', motivo: 'cliente pediu desconto' }), /gestão/i);
+
+  // Jow abona e1 com motivo obrigatório (ok) e Alzira marca e2 como pago
+  await assert.rejects(() => Cil.atualizarDiaria(env, jow, e1.comodato_id, { acao: 'abonar', motivo: '' }), /motivo/i);
+  await Cil.atualizarDiaria(env, jow, e1.comodato_id, { acao: 'abonar', motivo: 'Acordo comercial com diretoria' });
+  await Cil.atualizarDiaria(env, alzira, e2.comodato_id, { acao: 'pago' });
+
+  const pos = await Cil.listarDiariasCobrar(env, jow, new URLSearchParams('status=todos'));
+  assert.equal(pos.itens.find((x) => x.comodato_id === e1.comodato_id).status, 'abonado');
+  assert.equal(pos.itens.find((x) => x.comodato_id === e2.comodato_id).status, 'pago');
+});

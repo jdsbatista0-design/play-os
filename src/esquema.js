@@ -458,6 +458,13 @@ export async function garantirEsquema(env) {
   await addCols('comodatos', [
     ['termo_texto', 'TEXT'],
     ['diarias_lancadas', 'REAL NOT NULL DEFAULT 0'],
+    ['diaria_status', "TEXT NOT NULL DEFAULT 'aberta'"],
+    ['diaria_cobrada_em', 'TEXT'],
+    ['diaria_paga_em', 'TEXT'],
+    ['diaria_abonada_em', 'TEXT'],
+    ['diaria_abonada_por', 'INTEGER'],
+    ['diaria_abono_motivo', 'TEXT'],
+    ['diaria_valor_pago', 'REAL NOT NULL DEFAULT 0'],
   ]);
   try {
     await db.prepare(`
