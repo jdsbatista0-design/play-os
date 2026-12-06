@@ -929,6 +929,17 @@ function renderFluxo() {
   const saiNom = w.saidas.reduce((s, x) => s + (Number(x.m3) || 0), 0);
   const saiGas = w.saidas.reduce((s, x) => s + (Number(x.gas_aferido_m3 ?? x.m3) || 0), 0);
 
+  const normTxt = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const qCli = normTxt(w.buscaCli || '');
+  const qCliDig = String(w.buscaCli || '').replace(/\D+/g, '');
+  const clisFiltrados = (S.clientesBase || []).filter((c) => {
+    if (!qCli) return true;
+    if (qCliDig.length >= 3 && `${c.documento || ''}${c.whatsapp || ''}${c.telefone || ''}`.replace(/\D+/g, '').includes(qCliDig)) return true;
+    return normTxt(`${c.nome} ${c.nome_fantasia || ''} ${c.bairro || ''} ${c.documento || ''}`).includes(qCli);
+  });
+  const cliSelObj = w.cliente_id ? (S.clientesBase || []).find((c) => Number(c.id) === Number(w.cliente_id)) : null;
+  const listaCliOpts = cliSelObj && !clisFiltrados.some((c) => Number(c.id) === Number(cliSelObj.id)) ? [cliSelObj, ...clisFiltrados] : clisFiltrados;
+
   const blocoCliente = `
     <div style="margin-bottom:12px">
       <div class="between" style="margin-bottom:5px">
@@ -938,13 +949,16 @@ function renderFluxo() {
       ${w.novoCliAberto ? `<form style="padding:10px;border-radius:10px;background:var(--brand-soft);margin-bottom:8px" onsubmit="event.preventDefault();criarCliRapidoFluxo(this)">
         <div class="grid g2" style="gap:8px">
           <input class="input" name="nome" placeholder="Nome / Razão Social *" required>
+          <input class="input" name="documento" placeholder="CPF ou CNPJ *" required>
           <input class="input" name="whatsapp" placeholder="WhatsApp">
+          <input class="input" name="bairro" placeholder="Bairro (opcional)">
         </div>
         <div style="margin-top:8px;display:flex;justify-content:flex-end"><button class="btn sm pri">Criar e selecionar</button></div>
       </form>` : ''}
-      <select class="input" onchange="_W.cliente_id=this.value?Number(this.value):null;_W.cliente_nome=this.selectedOptions[0]?.dataset.nome||'';renderFluxo()">
-        <option value="">${exigeCli ? 'Selecione o cliente...' : 'Cliente de origem (opcional)...'}</option>
-        ${(S.clientesBase || []).map((c) => `<option value="${c.id}" data-nome="${esc(c.nome)}" ${Number(w.cliente_id) === Number(c.id) ? 'selected' : ''}>${esc(c.nome)}${c.bairro ? ' — ' + esc(c.bairro) : ''}</option>`).join('')}
+      <input class="input" style="margin-bottom:6px;padding:7px 10px" placeholder="Buscar cliente por nome, CPF/CNPJ ou WhatsApp..." value="${esc(w.buscaCli || '')}" oninput="_W.buscaCli=this.value;filtrarSelectCliFluxo()">
+      <select id="fl-cli-sel" class="input" onchange="_W.cliente_id=this.value?Number(this.value):null;_W.cliente_nome=this.selectedOptions[0]?.dataset.nome||'';renderFluxo()">
+        <option value="">${exigeCli ? 'Selecione o cliente...' : 'Cliente de origem (opcional)...'} (${listaCliOpts.length})</option>
+        ${listaCliOpts.slice(0, 200).map((c) => `<option value="${c.id}" data-nome="${esc(c.nome)}" ${Number(w.cliente_id) === Number(c.id) ? 'selected' : ''}>${esc(c.nome)}${c.documento ? ' · ' + esc(c.documento) : ''}${c.bairro ? ' — ' + esc(c.bairro) : ''}</option>`).join('')}
       </select>
     </div>`;
 
@@ -1055,6 +1069,36 @@ function renderFluxo() {
         <button class="btn sm pri" ${w.salvando ? 'disabled' : ''} onclick="concluirFluxo('agora')">${w.salvando ? 'Salvando...' : 'Concluir agora ✓'}</button>
       </div>
     </div>`, { side: true });
+}
+
+let _cliBuscTimer = null;
+function filtrarSelectCliFluxo() {
+  const w = _W; if (!w) return;
+  const sel = document.getElementById('fl-cli-sel');
+  const normTxt = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const qCli = normTxt(w.buscaCli || '');
+  const qDig = String(w.buscaCli || '').replace(/\D+/g, '');
+  const pintar = (base) => {
+    if (!sel) return;
+    const list = (base || []).filter((c) => {
+      if (!qCli) return true;
+      if (qDig.length >= 3 && `${c.documento || ''}${c.whatsapp || ''}${c.telefone || ''}`.replace(/\D+/g, '').includes(qDig)) return true;
+      return normTxt(`${c.nome} ${c.nome_fantasia || ''} ${c.bairro || ''} ${c.documento || ''}`).includes(qCli);
+    });
+    const exigeCli = w.modo === 'entrega' || w.modo === 'troca';
+    sel.innerHTML = `<option value="">${exigeCli ? 'Selecione o cliente...' : 'Cliente de origem (opcional)...'} (${list.length})</option>` +
+      list.slice(0, 200).map((c) => `<option value="${c.id}" data-nome="${esc(c.nome)}" ${Number(w.cliente_id) === Number(c.id) ? 'selected' : ''}>${esc(c.nome)}${c.documento ? ' · ' + esc(c.documento) : ''}${c.bairro ? ' — ' + esc(c.bairro) : ''}</option>`).join('');
+  };
+  pintar(S.clientesBase || []);
+  clearTimeout(_cliBuscTimer);
+  if ((w.buscaCli || '').trim().length >= 2) {
+    _cliBuscTimer = setTimeout(async () => {
+      try {
+        const res = await api('/api/clientes?q=' + encodeURIComponent(w.buscaCli.trim()));
+        pintar(res);
+      } catch {}
+    }, 180);
+  }
 }
 
 async function criarCliRapidoFluxo(f) {
@@ -2867,9 +2911,10 @@ function renderNovoContrato() {
           <label style="margin:0">Cliente *</label>
           <button type="button" class="btn xs ghost" onclick="abrirModalNovoCliente(null,(novoId)=>{_nc.cliente_id=novoId;renderNovoContrato()})">+ Cadastrar cliente rápido</button>
         </div>
-        <select class="input" onchange="_nc.cliente_id=this.value">
+        <input class="input" style="margin-bottom:6px;padding:7px 10px" placeholder="Buscar cliente por nome, CPF/CNPJ..." value="${esc(n.buscaCli || '')}" oninput="_nc.buscaCli=this.value;filtrarSelectCliCtr()">
+        <select id="nc-cli-sel" class="input" onchange="_nc.cliente_id=this.value">
           <option value="">Selecione o cliente...</option>
-          ${(S.clientesBase || []).map((c) => `<option value="${c.id}" ${String(n.cliente_id) === String(c.id) ? 'selected' : ''}>${esc(c.nome)}${c.bairro ? ' — ' + esc(c.bairro) : ''}</option>`).join('')}
+          ${(S.clientesBase || []).slice(0, 200).map((c) => `<option value="${c.id}" ${String(n.cliente_id) === String(c.id) ? 'selected' : ''}>${esc(c.nome)}${c.documento ? ' · ' + esc(c.documento) : ''}${c.bairro ? ' — ' + esc(c.bairro) : ''}</option>`).join('')}
         </select>
       </div>
       <div class="field"><label>Prazo de devolução</label>
@@ -2895,6 +2940,31 @@ function renderNovoContrato() {
         <button class="btn pri" onclick="criarCtrSub('whatsapp')">${IC.send} Gerar e Enviar</button>
       </div>
     </div>`);
+}
+let _ncBuscTimer = null;
+function filtrarSelectCliCtr() {
+  const n = _nc; if (!n) return;
+  const sel = document.getElementById('nc-cli-sel');
+  const normTxt = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const qCli = normTxt(n.buscaCli || '');
+  const qDig = String(n.buscaCli || '').replace(/\D+/g, '');
+  const pintar = (base) => {
+    if (!sel) return;
+    const list = (base || []).filter((c) => {
+      if (!qCli) return true;
+      if (qDig.length >= 3 && `${c.documento || ''}${c.whatsapp || ''}${c.telefone || ''}`.replace(/\D+/g, '').includes(qDig)) return true;
+      return normTxt(`${c.nome} ${c.nome_fantasia || ''} ${c.bairro || ''} ${c.documento || ''}`).includes(qCli);
+    });
+    sel.innerHTML = `<option value="">Selecione o cliente... (${list.length})</option>` +
+      list.slice(0, 200).map((c) => `<option value="${c.id}" ${String(n.cliente_id) === String(c.id) ? 'selected' : ''}>${esc(c.nome)}${c.documento ? ' · ' + esc(c.documento) : ''}${c.bairro ? ' — ' + esc(c.bairro) : ''}</option>`).join('');
+  };
+  pintar(S.clientesBase || []);
+  clearTimeout(_ncBuscTimer);
+  if ((n.buscaCli || '').trim().length >= 2) {
+    _ncBuscTimer = setTimeout(async () => {
+      try { pintar(await api('/api/clientes?q=' + encodeURIComponent(n.buscaCli.trim()))); } catch {}
+    }, 180);
+  }
 }
 async function criarCtrSub(acao) {
   const n = _nc; if (!n?.cliente_id) return toast('Selecione o cliente.', 'err');

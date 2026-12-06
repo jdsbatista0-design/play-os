@@ -74,6 +74,29 @@ async function carregarCustodia(env) {
   return { clientes, hoje };
 }
 
+export async function listarClientesSimples(env, q) {
+  const raw = String(q?.get('q') || '').trim();
+  const termo = semAcento(raw);
+  const dig = raw.replace(/\D+/g, '');
+  const lim = Math.min(5000, Math.max(20, parseInt(q?.get('limit') || '5000', 10)));
+
+  const rows = (await env.DB.prepare(`
+    SELECT c.id, c.nome, c.nome_fantasia, c.documento, c.documento_limpo, c.telefone, c.whatsapp, c.endereco, c.bairro, c.cidade,
+      (SELECT count(*) FROM cilindros x WHERE x.cliente_id = c.id AND x.localizacao = 'no_cliente' AND x.condicao_op != 'baixado') cilindros_posse,
+      (SELECT max(op.em) FROM cilindro_operacoes op WHERE op.cliente_id = c.id AND op.status != 'cancelado') ultima_mov
+    FROM clientes c
+    ORDER BY (ultima_mov IS NULL) ASC, ultima_mov DESC, c.nome ASC
+  `).all()).results;
+
+  if (!termo) return rows.slice(0, lim);
+  return rows.filter((c) => {
+    const docLimpo = c.documento_limpo || String(c.documento || '').replace(/\D+/g, '');
+    const telLimpo = `${c.whatsapp || ''} ${c.telefone || ''}`.replace(/\D+/g, '');
+    if (dig.length >= 3 && (docLimpo.includes(dig) || telLimpo.includes(dig))) return true;
+    return semAcento(`${c.nome} ${c.nome_fantasia || ''} ${c.documento || ''} ${c.bairro || ''} ${c.cidade || ''}`).includes(termo);
+  }).slice(0, lim);
+}
+
 export async function listarClientesCustodia(env, u, q) {
   const { clientes } = await carregarCustodia(env);
   const filtro = q?.get('filtro') || '';

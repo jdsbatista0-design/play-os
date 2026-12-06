@@ -186,7 +186,7 @@ async function rotear(req, env) {
     ['POST', /^\/api\/inventarios\/(\d+)\/fechar$/, (id) => Ops.fecharInventario(env, u, id)],
 
     // 4. Clientes independentes e Custódia de cilindros
-    ['GET', /^\/api\/clientes$/, () => listarClientesSimples(env, q)],
+    ['GET', /^\/api\/clientes$/, () => Cli.listarClientesSimples(env, q)],
     ['GET', /^\/api\/clientes-custodia$/, () => Cli.listarClientesCustodia(env, u, q)],
     ['POST', /^\/api\/clientes-custodia$/, () => Cli.salvarClienteCustodia(env, u, null, b)],
     ['POST', /^\/api\/clientes-custodia\/importar$/, () => Cli.importarClientesCustodia(env, u, b)],
@@ -241,17 +241,6 @@ async function referencias(env) {
     aviso_teste_dias: num(p.aviso_teste_dias || 90),
     prefixo: p.prefixo_cilindro || 'PB',
   };
-}
-
-async function listarClientesSimples(env, q) {
-  const t = `%${q.get('q') || ''}%`;
-  return (await env.DB.prepare(`
-    SELECT c.id, c.nome, c.documento, c.telefone, c.whatsapp, c.endereco, c.bairro, c.cidade,
-      (SELECT count(*) FROM cilindros x WHERE x.cliente_id = c.id AND x.localizacao = 'no_cliente' AND x.condicao_op != 'baixado') cilindros_posse
-    FROM clientes c
-    WHERE c.nome LIKE ? OR COALESCE(c.documento,'') LIKE ? OR COALESCE(c.whatsapp,'') LIKE ? OR COALESCE(c.telefone,'') LIKE ?
-    ORDER BY c.nome LIMIT 200
-  `).bind(t, t, t, t).all()).results;
 }
 
 async function buscarGlobal(env, q) {
