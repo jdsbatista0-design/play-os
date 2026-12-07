@@ -1479,8 +1479,8 @@ function renderFluxo() {
     <div>
       <div class="os-sec-h"><label>Como será atendida</label></div>
       <div class="seg-bar">
-        <button type="button" class="${canal === 'rota' ? 'on' : ''}" onclick="_W.canal='rota';renderFluxo()">Rota (Wagner)</button>
-        ${podeBalcao ? `<button type="button" class="${canal === 'balcao' ? 'on' : ''}" onclick="_W.canal='balcao';renderFluxo()">Balcão (Agora)</button>` : ''}
+        <button type="button" class="${canal === 'rota' ? 'on' : ''}" onclick="_W.canal='rota';renderFluxo()">Rota</button>
+        ${podeBalcao ? `<button type="button" class="${canal === 'balcao' ? 'on' : ''}" onclick="_W.canal='balcao';renderFluxo()">Balcão</button>` : ''}
       </div>
       ${canal === 'rota' ? `<div class="grid g2" style="margin-top:8px;gap:8px">
         <div class="field" style="margin:0"><label>Data da rota</label><input class="input" type="date" style="padding:7px 9px;font-size:13.5px" value="${esc(w.data_programada || hojeIso())}" onchange="_W.data_programada=this.value"></div>
@@ -1542,7 +1542,7 @@ function renderFluxo() {
                 <input class="input num" style="width:124px;padding:5px 8px;min-height:34px;font-size:13px" type="number" step="1" min="0" value="${it.bar ?? ''}" placeholder="Manômetro (bar)" oninput="_W.entradas[${idx}].bar=this.value;_W.entradas[${idx}].gas_m3=calcM3Bar('${esc(it.tipo)}',this.value);atualizarRodapeFluxo()">
                 <label class="row small" style="cursor:pointer"><input type="checkbox" ${it.nao_aferido ? 'checked' : ''} onchange="_W.entradas[${idx}].nao_aferido=this.checked;renderFluxo()"> Não medi</label>
               </div>
-              ${it.nao_aferido ? `<input class="input" style="margin-top:5px;padding:5px 8px;min-height:34px;font-size:13px" value="${esc(it.motivo || '')}" placeholder="Motivo *" oninput="_W.entradas[${idx}].motivo=this.value">` : ''}` : `<div class="small" style="margin-top:3px">Wagner buscará este casco na rota</div>`}
+              ${it.nao_aferido ? `<input class="input" style="margin-top:5px;padding:5px 8px;min-height:34px;font-size:13px" value="${esc(it.motivo || '')}" placeholder="Motivo *" oninput="_W.entradas[${idx}].motivo=this.value">` : ''}` : `<div class="small" style="margin-top:3px">Motorista coletará este casco na rota</div>`}
             </div>`).join('')}</div>` : ''}
 
           ${cascosFora.length ? `<div>
