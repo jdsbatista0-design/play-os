@@ -206,16 +206,17 @@ test('D2: casco pertencente a um cliente nunca pode ser entregue a outro cliente
   assert.ok(ok.operacao.id > 0);
 });
 
-test('D3: estoque não pode cadastrar cilindro já cheio; gestão precisa de motivo via HTTP', async () => {
-  // Estoque tentando cadastrar cheio -> bloqueado (403)
-  await assert.rejects(() => Cil.criar(env, alvaro, { tipo: 'T', quantidade: 1, condicao_op: 'cheio' }), /gestão/i);
-  // Estoque cadastrando vazio -> permitido
+test('D3 (decisão Jow 07/12/2026): estoque e gestão podem cadastrar cilindro cheio, vazio, parcial, fornecedor ou manutenção', async () => {
+  // Estoque cadastrando cheio (ex.: recém-chegado da White Martins) -> permitido sem burocracia
+  const chAlv = await Cil.criar(env, alvaro, { tipo: 'T', quantidade: 1, condicao_op: 'cheio' }, { viaHttp: true });
+  assert.equal(chAlv.criados.length, 1);
+  // Estoque cadastrando vazio e no fornecedor -> permitido
   const vaz = await Cil.criar(env, alvaro, { tipo: 'T', quantidade: 1, condicao_op: 'vazio' });
   assert.equal(vaz.criados.length, 1);
-  // Gestão via HTTP com motivo vazio -> bloqueado (400)
-  await assert.rejects(() => Cil.criar(env, jow, { tipo: 'T', quantidade: 1, condicao_op: 'cheio', motivo: '' }, { viaHttp: true }), /motivo/i);
-  // Gestão via HTTP com motivo -> permitido
-  const ch = await Cil.criar(env, jow, { tipo: 'T', quantidade: 1, condicao_op: 'cheio', motivo: 'Inventário inicial da frota' }, { viaHttp: true });
+  const forn = await Cil.criar(env, alvaro, { tipo: 'T', quantidade: 1, localizacao: 'no_fornecedor', condicao_op: 'vazio' });
+  assert.equal(forn.criados.length, 1);
+  // Gestão cadastrando cheio sem motivo obrigatório -> permitido
+  const ch = await Cil.criar(env, jow, { tipo: 'T', quantidade: 1, condicao_op: 'cheio' }, { viaHttp: true });
   assert.equal(ch.criados.length, 1);
 });
 

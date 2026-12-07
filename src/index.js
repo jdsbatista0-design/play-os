@@ -316,8 +316,9 @@ async function referencias(env) {
   ]);
   return {
     tamanhos: tiposRes.results,
-    dias_livres: num(p.dias_livres || 5),
-    aviso_teste_dias: num(p.aviso_teste_dias || 90),
+    dias_livres: num(p.dias_livres ?? 5),
+    diaria: num(p.diaria ?? 30),
+    aviso_teste_dias: num(p.aviso_teste_dias ?? 90),
     prefixo: p.prefixo_cilindro || 'PB',
   };
 }

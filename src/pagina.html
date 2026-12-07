@@ -54,7 +54,26 @@ button,[onclick]{cursor:pointer}
 .sb-sub.on{background:var(--ink);color:#fff;font-weight:600}
 .sb-sub .dot{background:var(--acc);color:#fff;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:99px}
 .sb-sub.on .dot{background:rgba(255,255,255,.22);color:#fff}
-.sb-foot{padding:11px 12px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px;background:#f8f9fb}
+.sb-foot{position:relative;padding:10px;border-top:1px solid var(--line);background:#f8f9fb}
+.sb-user{width:100%;display:flex;align-items:center;gap:10px;padding:7px 8px;border:1px solid transparent;border-radius:10px;background:transparent;text-align:left;cursor:pointer;transition:.12s}
+.sb-user:hover,.sb-user.on{background:#fff;border-color:var(--line);box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.sb-av{width:32px;height:32px;border-radius:99px;background:var(--brand);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;flex:none;letter-spacing:.02em}
+.sb-uinfo{min-width:0;flex:1}
+.sb-uname{font-size:13px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.25}
+.sb-urole{font-size:11.5px;color:var(--muted);line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb-uchev{color:var(--muted);flex:none;width:15px;height:15px}
+.user-pop{position:absolute;left:10px;right:10px;bottom:calc(100% + 6px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh-md);padding:6px;z-index:60}
+.user-pop-hd{padding:8px 10px;border-bottom:1px solid #f1f5f9;margin-bottom:4px}
+.user-pop-it{width:100%;display:flex;align-items:center;gap:8px;padding:8px 10px;border:0;border-radius:8px;background:transparent;font-size:13px;font-weight:500;color:var(--ink-2);text-align:left;cursor:pointer;transition:.1s}
+.user-pop-it:hover{background:var(--subtle);color:var(--ink)}
+.user-pop-it.err{color:var(--err)}
+.user-pop-it.err:hover{background:var(--err-bg)}
+.user-pop-it svg{width:15px;height:15px;flex:none;opacity:.85}
+.seg-card{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:#fff;text-align:left;cursor:pointer;transition:.12s}
+.seg-card:hover{border-color:var(--line-2);background:#fafbfd}
+.seg-card.on{border-color:var(--brand);background:var(--brand-soft);box-shadow:0 0 0 2px rgba(11,61,82,.08)}
+.seg-card b{font-size:14px;color:var(--ink)}
+.seg-card span{font-size:12px;color:var(--muted)}
 .sb-bg{display:none;position:fixed;inset:0;background:rgba(15,23,42,.42);backdrop-filter:blur(3px);z-index:44}
 .shell.sb-closed .sidebar{display:none}
 .menu-toggle{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 9px;color:var(--ink);cursor:pointer;transition:.12s}
@@ -455,6 +474,7 @@ const S = {
   sbAbertos: { inicio: true, rotas: false, cilindros: false, clientes: false, gestao: false },
   sbMob: false,
   sbFechado: false,
+  userMenuAberto: false,
   selCils: [], // seleção múltipla para ações em lote
   gBusca: '',
   cfgSub: 'indicadores', // 'indicadores' | 'regras' | 'auditoria'
@@ -498,6 +518,9 @@ const LBL = {
   pendente: 'A separar', programado: 'Separado', em_rota: 'Na rua', concluido: 'Feito', frustrado: 'Ocorrência',
   falta: 'Não encontrado', sobra: 'Fora do local', condicao_diferente: 'Condição diferente', aberta: 'Aberta', fechada: 'Encerrada',
   ok: 'Em dia', vencido: 'Vencido', a_vencer: 'Vence em breve', sem_registro: 'Sem data',
+  admin: 'Administrador', gestao: 'Gestão', estoque: 'Estoque', motorista: 'Motorista',
+  coordenacao: 'Coordenação', vendas: 'Vendas', operacao: 'Operação', entrega: 'Motorista',
+  comercial: 'Comercial', financeiro: 'Financeiro',
 };
 const lbl = (k) => LBL[k] || String(k || '—').replace(/_/g, ' ');
 
@@ -564,6 +587,7 @@ document.addEventListener('keydown', (e) => {
     const c = document.getElementById('confirm-root');
     if (c.innerHTML) c.innerHTML = '';
     else if (document.getElementById('modal-root').innerHTML) fecharModal();
+    else if (S.userMenuAberto) { S.userMenuAberto = false; render(); }
     else if (S.sbMob) { S.sbMob = false; render(); }
   }
 });
@@ -891,11 +915,28 @@ function render() {
         }).join('')}
       </nav>
       <div class="sb-foot">
-        <div style="min-width:0"><div style="font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(S.eu.nome)}</div><div class="small">${esc(lbl(S.eu.funcao))}</div></div>
-        <div class="row" style="gap:4px;flex-shrink:0">
-          <button class="btn xs ghost" onclick="abrirModalTrocarSenha()" title="Alterar minha senha">Senha</button>
-          <button class="btn xs ghost" onclick="sairApp()">Sair</button>
-        </div>
+        ${S.userMenuAberto ? `<div class="user-pop" onclick="event.stopPropagation()">
+          <div class="user-pop-hd">
+            <div style="font-size:13px;font-weight:700;color:var(--ink)">${esc(S.eu.nome)}</div>
+            <div class="small" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(S.eu.email || '')}</div>
+          </div>
+          <button type="button" class="user-pop-it" onclick="S.userMenuAberto=false;render();abrirModalTrocarSenha()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            Alterar senha
+          </button>
+          <button type="button" class="user-pop-it err" onclick="S.userMenuAberto=false;sairApp()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            Sair da conta
+          </button>
+        </div>` : ''}
+        <button type="button" class="sb-user ${S.userMenuAberto ? 'on' : ''}" onclick="event.stopPropagation();S.userMenuAberto=!S.userMenuAberto;render()" title="Conta e sessão">
+          <div class="sb-av">${esc(String(S.eu.nome || 'U').trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase())}</div>
+          <div class="sb-uinfo">
+            <div class="sb-uname">${esc(S.eu.nome)}</div>
+            <div class="sb-urole">${esc(lbl(S.eu.funcao))}</div>
+          </div>
+          <svg class="sb-uchev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
+        </button>
       </div>
     </aside>
     <div class="main-area">
@@ -1046,6 +1087,7 @@ async function salvarMinhaSenha(f) {
 }
 document.addEventListener('click', (e) => {
   if (!e.target.closest?.('.gsearch')) { const d = document.getElementById('g-drop'); if (d) d.innerHTML = ''; }
+  if (S.userMenuAberto && !e.target.closest?.('.sb-foot')) { S.userMenuAberto = false; render(); }
 });
 
 function telaLogin() {
@@ -3403,15 +3445,24 @@ async function registrarExtravioRapido(codigo) {
 }
 
 function abrirModalNovoCilindro() {
-  abrirModal(`<div class="dh"><h3>Cadastrar Cilindro</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
-    <form class="db" id="f-nc" onsubmit="event.preventDefault();api('/api/cilindros',{method:'POST',body:Object.fromEntries(new FormData(this))}).then(r=>{fecharModal();toast('Cadastrado: '+r.criados.join(', '),'ok');carregar(S.aba)}).catch(e=>toast(e.message,'err'))">
+  abrirModal(`<div class="dh"><div><h3>Cadastrar Cilindro</h3><div class="small">Informe capacidade e situação real do cilindro</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" id="f-nc" onsubmit="event.preventDefault();salvarNovoCilindroForm(this)">
       <div class="grid g2">
         <div class="field"><label>Capacidade *</label><select class="input" name="tipo" required>${(S.tipos || []).map((t) => `<option value="${esc(t.codigo)}">${esc(t.nome)} (${numBR(t.m3)} m³)</option>`).join('')}</select></div>
-        <div class="field"><label>Situação inicial</label><select class="input" name="condicao_op" onchange="const w=document.getElementById('nc-mot-w');if(w)w.style.display=this.value!=='vazio'?'block':'none'"><option value="vazio" selected>Vazio (padrão)</option>${S.eu?.gestao ? `<option value="cheio">Pronto / Cheio (só gestão c/ motivo)</option>` : ''}</select></div>
+        <div class="field"><label>Situação inicial *</label>
+          <select class="input" name="situacao_inicial" onchange="const b=document.getElementById('nc-bar-w');if(b)b.style.display=this.value==='parcial'?'block':'none'">
+            <option value="cheio" selected>Cheio (pronto na Play / White Martins)</option>
+            <option value="vazio">Vazio (aguardando envase)</option>
+            <option value="parcial">Parcial (com gás — informar manômetro)</option>
+            <option value="no_fornecedor">No fornecedor (White Martins)</option>
+            <option value="em_manutencao">Em manutenção / teste hidrostático</option>
+            <option value="bloqueado_inspecao">Bloqueado / com avaria</option>
+          </select>
+        </div>
         <div class="field"><label>Nº de série (único)</label><input class="input mono" name="numero_gravado" placeholder="Ex.: SN-2026-01"></div>
         <div class="field"><label>Validade do teste</label><input class="input" name="validade_teste" type="date"></div>
       </div>
-      <div class="field" id="nc-mot-w" style="display:none"><label>Motivo para cadastrar já cheio *</label><input class="input" name="motivo" placeholder="Ex.: Inventário de abertura / saldo inicial"></div>
+      <div class="field" id="nc-bar-w" style="display:none"><label>Leitura do manômetro (bar) — opcional</label><input class="input num" name="bar" type="number" step="1" min="0" placeholder="Ex.: 100 bar (vazio assume 50%)"></div>
       <details class="more"><summary>+ Lote, fabricante ou proprietário (opcional)</summary>
         <div class="grid g2">
           <div class="field"><label>Quantidade</label><input class="input num" name="quantidade" type="number" min="1" max="200" value="1"></div>
@@ -3422,6 +3473,21 @@ function abrirModalNovoCilindro() {
       </details>
     </form>
     <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-nc').requestSubmit()">Cadastrar</button></div>`);
+}
+async function salvarNovoCilindroForm(f) {
+  const b = Object.fromEntries(new FormData(f).entries());
+  const sit = b.situacao_inicial || 'vazio';
+  delete b.situacao_inicial;
+  if (sit === 'no_fornecedor') { b.localizacao = 'no_fornecedor'; b.condicao_op = 'vazio'; }
+  else if (sit === 'em_manutencao') { b.localizacao = 'em_manutencao'; b.condicao_op = 'em_manutencao'; }
+  else { b.localizacao = 'na_play'; b.condicao_op = sit; }
+  if (b.bar === '') delete b.bar;
+  try {
+    const r = await api('/api/cilindros', { method: 'POST', body: b });
+    fecharModal();
+    toast('Cadastrado: ' + r.criados.join(', '), 'ok');
+    carregar(S.aba);
+  } catch (e) { toast(e.message, 'err'); }
 }
 async function abrirModalEditarCil(cod) {
   const d = await api(`/api/cilindros/${encodeURIComponent(cod)}`), c = d.cilindro;
@@ -3843,57 +3909,69 @@ function renderCtrRows(arg = null) {
 let _nc = null;
 function abrirNovoContrato(preCliId = null) {
   const dr = hojeIso();
-  _nc = { tipo: 'cilindro', cliente_id: preCliId || '', dias: 5, data_retirada: dr, data_devolucao: somarDiasIso(dr, 5), cils: [], buscaCil: '' };
+  const diasPadrao = Number(S.ref?.dias_livres) || 5;
+  _nc = { tipo: 'cilindro', cliente_id: preCliId || '', dias: diasPadrao, data_retirada: dr, data_devolucao: somarDiasIso(dr, diasPadrao), cils: [], buscaCil: '', buscaCli: '' };
   renderNovoContrato();
 }
 function renderCilsNovoContrato() {
   const n = _nc; if (!n) return '';
   const q = n.buscaCil.trim().toLowerCase();
   const cils = (S.cilData?.cilindros || []).filter((c) => c.condicao_op !== 'baixado' && (!q || `${c.codigo} ${c.tipo_nome} ${c.numero_gravado || ''}`.toLowerCase().includes(q)));
-  return cils.slice(0, 40).map((c) => `<label style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 6px;font-size:13px;cursor:pointer;border-bottom:1px solid #f1f5f9">
-    <span><input type="checkbox" ${n.cils.includes(c.id) ? 'checked' : ''} onchange="if(this.checked)_nc.cils.push(${c.id});else _nc.cils=_nc.cils.filter(x=>x!==${c.id});const e=document.getElementById('nc-cnt');if(e)e.textContent=_nc.cils.length+' selecionado'+(_nc.cils.length===1?'':'s')"> <b class="mono">${esc(c.codigo)}</b> · ${esc(c.tipo_nome)} (${numBR(c.m3)} m³)</span>
-    <span class="small">${esc(lbl(c.localizacao))}</span>
-  </label>`).join('') || `<div class="small" style="padding:8px">Nenhum cilindro encontrado.</div>`;
+  return cils.slice(0, 40).map((c) => `<label style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 8px;font-size:13px;cursor:pointer;border-bottom:1px solid #f1f5f9">
+    <span style="display:flex;align-items:center;gap:7px"><input type="checkbox" style="width:15px;height:15px;accent-color:var(--brand)" ${n.cils.includes(c.id) ? 'checked' : ''} onchange="if(this.checked)_nc.cils.push(${c.id});else _nc.cils=_nc.cils.filter(x=>x!==${c.id});const e=document.getElementById('nc-cnt');if(e)e.textContent=_nc.cils.length+' selecionado'+(_nc.cils.length===1?'':'s')"> <b class="mono">${esc(c.codigo)}</b> · ${esc(c.tipo_nome)} <span class="small">(${numBR(c.m3)} m³)</span></span>
+    <span class="badge">${esc(lbl(c.localizacao))}</span>
+  </label>`).join('') || `<div class="small" style="padding:10px;text-align:center">Nenhum cilindro encontrado.</div>`;
 }
 function renderNovoContrato() {
   const n = _nc; if (!n) return;
-  const mods = [
-    ['cilindro', 'Comodato', '5 dias livres · R$ 30/dia', 5],
-    ['contrato_mae', 'Contrato-Mãe', 'Cliente recorrente · 365d', 365],
-    ['locacao_cilindro', 'Locação', 'Prazo padrão 30d', 30],
-    ['custodia', 'Custódia', 'Cilindro de cliente', 15],
-  ];
+  const diasPadrao = Number(S.ref?.dias_livres) || 5;
+  const diariaCfg = Number(S.ref?.diaria ?? 30);
+  const prazosRapidos = [...new Set([diasPadrao, 3, 10, 15, 30])].sort((a, b) => a - b);
   abrirModal(`
-    <div class="dh"><h3>Novo Contrato de Cilindro</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <div class="dh"><div><h3>Novo Contrato de Cilindro</h3><div class="small">Prazo padrão: ${diasPadrao} dias livres · Diária configurada: ${brl(diariaCfg)}/dia</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <div class="db">
-      <div class="grid g3" style="margin-bottom:12px">
-        ${mods.map(([k, tit, sub, d]) => `<button type="button" class="stat click ${n.tipo === k ? 'on' : ''}" onclick="_nc.tipo='${k}';_nc.dias=${d};_nc.data_devolucao=somarDiasIso(_nc.data_retirada,${d});renderNovoContrato()">
-          <b style="font-size:14px">${tit}</b><div class="small">${sub}</div>
-        </button>`).join('')}
+      <div class="grid g2" style="margin-bottom:10px">
+        <button type="button" class="seg-card ${n.tipo === 'cilindro' ? 'on' : ''}" onclick="_nc.tipo='cilindro';_nc.dias=${diasPadrao};_nc.data_devolucao=somarDiasIso(_nc.data_retirada,${diasPadrao});renderNovoContrato()">
+          <b>Comodato padrão</b>
+          <span>${diasPadrao} dias livres · diária ${brl(diariaCfg)}/dia após prazo</span>
+        </button>
+        <button type="button" class="seg-card ${n.tipo === 'contrato_mae' ? 'on' : ''}" onclick="_nc.tipo='contrato_mae';_nc.dias=365;_nc.data_devolucao=somarDiasIso(_nc.data_retirada,365);renderNovoContrato()">
+          <b>Contrato-Mãe (Anual)</b>
+          <span>Cliente recorrente · 1 assinatura cobre o ano todo</span>
+        </button>
       </div>
+      <div style="margin-bottom:12px">
+        <label class="row small" style="cursor:pointer;color:var(--muted)">
+          <input type="checkbox" ${n.tipo === 'custodia' ? 'checked' : ''} onchange="_nc.tipo=this.checked?'custodia':'cilindro';const d=this.checked?15:${diasPadrao};_nc.dias=d;_nc.data_devolucao=somarDiasIso(_nc.data_retirada,d);renderNovoContrato()">
+          Cilindro próprio do cliente (emitir Termo de Custódia)
+        </label>
+      </div>
+
       <div class="field">
         <div class="between" style="margin-bottom:4px">
           <label style="margin:0">Cliente *</label>
           <button type="button" class="btn xs ghost" onclick="abrirModalNovoCliente(null,(novoId)=>{_nc.cliente_id=novoId;renderNovoContrato()})">+ Cadastrar cliente rápido</button>
         </div>
-        <input class="input" style="margin-bottom:6px;padding:7px 10px" placeholder="Buscar cliente por nome, CPF/CNPJ..." value="${esc(n.buscaCli || '')}" oninput="_nc.buscaCli=this.value;filtrarSelectCliCtr()">
+        <input class="input" style="margin-bottom:6px;padding:8px 10px" placeholder="Buscar cliente por nome, CPF/CNPJ..." value="${esc(n.buscaCli || '')}" oninput="_nc.buscaCli=this.value;filtrarSelectCliCtr()">
         <select id="nc-cli-sel" class="input" onchange="_nc.cliente_id=this.value">
           <option value="">Selecione o cliente...</option>
           ${(S.clientesBase || []).slice(0, 200).map((c) => `<option value="${c.id}" ${String(n.cliente_id) === String(c.id) ? 'selected' : ''}>${esc(c.nome)}${c.documento ? ' · ' + esc(c.documento) : ''}${c.bairro ? ' — ' + esc(c.bairro) : ''}</option>`).join('')}
         </select>
       </div>
-      <div class="field"><label>Prazo de devolução</label>
+
+      ${n.tipo !== 'contrato_mae' ? `<div class="field"><label>Prazo de devolução</label>
         <div class="pills" style="margin-bottom:8px">
-          ${[3, 5, 10, 15, 30].map((d) => `<button type="button" class="${n.dias === d ? 'on' : ''}" onclick="_nc.dias=${d};_nc.data_devolucao=somarDiasIso(_nc.data_retirada,${d});renderNovoContrato()">${d} dias</button>`).join('')}
+          ${prazosRapidos.map((d) => `<button type="button" class="${n.dias === d ? 'on' : ''}" onclick="_nc.dias=${d};_nc.data_devolucao=somarDiasIso(_nc.data_retirada,${d});renderNovoContrato()">${d} dias${d === diasPadrao ? ' (padrão)' : ''}</button>`).join('')}
         </div>
-        <div class="grid g2">
-          <input class="input" type="date" value="${n.data_retirada}" onchange="_nc.data_retirada=this.value;_nc.data_devolucao=somarDiasIso(this.value,_nc.dias);renderNovoContrato()" title="Data retirada">
-          <input class="input" type="date" value="${n.data_devolucao}" onchange="_nc.data_devolucao=this.value;_nc.dias=0" title="Data devolução">
-        </div>
+      </div>` : ''}
+      <div class="grid g2" style="margin-bottom:10px">
+        <div class="field" style="margin:0"><label>Data de retirada</label><input class="input" type="date" value="${n.data_retirada}" onchange="_nc.data_retirada=this.value;_nc.data_devolucao=somarDiasIso(this.value,_nc.dias||${diasPadrao});renderNovoContrato()"></div>
+        <div class="field" style="margin:0"><label>${n.tipo === 'contrato_mae' ? 'Vigência até' : 'Data de devolução'}</label><input class="input" type="date" value="${n.data_devolucao}" onchange="_nc.data_devolucao=this.value;_nc.dias=0"></div>
       </div>
+
       <div class="field" style="margin:0"><label>Vincular cilindro(s) (<span id="nc-cnt">${n.cils.length} selecionado${n.cils.length === 1 ? '' : 's'}</span>)</label>
-        <input class="input" style="margin-bottom:6px;padding:7px 10px" placeholder="Filtrar código ou tamanho..." value="${esc(n.buscaCil)}" oninput="_nc.buscaCil=this.value;document.getElementById('nc-cils').innerHTML=renderCilsNovoContrato()">
-        <div id="nc-cils" style="max-height:150px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px">
+        <input class="input" style="margin-bottom:6px;padding:8px 10px" placeholder="Filtrar código ou tamanho..." value="${esc(n.buscaCil)}" oninput="_nc.buscaCil=this.value;document.getElementById('nc-cils').innerHTML=renderCilsNovoContrato()">
+        <div id="nc-cils" style="max-height:160px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px">
           ${renderCilsNovoContrato()}
         </div>
       </div>

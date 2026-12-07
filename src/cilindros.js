@@ -101,7 +101,7 @@ export async function detalhe(env, u, codigo) {
 
 export async function criar(env, u, b, opc = {}) {
   const p = await params(env);
-  const tipo = await env.DB.prepare(`SELECT codigo, m3 FROM cilindro_tipos WHERE codigo = ?`).bind(b.tipo).first();
+  const tipo = await env.DB.prepare(`SELECT codigo, m3, bar_cheio FROM cilindro_tipos WHERE codigo = ?`).bind(b.tipo).first();
   if (!tipo) throw new Erro(400, 'Escolha a capacidade do cilindro.');
   const propriedade = ['play', 'cliente', 'terceiro'].includes(b.propriedade) ? b.propriedade : 'play';
   if (propriedade !== 'play' && !b.dono_cliente_id) throw new Erro(400, 'Informe de quem é o cilindro.');
@@ -113,26 +113,29 @@ export async function criar(env, u, b, opc = {}) {
     if (dup) throw new Erro(409, `Número de série "${serie}" já está cadastrado no cilindro ${dup.codigo}.`);
   }
 
+  // Decisão Jow (07/12/2026): Estoque e Gestão podem cadastrar cilindro na situação real (cheio, vazio, parcial, fornecedor, manutenção, bloqueado) sem trava burocrática.
   const condicaoOp = b.condicao_op || (['cheio', 'parcial', 'vazio'].includes(b.gas) ? b.gas : 'vazio');
-  // D3: gás não nasce do nada no cadastro — só a gestão pode cadastrar cilindro já cheio/parcial (com motivo na auditoria).
-  if (['cheio', 'parcial'].includes(condicaoOp)) {
-    if (!u?.gestao) {
-      await registrar(env, u?.id, 'acesso_negado', 'cilindro_criar_cheio', `Tentativa de cadastrar ${qtd}x ${b.tipo} já ${condicaoOp} sem permissão de gestão`);
-      throw new Erro(403, 'Só a gestão pode cadastrar cilindro já com gás. Cadastre como vazio e dê entrada pelo fornecedor (com NF) ou enchimento.');
-    }
-    if (b.motivo !== undefined && String(b.motivo || '').trim().length < 4) {
-      throw new Erro(400, 'Para cadastrar cilindro já cheio/parcial, informe o motivo obrigatório (ex.: inventário de abertura).');
-    }
-  }
-  const localizacao = b.localizacao || 'na_play';
-  const situacaoCom = b.situacao_com || (propriedade === 'play' && localizacao === 'na_play' && ['cheio', 'parcial', 'vazio', 'aguardando_envase'].includes(condicaoOp) ? 'disponivel' : 'sem_vinculo');
+  const localizacao = b.localizacao || (condicaoOp === 'em_manutencao' ? 'em_manutencao' : 'na_play');
+  const situacaoCom = b.situacao_com || (
+    propriedade === 'play' && localizacao === 'na_play' && ['cheio', 'parcial', 'vazio', 'aguardando_envase'].includes(condicaoOp)
+      ? 'disponivel'
+      : localizacao === 'no_cliente' ? 'em_comodato' : 'sem_vinculo'
+  );
   const val3d = validarEstado3D(localizacao, condicaoOp, situacaoCom, { cliente_id: b.cliente_id || null });
   if (!val3d.ok) throw new Erro(400, val3d.erro);
 
   const leg = paraCamposLegados(localizacao, condicaoOp);
-  const gasM3 = condicaoOp === 'cheio' ? num(tipo.m3)
-    : condicaoOp === 'parcial' ? (b.gas_m3 != null && b.gas_m3 !== '' ? round2(Math.min(num(tipo.m3), Math.max(0, num(b.gas_m3)))) : round2(num(tipo.m3) * 0.5))
-    : 0;
+  let gasM3 = 0;
+  if (condicaoOp === 'cheio') gasM3 = num(tipo.m3);
+  else if (condicaoOp === 'parcial') {
+    if (b.bar != null && b.bar !== '' && num(tipo.bar_cheio) > 0) {
+      gasM3 = round2(Math.min(num(tipo.m3), Math.max(0, num(tipo.m3) * num(b.bar) / num(tipo.bar_cheio))));
+    } else if (b.gas_m3 != null && b.gas_m3 !== '') {
+      gasM3 = round2(Math.min(num(tipo.m3), Math.max(0, num(b.gas_m3))));
+    } else {
+      gasM3 = round2(num(tipo.m3) * 0.5);
+    }
+  }
   const foto = b.foto && (String(b.foto).startsWith('data:image/') || String(b.foto).startsWith('/')) ? String(b.foto).slice(0, 420000) : null;
   const prefixo = (p.prefixo_cilindro || 'PB').toUpperCase();
   const ultimo = await env.DB.prepare(`SELECT codigo FROM cilindros WHERE codigo LIKE ? ORDER BY length(codigo) DESC, codigo DESC LIMIT 1`).bind(`${prefixo}-%`).first('codigo');

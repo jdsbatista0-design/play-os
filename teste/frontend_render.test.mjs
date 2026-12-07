@@ -238,13 +238,19 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
   }
   assert.ok(modalNovoCli.includes('value="troca_livre"'), 'Gestão deve ver opção Troca livre no cadastro de cliente');
 
-  // Valida novos modais do Ciclo 2 (Busca rápida mobile e Troca da própria senha)
+  // Valida novos modais (Busca rápida mobile, Troca de senha, Novo Cilindro e Novo Contrato com diária dinâmica)
   vm.runInContext(`abrirBuscaMobile();`, ctx);
   const modalBuscaMob = els.get('modal-root').innerHTML;
   assert.ok(modalBuscaMob.includes('mob-search-inp') && modalBuscaMob.includes('Busca rápida'), 'Modal de busca mobile deve renderizar input de busca');
   vm.runInContext(`abrirModalTrocarSenha();`, ctx);
   const modalSenha = els.get('modal-root').innerHTML;
   assert.ok(modalSenha.includes('name="atual"') && modalSenha.includes('name="nova"') && modalSenha.includes('name="nova2"'), 'Modal de troca de senha deve conter os 3 campos');
+  vm.runInContext(`abrirModalNovoCilindro();`, ctx);
+  const modalNovoCil = els.get('modal-root').innerHTML;
+  assert.ok(modalNovoCil.includes('no_fornecedor') && modalNovoCil.includes('em_manutencao') && !modalNovoCil.includes('só gestão'), 'Cadastro de cilindro deve oferecer situações reais sem trava de só gestão');
+  vm.runInContext(`S.ref = { ...S.ref, dias_livres: 7, diaria: 45 }; abrirNovoContrato(null);`, ctx);
+  const modalNovoCtr = els.get('modal-root').innerHTML;
+  assert.ok(modalNovoCtr.includes('7 dias livres') && modalNovoCtr.includes('45,00/dia'), 'Novo contrato deve refletir dinamicamente dias livres e diária das configurações');
   vm.runInContext(`_W.novoCliAberto = true; renderFluxo();`, ctx);
   const modalFluxoCli = els.get('modal-root').innerHTML;
   for (const nm of ['name="cep"', 'name="rua"', 'name="numero"', 'name="bairro"', 'name="cidade"', 'name="estado"', 'name="pais"']) {
