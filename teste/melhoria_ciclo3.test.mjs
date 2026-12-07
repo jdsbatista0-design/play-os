@@ -156,8 +156,10 @@ test('Ciclo 3.2: Fluxo completo de Cotação de Decoração, permissões, blinda
   assert.equal(detPosAprov.aprovado_nome, 'Maria Silva');
 });
 
-test('Ciclo 3.3: Frontend possui módulo Orçamentos/Decoração integrado e blindado', () => {
+test('Ciclo 3.3: Fluxo de UI claro (Novo cilindro, Nova OS, Encher cilindro e sem menu Orçamentos)', () => {
   const html = fs.readFileSync(new URL('../src/pagina.html', import.meta.url), 'utf8');
-  assert.ok(html.includes("id: 'decoracao'") && html.includes('telaDecoracao'), 'Menu e tela de Orçamentos/Decoração devem existir');
-  assert.ok(html.includes('/api/decoracao/cotacoes') && html.includes('/orcamento/'), 'Frontend deve integrar API de cotações e link público /orcamento/');
+  assert.ok(!html.includes("label: 'Orçamentos'"), 'Módulo Orçamentos não deve aparecer no menu lateral (decisão Jow 07/12/2026)');
+  assert.ok(!html.includes('Encher Pequenos') && html.includes('Encher cilindro'), 'Termo Encher Pequenos deve ser substituído por Encher cilindro');
+  assert.ok(html.includes('Novo cilindro'), 'Botão dentro de Cilindros deve dizer Novo cilindro');
+  assert.ok(html.includes('Nova OS') && html.includes('Nova Ordem de Serviço'), 'Criação de Ordem de Serviço deve ser explícita em Rotas/OS e no modal');
 });

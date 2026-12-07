@@ -159,8 +159,6 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
     ['clientes/clientes', () => `S.aba='clientes';S.cliSub='clientes';render();`],
     ['clientes/contratos (Abertos)', () => `S.aba='clientes';S.cliSub='contratos';S.ctrSit='abertos';render();`],
     ['clientes/contratos (Vencidos e renovação + Diárias)', () => `S.aba='clientes';S.cliSub='contratos';S.ctrSit='atrasado';render();`],
-    ['decoracao/cotacoes', () => `S.aba='decoracao';S.decorSub='cotacoes';render();`],
-    ['decoracao/insumos', () => `S.aba='decoracao';S.decorSub='insumos';render();`],
     ['gestao/indicadores (Balanço)', () => `S.aba='gestao';S.cfgSub='indicadores';S.indTab='balanco';render();`],
     ['gestao/indicadores (Giro)', () => `S.aba='gestao';S.cfgSub='indicadores';S.indTab='giro';render();`],
     ['gestao/tma (TMA e prazos)', () => `S.aba='gestao';S.cfgSub='tma';render();`],

@@ -697,8 +697,7 @@ async function aplicarHash() {
     if (r1 === 'diarias') { S.cliSub = 'contratos'; S.ctrSit = 'atrasado'; }
     else if (['clientes', 'contratos'].includes(r1)) S.cliSub = r1;
   }
-  if (!['inicio', 'rotas', 'cilindros', 'clientes', 'decoracao', 'gestao'].includes(aba)) aba = isMot ? 'rotas' : 'inicio';
-  if (aba === 'decoracao' && !podeDecor) aba = isMot ? 'rotas' : 'inicio';
+  if (!['inicio', 'rotas', 'cilindros', 'clientes', 'gestao'].includes(aba)) aba = isMot ? 'rotas' : 'inicio';
   if (aba === 'gestao' && !podeBalanco) aba = isMot ? 'rotas' : 'inicio';
   if (aba === 'gestao' && !S.eu.gestao) S.cfgSub = S.eu.funcao === 'coordenacao' ? 'tma' : 'indicadores';
   if (isMot && aba === 'rotas') S.modoMotorista = true;
@@ -854,10 +853,6 @@ function render() {
       ],
     },
     {
-      id: 'decoracao', label: 'Orçamentos', ic: IC.tag, show: podeDecor, badge: decorAb || '',
-      subs: [],
-    },
-    {
       id: 'gestao', label: S.eu.gestao ? 'Gestão' : (S.eu.funcao === 'coordenacao' ? 'TMA e prazos' : 'Balanço de Gás'), ic: S.eu.gestao ? IC.cog : IC.chart, show: !isMot && podeBalanco,
       subs: S.eu.gestao ? [
         { id: 'indicadores', label: 'Balanço & Giro', on: S.aba === 'gestao' && S.cfgSub === 'indicadores', go: () => "ir('gestao','indicadores')" },
@@ -877,7 +872,6 @@ function render() {
     else if (S.aba === 'rotas') corpo = telaRotasUnificada();
     else if (S.aba === 'cilindros') corpo = telaCilindros();
     else if (S.aba === 'clientes') corpo = telaClientes();
-    else if (S.aba === 'decoracao') corpo = telaDecoracao();
     else if (S.aba === 'gestao') corpo = telaConfiguracoes();
   } catch (err) {
     console.error('Erro ao renderizar aba:', S.aba, err);
@@ -1242,7 +1236,11 @@ function renderListaElegivelFluxo(lado) {
 function renderFluxo() {
   const w = _W; if (!w) return;
   const tipos = S.tipos || [];
-  const titulos = { entrega: 'Entregar Cilindro(s)', troca: 'Trocar Cilindro(s) — Entrada × Saída', retirada: 'Receber Devolução' };
+  const titulos = {
+    entrega: 'Nova Ordem de Serviço · Entrega',
+    troca: 'Nova Ordem de Serviço · Troca',
+    retirada: 'Nova Ordem de Serviço · Retirada',
+  };
   const exigeCli = w.modo === 'entrega' || w.modo === 'troca';
 
   const entNom = w.entradas.reduce((s, x) => s + (Number(x.m3) || 0), 0);
@@ -1420,19 +1418,22 @@ function renderFluxo() {
       </div>
     </div>` : '';
 
+  const podeBalcao = S.eu?.gestao || ['estoque', 'operacao'].includes(S.eu?.funcao);
   const tabsModo = `<div class="pills" style="margin-bottom:10px">
-    <button type="button" class="${w.modo === 'entrega' ? 'on' : ''}" onclick="_W.modo='entrega';renderFluxo()">Entrega (Pedido)</button>
+    <button type="button" class="${w.modo === 'entrega' ? 'on' : ''}" onclick="_W.modo='entrega';renderFluxo()">Entrega</button>
     <button type="button" class="${w.modo === 'troca' ? 'on' : ''}" onclick="_W.modo='troca';renderFluxo()">Troca</button>
-    <button type="button" class="${w.modo === 'retirada' ? 'on' : ''}" onclick="_W.modo='retirada';renderFluxo()">Receber Devolução</button>
+    <button type="button" class="${w.modo === 'retirada' ? 'on' : ''}" onclick="_W.modo='retirada';renderFluxo()">Retirada / Devolução</button>
   </div>`;
 
-  abrirModal(`<div class="dh"><h3>${titulos[w.modo]}</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+  abrirModal(`<div class="dh"><div><h3>${titulos[w.modo]}</h3><div class="small">Gera número OS automático e vincula cliente, contrato e cilindro</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <div class="db">${tabsModo}${blocoCliente}${blocoEntrada}${blocoSaida}${resumo}${blocoContratoProativo}${alertaCtr}</div>
     <div class="df">
       <button class="btn sm ghost" onclick="fecharModal()">Cancelar</button>
       <div class="row">
-        ${podeRota ? `<button class="btn sm" ${w.salvando ? 'disabled' : ''} onclick="concluirFluxo('rota')">Enviar p/ Rotas do Dia</button>` : ''}
-        <button class="btn sm pri" ${w.salvando ? 'disabled' : ''} onclick="concluirFluxo('agora')">${w.salvando ? 'Salvando...' : 'Concluir agora ✓'}</button>
+        ${podeBalcao
+          ? `${podeRota ? `<button class="btn sm" ${w.salvando ? 'disabled' : ''} onclick="concluirFluxo('rota')">Enviar p/ Rota</button>` : ''}
+             <button class="btn sm pri" ${w.salvando ? 'disabled' : ''} onclick="concluirFluxo('agora')">${w.salvando ? 'Salvando...' : 'Concluir no balcão ✓'}</button>`
+          : `<button class="btn sm pri" ${w.salvando || !podeRota ? 'disabled' : ''} onclick="concluirFluxo('rota')">${w.salvando ? 'Salvando...' : 'Criar OS e Enviar p/ Rota ✓'}</button>`}
       </div>
     </div>`, { side: true });
 }
@@ -1627,7 +1628,8 @@ function telaVisaoGeral() {
   const cnt = c?.contadores || { agora: 0, hoje: 0, prevenir: 0, total: 0 };
   const cilsAtivos = (S.cilData?.cilindros || []).filter((x) => x.condicao_op !== 'baixado');
   const vaziosQtd = cilsAtivos.filter((x) => x.etapa === 'vazios').length;
-  const podeOp = S.eu?.gestao || ['estoque', 'operacao', 'coordenacao'].includes(S.eu?.funcao);
+  const podeCriarOS = S.eu?.gestao || ['estoque', 'operacao', 'coordenacao', 'vendas', 'comercial'].includes(S.eu?.funcao);
+  const podeEstoque = S.eu?.gestao || ['estoque', 'operacao'].includes(S.eu?.funcao);
   const faltasTxt = (sig.tamanhos_em_falta || []).map((t) => t.nome).join(', ');
 
   const renderGrupoNivel = (nivel, titulo, cls) => {
@@ -1654,11 +1656,11 @@ function telaVisaoGeral() {
   };
 
   return `
-    ${podeOp ? `<div class="hero-actions">
-      <button class="act-big pri" onclick="iniciarFluxo('entrega')"><span class="act-ic">${IC.out}</span><div><b>Novo Pedido / Entrega</b><span>Contrato + cilindro (${sig.cheios_prontos || 0} prontos)</span></div></button>
-      <button class="act-big ok" onclick="iniciarFluxo('retirada')"><span class="act-ic">${IC.in}</span><div><b>Receber / Trocar</b><span>Volta de cliente ou troca</span></div></button>
-      <button class="act-big acc" onclick="abrirModalCargaFornecedor()"><span class="act-ic">${IC.dl}</span><div><b>Carga White Martins</b><span>Dar entrada com NF</span></div></button>
-      <button class="act-big purp" onclick="abrirModalEncherPequenos()"><span class="act-ic">${IC.swap}</span><div><b>Encher Pequenos</b><span>Transvase (${vaziosQtd} vazio(s))</span></div></button>
+    ${podeCriarOS ? `<div class="hero-actions">
+      <button class="act-big pri" onclick="iniciarFluxo('entrega')"><span class="act-ic">${IC.out}</span><div><b>Nova OS (Entrega / Troca)</b><span>Abrir atendimento (${sig.cheios_prontos || 0} prontos)</span></div></button>
+      <button class="act-big ok" onclick="iniciarFluxo('retirada')"><span class="act-ic">${IC.in}</span><div><b>Nova OS (Retirada)</b><span>Recolher ou receber devolução</span></div></button>
+      ${podeEstoque ? `<button class="act-big acc" onclick="abrirModalCargaFornecedor()"><span class="act-ic">${IC.dl}</span><div><b>Carga White Martins</b><span>Entrada de fornecedor com NF</span></div></button>
+      <button class="act-big purp" onclick="abrirModalEncherPequenos()"><span class="act-ic">${IC.swap}</span><div><b>Encher cilindro</b><span>Transferir gás (${vaziosQtd} vazio(s))</span></div></button>` : ''}
     </div>` : ''}
 
     <div class="central-hero ${cnt.agora ? 'urg' : ''}">${esc(c?.frase || 'Carregando resumo do dia...')}</div>
@@ -2446,10 +2448,10 @@ function renderEncherPequenos() {
   const perda = (saiu != null && mDest != null) ? Math.max(0, Number((saiu - mDest).toFixed(2))) : null;
 
   abrirModal(`
-    <div class="dh"><div><h3>Encher Cilindros Pequenos</h3><div class="small">Transvase da origem grande para o cilindro pequeno${ep.feitos ? ` · ${ep.feitos} cheio(s) nesta sessão` : ''}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <div class="dh"><div><h3>Encher cilindro</h3><div class="small">Transferência de gás entre cilindros na Play${ep.feitos ? ` · ${ep.feitos} abastecido(s) nesta sessão` : ''}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <div class="db">
       <div class="card" style="padding:12px;background:#fafbfc;margin-bottom:10px">
-        <b style="font-size:13px;display:block;margin-bottom:6px">1. Cilindro GRANDE de origem (de onde sai o gás)</b>
+        <b style="font-size:13px;display:block;margin-bottom:6px">1. Cilindro de origem (de onde sai o gás)</b>
         <div class="field">
           <select class="input" onchange="_EP.origem=this.value;const o=(S.cilData?.cilindros||[]).find(x=>x.codigo===this.value);if(o&&o.m3>0&&o.gas_info?.gas_aferido_m3!=null)_EP.bar_origem_antes=Math.round((Number(o.gas_info.gas_aferido_m3)/Number(o.m3))*barCheioTipo(o.tipo));renderEncherPequenos()">
             <option value="">Selecione a origem (ex.: T ou R cheio)...</option>
@@ -2464,7 +2466,7 @@ function renderEncherPequenos() {
 
       <div class="card" style="padding:12px;background:#fafbfc;margin-bottom:10px">
         <div class="between" style="margin-bottom:6px">
-          <b style="font-size:13px">2. Cilindro PEQUENO que está enchendo</b>
+          <b style="font-size:13px">2. Cilindro de destino (que está enchendo)</b>
           <button type="button" class="btn xs" onclick="abrirLeitorQR((cod)=>{_EP.destino=cod;const d=(S.cilData?.cilindros||[]).find(x=>x.codigo===cod);if(d&&!_EP.bar_destino)_EP.bar_destino=barCheioTipo(d.tipo);renderEncherPequenos()})">${IC.qr} Bipar</button>
         </div>
         <div class="field">
@@ -2477,7 +2479,7 @@ function renderEncherPequenos() {
       </div>
 
       <div id="ep-prev" class="ctx-line num">
-        ${saiu != null && mDest != null ? `<span>Origem: <b>−${numBR(saiu)} m³</b> · Destino: <b>+${numBR(mDest)} m³</b></span><span>Perda: <b style="color:${perda > 0 ? 'var(--err)' : 'var(--ok)'}">${numBR(perda)} m³</b></span>` : `<span class="small">Informe as leituras em bar na origem (antes e depois) e no pequeno (depois).</span>`}
+        ${saiu != null && mDest != null ? `<span>Origem: <b>−${numBR(saiu)} m³</b> · Destino: <b>+${numBR(mDest)} m³</b></span><span>Perda: <b style="color:${perda > 0 ? 'var(--err)' : 'var(--ok)'}">${numBR(perda)} m³</b></span>` : `<span class="small">Informe as leituras em bar na origem (antes e depois) e no destino (depois).</span>`}
       </div>
     </div>
     <div class="df">
@@ -2689,7 +2691,7 @@ function telaGestaoVista() {
         <button class="btn sm ${nFiltros ? 'pri' : ''}" onclick="S.gvFiltrosAbertos=!S.gvFiltrosAbertos;render()">Filtros${nFiltros ? ` (${nFiltros})` : ''}</button>
         ${nFiltros ? `<button class="btn sm ghost" onclick="limparFiltrosGV()">Limpar</button>` : ''}
         <a class="btn sm" href="/api/exportar/cilindros">${IC.dl} CSV</a>
-        <button class="btn sm pri" onclick="abrirModalNovoCilindro()">${IC.plus} Novo</button>
+        <button class="btn sm pri" onclick="abrirModalNovoCilindro()">${IC.plus} Novo cilindro</button>
       </div>
     </div>`;
 
@@ -2952,16 +2954,20 @@ function renderGVCorpo() {
 
 function telaRotasUnificada() {
   const isMot = ['motorista', 'entrega'].includes(S.eu?.funcao);
+  const podeCriarOS = S.eu?.gestao || ['estoque', 'operacao', 'coordenacao', 'vendas', 'comercial'].includes(S.eu?.funcao);
   if (S.modoMotorista && S.rotasSub !== 'os') return telaRotasDia();
   const paradasAtivas = (S.gvData?.paradas || []).filter((p) => p.status !== 'concluido' && p.status !== 'cancelado').length;
   const osAbertas = S.osData?.contadores?.abertas || 0;
   return `
-    <div class="between" style="margin-bottom:12px">
+    <div class="between" style="margin-bottom:12px;gap:8px;flex-wrap:wrap">
       <div class="pills">
         <button class="${S.rotasSub !== 'os' ? 'on' : ''}" onclick="S.rotasSub='dia';render()">Rotas do dia${paradasAtivas ? ` (${paradasAtivas})` : ''}</button>
         <button class="${S.rotasSub === 'os' ? 'on' : ''}" onclick="S.rotasSub='os';render()">Todas as OS${osAbertas ? ` (${osAbertas})` : ''}</button>
       </div>
-      ${S.rotasSub !== 'os' ? `<label class="row small" style="cursor:pointer;font-weight:600;color:var(--ink-2)"><input type="checkbox" ${isMot ? 'checked' : ''} onchange="S.modoMotorista=true;render()"> Modo Motorista</label>` : ''}
+      <div class="row" style="gap:10px">
+        ${S.rotasSub !== 'os' ? `<label class="row small" style="cursor:pointer;font-weight:600;color:var(--ink-2)"><input type="checkbox" ${isMot ? 'checked' : ''} onchange="S.modoMotorista=true;render()"> Modo Motorista</label>` : ''}
+        ${podeCriarOS ? `<button class="btn sm pri" onclick="iniciarFluxo('entrega')">${IC.plus} Nova OS</button>` : ''}
+      </div>
     </div>
     ${S.rotasSub === 'os' ? telaOrdensServico() : telaRotasDia()}`;
 }
@@ -3107,8 +3113,7 @@ function telaOrdensServico() {
         ${[['abertas', `Abertas (${c.abertas || 0})`], ['concluidas', `Concluídas (${c.concluidas || 0})`], ['canceladas', `Canceladas (${c.canceladas || 0})`], ['todas', `Todas (${c.total || 0})`]].map(([k, l]) => `<button class="${S.osStatus === k ? 'on' : ''}" onclick="mudarFiltroOS('${k}')">${l}</button>`).join('')}
       </div>
       <div class="row" style="gap:6px">
-        <input class="input" style="min-width:210px;padding:7px 10px" placeholder="Buscar OS, pedido, cliente ou cilindro..." value="${esc(S.osBusca)}" oninput="S.osBusca=this.value;atualizarListaOS()">
-        <button class="btn sm pri" onclick="iniciarFluxo('entrega')">${IC.plus} Nova saída</button>
+        <input class="input" style="min-width:240px;padding:7px 10px" placeholder="Buscar OS, pedido, cliente ou cilindro..." value="${esc(S.osBusca)}" oninput="S.osBusca=this.value;atualizarListaOS()">
       </div>
     </div>
     <div id="os-lista" class="card flush">${renderRowsOS(itens)}</div>`;
@@ -5334,17 +5339,6 @@ function telaConfiguracoes() {
             <div class="field"><label>Meta SLA entrega/troca (h úteis)</label><input class="input num" name="sla_entrega_horas" type="number" min="1" value="${esc(pMap.sla_entrega_horas || '24')}" required></div>
             <div class="field"><label>Meta SLA retirada (h úteis)</label><input class="input num" name="sla_retirada_horas" type="number" min="1" value="${esc(pMap.sla_retirada_horas || '48')}" required></div>
           </div>
-          <div class="sep"></div>
-          <div class="small" style="font-weight:700;text-transform:uppercase;color:var(--brand);margin-bottom:8px">Orçamentos de Decoração com Balões</div>
-          <div class="grid g3">
-            <div class="field"><label>Perda látex (%)</label><input class="input num" name="decor_perda_pct" type="number" step="1" min="0" value="${esc(pMap.decor_perda_pct || '10')}"></div>
-            <div class="field"><label>Mão de obra (R$/h)</label><input class="input num" name="decor_valor_hora" type="number" step="1" min="0" value="${esc(pMap.decor_valor_hora || '80')}"></div>
-            <div class="field"><label>Margem padrão (%)</label><input class="input num" name="decor_margem_pct" type="number" step="1" min="0" value="${esc(pMap.decor_margem_pct || '50')}"></div>
-          </div>
-          <div class="grid g2">
-            <div class="field"><label>Arredondar p/ (R$)</label><input class="input num" name="decor_arredondar" type="number" step="1" min="1" value="${esc(pMap.decor_arredondar || '5')}"></div>
-            <div class="field"><label>Validade proposta (dias)</label><input class="input num" name="decor_validade_dias" type="number" step="1" min="1" value="${esc(pMap.decor_validade_dias || '7')}"></div>
-          </div>
           <button class="btn sm pri">Salvar Parâmetros</button>
         </form>
       </div>
@@ -5352,8 +5346,8 @@ function telaConfiguracoes() {
         <div class="sec-h">
           <h2>Equipe & Permissões (${usersLista.length})</h2>
           <div class="row" style="gap:6px">
-            <button class="btn xs pri" onclick="abrirModalFuncionario(null)">+ Cadastrar Funcionário</button>
-            <button class="btn xs" onclick="abrirConvite()">+ Link de Convite</button>
+            <button class="btn xs pri" onclick="abrirModalFuncionario(null)">+ Novo funcionário</button>
+            <button class="btn xs" onclick="abrirConvite()">+ Novo link de convite</button>
           </div>
         </div>
         ${usersLista.map((u) => {
