@@ -221,9 +221,18 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
   // Valida campos de endereço obrigatórios no modal de cadastro de cliente e no cadastro rápido
   await vm.runInContext(`abrirModalNovoCliente(null)`, ctx);
   const modalNovoCli = els.get('modal-root').innerHTML;
-  for (const nm of ['name="cep"', 'name="rua"', 'name="numero"', 'name="bairro"', 'name="cidade"', 'name="estado"', 'name="pais"']) {
+  for (const nm of ['name="cep"', 'name="rua"', 'name="numero"', 'name="bairro"', 'name="cidade"', 'name="estado"', 'name="pais"', 'name="regime_cilindros"']) {
     assert.ok(modalNovoCli.includes(nm), `Modal de novo cliente deve conter campo obrigatório ${nm}`);
   }
+  assert.ok(modalNovoCli.includes('value="troca_livre"'), 'Gestão deve ver opção Troca livre no cadastro de cliente');
+
+  // Valida novos modais do Ciclo 2 (Busca rápida mobile e Troca da própria senha)
+  vm.runInContext(`abrirBuscaMobile();`, ctx);
+  const modalBuscaMob = els.get('modal-root').innerHTML;
+  assert.ok(modalBuscaMob.includes('mob-search-inp') && modalBuscaMob.includes('Busca rápida'), 'Modal de busca mobile deve renderizar input de busca');
+  vm.runInContext(`abrirModalTrocarSenha();`, ctx);
+  const modalSenha = els.get('modal-root').innerHTML;
+  assert.ok(modalSenha.includes('name="atual"') && modalSenha.includes('name="nova"') && modalSenha.includes('name="nova2"'), 'Modal de troca de senha deve conter os 3 campos');
   vm.runInContext(`_W.novoCliAberto = true; renderFluxo();`, ctx);
   const modalFluxoCli = els.get('modal-root').innerHTML;
   for (const nm of ['name="cep"', 'name="rua"', 'name="numero"', 'name="bairro"', 'name="cidade"', 'name="estado"', 'name="pais"']) {
@@ -265,4 +274,9 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
   `, ctx);
   const modalEncherAlvaro = els.get('modal-root').innerHTML;
   assert.ok(modalEncherAlvaro.includes('Salvar e encher próximo') && !modalEncherAlvaro.includes('R$'), 'Encher Pequenos deve ter fluxo em sequência e sem R$ para o time');
+
+  // Álvaro (não-gestão) NÃO vê opção Troca livre no cadastro de novo cliente
+  await vm.runInContext(`abrirModalNovoCliente(null)`, ctx);
+  const modalCliAlvaro = els.get('modal-root').innerHTML;
+  assert.ok(!modalCliAlvaro.includes('value="troca_livre"'), 'Operador não-gestão não deve ver opção Troca livre no cadastro de cliente');
 });

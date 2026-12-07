@@ -855,7 +855,10 @@ function render() {
       </nav>
       <div class="sb-foot">
         <div style="min-width:0"><div style="font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(S.eu.nome)}</div><div class="small">${esc(lbl(S.eu.funcao))}</div></div>
-        <button class="btn xs ghost" onclick="sairApp()">Sair</button>
+        <div class="row" style="gap:4px;flex-shrink:0">
+          <button class="btn xs ghost" onclick="abrirModalTrocarSenha()" title="Alterar minha senha">Senha</button>
+          <button class="btn xs ghost" onclick="sairApp()">Sair</button>
+        </div>
       </div>
     </aside>
     <div class="main-area">
@@ -869,10 +872,11 @@ function render() {
         </div>
         <div class="gsearch">
           <span class="gsearch-ic">${IC.search}</span>
-          <input id="g-search" placeholder="Buscar PB-..., série ou cliente..." value="${esc(S.gBusca)}" oninput="atualizarBuscaGlobal(this.value)" onfocus="atualizarBuscaGlobal(this.value)" autocomplete="off">
+          <input id="g-search" placeholder="Buscar PB-..., cliente ou contrato..." value="${esc(S.gBusca)}" oninput="atualizarBuscaGlobal(this.value)" onfocus="atualizarBuscaGlobal(this.value)" autocomplete="off">
           <div id="g-drop"></div>
         </div>
         <div class="row" style="gap:6px">
+          <button class="mob-menu-btn" aria-label="Buscar" title="Buscar cilindro, cliente ou contrato" onclick="abrirBuscaMobile()">${IC.search}</button>
           <button class="btn sm" onclick="abrirLeitorQR()">${IC.qr} <span class="hide-sm">Identificar</span></button>
         </div>
       </header>
@@ -885,32 +889,123 @@ function render() {
   </div>`;
 }
 
+let _gBuscaTimer = null;
+let _gBuscaSeq = 0;
+
+function renderResultadosBusca(res, qTexto, modoModal = false) {
+  const cils = res?.cilindros || [];
+  const clis = res?.clientes || [];
+  const ctrs = res?.contratos || [];
+  const limpar = modoModal ? `fecharModal();` : `S.gBusca='';const gd=document.getElementById('g-drop');if(gd)gd.innerHTML='';`;
+  if (!cils.length && !clis.length && !ctrs.length) {
+    return `<div class="small" style="padding:14px;text-align:center">Nenhum resultado para "${esc(qTexto)}"</div>`;
+  }
+  return `
+    ${cils.length ? `<div class="gsearch-grp">Cilindros</div>${cils.map((c) => `<button class="gsearch-it" onclick="${limpar}abrirCilindro('${esc(c.codigo)}')">
+      <span><b class="mono">${esc(c.codigo)}</b> · ${esc(c.tipo_nome || c.tipo)}${c.cliente_nome ? ` · <span class="small">${esc(c.cliente_nome)}</span>` : ''}</span>
+      <span class="badge ${c.etapa ? badgeCorEtapa(c.etapa) : 'brand'}">${esc(c.estado_atual_label || lbl(c.condicao_op || c.localizacao || ''))}</span>
+    </button>`).join('')}` : ''}
+    ${clis.length ? `<div class="gsearch-grp">Clientes</div>${clis.map((c) => `<button class="gsearch-it" onclick="${limpar}abrirCliente(${c.id})">
+      <span><b>${esc(c.nome)}</b>${c.bairro ? ` <span class="small">· ${esc(c.bairro)}</span>` : ''}</span>
+      <span class="small">Abrir →</span>
+    </button>`).join('')}` : ''}
+    ${ctrs.length ? `<div class="gsearch-grp">Contratos</div>${ctrs.map((ct) => `<button class="gsearch-it" onclick="${limpar}abrirContrato(${ct.id})">
+      <span><b class="mono">${esc(ct.codigo)}</b> · ${esc(ct.cliente_nome || '')}</span>
+      <span class="badge ${ct.assinado_em ? 'ok' : 'warn'}">${ct.assinado_em ? 'Assinado' : 'Sem assinatura'}</span>
+    </button>`).join('')}` : ''}
+  `;
+}
+
 function atualizarBuscaGlobal(val) {
   S.gBusca = val || '';
   const box = document.getElementById('g-drop');
   if (!box) return;
-  const q = S.gBusca.trim().toLowerCase();
-  if (!q) { box.innerHTML = ''; return; }
-  const cils = (S.cilData?.cilindros || S.gvData?.cilindros || [])
-    .filter((c) => c.condicao_op !== 'baixado' && `${c.codigo} ${c.numero_gravado || ''} ${c.tipo_nome} ${c.cliente_nome || ''}`.toLowerCase().includes(q))
+  const q = S.gBusca.trim();
+  if (!q) { clearTimeout(_gBuscaTimer); box.innerHTML = ''; return; }
+  const ql = q.toLowerCase();
+  const cilsLoc = (S.cilData?.cilindros || S.gvData?.cilindros || [])
+    .filter((c) => c.condicao_op !== 'baixado' && `${c.codigo} ${c.numero_gravado || ''} ${c.tipo_nome} ${c.cliente_nome || ''}`.toLowerCase().includes(ql))
     .slice(0, 6);
-  const clis = (S.clientesBase || [])
-    .filter((c) => `${c.nome} ${c.bairro || ''} ${c.whatsapp || ''}`.toLowerCase().includes(q))
+  const clisLoc = (S.clientesBase || [])
+    .filter((c) => `${c.nome} ${c.bairro || ''} ${c.whatsapp || ''}`.toLowerCase().includes(ql))
     .slice(0, 4);
-  if (!cils.length && !clis.length) {
-    box.innerHTML = `<div class="gsearch-drop"><div class="small" style="padding:10px;text-align:center">Nenhum resultado para "${esc(S.gBusca)}"</div></div>`;
+  if (cilsLoc.length || clisLoc.length || q.length < 2) {
+    box.innerHTML = `<div class="gsearch-drop">${renderResultadosBusca({ cilindros: cilsLoc, clientes: clisLoc, contratos: [] }, q, false)}</div>`;
+  } else {
+    box.innerHTML = `<div class="gsearch-drop"><div class="small" style="padding:10px;text-align:center">Buscando...</div></div>`;
+  }
+  clearTimeout(_gBuscaTimer);
+  if (q.length < 2) return;
+  const seq = ++_gBuscaSeq;
+  _gBuscaTimer = setTimeout(async () => {
+    try {
+      const res = await api(`/api/buscar?q=${encodeURIComponent(q)}`);
+      if (seq !== _gBuscaSeq) return;
+      const b2 = document.getElementById('g-drop');
+      if (b2 && S.gBusca.trim() === q) b2.innerHTML = `<div class="gsearch-drop">${renderResultadosBusca(res, q, false)}</div>`;
+    } catch {}
+  }, 220);
+}
+
+function abrirBuscaMobile() {
+  abrirModal(`
+    <div class="dh"><div><h3>Busca rápida</h3><div class="small">Cilindros, clientes e contratos</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <div class="db">
+      <div class="field" style="margin-bottom:10px">
+        <input id="mob-search-inp" class="input" placeholder="Digite PB-..., série, nome ou contrato..." value="${esc(S.gBusca || '')}" oninput="executarBuscaMobile(this.value)" autocomplete="off">
+      </div>
+      <div id="mob-search-res" style="max-height:55vh;overflow-y:auto"><div class="small" style="padding:12px;text-align:center">Digite ao menos 2 caracteres para buscar.</div></div>
+    </div>`);
+  setTimeout(() => { const el = document.getElementById('mob-search-inp'); if (el) el.focus(); }, 60);
+  if ((S.gBusca || '').trim().length >= 2) executarBuscaMobile(S.gBusca);
+}
+
+let _mobBuscaTimer = null;
+let _mobBuscaSeq = 0;
+function executarBuscaMobile(val) {
+  S.gBusca = val || '';
+  const q = S.gBusca.trim();
+  const resEl = document.getElementById('mob-search-res');
+  if (!resEl) return;
+  clearTimeout(_mobBuscaTimer);
+  if (q.length < 2) {
+    resEl.innerHTML = `<div class="small" style="padding:12px;text-align:center">Digite ao menos 2 caracteres para buscar.</div>`;
     return;
   }
-  box.innerHTML = `<div class="gsearch-drop">
-    ${cils.length ? `<div class="gsearch-grp">Cilindros</div>${cils.map((c) => `<button class="gsearch-it" onclick="S.gBusca='';document.getElementById('g-drop').innerHTML='';abrirCilindro('${esc(c.codigo)}')">
-      <span><b class="mono">${esc(c.codigo)}</b> · ${esc(c.tipo_nome)} <span class="small">(${numBR(c.m3)} m³)</span>${c.cliente_nome ? ` · <span class="small">${esc(c.cliente_nome)}</span>` : ''}</span>
-      <span class="badge ${badgeCorEtapa(c.etapa)}">${esc(c.estado_atual_label || lbl(c.condicao_op))}</span>
-    </button>`).join('')}` : ''}
-    ${clis.length ? `<div class="gsearch-grp">Clientes</div>${clis.map((c) => `<button class="gsearch-it" onclick="S.gBusca='';document.getElementById('g-drop').innerHTML='';abrirCliente(${c.id})">
-      <span><b>${esc(c.nome)}</b>${c.bairro ? ` <span class="small">· ${esc(c.bairro)}</span>` : ''}</span>
-      <span class="small">Abrir →</span>
-    </button>`).join('')}` : ''}
-  </div>`;
+  resEl.innerHTML = `<div class="small" style="padding:12px;text-align:center">Buscando...</div>`;
+  const seq = ++_mobBuscaSeq;
+  _mobBuscaTimer = setTimeout(async () => {
+    try {
+      const res = await api(`/api/buscar?q=${encodeURIComponent(q)}`);
+      if (seq !== _mobBuscaSeq) return;
+      const el = document.getElementById('mob-search-res');
+      if (el) el.innerHTML = renderResultadosBusca(res, q, true);
+    } catch (e) {
+      const el = document.getElementById('mob-search-res');
+      if (el) el.innerHTML = `<div class="small" style="padding:12px;color:var(--err)">${esc(e.message || 'Erro na busca')}</div>`;
+    }
+  }, 200);
+}
+
+function abrirModalTrocarSenha() {
+  abrirModal(`
+    <div class="dh"><div><h3>Alterar minha senha</h3><div class="small">${esc(S.eu?.nome || '')} · ${esc(S.eu?.email || '')}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" id="f-senha" onsubmit="event.preventDefault();salvarMinhaSenha(this)">
+      <div class="field"><label>Senha atual *</label><input class="input" name="atual" type="password" required autocomplete="current-password"></div>
+      <div class="field"><label>Nova senha (mín. 6 caracteres) *</label><input class="input" name="nova" type="password" required minlength="6" autocomplete="new-password"></div>
+      <div class="field" style="margin:0"><label>Confirmar nova senha *</label><input class="input" name="nova2" type="password" required minlength="6" autocomplete="new-password"></div>
+    </form>
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-senha').requestSubmit()">Salvar nova senha</button></div>`);
+}
+async function salvarMinhaSenha(f) {
+  const b = Object.fromEntries(new FormData(f).entries());
+  if (String(b.nova || '').length < 6) { toast('A nova senha precisa ter 6 caracteres ou mais.', 'err'); return; }
+  if (b.nova !== b.nova2) { toast('As novas senhas não conferem.', 'err'); return; }
+  try {
+    await api('/api/senha', { method: 'POST', body: { atual: b.atual, nova: b.nova } });
+    fecharModal();
+    toast('Senha alterada! Outras sessões foram encerradas.', 'ok');
+  } catch (e) { toast(e.message, 'err'); }
 }
 document.addEventListener('click', (e) => {
   if (!e.target.closest?.('.gsearch')) { const d = document.getElementById('g-drop'); if (d) d.innerHTML = ''; }
@@ -3393,13 +3488,19 @@ function atualizarListaCli() {
   const lEl = document.getElementById('cli-l');
   if (lEl) lEl.innerHTML = renderCliRows(lista);
 }
+function badgeRegimeCliente(r, mostrarPadrao = false) {
+  if (r === 'troca_livre') return `<span class="badge ok">Troca livre</span>`;
+  if (r === 'casco_cliente') return `<span class="badge">Casco próprio</span>`;
+  return mostrarPadrao ? `<span class="badge brand">Comodato</span>` : '';
+}
+
 function renderCliRows(arg = null) {
   const lista = arg || filtrarClientes();
   if (!lista.length) return `<div class="empty"><b>Nenhum cliente neste filtro</b>Toque em <b>+ Novo Cliente</b> para cadastrar rapidamente.</div>`;
   const vis = lista.slice(0, S.cliLimite);
   return vis.map((c) => `<div class="item-row click" onclick="abrirCliente(${c.id})">
     <div style="flex:1;min-width:200px">
-      <div><b>${esc(c.nome)}</b>${c.documento ? ` <span class="small mono">· ${esc(c.documento)}</span>` : ''}</div>
+      <div class="row" style="gap:6px"><b>${esc(c.nome)}</b>${badgeRegimeCliente(c.regime_cilindros)}${c.documento ? ` <span class="small mono">· ${esc(c.documento)}</span>` : ''}</div>
       <div class="small">${esc(c.whatsapp || c.telefone || 'Sem telefone')}${c.representante ? ' · Resp.: ' + esc(c.representante) : ''}${c.bairro ? ' · ' + esc(c.bairro) : ''}</div>
     </div>
     <div class="row" onclick="event.stopPropagation()">
@@ -3415,7 +3516,7 @@ async function abrirCliente(id) {
   try {
     const d = await api(`/api/clientes-custodia/${id}`), c = d.cliente;
     abrirModal(`
-      <div class="dh"><div><h3>${esc(c.nome)}</h3><div class="small">${esc(c.documento || 'Sem CPF/CNPJ')} · ${esc(c.whatsapp || c.telefone || 'Sem telefone')}${c.representante ? ' · Resp.: ' + esc(c.representante) : ''}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+      <div class="dh"><div><div class="row" style="gap:8px"><h3>${esc(c.nome)}</h3>${badgeRegimeCliente(c.regime_cilindros, true)}</div><div class="small">${esc(c.documento || 'Sem CPF/CNPJ')} · ${esc(c.whatsapp || c.telefone || 'Sem telefone')}${c.representante ? ' · Resp.: ' + esc(c.representante) : ''}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
       <div class="db">
         ${c.rua || c.endereco || c.bairro ? `<div class="small" style="margin-bottom:10px"><b>Endereço:</b> ${esc([c.rua && c.numero ? `${c.rua}, ${c.numero}${c.complemento ? ' - ' + c.complemento : ''}` : c.endereco, c.bairro, [c.cidade, c.estado].filter(Boolean).join('/'), c.cep ? 'CEP ' + c.cep : '', c.pais].filter(Boolean).join(' · '))}</div>` : ''}
         <div class="row" style="margin-bottom:14px">
@@ -3428,7 +3529,7 @@ async function abrirCliente(id) {
         <div class="small" style="font-weight:700;text-transform:uppercase;margin-bottom:6px">Cilindros em custódia (${(c.cilindros_lista || []).length})</div>
         ${(c.cilindros_lista || []).map((x) => `<div class="item-row click" style="padding:8px 0" onclick="abrirCilindro('${esc(x.codigo)}')">
           <span><b class="mono">${esc(x.codigo)}</b> · ${esc(x.tipo_nome)} (${x.dias_posse}d)</span>
-          <span class="badge ${x.vencido ? 'err' : 'brand'}">${x.contrato_devolucao ? 'até ' + dataBR(x.contrato_devolucao) : 'Em custódia'}</span>
+          <span class="badge ${c.regime_cilindros === 'troca_livre' ? 'ok' : x.vencido ? 'err' : 'brand'}">${c.regime_cilindros === 'troca_livre' ? 'Troca livre' : x.contrato_devolucao ? 'até ' + dataBR(x.contrato_devolucao) : 'Em custódia'}</span>
         </div>`).join('') || `<div class="sub" style="margin-bottom:12px">Nenhum cilindro sob custódia.</div>`}
         <div class="sep"></div>
         <div class="small" style="font-weight:700;text-transform:uppercase;margin-bottom:6px">Contratos (${(d.contratos || []).length})</div>
@@ -3464,11 +3565,12 @@ async function buscarCepAuto(cepRaw, form) {
 }
 
 async function abrirModalNovoCliente(id = null, onSalvo = null) {
-  let c = { nome: '', documento: '', whatsapp: '', representante: '', rua: '', numero: '', complemento: '', cep: '', bairro: '', cidade: 'Curitiba', estado: 'PR', pais: 'Brasil', obs: '' };
+  let c = { nome: '', documento: '', whatsapp: '', representante: '', regime_cilindros: 'comodato', rua: '', numero: '', complemento: '', cep: '', bairro: '', cidade: 'Curitiba', estado: 'PR', pais: 'Brasil', obs: '' };
   if (id) {
     const d = await api(`/api/clientes-custodia/${id}`);
     c = {
       ...c, ...d.cliente,
+      regime_cilindros: d.cliente.regime_cilindros || 'comodato',
       representante: d.cliente.representante || d.cliente.responsavel_compras || '',
       rua: d.cliente.rua || d.cliente.endereco || '',
       cidade: d.cliente.cidade || 'Curitiba',
@@ -3476,6 +3578,7 @@ async function abrirModalNovoCliente(id = null, onSalvo = null) {
       pais: d.cliente.pais || 'Brasil',
     };
   }
+  const podeTrocaLivre = !!S.eu?.gestao;
   window._onCliSalvo = onSalvo;
   abrirModal(`<div class="dh"><div><h3>${id ? 'Editar Cliente' : 'Cadastro de Cliente'}</h3><div class="small">Dados essenciais e endereço completo obrigatório para contrato e entrega</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <form class="db" id="f-cli" onsubmit="event.preventDefault();salvarCliForm(${id || 'null'},this)">
@@ -3484,7 +3587,16 @@ async function abrirModalNovoCliente(id = null, onSalvo = null) {
         <div class="field"><label>CPF / CNPJ</label><input class="input mono" name="documento" value="${esc(c.documento || '')}" placeholder="000.000.000-00"></div>
         <div class="field"><label>Telefone / WhatsApp</label><input class="input" name="whatsapp" value="${esc(c.whatsapp || c.telefone || '')}" placeholder="(41) 99999-9999"></div>
       </div>
-      <div class="field"><label>Representante (opcional)</label><input class="input" name="representante" value="${esc(c.representante || '')}" placeholder="Quem retira ou assina o contrato"></div>
+      <div class="grid g2">
+        <div class="field"><label>Representante (opcional)</label><input class="input" name="representante" value="${esc(c.representante || '')}" placeholder="Quem retira ou assina o contrato"></div>
+        <div class="field"><label>Regime de cilindros</label>
+          <select class="input" name="regime_cilindros" ${!podeTrocaLivre && c.regime_cilindros === 'troca_livre' ? 'disabled' : ''}>
+            <option value="comodato" ${c.regime_cilindros === 'comodato' ? 'selected' : ''}>Comodato (prazo padrão + diária)</option>
+            ${podeTrocaLivre || c.regime_cilindros === 'troca_livre' ? `<option value="troca_livre" ${c.regime_cilindros === 'troca_livre' ? 'selected' : ''}>Troca livre (sem diária · só Gestão)</option>` : ''}
+            <option value="casco_cliente" ${c.regime_cilindros === 'casco_cliente' ? 'selected' : ''}>Casco próprio do cliente</option>
+          </select>
+        </div>
+      </div>
       <div class="sep"></div>
       <div class="small" style="font-weight:700;text-transform:uppercase;margin-bottom:8px;color:var(--brand)">Endereço obrigatório</div>
       <div class="grid g2">
