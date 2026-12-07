@@ -72,7 +72,10 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
   const u = { id: 1, nome: 'Jow', email: 'jow@play.test', perfil: 'gestao', funcao: 'gestao', gestao: true, permissoes: ['*'] };
 
   // Cria cliente, cilindros e operações mínimas
-  await Cli.salvarClienteCustodia(env, u, null, { nome: 'Cliente Teste', documento: '52998224725', whatsapp: '41999998888' });
+  await Cli.salvarClienteCustodia(env, u, null, {
+    nome: 'Cliente Teste', documento: '52998224725', whatsapp: '41999998888',
+    rua: 'Rua Teste', numero: '100', cep: '80230-010', bairro: 'Batel', cidade: 'Curitiba', estado: 'PR', pais: 'Brasil',
+  });
   await Cil.criar(env, u, { codigo: 'PB-0001', tipo: 'G', condicao_op: 'vazio' });
   await Cil.criar(env, u, { codigo: 'PB-0002', tipo: 'T', condicao_op: 'cheio', motivo: 'Carga inicial' });
   const tipos = (await env.DB.prepare(`SELECT * FROM cilindro_tipos ORDER BY ordem`).all()).results;
@@ -213,6 +216,18 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
   `, ctx);
   const modalRet = els.get('modal-root').innerHTML;
   assert.ok(!modalRet.includes('Nº do pedido no Gestor'), 'retirada não deve exigir pedido no Gestor');
+
+  // Valida campos de endereço obrigatórios no modal de cadastro de cliente e no cadastro rápido
+  await vm.runInContext(`abrirModalNovoCliente(null)`, ctx);
+  const modalNovoCli = els.get('modal-root').innerHTML;
+  for (const nm of ['name="cep"', 'name="rua"', 'name="numero"', 'name="bairro"', 'name="cidade"', 'name="estado"', 'name="pais"']) {
+    assert.ok(modalNovoCli.includes(nm), `Modal de novo cliente deve conter campo obrigatório ${nm}`);
+  }
+  vm.runInContext(`_W.novoCliAberto = true; renderFluxo();`, ctx);
+  const modalFluxoCli = els.get('modal-root').innerHTML;
+  for (const nm of ['name="cep"', 'name="rua"', 'name="numero"', 'name="bairro"', 'name="cidade"', 'name="estado"', 'name="pais"']) {
+    assert.ok(modalFluxoCli.includes(nm), `Cadastro rápido de cliente no fluxo deve conter campo obrigatório ${nm}`);
+  }
 
   // Testa blindagem de custos para a equipe (Álvaro / estoque) tanto na camada HTTP quanto nos modais
   await env.DB.prepare(`INSERT INTO usuarios (id, nome, email, senha_hash, sal, perfil, funcao, ativo) VALUES (2,'Álvaro','alvaro@play.test','x','y','operacao','estoque',1)`).run();

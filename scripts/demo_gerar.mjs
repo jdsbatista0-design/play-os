@@ -120,9 +120,13 @@ export async function gerarDemo30Dias(dbPath = path.resolve('.wrangler/demo-30d.
       nome,
       documento: cpfFicticio(100 + i),
       whatsapp: `4190000${String(1000 + i)}`,
-      endereco: `Rua Fictícia Demo, ${100 + i * 10}`,
+      rua: 'Rua Fictícia Demo',
+      numero: String(100 + i * 10),
+      cep: `80230-${String(100 + i).padStart(3, '0')}`,
       bairro,
       cidade: 'Curitiba',
+      estado: 'PR',
+      pais: 'Brasil',
     });
     const ctr = await Ctr.criar(env, alzira, {
       tipo: 'contrato_mae',

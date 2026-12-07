@@ -41,7 +41,8 @@ for (const x of [gestao, estoque, motorista]) {
     .bind(x.nome, x.email, x.perfil, x.funcao).run();
 }
 const cliente = await Cli.salvarClienteCustodia(env, gestao, null, {
-  nome: 'Decoradora Teste', documento: '11.222.333/0001-81', whatsapp: '41988887777', bairro: 'Hauer', cidade: 'Curitiba',
+  nome: 'Decoradora Teste', documento: '11.222.333/0001-81', whatsapp: '41988887777',
+  rua: 'Rua Teste', numero: '100', cep: '81630-010', bairro: 'Hauer', cidade: 'Curitiba', estado: 'PR', pais: 'Brasil',
 });
 
 async function novoCilindro(tipo, condicao) {

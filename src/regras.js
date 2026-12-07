@@ -277,6 +277,83 @@ export function num(v) {
 export function round2(n) { return Math.round((n + Number.EPSILON) * 100) / 100; }
 function round4(n) { return Math.round((n + Number.EPSILON) * 10000) / 10000; }
 
+// Endereço completo obrigatório no cadastro de cliente (decisão Jow 06/12/2026):
+// rua, número, CEP, bairro, cidade, estado e país.
+export function validarEnderecoCliente(b = {}) {
+  const txt = (v) => String(v ?? '').trim();
+  const rua = txt(b.rua);
+  const numero = txt(b.numero);
+  const complemento = txt(b.complemento) || null;
+  const cepRaw = txt(b.cep);
+  const bairro = txt(b.bairro);
+  const cidade = txt(b.cidade);
+  const estadoRaw = txt(b.estado ?? b.uf);
+  const pais = txt(b.pais);
+
+  const faltando = [];
+  if (!rua) faltando.push('rua');
+  if (!numero) faltando.push('número');
+  if (!cepRaw) faltando.push('CEP');
+  if (!bairro) faltando.push('bairro');
+  if (!cidade) faltando.push('cidade');
+  if (!estadoRaw) faltando.push('estado');
+  if (!pais) faltando.push('país');
+  if (faltando.length) {
+    return {
+      ok: false,
+      erro: `Endereço obrigatório incompleto: informe ${faltando.join(', ')}.`,
+      faltando,
+    };
+  }
+
+  const ehBrasil = /^brasil$/i.test(semAcento(pais));
+  let cep = cepRaw;
+  let estado = estadoRaw;
+  if (ehBrasil) {
+    const dig = cepRaw.replace(/\D+/g, '');
+    if (dig.length !== 8) {
+      return { ok: false, erro: 'CEP inválido. Informe os 8 dígitos do CEP (ex.: 80230-010).', faltando: ['cep'] };
+    }
+    cep = `${dig.slice(0, 5)}-${dig.slice(5)}`;
+    estado = estadoRaw.toUpperCase();
+    if (!/^[A-Z]{2}$/.test(estado)) {
+      return { ok: false, erro: 'Estado inválido. Informe a sigla com 2 letras (ex.: PR).', faltando: ['estado'] };
+    }
+  } else if (cepRaw.length < 3) {
+    return { ok: false, erro: 'Informe um CEP / código postal válido.', faltando: ['cep'] };
+  }
+
+  const endereco = `${rua}, ${numero}${complemento ? ` - ${complemento}` : ''}`;
+  return {
+    ok: true,
+    rua,
+    numero,
+    complemento,
+    cep,
+    bairro,
+    cidade,
+    estado,
+    pais,
+    endereco,
+  };
+}
+
+export function formatarEnderecoCliente(c = {}) {
+  if (!c) return '';
+  const linha1 = c.rua && c.numero
+    ? `${c.rua}, ${c.numero}${c.complemento ? ` - ${c.complemento}` : ''}`
+    : (c.endereco || '');
+  const cidUf = [c.cidade, c.estado].filter(Boolean).join('/');
+  const partes = [
+    linha1,
+    c.bairro,
+    cidUf,
+    c.cep ? `CEP ${c.cep}` : '',
+    c.pais,
+  ].filter(Boolean);
+  return partes.join(' · ');
+}
+
 // Composição de referência do catálogo ("01 Baldo 18\" Game 241485") → linhas para virar materiais.
 export function lerComposicao(texto) {
   return String(texto || '').split(/\n+/).map((l) => l.trim()).filter(Boolean).map((linha) => {

@@ -36,7 +36,7 @@ for (const x of [gestao, estoque, motorista]) {
   await env.DB.prepare(`INSERT INTO usuarios (nome, email, senha_hash, sal, perfil, funcao) VALUES (?,?,'h','s',?,?)`)
     .bind(x.nome, x.email, x.perfil, x.funcao).run();
 }
-const cliBase = await Cli.salvarClienteCustodia(env, gestao, null, { nome: 'Cliente Independente', documento: '52998224725', whatsapp: '41999990000' });
+const cliBase = await Cli.salvarClienteCustodia(env, gestao, null, { nome: 'Cliente Independente', documento: '52998224725', whatsapp: '41999990000', rua: 'Rua Teste', numero: '100', cep: '80230-010', bairro: 'Batel', cidade: 'Curitiba', estado: 'PR', pais: 'Brasil' });
 
 test('Regra 2: nenhuma função ou tela exige pedido Olist (sistema independente)', async () => {
   const c = await Cil.criar(env, gestao, { tipo: 'T', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' });
@@ -126,7 +126,7 @@ test('Regra 8: prorrogar contrato e encerrar com cilindro no cliente exigem gest
 });
 
 test('Regra 9: cilindro não sai sem contrato assinado; contrato-mãe cobre recorrente; assinatura exige aceite de entrega técnica e manual', async () => {
-  const cliRec = await Cli.salvarClienteCustodia(env, gestao, null, { nome: 'Decoradora Recorrente', documento: '11144477735', whatsapp: '41999991111' });
+  const cliRec = await Cli.salvarClienteCustodia(env, gestao, null, { nome: 'Decoradora Recorrente', documento: '11144477735', whatsapp: '41999991111', rua: 'Rua Teste', numero: '200', cep: '80230-010', bairro: 'Batel', cidade: 'Curitiba', estado: 'PR', pais: 'Brasil' });
   const c1 = (await Cil.criar(env, gestao, { tipo: 'T', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
   const c2 = (await Cil.criar(env, gestao, { tipo: 'G', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
 

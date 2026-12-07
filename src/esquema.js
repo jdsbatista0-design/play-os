@@ -1,7 +1,7 @@
 // Esquema do banco D1 do Play OS — v20 (Gestão à Vista, Controle Real de Gás e Blindagem de Custódia).
 // 100% independente de ERP/Olist · Migrações estritamente aditivas (nunca apaga tabelas ou dados existentes).
 
-const VERSAO = '24';
+const VERSAO = '25';
 
 const SQL = `
 CREATE TABLE IF NOT EXISTS meta (chave TEXT PRIMARY KEY, valor TEXT);
@@ -39,8 +39,14 @@ CREATE TABLE IF NOT EXISTS clientes (
   telefone TEXT,
   whatsapp TEXT,
   endereco TEXT,
+  rua TEXT,
+  numero TEXT,
+  complemento TEXT,
+  cep TEXT,
   bairro TEXT,
   cidade TEXT DEFAULT 'Curitiba',
+  estado TEXT,
+  pais TEXT DEFAULT 'Brasil',
   regiao TEXT,
   rota TEXT,
   lat REAL,
@@ -426,7 +432,15 @@ export async function garantirEsquema(env) {
     try { await db.prepare(sql).run(); } catch {}
   }
 
-  // Migrações aditivas (v14–v24). Regra 06/12/2026: nenhuma migração altera a diária já salva.
+  // Migrações aditivas (v14–v25). Regra 06/12/2026: nenhuma migração altera a diária já salva.
+  await addCols('clientes', [
+    ['rua', 'TEXT'],
+    ['numero', 'TEXT'],
+    ['complemento', 'TEXT'],
+    ['cep', 'TEXT'],
+    ['estado', 'TEXT'],
+    ['pais', "TEXT DEFAULT 'Brasil'"],
+  ]);
   await addCols('cilindro_tipos', [['ativo', 'INTEGER NOT NULL DEFAULT 1'], ['bar_cheio', 'REAL']]);
   await addCols('cilindros', [
     ['gas_m3', 'REAL'],

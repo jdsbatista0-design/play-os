@@ -52,6 +52,7 @@ async function setupBase() {
   const karen = await criarU('Karen', 'karen@play.test', 'operacao', 'vendas');
   const cli = await Cli.salvarClienteCustodia(env, jow, null, {
     nome: 'Cliente Exemplo', documento: '52998224725', whatsapp: '41999990001',
+    rua: 'Rua Exemplo', numero: '100', cep: '80230-010', bairro: 'Batel', cidade: 'Curitiba', estado: 'PR', pais: 'Brasil',
   });
   const ctr = await Ctr.criar(env, jow, {
     tipo: 'cilindro', contrato_mae: 1, cliente_id: cli.id,

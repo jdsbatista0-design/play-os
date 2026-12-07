@@ -46,7 +46,7 @@ test('fluxo patrimonial completo em D1 memória: esquema v18, cadastro, entrega,
   const u = { id: 1, nome: 'Gestor', email: 'g@play.local', perfil: 'gestao', funcao: 'admin', gestao: true };
 
   // 1. Cliente independente com prevenção de duplicidade por CNPJ
-  const cli = await Cli.salvarClienteCustodia(env, u, null, { nome: 'Eventos Sul', documento: '11.222.333/0001-81', whatsapp: '41999990001', bairro: 'Batel' });
+  const cli = await Cli.salvarClienteCustodia(env, u, null, { nome: 'Eventos Sul', documento: '11.222.333/0001-81', whatsapp: '41999990001', rua: 'Rua Teste', numero: '100', cep: '80230-010', bairro: 'Batel', cidade: 'Curitiba', estado: 'PR', pais: 'Brasil' });
   await assert.rejects(() => Cli.salvarClienteCustodia(env, u, null, { nome: 'Outro', documento: '11222333000181', ignorar_duplicidade: true }), /CPF\/CNPJ/);
 
   // 2. Cadastro individual de cilindros + unicidade de número de série

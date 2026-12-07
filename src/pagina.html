@@ -1094,7 +1094,13 @@ function renderFluxo() {
           <input class="input" name="nome" placeholder="Nome / Razão Social *" required>
           <input class="input" name="documento" placeholder="CPF ou CNPJ *" required>
           <input class="input" name="whatsapp" placeholder="WhatsApp">
-          <input class="input" name="bairro" placeholder="Bairro (opcional)">
+          <input class="input mono" name="cep" placeholder="CEP * (ex.: 80230-010)" required maxlength="10" onblur="buscarCepAuto(this.value,this.form)">
+          <input class="input" name="rua" placeholder="Rua / Logradouro *" required>
+          <input class="input" name="numero" placeholder="Número *" required>
+          <input class="input" name="bairro" placeholder="Bairro *" required>
+          <input class="input" name="cidade" placeholder="Cidade *" value="Curitiba" required>
+          <input class="input mono" name="estado" placeholder="Estado (UF) *" value="PR" maxlength="2" style="text-transform:uppercase" required>
+          <input class="input" name="pais" placeholder="País *" value="Brasil" required>
         </div>
         <div style="margin-top:8px;display:flex;justify-content:flex-end"><button class="btn sm pri">Criar e selecionar</button></div>
       </form>` : ''}
@@ -3349,7 +3355,7 @@ async function abrirCliente(id) {
     abrirModal(`
       <div class="dh"><div><h3>${esc(c.nome)}</h3><div class="small">${esc(c.documento || 'Sem CPF/CNPJ')} · ${esc(c.whatsapp || c.telefone || 'Sem telefone')}${c.representante ? ' · Resp.: ' + esc(c.representante) : ''}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
       <div class="db">
-        ${c.endereco || c.bairro ? `<div class="small" style="margin-bottom:10px"><b>Endereço:</b> ${esc([c.endereco, c.bairro, c.cidade].filter(Boolean).join(', '))}</div>` : ''}
+        ${c.rua || c.endereco || c.bairro ? `<div class="small" style="margin-bottom:10px"><b>Endereço:</b> ${esc([c.rua && c.numero ? `${c.rua}, ${c.numero}${c.complemento ? ' - ' + c.complemento : ''}` : c.endereco, c.bairro, [c.cidade, c.estado].filter(Boolean).join('/'), c.cep ? 'CEP ' + c.cep : '', c.pais].filter(Boolean).join(' · '))}</div>` : ''}
         <div class="row" style="margin-bottom:14px">
           <button class="btn sm pri" onclick="fecharModal();iniciarFluxo('entrega',{cliente_id:${c.id},cliente_nome:'${esc(c.nome).replace(/'/g, '')}'})">Entregar</button>
           ${c.cilindros_posse ? `<button class="btn sm acc" onclick="fecharModal();iniciarFluxo('troca',{cliente_id:${c.id},cliente_nome:'${esc(c.nome).replace(/'/g, '')}'})">Trocar</button>
@@ -3378,11 +3384,38 @@ async function abrirCliente(id) {
   } catch (e) { toast(e.message, 'err'); }
 }
 
+async function buscarCepAuto(cepRaw, form) {
+  const dig = String(cepRaw || '').replace(/\D+/g, '');
+  if (dig.length !== 8 || !form) return;
+  try {
+    const r = await fetch(`https://viacep.com.br/ws/${dig}/json/`);
+    if (!r.ok) return;
+    const d = await r.json();
+    if (d.erro) return;
+    if (form.cep) form.cep.value = `${dig.slice(0, 5)}-${dig.slice(5)}`;
+    if (form.rua && d.logradouro) form.rua.value = d.logradouro;
+    if (form.bairro && d.bairro) form.bairro.value = d.bairro;
+    if (form.cidade && d.localidade) form.cidade.value = d.localidade;
+    if (form.estado && d.uf) form.estado.value = d.uf.toUpperCase();
+    if (form.pais && !form.pais.value) form.pais.value = 'Brasil';
+  } catch {}
+}
+
 async function abrirModalNovoCliente(id = null, onSalvo = null) {
-  let c = { nome: '', documento: '', whatsapp: '', representante: '', endereco: '', bairro: '', obs: '' };
-  if (id) { const d = await api(`/api/clientes-custodia/${id}`); c = { ...c, ...d.cliente, representante: d.cliente.representante || d.cliente.responsavel_compras || '' }; }
+  let c = { nome: '', documento: '', whatsapp: '', representante: '', rua: '', numero: '', complemento: '', cep: '', bairro: '', cidade: 'Curitiba', estado: 'PR', pais: 'Brasil', obs: '' };
+  if (id) {
+    const d = await api(`/api/clientes-custodia/${id}`);
+    c = {
+      ...c, ...d.cliente,
+      representante: d.cliente.representante || d.cliente.responsavel_compras || '',
+      rua: d.cliente.rua || d.cliente.endereco || '',
+      cidade: d.cliente.cidade || 'Curitiba',
+      estado: d.cliente.estado || 'PR',
+      pais: d.cliente.pais || 'Brasil',
+    };
+  }
   window._onCliSalvo = onSalvo;
-  abrirModal(`<div class="dh"><div><h3>${id ? 'Editar Cliente' : 'Cadastro Mínimo de Cliente'}</h3><div class="small">Apenas dados essenciais para contrato e custódia</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+  abrirModal(`<div class="dh"><div><h3>${id ? 'Editar Cliente' : 'Cadastro de Cliente'}</h3><div class="small">Dados essenciais e endereço completo obrigatório para contrato e entrega</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <form class="db" id="f-cli" onsubmit="event.preventDefault();salvarCliForm(${id || 'null'},this)">
       <div class="field"><label>Nome / Razão Social *</label><input class="input" name="nome" value="${esc(c.nome)}" required placeholder="Ex.: Buffet Sol Ltda"></div>
       <div class="grid g2">
@@ -3390,9 +3423,23 @@ async function abrirModalNovoCliente(id = null, onSalvo = null) {
         <div class="field"><label>Telefone / WhatsApp</label><input class="input" name="whatsapp" value="${esc(c.whatsapp || c.telefone || '')}" placeholder="(41) 99999-9999"></div>
       </div>
       <div class="field"><label>Representante (opcional)</label><input class="input" name="representante" value="${esc(c.representante || '')}" placeholder="Quem retira ou assina o contrato"></div>
+      <div class="sep"></div>
+      <div class="small" style="font-weight:700;text-transform:uppercase;margin-bottom:8px;color:var(--brand)">Endereço obrigatório</div>
       <div class="grid g2">
-        <div class="field"><label>Endereço para contrato</label><input class="input" name="endereco" value="${esc(c.endereco || '')}" placeholder="Rua, número"></div>
-        <div class="field"><label>Bairro</label><input class="input" name="bairro" value="${esc(c.bairro || '')}" placeholder="Bairro"></div>
+        <div class="field"><label>CEP *</label><input class="input mono" name="cep" value="${esc(c.cep || '')}" required maxlength="10" placeholder="80230-010" onblur="buscarCepAuto(this.value,this.form)"></div>
+        <div class="field"><label>País *</label><input class="input" name="pais" value="${esc(c.pais || 'Brasil')}" required placeholder="Brasil"></div>
+      </div>
+      <div class="grid g2">
+        <div class="field"><label>Rua / Logradouro *</label><input class="input" name="rua" value="${esc(c.rua || '')}" required placeholder="Ex.: Av. Sete de Setembro"></div>
+        <div class="field"><label>Número *</label><input class="input" name="numero" value="${esc(c.numero || '')}" required placeholder="Ex.: 2450 ou S/N"></div>
+      </div>
+      <div class="grid g2">
+        <div class="field"><label>Complemento (opcional)</label><input class="input" name="complemento" value="${esc(c.complemento || '')}" placeholder="Sala, apto, bloco"></div>
+        <div class="field"><label>Bairro *</label><input class="input" name="bairro" value="${esc(c.bairro || '')}" required placeholder="Ex.: Batel"></div>
+      </div>
+      <div class="grid g2">
+        <div class="field"><label>Cidade *</label><input class="input" name="cidade" value="${esc(c.cidade || 'Curitiba')}" required placeholder="Curitiba"></div>
+        <div class="field"><label>Estado (UF) *</label><input class="input mono" name="estado" value="${esc(c.estado || 'PR')}" required maxlength="2" style="text-transform:uppercase" placeholder="PR"></div>
       </div>
       <div class="field" style="margin:0"><label>Observação curta (opcional)</label><input class="input" name="obs" value="${esc(c.obs || '')}" placeholder="Ex.: Portaria nos fundos"></div>
     </form>
@@ -3420,8 +3467,8 @@ async function salvarCliForm(id, f, ignorarDup = false) {
 function abrirModalImportarCSV() {
   abrirModal(`<div class="dh"><h3>Importar Clientes (CSV)</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <div class="db">
-      <p class="sub" style="margin-top:0">Formato: <b>nome;cnpj;whatsapp;endereco;bairro</b></p>
-      <textarea class="input mono" id="imp-csv" style="min-height:130px" placeholder="nome;cnpj;whatsapp;bairro&#10;Buffet Sol;12.345.678/0001-90;41999990000;Batel"></textarea>
+      <p class="sub" style="margin-top:0">Formato: <b>nome;cnpj;whatsapp;cep;rua;numero;bairro;cidade;estado;pais</b></p>
+      <textarea class="input mono" id="imp-csv" style="min-height:130px" placeholder="nome;cnpj;whatsapp;cep;rua;numero;bairro;cidade;estado;pais&#10;Buffet Sol;12.345.678/0001-90;41999990000;80230-010;Av. Sete de Setembro;2450;Batel;Curitiba;PR;Brasil"></textarea>
     </div>
     <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="importarCSVSub()">Importar</button></div>`);
 }

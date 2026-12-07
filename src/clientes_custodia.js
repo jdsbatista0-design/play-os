@@ -3,7 +3,7 @@
 
 import { Erro } from './util.js';
 import { registrar, pode } from './acesso.js';
-import { hojeBR, num, round2, semAcento, diasEntre, validarCpfCnpj } from './regras.js';
+import { hojeBR, num, round2, semAcento, diasEntre, validarCpfCnpj, validarEnderecoCliente } from './regras.js';
 
 const limpo = (v) => { const s = String(v ?? '').trim(); return s || null; };
 const soDigitos = (v) => String(v || '').replace(/\D+/g, '') || null;
@@ -11,7 +11,7 @@ const soDigitos = (v) => String(v || '').replace(/\D+/g, '') || null;
 // Carrega base de clientes e custódia em 1 batch (ZERO N+1)
 async function carregarCustodia(env) {
   const [cls, cils, ops, ctrs] = await env.DB.batch([
-    env.DB.prepare(`SELECT id, nome, nome_fantasia, documento, documento_limpo, telefone, whatsapp, endereco, bairro, cidade, regiao, rota, segmento, responsavel_compras, obs, criado_em FROM clientes ORDER BY nome`),
+    env.DB.prepare(`SELECT id, nome, nome_fantasia, documento, documento_limpo, telefone, whatsapp, endereco, rua, numero, complemento, cep, bairro, cidade, estado, pais, regiao, rota, segmento, responsavel_compras, obs, criado_em FROM clientes ORDER BY nome`),
     env.DB.prepare(`
       SELECT c.id, c.codigo, c.tipo, c.numero_gravado, c.cliente_id, c.localizacao, c.condicao_op, c.situacao_com,
         c.ultima_mov_em, c.contrato_ativo_id, t.m3, t.nome tipo_nome, ct.data_devolucao contrato_devolucao
@@ -81,7 +81,8 @@ export async function listarClientesSimples(env, q) {
   const lim = Math.min(5000, Math.max(20, parseInt(q?.get('limit') || '5000', 10)));
 
   const rows = (await env.DB.prepare(`
-    SELECT c.id, c.nome, c.nome_fantasia, c.documento, c.documento_limpo, c.telefone, c.whatsapp, c.endereco, c.bairro, c.cidade,
+    SELECT c.id, c.nome, c.nome_fantasia, c.documento, c.documento_limpo, c.telefone, c.whatsapp,
+      c.endereco, c.rua, c.numero, c.complemento, c.cep, c.bairro, c.cidade, c.estado, c.pais,
       (SELECT count(*) FROM cilindros x WHERE x.cliente_id = c.id AND x.localizacao = 'no_cliente' AND x.condicao_op != 'baixado') cilindros_posse,
       (SELECT max(op.em) FROM cilindro_operacoes op WHERE op.cliente_id = c.id AND op.status != 'cancelado') ultima_mov
     FROM clientes c
@@ -92,8 +93,9 @@ export async function listarClientesSimples(env, q) {
   return rows.filter((c) => {
     const docLimpo = c.documento_limpo || String(c.documento || '').replace(/\D+/g, '');
     const telLimpo = `${c.whatsapp || ''} ${c.telefone || ''}`.replace(/\D+/g, '');
-    if (dig.length >= 3 && (docLimpo.includes(dig) || telLimpo.includes(dig))) return true;
-    return semAcento(`${c.nome} ${c.nome_fantasia || ''} ${c.documento || ''} ${c.bairro || ''} ${c.cidade || ''}`).includes(termo);
+    const cepLimpo = String(c.cep || '').replace(/\D+/g, '');
+    if (dig.length >= 3 && (docLimpo.includes(dig) || telLimpo.includes(dig) || cepLimpo.includes(dig))) return true;
+    return semAcento(`${c.nome} ${c.nome_fantasia || ''} ${c.documento || ''} ${c.rua || ''} ${c.bairro || ''} ${c.cidade || ''} ${c.estado || ''} ${c.cep || ''}`).includes(termo);
   }).slice(0, lim);
 }
 
@@ -190,11 +192,15 @@ export async function salvarClienteCustodia(env, u, id, b) {
 
   const tel = limpo(telRaw) || limpo(waRaw);
   const wa = limpo(waRaw) || limpo(telRaw);
+  const end = validarEnderecoCliente(b);
+  if (!end.ok) throw new Erro(400, end.erro);
+
   const tipoCli = b.tipo || (docLimpo?.length === 11 ? 'pessoa_fisica' : 'empresa');
   const resp = limpo(b.representante) || limpo(b.responsavel_compras);
   const vals = [
     nome, limpo(b.nome_fantasia), doc, docLimpo, tel, wa,
-    limpo(b.endereco), limpo(b.bairro), limpo(b.cidade) || 'Curitiba',
+    end.endereco, end.rua, end.numero, end.complemento, end.cep,
+    end.bairro, end.cidade, end.estado, end.pais,
     limpo(b.regiao), limpo(b.rota), resp, limpo(b.obs),
   ];
 
@@ -202,15 +208,16 @@ export async function salvarClienteCustodia(env, u, id, b) {
     await env.DB.prepare(`
       UPDATE clientes SET
         nome=?, nome_fantasia=?, documento=?, documento_limpo=?, telefone=?, whatsapp=?,
-        endereco=?, bairro=?, cidade=?, regiao=?, rota=?, responsavel_compras=?, obs=?, tipo=?
+        endereco=?, rua=?, numero=?, complemento=?, cep=?, bairro=?, cidade=?, estado=?, pais=?,
+        regiao=?, rota=?, responsavel_compras=?, obs=?, tipo=?
       WHERE id = ?
     `).bind(...vals, tipoCli, Number(id)).run();
     await registrar(env, u.id, 'cliente_atualizado', `cliente #${id}`, nome);
     return { id: Number(id) };
   }
   const r = await env.DB.prepare(`
-    INSERT INTO clientes (nome, nome_fantasia, documento, documento_limpo, telefone, whatsapp, endereco, bairro, cidade, regiao, rota, responsavel_compras, obs, tipo)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    INSERT INTO clientes (nome, nome_fantasia, documento, documento_limpo, telefone, whatsapp, endereco, rua, numero, complemento, cep, bairro, cidade, estado, pais, regiao, rota, responsavel_compras, obs, tipo)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
   `).bind(...vals, tipoCli).run();
   await registrar(env, u.id, 'cliente_criado', `cliente #${r.meta.last_row_id}`, nome);
   return { id: r.meta.last_row_id };
@@ -251,12 +258,20 @@ export async function importarClientesCustodia(env, u, b) {
       }
     }
     const tipoCli = raw.tipo || (docLimpo?.length === 11 ? 'pessoa_fisica' : 'empresa');
+    const ruaImp = limpo(raw.rua);
+    const numImp = limpo(raw.numero);
+    const compImp = limpo(raw.complemento);
+    const cepImp = limpo(raw.cep);
+    const estImp = limpo(raw.estado || raw.uf)?.toUpperCase() || null;
+    const paisImp = limpo(raw.pais) || 'Brasil';
+    const endImp = limpo(raw.endereco) || (ruaImp && numImp ? `${ruaImp}, ${numImp}${compImp ? ' - ' + compImp : ''}` : ruaImp);
     await env.DB.prepare(`
-      INSERT INTO clientes (nome, nome_fantasia, documento, documento_limpo, telefone, whatsapp, endereco, bairro, cidade, regiao, responsavel_compras, obs, tipo)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+      INSERT INTO clientes (nome, nome_fantasia, documento, documento_limpo, telefone, whatsapp, endereco, rua, numero, complemento, cep, bairro, cidade, estado, pais, regiao, responsavel_compras, obs, tipo)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     `).bind(
       nome, limpo(raw.nome_fantasia), doc, docLimpo, tel, tel,
-      limpo(raw.endereco), limpo(raw.bairro), limpo(raw.cidade) || 'Curitiba',
+      endImp, ruaImp, numImp, compImp, cepImp,
+      limpo(raw.bairro), limpo(raw.cidade) || 'Curitiba', estImp, paisImp,
       limpo(raw.regiao), limpo(raw.responsavel_compras), limpo(raw.obs), tipoCli,
     ).run();
     if (docLimpo) docsSet.add(docLimpo);

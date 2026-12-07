@@ -99,6 +99,7 @@ Este arquivo é a fonte de verdade do sistema. Toda mudança no Play OS precisa 
 
 ### Histórico de decisões
 
+- 06/12/2026 — Decisão do Jow: cadastro e edição de cliente exigem endereço completo obrigatório (**rua, número, CEP, bairro, cidade, estado e país**).
 - 06/12/2026 — Decisões do Jow: (1) nenhuma migração altera a diária salva; (2) prazo termina em `recolhido_em` (dia da recolha); (3) ERP é o Gestor, nº do pedido obrigatório em entrega/troca (máx. 40 chars); (4) OS sequencial (`OS-00001`) para todo atendimento; (5) medir TMA e SLA de entrega/retirada em horas úteis (24h/48h); (6) criar Caça-cilindros; (7) tela inicial inteligente "Hoje" em 3 níveis com dono por item; (8) diária em conta corrente (`diarias_lancamentos`) e ambiente preview isolado (`DB_DEMO`).
 - Dez/2026 — Gestão do sistema detalhada em GESTAO.md (10 níveis).
 - Dez/2026 — Só cilindros e gás, sem decoração e sem Olist. 5 dias livres, R$ 30/dia, fim de semana passa para segunda. Gás medido no manômetro (bar). O gás que sobra é da Play. Tamanhos oficiais confirmados (0,5 · 1 · 1,5 · 2,2 · 2,8 · 5,3 · 7,8). Prorrogação, abono, data passada e encerramento com cilindro no cliente: só o Jow.

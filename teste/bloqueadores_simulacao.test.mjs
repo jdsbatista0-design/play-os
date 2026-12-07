@@ -70,9 +70,11 @@ test('B1: com mais de 200 clientes, Zuleica Zanetti continua aparecendo na lista
   assert.equal(porCnpjLimpo[0].nome, 'Zuleica Zanetti');
 });
 
+const END = { rua: 'Rua Teste', numero: '100', cep: '80230-010', bairro: 'Batel', cidade: 'Curitiba', estado: 'PR', pais: 'Brasil' };
+
 test('B2 e C2: ajuste de inventário (sobra) e extravio encerram comodato e contrato abertos, permitindo nova entrega sem Erro interno', async () => {
-  const cliA = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente A B2', documento: '52998224725', whatsapp: '41999990002' });
-  const cliB = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente B B2', documento: '11144477735', whatsapp: '41999990003' });
+  const cliA = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente A B2', documento: '52998224725', whatsapp: '41999990002', ...END });
+  const cliB = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente B B2', documento: '11144477735', whatsapp: '41999990003', ...END });
   const c = await Cil.criar(env, jow, { tipo: 'T', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' });
   const cod = c.criados[0];
 
@@ -113,7 +115,7 @@ test('B2 e C2: ajuste de inventário (sobra) e extravio encerram comodato e cont
 });
 
 test('B3 e C8: provisório sem etiqueta e não medido regulariza com bar ou motivo, e impede vincular dois provisórios ao mesmo cilindro', async () => {
-  const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente Prov B3', documento: '39053344705', whatsapp: '41999990004' });
+  const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente Prov B3', documento: '39053344705', whatsapp: '41999990004', ...END });
   const c1 = await Cil.criar(env, jow, { tipo: 'T', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' });
   const c2 = await Cil.criar(env, jow, { tipo: 'T', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' });
   await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c1.criados[0], pedido_gestor: 'PED-B3-1' });
@@ -140,7 +142,7 @@ test('B3 e C8: provisório sem etiqueta e não medido regulariza com bar ou moti
 });
 
 test('B4: não permite agendar entrega/troca na rota sem contrato assinado; após assinatura, agenda e vincula contrato', async () => {
-  const cliSemCtr = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente Rota B4', documento: '71428793860', whatsapp: '41999990005' });
+  const cliSemCtr = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente Rota B4', documento: '71428793860', whatsapp: '41999990005', ...END });
   const c = await Cil.criar(env, jow, { tipo: 'T', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' });
   const cod = c.criados[0];
 
@@ -163,7 +165,7 @@ test('B4: não permite agendar entrega/troca na rota sem contrato assinado; apó
 });
 
 test('D1: Diárias a cobrar lista atrasos com WhatsApp pronto, permite marcar cobrado/pago e trava abono só para gestão', async () => {
-  const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente Diaria D1', documento: cpfValido(10), whatsapp: '41999990006' });
+  const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente Diaria D1', documento: cpfValido(10), whatsapp: '41999990006', ...END });
   const c1 = (await Cil.criar(env, jow, { tipo: 'G', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
   const c2 = (await Cil.criar(env, jow, { tipo: 'G', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
 
@@ -191,8 +193,8 @@ test('D1: Diárias a cobrar lista atrasos com WhatsApp pronto, permite marcar co
 });
 
 test('D2: casco pertencente a um cliente nunca pode ser entregue a outro cliente', async () => {
-  const dono = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Dono Casco D2', documento: cpfValido(20), whatsapp: '41999990007' });
-  const outro = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Outro Cliente D2', documento: cpfValido(21), whatsapp: '41999990008' });
+  const dono = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Dono Casco D2', documento: cpfValido(20), whatsapp: '41999990007', ...END });
+  const outro = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Outro Cliente D2', documento: cpfValido(21), whatsapp: '41999990008', ...END });
   const cCasco = (await Cil.criar(env, jow, { tipo: 'T', quantidade: 1, propriedade: 'cliente', dono_cliente_id: dono.id, condicao_op: 'cheio', validade_teste: '2030-01-01', motivo: 'Cadastro casco cliente' })).criados[0];
 
   // Tentar entregar para OUTRO cliente deve falhar
@@ -223,7 +225,7 @@ test('D4, U3 e U8: rejeita CPF/CNPJ inválido (111.111.111-11), bloqueia saída 
   await assert.rejects(() => Cli.salvarClienteCustodia(env, jow, null, { nome: 'CNPJ Falso', documento: '12.345.678/0001-00' }), /CPF\/CNPJ inválido/i);
 
   // U8: Telefone com dezenas de dígitos não dá Erro interno
-  const cliSemDoc = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Sem Documento D4', whatsapp: '419999988887777666655554444333322221111' });
+  const cliSemDoc = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Sem Documento D4', whatsapp: '419999988887777666655554444333322221111', ...END });
   assert.ok(cliSemDoc.id > 0);
 
   // D4: Cliente sem CPF/CNPJ NÃO pode levar cilindro da Play
@@ -231,14 +233,14 @@ test('D4, U3 e U8: rejeita CPF/CNPJ inválido (111.111.111-11), bloqueia saída 
   await assert.rejects(() => Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cliSemDoc.id, cilindro_saida: c, pedido_gestor: 'PED-D4-1' }), /CPF\/CNPJ válido/i);
 
   // Após cadastrar CPF válido, entrega funciona normalmente
-  await Cli.salvarClienteCustodia(env, jow, cliSemDoc.id, { nome: 'Sem Documento D4', documento: '16899535009', whatsapp: '41999990009' });
+  await Cli.salvarClienteCustodia(env, jow, cliSemDoc.id, { nome: 'Sem Documento D4', documento: '16899535009', whatsapp: '41999990009', ...END });
   const ok = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cliSemDoc.id, cilindro_saida: c, pedido_gestor: 'PED-D4-2' });
   assert.ok(ok.operacao.id > 0);
 });
 
 test('C1 e U2: troca em lote que falha na saída não grava metade da operação; recebimento bloqueia cliente errado', async () => {
-  const cli1 = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente C1 Um', documento: cpfValido(30), whatsapp: '41999990010' });
-  const cli2 = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente C1 Dois', documento: cpfValido(31), whatsapp: '41999990011' });
+  const cli1 = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente C1 Um', documento: cpfValido(30), whatsapp: '41999990010', ...END });
+  const cli2 = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente C1 Dois', documento: cpfValido(31), whatsapp: '41999990011', ...END });
   const cNoCli = (await Cil.criar(env, jow, { tipo: 'T', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
   const cVazio = (await Cil.criar(env, jow, { tipo: 'T', quantidade: 1, condicao_op: 'vazio', validade_teste: '2030-01-01' })).criados[0];
 
@@ -264,7 +266,7 @@ test('C1 e U2: troca em lote que falha na saída não grava metade da operação
 });
 
 test('C3: impede cancelar contrato enquanto houver cilindro ainda no cliente', async () => {
-  const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente C3', documento: cpfValido(35), whatsapp: '41999990012' });
+  const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente C3', documento: cpfValido(35), whatsapp: '41999990012', ...END });
   const c = (await Cil.criar(env, jow, { tipo: 'G', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
   const ent = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c, pedido_gestor: 'PED-C3-1' });
   assert.ok(ent.contrato_id);
@@ -279,7 +281,7 @@ test('C3: impede cancelar contrato enquanto houver cilindro ainda no cliente', a
 });
 
 test('C4: estorno de devolução desfaz de verdade (volta cilindro para cliente e reabre comodato/contrato)', async () => {
-  const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente C4', documento: cpfValido(40), whatsapp: '41999990013' });
+  const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente C4', documento: cpfValido(40), whatsapp: '41999990013', ...END });
   const c = (await Cil.criar(env, jow, { tipo: 'G', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
   const ent = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c, pedido_gestor: 'PED-C4-1' });
   const dev = await Ops.registrarOperacao(env, alvaro, { tipo: 'retirada', cilindro_retorno: c, bar: 0 });
@@ -300,7 +302,7 @@ test('C4: estorno de devolução desfaz de verdade (volta cilindro para cliente 
 });
 
 test('C5: prorrogar comodato atualiza contrato e renovar contrato atualiza comodato (prazos sincronizados)', async () => {
-  const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente C5', documento: cpfValido(45), whatsapp: '41999990014' });
+  const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente C5', documento: cpfValido(45), whatsapp: '41999990014', ...END });
   const c = (await Cil.criar(env, jow, { tipo: 'G', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
   const ent = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c, data: '2026-12-01', pedido_gestor: 'PED-C5-1' });
 
@@ -317,7 +319,7 @@ test('C5: prorrogar comodato atualiza contrato e renovar contrato atualiza comod
 });
 
 test('U1: busca sem acento ("natalia") e CNPJ sem pontuação encontra cliente em Clientes e Custódia', async () => {
-  await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Natália Decorações', documento: '11.222.333/0001-81', whatsapp: '41999990015' });
+  await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Natália Decorações', documento: '11.222.333/0001-81', whatsapp: '41999990015', ...END });
   const rAcento = await Cli.listarClientesCustodia(env, jow, new URLSearchParams('q=natalia'));
   assert.ok(rAcento.clientes.some((c) => c.nome === 'Natália Decorações'), 'busca sem acento deve achar Natália');
   const rCnpj = await Cli.listarClientesCustodia(env, jow, new URLSearchParams('q=11222333000181'));
@@ -340,7 +342,7 @@ test('U4: importação de clientes aceita homônimos com CPF diferente e classif
 });
 
 test('U5: contrato novo sem tipo sai por padrão como comodato de cilindro (nunca estrutura/decoração) e modelos excluem decoração', async () => {
-  const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente U5', documento: cpfValido(55), whatsapp: '41999990016' });
+  const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente U5', documento: cpfValido(55), whatsapp: '41999990016', ...END });
   const r = await Ctr.criar(env, jow, { cliente_id: cli.id, cliente_nome: 'Cliente U5' });
   assert.equal(r.contrato.tipo, 'cilindro', 'tipo padrão de contrato deve ser cilindro');
   const mods = await Ctr.listarModelos(env);
@@ -348,7 +350,7 @@ test('U5: contrato novo sem tipo sai por padrão como comodato de cilindro (nunc
 });
 
 test('U6: entrega agendada vencida aparece em entregas_atrasadas na Visão Geral (Regra Zero do Wagner)', async () => {
-  const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente Rota Atrasada U6', documento: cpfValido(60), whatsapp: '41999990017' });
+  const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente Rota Atrasada U6', documento: cpfValido(60), whatsapp: '41999990017', ...END });
   const ctr = await Ctr.criar(env, jow, { tipo: 'cilindro', cliente_id: cli.id, cliente_nome: 'Cliente Rota Atrasada U6' });
   await Ctr.aceitarPublico(env, ctr.contrato.token, { nome: 'Cliente Rota Atrasada U6', aceito: true, aceite_entrega_tecnica: true }, '127.0.0.1');
   const c = (await Cil.criar(env, jow, { tipo: 'G', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
@@ -364,6 +366,7 @@ test('Regressão simulador: nome cheio de curingas (%) não dá Erro 500 e contr
   const r = await Cli.salvarClienteCustodia(env, jow, null, {
     nome: '%_%_%_%_%_%_%_%_%_%_%_%_%_%_%_%_%_%_%_% Cliente Curinga',
     whatsapp: '41988887766',
+    ...END,
   });
   assert.ok(r.id > 0);
 

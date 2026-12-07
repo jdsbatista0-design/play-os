@@ -5,7 +5,7 @@
 
 import { Erro, params } from './util.js';
 import { tokenAleatorio, registrar, pode } from './acesso.js';
-import { hojeBR, somarDias, diasEntre, num, round2, prazoComodato, ajustarFimDeSemana } from './regras.js';
+import { hojeBR, somarDias, diasEntre, num, round2, prazoComodato, ajustarFimDeSemana, formatarEnderecoCliente } from './regras.js';
 
 export const TIPOS_CONTRATO = {
   cilindro: 'Comodato de Cilindro + Regulador',
@@ -388,12 +388,14 @@ export async function criar(env, u, b, origin = '') {
   let clienteDoc = String(b.cliente_doc || '').trim() || null;
   let clienteTel = String(b.cliente_telefone || '').trim() || null;
 
+  let enderecoCliente = null;
   if (clienteId) {
-    const cl = await env.DB.prepare(`SELECT id, nome, documento, telefone FROM clientes WHERE id = ?`).bind(clienteId).first();
+    const cl = await env.DB.prepare(`SELECT id, nome, documento, telefone, endereco, rua, numero, complemento, cep, bairro, cidade, estado, pais FROM clientes WHERE id = ?`).bind(clienteId).first();
     if (cl) {
       if (!clienteNome) clienteNome = cl.nome;
       if (!clienteDoc) clienteDoc = cl.documento;
       if (!clienteTel) clienteTel = cl.telefone;
+      enderecoCliente = formatarEnderecoCliente(cl) || null;
     }
   }
   if (!clienteNome) throw new Erro(400, 'Informe o nome do cliente para gerar o contrato.');
@@ -435,7 +437,7 @@ export async function criar(env, u, b, origin = '') {
     cilindro_codigo: b.cilindro_codigo || '',
     cilindro_tipo_nome: b.cilindro_tipo_nome || '',
     itens,
-    endereco_evento: b.endereco_evento || null,
+    endereco_evento: b.endereco_evento || enderecoCliente || null,
     data_retirada: retirada,
     data_devolucao: devolucao,
     diaria_atraso: diariaAtraso,
@@ -553,7 +555,7 @@ export async function criarDaCotacao(env, u, cotacaoId, b = {}, origin = '') {
     pedido_olist: b.pedido_olist || c.pedido_olist || null,
     titulo: b.titulo || `${TIPOS_CONTRATO[tipo]} — ${c.nome}`,
     itens,
-    endereco_evento: b.endereco_evento || null,
+    endereco_evento: b.endereco_evento || enderecoCliente || null,
     data_retirada: retirada,
     data_devolucao: devolucao,
     valor_locacao: b.valor_locacao ?? 0,
