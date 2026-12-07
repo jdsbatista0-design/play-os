@@ -11,6 +11,7 @@ import * as Ctr from '../src/contratos.js';
 import * as Intel from '../src/inteligencia.js';
 import * as Usu from '../src/usuarios.js';
 import * as OS from '../src/os.js';
+import * as Decor from '../src/decoracao.js';
 import { permissoesEfetivas } from '../src/acesso.js';
 
 function criarEnvMemoria() {
@@ -84,7 +85,7 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
   const [
     visao, matriz, clientesBase, util, gv, invs, ops, cliCust, ctrs, diarias, modelos,
     params, users, perms, audit, excecoes, balanco,
-    centralJow, osLista, cacaDados, osInd,
+    centralJow, osLista, cacaDados, osInd, decorCots, decorIns,
   ] = await Promise.all([
     Intel.visaoGeral(env, u),
     Intel.matrizCilindros(env, u, qVazia),
@@ -107,6 +108,8 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
     OS.listarOS(env, u, qVazia),
     OS.cacaCilindros(env, u, qVazia),
     OS.indicadoresOS(env, u, qVazia),
+    Decor.listarCotacoes(env, u, qVazia),
+    Decor.listarInsumos(env, u, new URLSearchParams('todos=1')),
   ]);
 
   const { document, window, els } = criarDOMFake();
@@ -127,7 +130,7 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
   ctx.__init = {
     eu: u, ref: { tamanhos: tipos },
     visao, matriz, clientesBase, util, gv, invs, ops, cliCust, ctrs, diarias, modelos,
-    params, users, perms, audit, excecoes, balanco, centralJow, osLista, cacaDados, osInd,
+    params, users, perms, audit, excecoes, balanco, centralJow, osLista, cacaDados, osInd, decorCots, decorIns,
   };
   vm.runInContext(`
     S.eu = __init.eu; S.ref = __init.ref; S.tipos = __init.ref.tamanhos || [];
@@ -138,6 +141,7 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
     S.cfgPermMeta = __init.perms; S.auditLista = __init.audit; S.cfgExcecoes = __init.excecoes;
     S.balancoData = __init.balanco;
     S.centralData = __init.centralJow; S.osData = __init.osLista; S.cacaData = __init.cacaDados; S.osIndData = __init.osInd;
+    S.decorCotacoes = __init.decorCots; S.decorInsumos = __init.decorIns;
   `, ctx);
 
   const cenarios = [
@@ -155,6 +159,8 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
     ['clientes/clientes', () => `S.aba='clientes';S.cliSub='clientes';render();`],
     ['clientes/contratos (Abertos)', () => `S.aba='clientes';S.cliSub='contratos';S.ctrSit='abertos';render();`],
     ['clientes/contratos (Vencidos e renovação + Diárias)', () => `S.aba='clientes';S.cliSub='contratos';S.ctrSit='atrasado';render();`],
+    ['decoracao/cotacoes', () => `S.aba='decoracao';S.decorSub='cotacoes';render();`],
+    ['decoracao/insumos', () => `S.aba='decoracao';S.decorSub='insumos';render();`],
     ['gestao/indicadores (Balanço)', () => `S.aba='gestao';S.cfgSub='indicadores';S.indTab='balanco';render();`],
     ['gestao/indicadores (Giro)', () => `S.aba='gestao';S.cfgSub='indicadores';S.indTab='giro';render();`],
     ['gestao/tma (TMA e prazos)', () => `S.aba='gestao';S.cfgSub='tma';render();`],

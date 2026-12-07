@@ -10,6 +10,7 @@ import * as Cil from '../src/cilindros.js';
 import * as Ctr from '../src/contratos.js';
 import * as Ops from '../src/operacoes.js';
 import * as OS from '../src/os.js';
+import * as Decor from '../src/decoracao.js';
 import { permissoesEfetivas, hashSenha } from '../src/acesso.js';
 
 export function abrirEnvSqlite(dbPath) {
@@ -380,6 +381,44 @@ export async function gerarDemo30Dias(dbPath = path.resolve('.wrangler/demo-30d.
   try {
     await Ops.registrarOperacao(env, wagner, { tipo: 'recebimento', cilindro_id: frota.T[3], bar: 0 });
   } catch {}
+
+  // 5j) 2 Orçamentos demo de Decoração com Balões (Escopo B)
+  {
+    const ins = await Decor.listarInsumos(env, jow);
+    const ins11 = ins.find((i) => i.nome.includes('11"')) || ins[0];
+    const insNum = ins.find((i) => i.nome.includes('40"')) || ins[1];
+    const insBub = ins.find((i) => i.categoria === 'bubble') || ins[2];
+    const orc1 = await Decor.salvarCotacao(env, karen, null, {
+      titulo: 'Aniversário 15 Anos · Arco Orgânico + Buquês Hélio',
+      cliente_id: clientes[0].id,
+      data_evento: somarDias(hoje, 12),
+      local_evento: 'Espaço Batel',
+      minutos_mao_obra: 90,
+      valor_entrega: 80,
+      observacoes: 'Paleta rosa antigo, dourado cromado e branco.',
+      itens: [
+        { insumo_id: ins11.id, quantidade: 60, usa_gas: 1, cor: 'Rosa e Dourado' },
+        { insumo_id: insNum.id, quantidade: 2, usa_gas: 1, cor: 'Dourado (1 e 5)' },
+        { insumo_id: insBub.id, quantidade: 3, usa_gas: 1, cor: 'Transparente c/ confete' },
+      ],
+    });
+    await Decor.atualizarStatusCotacao(env, karen, orc1.id, { status: 'enviada' });
+
+    const orc2 = await Decor.salvarCotacao(env, jow, null, {
+      titulo: 'Inauguração Loja Centro · Colunas + Balões Hélio',
+      cliente_id: clientes[2].id,
+      data_evento: somarDias(hoje, 5),
+      local_evento: 'Centro · Rua XV',
+      minutos_mao_obra: 60,
+      valor_entrega: 60,
+      desconto: 20,
+      observacoes: 'Montagem às 08h30 antes da abertura.',
+      itens: [
+        { insumo_id: ins11.id, quantidade: 80, usa_gas: 1, cor: 'Azul Marinho e Prata' },
+      ],
+    });
+    await Decor.aprovarPublicoOrcamento(env, orc2.token, { nome: clientes[2].nome, telefone: '41999990003' }, '127.0.0.1');
+  }
 
   const resumoCentral = await OS.centralHoje(env, jow);
   const resumoCaca = await OS.cacaCilindros(env, jow);
