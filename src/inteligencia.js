@@ -7,7 +7,7 @@
 
 import { Erro, params } from './util.js';
 import { pode } from './acesso.js';
-import { hojeBR, num, round2, situacaoTeste, diasEntre, somarDias, prazoComodato } from './regras.js';
+import { hojeBR, num, round2, situacaoTeste, diasEntre, somarDias, prazoComodato, contaCorrenteDiaria, SQL_FILTRO_COMODATOS_PENDENTES } from './regras.js';
 import {
   derivarEstado3D, proximaAcaoCilindro, calcularMatrizCapacidades,
   calcularUtilizacaoCilindro, CONDICOES_BLOQUEADAS,
@@ -53,7 +53,7 @@ export async function matrizCilindros(env, u, q) {
     const teste = situacaoTeste(c.validade_teste, hoje, avisoDias);
     const refDt = String(c.ultima_mov_em || c.criado_em || hoje).slice(0, 10);
     const diasSituacao = Math.max(0, diasEntre(refDt, hoje));
-    const limite = c.contrato_devolucao || (c.entregue_em ? prazoComodato(c) : null);
+    const limite = c.entregue_em ? prazoComodato(c) : (c.contrato_devolucao || null);
     const diasAtraso = limite && est.localizacao === 'no_cliente' && limite < hoje
       ? Math.max(0, diasEntre(limite, hoje)) : 0;
     const extraviado = est.condicao_op === 'extraviado' || est.localizacao === 'desconhecida';
@@ -154,13 +154,14 @@ export async function gestaoVista(env, u, q) {
   const [mat, parRes] = await Promise.all([
     matrizCilindros(env, u, q),
     env.DB.prepare(`
-      SELECT p.*, cl.nome cliente_nome, cl.telefone cliente_telefone, cl.whatsapp cliente_whatsapp,
+      SELECT p.*, o.numero os_numero, cl.nome cliente_nome, cl.telefone cliente_telefone, cl.whatsapp cliente_whatsapp,
         cl.endereco cliente_endereco, cl.bairro cliente_bairro, cl.cidade cliente_cidade,
         ce.codigo cil_entrega_codigo, ce.tipo cil_entrega_tipo,
         cr.codigo cil_recolha_codigo, cr.tipo cil_recolha_tipo,
         mot.nome motorista_nome
       FROM rotas_paradas p
       JOIN clientes cl ON cl.id = p.cliente_id
+      LEFT JOIN ordens_servico o ON o.id = p.os_id
       LEFT JOIN cilindros ce ON ce.id = p.cilindro_entrega_id
       LEFT JOIN cilindros cr ON cr.id = p.cilindro_recolha_id
       LEFT JOIN usuarios mot ON mot.id = p.motorista_id
@@ -197,7 +198,7 @@ export async function calcularAvisosRecolhimento(env, cilsEnriquecidos = null, h
 
   const avisos = [];
   for (const c of fonte) {
-    const limite = c.limite || c.contrato_devolucao || (c.entregue_em ? prazoComodato(c) : null);
+    const limite = c.entregue_em ? prazoComodato(c) : (c.limite || c.contrato_devolucao || null);
     const diasParaVencer = limite ? diasEntre(hoje, limite) : null;
     const diasAtraso = diasParaVencer != null && diasParaVencer < 0 ? Math.abs(diasParaVencer) : 0;
     const refDt = String(c.ultima_mov_em || c.entregue_em || c.criado_em || hoje).slice(0, 10);
@@ -532,7 +533,7 @@ export async function visaoGeral(env, u) {
     utilizacaoAtivos(env, u, new URLSearchParams('dias_parado=30')),
     env.DB.batch([
       env.DB.prepare(`SELECT status, tipo, count(*) n FROM rotas_paradas WHERE status IN ('pendente','programado','em_rota') GROUP BY status, tipo`),
-      env.DB.prepare(`SELECT k.id, k.entregue_em, k.dias_livres, k.prorrogacao_dias, k.diaria, k.diaria_status, k.diaria_valor_pago, k.devolvido_em, k.status, c.localizacao FROM comodatos k JOIN cilindros c ON c.id = k.cilindro_id WHERE k.status = 'aberto' OR COALESCE(k.diaria_status, 'aberta') IN ('aberta','cobrado')`),
+      env.DB.prepare(`SELECT k.id, k.entregue_em, k.dias_livres, k.prorrogacao_dias, k.diaria, k.diaria_status, k.diaria_valor_pago, k.diaria_abonada_valor, k.diaria_abonada_em, k.recolhido_em, k.devolvido_em, k.status, c.localizacao FROM comodatos k JOIN cilindros c ON c.id = k.cilindro_id WHERE ${SQL_FILTRO_COMODATOS_PENDENTES}`),
       env.DB.prepare(`SELECT count(*) n FROM contratos WHERE status NOT IN ('arquivado','cancelado') AND assinado_em IS NULL`),
       env.DB.prepare(`SELECT count(*) n FROM inventario_itens WHERE divergencia IS NOT NULL AND aprovado_em IS NULL AND COALESCE(excluido, 0) = 0`),
       env.DB.prepare(`
@@ -567,14 +568,10 @@ export async function visaoGeral(env, u) {
   const comodatosVencidosNoCliente = comodatosAtivos.filter((k) => k.status === 'aberto' && k.localizacao === 'no_cliente' && prazoComodato(k) < hoje).length;
   let diariasACobrarQtd = 0, diariasACobrarValor = 0;
   for (const k of comodatosAtivos) {
-    const st = k.diaria_status || 'aberta';
-    if (st === 'pago' || st === 'abonado') continue;
-    const lim = prazoComodato(k);
-    const fim = k.devolvido_em || hoje;
-    const atraso = Math.max(0, diasEntre(lim, fim));
-    if (atraso > 0) {
+    const cc = contaCorrenteDiaria(k, hoje);
+    if (cc.diasAtraso > 0 && cc.saldo > 0) {
       diariasACobrarQtd++;
-      diariasACobrarValor = round2(diariasACobrarValor + Math.max(0, atraso * num(k.diaria || 30) - num(k.diaria_valor_pago || 0)));
+      diariasACobrarValor = round2(diariasACobrarValor + cc.saldo);
     }
   }
   const avisosRecolhimento = await calcularAvisosRecolhimento(env, matData.cilindros, hoje);
@@ -1054,8 +1051,8 @@ export async function filaDoDia(env, u, q = null) {
       JOIN cilindros c ON c.id = k.cilindro_id
       JOIN cilindro_tipos t ON t.codigo = c.tipo
       JOIN clientes cl ON cl.id = k.cliente_id
-      WHERE k.status = 'aberto' OR COALESCE(k.diaria_status, 'aberta') IN ('aberta','cobrado')
-      ORDER BY k.entregue_em ASC LIMIT 200
+      WHERE ${SQL_FILTRO_COMODATOS_PENDENTES}
+      ORDER BY k.entregue_em ASC
     `),
     env.DB.prepare(`
       SELECT ct.id, ct.codigo, ct.cliente_nome, ct.cliente_telefone, ct.data_devolucao, ct.token,
@@ -1137,16 +1134,11 @@ export async function filaDoDia(env, u, q = null) {
   } else if (pessoa === 'alzira') {
     const diarias = [];
     for (const k of coms) {
-      const st = k.diaria_status || 'aberta';
-      if (st === 'pago' || st === 'abonado') continue;
-      const lim = prazoComodato(k);
-      const fim = k.devolvido_em || hoje;
-      const atraso = Math.max(0, diasEntre(lim, fim));
-      if (atraso <= 0) continue;
-      const saldo = round2(Math.max(0, atraso * num(k.diaria || 30) - num(k.diaria_valor_pago || 0)));
+      const cc = contaCorrenteDiaria(k, hoje);
+      if (cc.diasAtraso <= 0 || cc.saldo <= 0) continue;
       diarias.push({
         comodato_id: k.id, cliente_nome: k.cliente_nome, whatsapp: k.cliente_whatsapp || k.cliente_telefone || '',
-        cilindro_codigo: k.cilindro_codigo, dias_atraso: atraso, saldo_cobrar: saldo, status: st, limite: lim,
+        cilindro_codigo: k.cilindro_codigo, dias_atraso: cc.diasAtraso, saldo_cobrar: cc.saldo, status: cc.status, limite: cc.limite,
       });
     }
     fila.diarias_a_cobrar = diarias.slice(0, 40);

@@ -1,6 +1,6 @@
 // Cilindros: cadastro individual, custódia, comodato/locação com termo, prorrogação e capacidades em m³.
 
-import { hojeBR, situacaoComodato, situacaoTeste, prazoComodato, num, round2, volumeCilindro, diasEntre } from './regras.js';
+import { hojeBR, situacaoComodato, contaCorrenteDiaria, situacaoTeste, prazoComodato, num, round2, volumeCilindro, diasEntre, SQL_FILTRO_COMODATOS_PENDENTES } from './regras.js';
 import { tokenAleatorio, registrar, pode } from './acesso.js';
 import { Erro, params } from './util.js';
 import * as Ctr from './contratos.js';
@@ -463,10 +463,16 @@ export async function lancarDiarias(env, u, id, b) {
 // D1: Tela "Diárias a cobrar" (cliente, cilindro, dias de atraso, valor, WhatsApp pronto, cobrado/pago; abonar só gestão).
 export async function listarDiariasCobrar(env, u, q = null) {
   if (!u?.gestao && !pode(u, 'cobranca_diarias') && !pode(u, 'clientes') && !pode(u, 'contratos')) {
+    await registrar(env, u?.id, 'acesso_negado', 'diarias_listar', 'Sem permissão para listar diárias a cobrar');
     throw new Erro(403, 'Sem acesso à lista de diárias a cobrar.');
   }
   const filtro = q?.get('status') || 'pendentes';
   const hoje = hojeBR();
+  const incluirQuitados = ['todos', 'pago', 'abonado'].includes(filtro);
+  const whereSql = incluirQuitados
+    ? `(${SQL_FILTRO_COMODATOS_PENDENTES}) OR COALESCE(k.diaria_valor_pago, 0) > 0 OR COALESCE(k.diaria_abonada_valor, 0) > 0 OR k.diaria_status IN ('pago','abonado','cobrado')`
+    : `(${SQL_FILTRO_COMODATOS_PENDENTES})`;
+
   const rows = (await env.DB.prepare(`
     SELECT k.*, c.codigo cilindro_codigo, c.tipo cilindro_tipo, c.localizacao, t.nome tipo_nome, t.m3,
       cl.nome cliente_nome, cl.documento cliente_doc, cl.whatsapp cliente_whatsapp, cl.telefone cliente_telefone,
@@ -476,20 +482,17 @@ export async function listarDiariasCobrar(env, u, q = null) {
     JOIN cilindro_tipos t ON t.codigo = c.tipo
     JOIN clientes cl ON cl.id = k.cliente_id
     LEFT JOIN usuarios ua ON ua.id = k.diaria_abonada_por
-    ORDER BY k.id DESC LIMIT 500
+    WHERE ${whereSql}
+    ORDER BY k.id DESC
   `).all()).results;
 
   const todos = [];
   for (const r of rows) {
-    const sit = situacaoComodato(r, hoje);
-    if (sit.diasAtraso <= 0) continue;
-    const st = r.diaria_status || 'aberta';
-    const valorTotal = sit.valorDiarias;
-    const valorPago = round2(num(r.diaria_valor_pago || 0));
-    const saldo = (st === 'pago' || st === 'abonado') ? 0 : round2(Math.max(0, valorTotal - valorPago));
-    const limBR = sit.limite.split('-').reverse().join('/');
-    const valBR = saldo.toFixed(2).replace('.', ',');
-    const msg = `Olá ${r.cliente_nome}! O cilindro ${r.cilindro_codigo} (${r.tipo_nome}) está com ${sit.diasAtraso} dia(s) além do prazo (vencimento ${limBR}), totalizando R$ ${valBR} em diárias (R$ ${num(r.diaria || 30)}/dia). Podemos alinhar o pagamento e a devolução?`;
+    const cc = contaCorrenteDiaria(r, hoje);
+    if (cc.diasAtraso <= 0) continue;
+    const limBR = cc.limite.split('-').reverse().join('/');
+    const valBR = cc.saldo.toFixed(2).replace('.', ',');
+    const msg = `Olá ${r.cliente_nome}! O cilindro ${r.cilindro_codigo} (${r.tipo_nome}) está com ${cc.diasAtraso} dia(s) além do prazo (vencimento ${limBR}), totalizando R$ ${valBR} em diárias (R$ ${num(r.diaria || 30)}/dia). Podemos alinhar o pagamento e a devolução?`;
     todos.push({
       comodato_id: r.id,
       cliente_id: r.cliente_id,
@@ -499,16 +502,18 @@ export async function listarDiariasCobrar(env, u, q = null) {
       cilindro_codigo: r.cilindro_codigo,
       tipo_nome: r.tipo_nome,
       m3: r.m3,
-      cilindro_devolvido: r.status === 'encerrado' || !!r.devolvido_em,
+      cilindro_devolvido: r.status === 'encerrado' || !!r.devolvido_em || !!r.recolhido_em,
       entregue_em: r.entregue_em,
-      limite: sit.limite,
+      limite: cc.limite,
+      recolhido_em: r.recolhido_em || null,
       devolvido_em: r.devolvido_em,
-      dias_atraso: sit.diasAtraso,
+      dias_atraso: cc.diasAtraso,
       diaria_unitaria: num(r.diaria || 30),
-      valor_total: valorTotal,
-      valor_pago: valorPago,
-      saldo_cobrar: saldo,
-      status: st,
+      valor_total: cc.devido,
+      valor_pago: cc.valorPago,
+      valor_abonado: cc.valorAbonado,
+      saldo_cobrar: cc.saldo,
+      status: cc.status,
       cobrada_em: r.diaria_cobrada_em,
       paga_em: r.diaria_paga_em,
       abonada_em: r.diaria_abonada_em,
@@ -523,8 +528,8 @@ export async function listarDiariasCobrar(env, u, q = null) {
     pendentes_qtd: todos.filter((x) => x.status === 'aberta' || x.status === 'cobrado').length,
     em_aberto_valor: round2(todos.filter((x) => x.status === 'aberta').reduce((s, x) => s + x.saldo_cobrar, 0)),
     cobrado_valor: round2(todos.filter((x) => x.status === 'cobrado').reduce((s, x) => s + x.saldo_cobrar, 0)),
-    pago_valor: round2(todos.filter((x) => x.status === 'pago').reduce((s, x) => s + (x.valor_pago || x.valor_total), 0)),
-    abonado_valor: round2(todos.filter((x) => x.status === 'abonado').reduce((s, x) => s + x.valor_total, 0)),
+    pago_valor: round2(todos.reduce((s, x) => s + x.valor_pago, 0)),
+    abonado_valor: round2(todos.reduce((s, x) => s + x.valor_abonado, 0)),
   };
 
   let itens = todos;
@@ -539,7 +544,8 @@ export async function atualizarDiaria(env, u, comodatoId, b = {}) {
   if (!['cobrado', 'pago', 'abonar'].includes(acao)) throw new Erro(400, 'Ação de diária inválida (use cobrado, pago ou abonar).');
   const k = await env.DB.prepare(`SELECT k.*, c.codigo cilindro_codigo, cl.nome cliente_nome FROM comodatos k JOIN cilindros c ON c.id = k.cilindro_id JOIN clientes cl ON cl.id = k.cliente_id WHERE k.id = ?`).bind(comodatoId).first();
   if (!k) throw new Erro(404, 'Comodato não encontrado.');
-  const sit = situacaoComodato(k, hojeBR());
+  const cc = contaCorrenteDiaria(k, hojeBR());
+  const pedGestor = limpo(b.pedido_gestor);
 
   if (acao === 'abonar') {
     if (!u?.gestao) {
@@ -548,14 +554,25 @@ export async function atualizarDiaria(env, u, comodatoId, b = {}) {
     }
     const motivo = String(b.motivo || '').trim();
     if (motivo.length < 4) throw new Erro(400, 'Informe o motivo obrigatório para abonar a diária (mínimo 4 caracteres).');
-    await env.DB.prepare(`UPDATE comodatos SET diaria_status = 'abonado', diaria_abonada_em = datetime('now'), diaria_abonada_por = ?, diaria_abono_motivo = ? WHERE id = ?`)
-      .bind(u.id, motivo, comodatoId).run();
-    await registrar(env, u.id, 'diaria_abonada', `comodato #${comodatoId}`, `${k.cliente_nome} · ${k.cilindro_codigo} · R$ ${sit.valorDiarias}`, {
-      antes: { diaria_status: k.diaria_status || 'aberta', valor: sit.valorDiarias },
-      depois: { diaria_status: 'abonado' },
+    const valAbono = b.valor != null && b.valor !== ''
+      ? round2(Math.min(cc.saldo, Math.max(0, num(b.valor))))
+      : cc.saldo;
+    if (!(valAbono > 0)) throw new Erro(400, 'Não há saldo pendente de diária para abonar hoje.');
+    const novoAbonado = round2(cc.valorAbonado + valAbono);
+    const novoSaldo = round2(Math.max(0, cc.devido - cc.valorPago - novoAbonado));
+    const novoStatus = novoSaldo <= 0 ? 'abonado' : (k.diaria_status === 'cobrado' ? 'cobrado' : 'aberta');
+    await env.DB.batch([
+      env.DB.prepare(`INSERT INTO diarias_lancamentos (comodato_id, tipo, valor, motivo, pedido_gestor, usuario_id) VALUES (?, 'abono', ?, ?, ?, ?)`)
+        .bind(comodatoId, valAbono, motivo, pedGestor, u.id),
+      env.DB.prepare(`UPDATE comodatos SET diaria_status = ?, diaria_abonada_em = datetime('now'), diaria_abonada_por = ?, diaria_abono_motivo = ?, diaria_abonada_valor = ? WHERE id = ?`)
+        .bind(novoStatus, u.id, motivo, novoAbonado, comodatoId),
+    ]);
+    await registrar(env, u.id, 'diaria_abonada', `comodato #${comodatoId}`, `${k.cliente_nome} · ${k.cilindro_codigo} · R$ ${valAbono}`, {
+      antes: { diaria_status: cc.status, abonado: cc.valorAbonado, saldo: cc.saldo },
+      depois: { diaria_status: novoStatus, abonado: novoAbonado, saldo: novoSaldo },
       motivo,
     });
-    return { ok: true, status: 'abonado' };
+    return { ok: true, status: novoStatus, valor_abonado: valAbono, saldo: novoSaldo };
   }
 
   if (!u?.gestao && !pode(u, 'cobranca_diarias') && !pode(u, 'clientes') && !pode(u, 'contratos')) {
@@ -565,16 +582,23 @@ export async function atualizarDiaria(env, u, comodatoId, b = {}) {
 
   if (acao === 'cobrado') {
     await env.DB.prepare(`UPDATE comodatos SET diaria_status = 'cobrado', diaria_cobrada_em = datetime('now') WHERE id = ?`).bind(comodatoId).run();
-    await registrar(env, u.id, 'diaria_cobrada', `comodato #${comodatoId}`, `${k.cliente_nome} · ${k.cilindro_codigo} · R$ ${sit.valorDiarias}`, { motivo: limpo(b.obs) });
-    return { ok: true, status: 'cobrado' };
+    await registrar(env, u.id, 'diaria_cobrada', `comodato #${comodatoId}`, `${k.cliente_nome} · ${k.cilindro_codigo} · saldo R$ ${cc.saldo}`, { motivo: limpo(b.obs) });
+    return { ok: true, status: 'cobrado', saldo: cc.saldo };
   }
 
-  const valPago = b.valor != null && b.valor !== '' ? round2(num(b.valor)) : sit.valorDiarias;
+  const valPago = b.valor != null && b.valor !== '' ? round2(num(b.valor)) : cc.saldo;
   if (!(valPago > 0)) throw new Erro(400, 'Valor pago precisa ser maior que zero.');
-  await env.DB.prepare(`UPDATE comodatos SET diaria_status = 'pago', diaria_paga_em = datetime('now'), diaria_valor_pago = ?, diarias_lancadas = ? WHERE id = ?`)
-    .bind(valPago, valPago, comodatoId).run();
-  await registrar(env, u.id, 'diaria_paga', `comodato #${comodatoId}`, `${k.cliente_nome} · ${k.cilindro_codigo} · R$ ${valPago}`, { motivo: limpo(b.obs) });
-  return { ok: true, status: 'pago', valor_pago: valPago };
+  const novoPago = round2(cc.valorPago + valPago);
+  const novoSaldo = round2(Math.max(0, cc.devido - novoPago - cc.valorAbonado));
+  const novoStatus = novoSaldo <= 0 ? 'pago' : (k.diaria_status === 'cobrado' ? 'cobrado' : 'aberta');
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO diarias_lancamentos (comodato_id, tipo, valor, motivo, pedido_gestor, usuario_id) VALUES (?, 'pagamento', ?, ?, ?, ?)`)
+      .bind(comodatoId, valPago, limpo(b.obs) || limpo(b.motivo), pedGestor, u.id),
+    env.DB.prepare(`UPDATE comodatos SET diaria_status = ?, diaria_paga_em = datetime('now'), diaria_valor_pago = ?, diarias_lancadas = ? WHERE id = ?`)
+      .bind(novoStatus, novoPago, novoPago, comodatoId),
+  ]);
+  await registrar(env, u.id, 'diaria_paga', `comodato #${comodatoId}`, `${k.cliente_nome} · ${k.cilindro_codigo} · +R$ ${valPago} (total pago R$ ${novoPago})`, { motivo: limpo(b.obs) });
+  return { ok: true, status: novoStatus, valor_pago: novoPago, saldo: novoSaldo };
 }
 
 export async function termoDados(env, token) {

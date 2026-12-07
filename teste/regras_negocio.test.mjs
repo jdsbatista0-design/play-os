@@ -99,7 +99,7 @@ test('Regra 3: parâmetros padrão — 5 dias livres, diária R$ 30, custo do m�
 
 test('Regra 3: contrato gerado na entrega tem R$ 30/dia e devolução na segunda quando o prazo cai no fim de semana', async () => {
   const cod = await novoCilindro('T', 'cheio');
-  const r = await Ops.registrarOperacao(env, gestao, { idempotency_key: chave(), tipo: 'entrega', cliente_id: cliente.id, cilindro_saida: cod, data: '2026-11-30' });
+  const r = await Ops.registrarOperacao(env, gestao, { idempotency_key: chave(), tipo: 'entrega', cliente_id: cliente.id, cilindro_saida: cod, data: '2026-11-30', pedido_gestor: 'PED-RN-01' });
   assert.ok(r.contrato_id, 'A entrega deve gerar contrato');
   const { contrato } = await Ctr.detalhe(env, gestao, r.contrato_id);
   assert.equal(contrato.data_devolucao, '2026-12-07', 'Prazo do contrato cai no sábado: deve passar para segunda');
@@ -121,7 +121,7 @@ test('Regra 4: conversão do manômetro (bar) para m³', () => {
 test('Regra 4: cilindro que volta exige leitura do manômetro; com leitura, o gás que sobra fica registrado para a Play', async () => {
   await definirBarCheio(200);
   const cod = await novoCilindro('T', 'cheio');
-  await Ops.registrarOperacao(env, gestao, { idempotency_key: chave(), tipo: 'entrega', cliente_id: cliente.id, cilindro_saida: cod });
+  await Ops.registrarOperacao(env, gestao, { idempotency_key: chave(), tipo: 'entrega', cliente_id: cliente.id, cilindro_saida: cod, pedido_gestor: 'PED-RN-02' });
 
   await recusa(() => Ops.registrarOperacao(env, estoque, { idempotency_key: chave(), tipo: 'devolucao', cilindro_id: cod }),
     'Devolução sem leitura do manômetro não pode ser aceita (hoje vira 0 m³ e o gás que sobrou some)');
@@ -177,7 +177,7 @@ test('Regra 4: gás que chega do fornecedor exige nota fiscal e registra o custo
 
 test('Regra 5: só a gestão prorroga prazo, registra data passada e encerra contrato com cilindro ainda no cliente', async () => {
   const cod = await novoCilindro('T', 'cheio');
-  const r = await Ops.registrarOperacao(env, gestao, { idempotency_key: chave(), tipo: 'entrega', cliente_id: cliente.id, cilindro_saida: cod });
+  const r = await Ops.registrarOperacao(env, gestao, { idempotency_key: chave(), tipo: 'entrega', cliente_id: cliente.id, cilindro_saida: cod, pedido_gestor: 'PED-RN-03' });
 
   await recusa(() => Cil.prorrogar(env, estoque, r.comodato_id, { dias: 3, motivo: 'Cliente pediu' }),
     'Operador não pode prorrogar prazo (só o Jow)');
@@ -192,7 +192,7 @@ test('Regra 5: só a gestão prorroga prazo, registra data passada e encerra con
 
 // ---------- Migração de produção ----------
 
-test('Migração: banco de produção com diária R$ 100 passa para R$ 30', async () => {
+test('Migração (decisão Jow 06/12/2026): nenhuma atualização muda a diária salva pela gestão', async () => {
   const env2 = criarEnvMemoria();
   const m1 = await import('../src/esquema.js?producao-atual');
   await m1.garantirEsquema(env2);
@@ -202,5 +202,5 @@ test('Migração: banco de produção com diária R$ 100 passa para R$ 30', asyn
   const m2 = await import('../src/esquema.js?nova-versao');
   await m2.garantirEsquema(env2);
   const diaria = await env2.DB.prepare(`SELECT valor FROM parametros WHERE chave = 'diaria'`).first('valor');
-  assert.equal(Number(diaria), 30, 'Suba a versão do esquema e migre a diária de 100 para 30');
+  assert.equal(Number(diaria), 100, 'Migração nunca deve sobrescrever a diária configurada pela gestão');
 });

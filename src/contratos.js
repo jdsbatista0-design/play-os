@@ -4,7 +4,7 @@
 // → assinatura eletrônica com desenho (/contrato/:token) → renovar (com aditivo e histórico) → devolver & arquivar.
 
 import { Erro, params } from './util.js';
-import { tokenAleatorio, registrar } from './acesso.js';
+import { tokenAleatorio, registrar, pode } from './acesso.js';
 import { hojeBR, somarDias, diasEntre, num, round2, prazoComodato, ajustarFimDeSemana } from './regras.js';
 
 export const TIPOS_CONTRATO = {
@@ -745,8 +745,16 @@ export async function validarModeloJuridico(env, u, id) {
 }
 
 export async function devolucaoParcialCilindro(env, u, contratoId, b) {
+  if (!u?.gestao && !pode(u, 'operacoes')) {
+    await registrar(env, u?.id, 'acesso_negado', `contrato #${contratoId}`, 'Tentativa de baixa manual de cilindro em contrato sem permissão de estoque ou gestão');
+    throw new Erro(403, 'Somente estoque ou gestão podem dar baixa manual de cilindro em contrato.');
+  }
   const cilId = Number(b.cilindro_id);
   if (!cilId) throw new Erro(400, 'Informe o cilindro devolvido.');
+  const cilRow = await env.DB.prepare(`SELECT id, codigo, localizacao FROM cilindros WHERE id = ?`).bind(cilId).first();
+  if (cilRow && cilRow.localizacao === 'no_cliente') {
+    throw new Erro(409, `Não é possível dar baixa manual enquanto o cilindro ${cilRow.codigo} ainda está com o cliente. Registre a devolução física primeiro.`);
+  }
   const data = String(b.devolvido_em || hojeBR()).slice(0, 10);
   const r = await env.DB.prepare(`UPDATE contrato_cilindros SET papel = 'devolvido', devolvido_em = ?, obs = COALESCE(?, obs) WHERE contrato_id = ? AND cilindro_id = ? AND papel = 'ativo'`)
     .bind(data, String(b.obs || '').trim() || null, Number(contratoId), cilId).run();

@@ -55,13 +55,13 @@ test('fluxo patrimonial completo em D1 memória: esquema v18, cadastro, entrega,
   await assert.rejects(() => Cil.criar(env, u, { tipo: 'T', quantidade: 1, numero_gravado: 'SERIE-A1', condicao_op: 'cheio' }), /série/i);
 
   // 3. Entrega -> gera contrato de comodato + atualiza custódia
-  const ent = await Ops.registrarOperacao(env, u, { idempotency_key: 'k1', tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c1.criados[0] }, { origin: 'http://local' });
+  const ent = await Ops.registrarOperacao(env, u, { idempotency_key: 'k1', tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c1.criados[0], pedido_gestor: 'PED-INT-01' }, { origin: 'http://local' });
   assert.ok(ent.contrato_id);
-  const entDup = await Ops.registrarOperacao(env, u, { idempotency_key: 'k1', tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c1.criados[0] });
+  const entDup = await Ops.registrarOperacao(env, u, { idempotency_key: 'k1', tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c1.criados[0], pedido_gestor: 'PED-INT-01' });
   assert.equal(entDup.duplicada, true);
 
   // 4. Troca atômica (retorna c1, sai c2)
-  await Ops.registrarOperacao(env, u, { tipo: 'troca', cliente_id: cli.id, cilindro_retorno: c1.criados[0], cilindro_saida: c2.criados[0], condicao_retorno: 'vazio', bar: 0 });
+  await Ops.registrarOperacao(env, u, { tipo: 'troca', cliente_id: cli.id, cilindro_retorno: c1.criados[0], cilindro_saida: c2.criados[0], condicao_retorno: 'vazio', bar: 0, pedido_gestor: 'PED-INT-02' });
   const det1 = await Cil.detalhe(env, u, c1.criados[0]);
   const det2 = await Cil.detalhe(env, u, c2.criados[0]);
   assert.equal(det1.cilindro.localizacao, 'na_play');

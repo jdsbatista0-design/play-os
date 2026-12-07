@@ -77,25 +77,113 @@ export function m3PeloManometro(capacidadeM3, barLido, barCheio) {
 
 export function situacaoComodato(c, hoje = hojeBR()) {
   const limite = prazoComodato(c);
-  const fim = c.devolvido_em || hoje;
+  const fim = c.recolhido_em || c.devolvido_em || hoje;
   const diasAtraso = Math.max(0, diasEntre(limite, fim));
   const valorDiarias = round2(diasAtraso * (c.diaria || 0));
   const lancado = round2(c.diarias_lancadas || 0);
+  const encerrado = !!(c.recolhido_em || c.devolvido_em || c.status === 'encerrado');
   let situacao;
-  if (c.devolvido_em) situacao = 'encerrado';
+  if (encerrado) situacao = 'encerrado';
   else if (!c.termo_aceite_em) situacao = 'pendente_assinatura';
   else if (diasAtraso > 0) situacao = 'vencido';
   else situacao = 'ativo';
   return {
     limite,
     diasAtraso,
-    diasParaVencer: c.devolvido_em ? null : diasEntre(hoje, limite),
+    diasParaVencer: encerrado ? null : diasEntre(hoje, limite),
     valorDiarias,
     aLancar: round2(Math.max(0, valorDiarias - lancado)),
     situacao,
-    vencido: !c.devolvido_em && diasAtraso > 0,
+    vencido: !encerrado && diasAtraso > 0,
   };
 }
+
+// Conta corrente de diárias (decisão Jow 06/12/2026):
+// devido = diasAtraso × diaria; saldo = max(0, devido − pago − abonado).
+// Com saldo zero, status reflete o último lançamento (pago ou abonado).
+// Se o cilindro segue no cliente após abono/pagamento, novos dias voltam a gerar saldo > 0 (status 'aberta').
+export function contaCorrenteDiaria(k, hoje = hojeBR()) {
+  const sit = situacaoComodato(k, hoje);
+  const devido = sit.valorDiarias;
+  const valorPago = round2(num(k.diaria_valor_pago || 0));
+  let valorAbonado = round2(num(k.diaria_abonada_valor || 0));
+  // Compatibilidade com abonos gravados antes da v24 (quando ainda não existia diaria_abonada_valor)
+  if (valorAbonado === 0 && k.diaria_status === 'abonado' && k.diaria_abonada_em && (k.status === 'encerrado' || k.devolvido_em || k.recolhido_em)) {
+    valorAbonado = round2(Math.max(0, devido - valorPago));
+  }
+  const saldo = round2(Math.max(0, devido - valorPago - valorAbonado));
+  let status;
+  if (sit.diasAtraso <= 0) {
+    status = 'em_dia';
+  } else if (saldo <= 0) {
+    status = k.diaria_status === 'abonado' ? 'abonado' : 'pago';
+  } else {
+    status = k.diaria_status === 'cobrado' ? 'cobrado' : 'aberta';
+  }
+  return {
+    ...sit,
+    devido,
+    valorPago,
+    valorAbonado,
+    saldo,
+    status,
+  };
+}
+
+// Valida nº do pedido no Gestor (ERP atual; máx. 40 caracteres).
+export function validarPedidoGestor(valor, obrigatorio = false) {
+  const s = String(valor ?? '').trim();
+  if (!s) {
+    if (obrigatorio) return { ok: false, erro: 'Informe o nº do pedido no Gestor para liberar a saída.' };
+    return { ok: true, valor: null };
+  }
+  if (s.length > 40) return { ok: false, erro: 'O nº do pedido no Gestor pode ter no máximo 40 caracteres.' };
+  return { ok: true, valor: s };
+}
+
+// Converte timestamp SQLite ('YYYY-MM-DD HH:MM:SS' em UTC) ou ISO para ms UTC.
+export function parseTsUtc(ts) {
+  if (ts == null || ts === '') return NaN;
+  if (typeof ts === 'number') return ts;
+  const s = String(ts).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return Date.parse(s + 'T03:00:00Z'); // 00:00 Curitiba
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/.test(s)) {
+    return Date.parse(s.replace(' ', 'T') + (s.length === 16 ? ':00Z' : 'Z'));
+  }
+  return Date.parse(s);
+}
+
+// Horas úteis entre dois timestamps (UTC ou ISO), contando apenas segunda a sexta
+// no fuso de Curitiba (UTC-3). Sábado e domingo não contam.
+// Ex.: sexta 11h00 Curitiba -> segunda 10h10 Curitiba = 23,17 h.
+export function horasUteisEntre(inicioIso, fimIso) {
+  const t0 = parseTsUtc(inicioIso);
+  const t1 = parseTsUtc(fimIso);
+  if (!Number.isFinite(t0) || !Number.isFinite(t1) || t1 <= t0) return 0;
+  const OFF = 3 * 3600 * 1000; // UTC-3
+  let cur = t0 - OFF;
+  const end = t1 - OFF;
+  let totalMs = 0;
+  while (cur < end) {
+    const d = new Date(cur);
+    const dow = d.getUTCDay(); // 0=dom, 6=sab (já deslocado p/ fuso de Curitiba)
+    const proxDia = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
+    const passoFim = Math.min(end, proxDia);
+    if (dow >= 1 && dow <= 5) totalMs += (passoFim - cur);
+    cur = passoFim;
+  }
+  return round2(totalMs / 3600000);
+}
+
+// Filtro SQL largo sem LIMIT cego para comodatos abertos ou encerrados com possível saldo de diária.
+export const SQL_FILTRO_COMODATOS_PENDENTES = `
+  k.status = 'aberto'
+  OR (
+    COALESCE(k.recolhido_em, k.devolvido_em) IS NOT NULL
+    AND (julianday(COALESCE(k.recolhido_em, k.devolvido_em)) - julianday(k.entregue_em) - COALESCE(k.dias_livres, 0) - COALESCE(k.prorrogacao_dias, 0)) * COALESCE(k.diaria, 0)
+        > COALESCE(k.diaria_valor_pago, 0) + COALESCE(k.diaria_abonada_valor, 0) - 0.01
+  )
+`;
 
 // Teste hidrostático: vencido não pode ser enchido.
 export function situacaoTeste(validade, hoje = hojeBR(), avisoDias = 90) {

@@ -155,7 +155,7 @@ test('Blindagem antifraude: motorista volta sempre em transporte, coordenação 
   const cod = c.criados[0];
 
   // Entrega para o cliente
-  const ent = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: cod });
+  const ent = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: cod, pedido_gestor: 'PED-AF-01' });
 
   // 1) Motorista recolhe na rua — mesmo tentando forçar concluir_recebimento: true, sistema obriga ficar em_transporte até o Estoque medir
   const retMot = await Ops.registrarOperacao(env, wagner, {

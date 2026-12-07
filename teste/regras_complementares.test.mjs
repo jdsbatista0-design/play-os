@@ -40,7 +40,7 @@ const cliBase = await Cli.salvarClienteCustodia(env, gestao, null, { nome: 'Clie
 
 test('Regra 2: nenhuma função ou tela exige pedido Olist (sistema independente)', async () => {
   const c = await Cil.criar(env, gestao, { tipo: 'T', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' });
-  const ent = await Ops.registrarOperacao(env, gestao, { tipo: 'entrega', cliente_id: cliBase.id, cilindro_saida: c.criados[0], data: '2026-01-01' });
+  const ent = await Ops.registrarOperacao(env, gestao, { tipo: 'entrega', cliente_id: cliBase.id, cilindro_saida: c.criados[0], data: '2026-01-01', pedido_gestor: 'PED-RC-01' });
 
   // Lançar diárias sem qualquer campo de Olist deve funcionar normalmente
   const r = await Cil.lancarDiarias(env, gestao, ent.comodato_id, { valor: 30 });
@@ -55,7 +55,7 @@ test('Regra 2: nenhuma função ou tela exige pedido Olist (sistema independente
 
 test('Regras 4 e 5: "Não medi" exige motivo e vira pendência da gestão; residual fica com a Play sem crédito ao cliente', async () => {
   const c1 = (await Cil.criar(env, gestao, { tipo: 'T', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
-  await Ops.registrarOperacao(env, gestao, { tipo: 'entrega', cliente_id: cliBase.id, cilindro_saida: c1 });
+  await Ops.registrarOperacao(env, gestao, { tipo: 'entrega', cliente_id: cliBase.id, cilindro_saida: c1, pedido_gestor: 'PED-RC-02' });
 
   // "Não medi" com motivo aceita, registra gas_m3 = null e gera pendência na gestão
   await Ops.registrarOperacao(env, estoque, { tipo: 'devolucao', cilindro_id: c1, nao_aferido: true, motivo: 'Manômetro em calibração' });
@@ -108,7 +108,7 @@ test('Regra 7: entrada do fornecedor registra fornecedor, nº da nota, m³, cust
 
 test('Regra 8: prorrogar contrato e encerrar com cilindro no cliente exigem gestão e motivo no histórico', async () => {
   const cod = (await Cil.criar(env, gestao, { tipo: 'T', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
-  const ent = await Ops.registrarOperacao(env, gestao, { tipo: 'entrega', cliente_id: cliBase.id, cilindro_saida: cod });
+  const ent = await Ops.registrarOperacao(env, gestao, { tipo: 'entrega', cliente_id: cliBase.id, cilindro_saida: cod, pedido_gestor: 'PED-RC-03' });
 
   let okOp = false;
   try { await Ctr.renovar(env, estoque, ent.contrato_id, { dias: 3, motivo: 'Tentativa operador' }); okOp = true; } catch {}
@@ -132,7 +132,7 @@ test('Regra 9: cilindro não sai sem contrato assinado; contrato-mãe cobre reco
 
   // 1) Sem contrato assinado, operador/motorista não consegue entregar
   let saiuSemCtr = false;
-  try { await Ops.registrarOperacao(env, motorista, { tipo: 'entrega', cliente_id: cliRec.id, cilindro_saida: c1 }); saiuSemCtr = true; } catch {}
+  try { await Ops.registrarOperacao(env, motorista, { tipo: 'entrega', cliente_id: cliRec.id, cilindro_saida: c1, pedido_gestor: 'PED-RC-04' }); saiuSemCtr = true; } catch {}
   assert.equal(saiuSemCtr, false, 'Cilindro não pode sair sem contrato assinado');
 
   // 2) Criar contrato-mãe para cliente recorrente
@@ -152,8 +152,8 @@ test('Regra 9: cilindro não sai sem contrato assinado; contrato-mãe cobre reco
   await Ctr.aceitarPublico(env, token, { nome: 'Maria Decoradora', aceito: true, aceite_entrega_tecnica: true }, '127.0.0.1');
 
   // 3) Com contrato-mãe assinado, operador/motorista entrega múltiplos cilindros normalmente
-  const e1 = await Ops.registrarOperacao(env, motorista, { tipo: 'entrega', cliente_id: cliRec.id, cilindro_saida: c1 });
-  const e2 = await Ops.registrarOperacao(env, estoque, { tipo: 'entrega', cliente_id: cliRec.id, cilindro_saida: c2 });
+  const e1 = await Ops.registrarOperacao(env, motorista, { tipo: 'entrega', cliente_id: cliRec.id, cilindro_saida: c1, pedido_gestor: 'PED-RC-05' });
+  const e2 = await Ops.registrarOperacao(env, estoque, { tipo: 'entrega', cliente_id: cliRec.id, cilindro_saida: c2, pedido_gestor: 'PED-RC-06' });
   assert.equal(e1.contrato_id, mae.contrato.id);
   assert.equal(e2.contrato_id, mae.contrato.id);
 });

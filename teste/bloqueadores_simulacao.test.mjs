@@ -77,7 +77,7 @@ test('B2 e C2: ajuste de inventário (sobra) e extravio encerram comodato e cont
   const cod = c.criados[0];
 
   // Entrega para Cliente A
-  const entA = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cliA.id, cilindro_saida: cod });
+  const entA = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cliA.id, cilindro_saida: cod, pedido_gestor: 'PED-B2-1' });
   assert.ok(entA.comodato_id);
 
   // Inventário na Play encontra o cilindro como "sobra" e gestão aprova
@@ -96,7 +96,7 @@ test('B2 e C2: ajuste de inventário (sobra) e extravio encerram comodato e cont
   }
 
   // Nova entrega ao Cliente B NÃO pode dar Erro interno!
-  const entB = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cliB.id, cilindro_saida: cod });
+  const entB = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cliB.id, cilindro_saida: cod, pedido_gestor: 'PED-B2-2' });
   assert.ok(entB.comodato_id && entB.comodato_id !== entA.comodato_id);
 
   // Agora testa Extravio (C2): encerra comodato e contrato do Cliente B, localiza e entrega novamente sem erro
@@ -108,7 +108,7 @@ test('B2 e C2: ajuste de inventário (sobra) e extravio encerram comodato e cont
     assert.equal(ctrB.status, 'arquivado', 'extravio deve arquivar contrato aberto');
   }
   await Ops.registrarOperacao(env, jow, { tipo: 'recebimento', cilindro_id: cod, bar: 200, motivo: 'Encontrado cheio no galpão fundo', obs: 'Encontrado cheio no galpão fundo' });
-  const entC = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cliA.id, cilindro_saida: cod });
+  const entC = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cliA.id, cilindro_saida: cod, pedido_gestor: 'PED-B2-3' });
   assert.ok(entC.comodato_id);
 });
 
@@ -116,8 +116,8 @@ test('B3 e C8: provisório sem etiqueta e não medido regulariza com bar ou moti
   const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente Prov B3', documento: '39053344705', whatsapp: '41999990004' });
   const c1 = await Cil.criar(env, jow, { tipo: 'T', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' });
   const c2 = await Cil.criar(env, jow, { tipo: 'T', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' });
-  await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c1.criados[0] });
-  await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c2.criados[0] });
+  await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c1.criados[0], pedido_gestor: 'PED-B3-1' });
+  await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c2.criados[0], pedido_gestor: 'PED-B3-2' });
 
   // Caso 1: provisório recebido como "nao_aferido" regularizado com leitura em bar
   const pr1 = await Ops.criarProvisorio(env, alvaro, { tipo_estimado: 'T', cliente_id: cli.id, gas_situacao: 'nao_aferido', obs: 'Voltou sem etiqueta' });
@@ -146,7 +146,7 @@ test('B4: não permite agendar entrega/troca na rota sem contrato assinado; apó
 
   // Sem contrato assinado: Alzira NÃO pode agendar entrega na rota
   await assert.rejects(() => Ops.criarParada(env, alzira, {
-    tipo: 'entrega', cliente_id: cliSemCtr.id, cilindro_entrega: cod, data_programada: '2026-12-10',
+    tipo: 'entrega', cliente_id: cliSemCtr.id, cilindro_entrega: cod, data_programada: '2026-12-10', pedido_gestor: 'PED-B4-1',
   }), /contrato assinado/i);
 
   // Gera e assina o contrato do cliente
@@ -155,7 +155,7 @@ test('B4: não permite agendar entrega/troca na rota sem contrato assinado; apó
 
   // Agora agenda normalmente e já vincula o contrato assinado
   const parada = await Ops.criarParada(env, alzira, {
-    tipo: 'entrega', cliente_id: cliSemCtr.id, cilindro_entrega: cod, data_programada: '2026-12-10',
+    tipo: 'entrega', cliente_id: cliSemCtr.id, cilindro_entrega: cod, data_programada: '2026-12-10', pedido_gestor: 'PED-B4-2',
   });
   assert.ok(parada.id > 0);
   const pRow = await env.DB.prepare(`SELECT contrato_id FROM rotas_paradas WHERE id = ?`).bind(parada.id).first();
@@ -168,8 +168,8 @@ test('D1: Diárias a cobrar lista atrasos com WhatsApp pronto, permite marcar co
   const c2 = (await Cil.criar(env, jow, { tipo: 'G', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
 
   // Entregas antigas (20 dias atrás -> ~15 dias de atraso a R$ 30/dia)
-  const e1 = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c1, data: '2026-11-01' });
-  const e2 = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c2, data: '2026-11-01' });
+  const e1 = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c1, data: '2026-11-01', pedido_gestor: 'PED-D1-1' });
+  const e2 = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c2, data: '2026-11-01', pedido_gestor: 'PED-D1-2' });
 
   const lista = await Cil.listarDiariasCobrar(env, alzira, new URLSearchParams('status=pendentes'));
   const d1 = lista.itens.find((x) => x.comodato_id === e1.comodato_id);
@@ -196,11 +196,11 @@ test('D2: casco pertencente a um cliente nunca pode ser entregue a outro cliente
   const cCasco = (await Cil.criar(env, jow, { tipo: 'T', quantidade: 1, propriedade: 'cliente', dono_cliente_id: dono.id, condicao_op: 'cheio', validade_teste: '2030-01-01', motivo: 'Cadastro casco cliente' })).criados[0];
 
   // Tentar entregar para OUTRO cliente deve falhar
-  await assert.rejects(() => Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: outro.id, cilindro_saida: cCasco }), /outro cliente|próprio dono/i);
-  await assert.rejects(() => Ops.criarParada(env, jow, { tipo: 'entrega', cliente_id: outro.id, cilindro_entrega: cCasco }), /outro cliente|próprio dono/i);
+  await assert.rejects(() => Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: outro.id, cilindro_saida: cCasco, pedido_gestor: 'PED-D2-1' }), /outro cliente|próprio dono/i);
+  await assert.rejects(() => Ops.criarParada(env, jow, { tipo: 'entrega', cliente_id: outro.id, cilindro_entrega: cCasco, pedido_gestor: 'PED-D2-2' }), /outro cliente|próprio dono/i);
 
   // Entregar para o PRÓPRIO dono funciona
-  const ok = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: dono.id, cilindro_saida: cCasco });
+  const ok = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: dono.id, cilindro_saida: cCasco, pedido_gestor: 'PED-D2-3' });
   assert.ok(ok.operacao.id > 0);
 });
 
@@ -228,11 +228,11 @@ test('D4, U3 e U8: rejeita CPF/CNPJ inválido (111.111.111-11), bloqueia saída 
 
   // D4: Cliente sem CPF/CNPJ NÃO pode levar cilindro da Play
   const c = (await Cil.criar(env, jow, { tipo: 'G', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
-  await assert.rejects(() => Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cliSemDoc.id, cilindro_saida: c }), /CPF\/CNPJ válido/i);
+  await assert.rejects(() => Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cliSemDoc.id, cilindro_saida: c, pedido_gestor: 'PED-D4-1' }), /CPF\/CNPJ válido/i);
 
   // Após cadastrar CPF válido, entrega funciona normalmente
   await Cli.salvarClienteCustodia(env, jow, cliSemDoc.id, { nome: 'Sem Documento D4', documento: '16899535009', whatsapp: '41999990009' });
-  const ok = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cliSemDoc.id, cilindro_saida: c });
+  const ok = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cliSemDoc.id, cilindro_saida: c, pedido_gestor: 'PED-D4-2' });
   assert.ok(ok.operacao.id > 0);
 });
 
@@ -242,7 +242,7 @@ test('C1 e U2: troca em lote que falha na saída não grava metade da operação
   const cNoCli = (await Cil.criar(env, jow, { tipo: 'T', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
   const cVazio = (await Cil.criar(env, jow, { tipo: 'T', quantidade: 1, condicao_op: 'vazio', validade_teste: '2030-01-01' })).criados[0];
 
-  await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli1.id, cilindro_saida: cNoCli });
+  await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli1.id, cilindro_saida: cNoCli, pedido_gestor: 'PED-C1-1' });
 
   // U2: tentar receber cNoCli (que é do cli1) informando cli2 -> bloqueado!
   await assert.rejects(() => Ops.registrarOperacao(env, alvaro, {
@@ -253,6 +253,7 @@ test('C1 e U2: troca em lote que falha na saída não grava metade da operação
   await assert.rejects(() => Ops.registrarOperacaoLote(env, jow, {
     modo: 'troca',
     cliente_id: cli1.id,
+    pedido_gestor: 'PED-C1-2',
     entradas: [{ codigo: cNoCli, bar: 0 }],
     saidas: [{ codigo: cVazio }],
   }), /vazio|pronto/i);
@@ -265,7 +266,7 @@ test('C1 e U2: troca em lote que falha na saída não grava metade da operação
 test('C3: impede cancelar contrato enquanto houver cilindro ainda no cliente', async () => {
   const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente C3', documento: cpfValido(35), whatsapp: '41999990012' });
   const c = (await Cil.criar(env, jow, { tipo: 'G', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
-  const ent = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c });
+  const ent = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c, pedido_gestor: 'PED-C3-1' });
   assert.ok(ent.contrato_id);
 
   // Com o cilindro no cliente, cancelar contrato deve ser recusado
@@ -280,7 +281,7 @@ test('C3: impede cancelar contrato enquanto houver cilindro ainda no cliente', a
 test('C4: estorno de devolução desfaz de verdade (volta cilindro para cliente e reabre comodato/contrato)', async () => {
   const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente C4', documento: cpfValido(40), whatsapp: '41999990013' });
   const c = (await Cil.criar(env, jow, { tipo: 'G', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
-  const ent = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c });
+  const ent = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c, pedido_gestor: 'PED-C4-1' });
   const dev = await Ops.registrarOperacao(env, alvaro, { tipo: 'retirada', cilindro_retorno: c, bar: 0 });
 
   const naPlay = await env.DB.prepare(`SELECT localizacao, cliente_id FROM cilindros WHERE codigo = ?`).bind(c).first();
@@ -301,7 +302,7 @@ test('C4: estorno de devolução desfaz de verdade (volta cilindro para cliente 
 test('C5: prorrogar comodato atualiza contrato e renovar contrato atualiza comodato (prazos sincronizados)', async () => {
   const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente C5', documento: cpfValido(45), whatsapp: '41999990014' });
   const c = (await Cil.criar(env, jow, { tipo: 'G', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
-  const ent = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c, data: '2026-12-01' });
+  const ent = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c, data: '2026-12-01', pedido_gestor: 'PED-C5-1' });
 
   // 1) Prorrogar comodato (+5 dias) atualiza data_devolucao do contrato
   const pr = await Cil.prorrogar(env, jow, ent.comodato_id, { dias: 5, motivo: 'Cliente pediu mais 5 dias' });
@@ -352,7 +353,7 @@ test('U6: entrega agendada vencida aparece em entregas_atrasadas na Visão Geral
   await Ctr.aceitarPublico(env, ctr.contrato.token, { nome: 'Cliente Rota Atrasada U6', aceito: true, aceite_entrega_tecnica: true }, '127.0.0.1');
   const c = (await Cil.criar(env, jow, { tipo: 'G', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
 
-  await Ops.criarParada(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_entrega: c, data_programada: '2026-11-01' });
+  await Ops.criarParada(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_entrega: c, data_programada: '2026-11-01', pedido_gestor: 'PED-U6-1' });
   const vg = await Intel.visaoGeral(env, jow);
   assert.ok(vg.operacional.entregas_atrasadas >= 1, 'entrega agendada vencida deve aparecer em operacional.entregas_atrasadas');
   assert.ok(vg.entregas_atrasadas_lista.some((p) => p.cliente_nome === 'Cliente Rota Atrasada U6'));

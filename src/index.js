@@ -12,7 +12,9 @@ import * as Cli from './clientes_custodia.js';
 import * as Intel from './inteligencia.js';
 import * as Ctr from './contratos.js';
 import * as Usr from './usuarios.js';
+import * as OS from './os.js';
 import { Erro, json, params, paramsPublicos, limparCacheParams } from './util.js';
+import { escolherAmbiente } from './ambiente.js';
 import { num } from './regras.js';
 
 const MANIFEST = JSON.stringify({
@@ -51,9 +53,10 @@ export default {
     try {
       const est = estatico(req);
       if (est) return est;
-      await garantirEsquema(env);
-      await garantirAdmin(env);
-      return await rotear(req, env);
+      const envAtivo = escolherAmbiente(req, env);
+      await garantirEsquema(envAtivo);
+      await garantirAdmin(envAtivo);
+      return await rotear(req, envAtivo);
     } catch (e) {
       const status = e instanceof Erro ? e.status : 500;
       if (status === 500) console.error(e);
@@ -218,7 +221,12 @@ async function rotear(req, env) {
     ['POST', /^\/api\/prorrogacoes\/pedir$/, () => Ctr.pedirProrrogacao(env, u, b)],
     ['POST', /^\/api\/prorrogacoes\/(\d+)\/decidir$/, (id) => Ctr.decidirPedidoProrrogacao(env, u, id, b, url.origin)],
 
-    // 6. Indicadores de utilização dos ativos, equipe, parâmetros e auditoria
+    // 6. Indicadores de utilização dos ativos, OS/SLA, Caça-cilindros, Central Hoje, equipe e auditoria
+    ['GET', /^\/api\/os$/, () => OS.listarOS(env, u, q)],
+    ['GET', /^\/api\/os\/indicadores$/, () => OS.indicadoresOS(env, u, q)],
+    ['GET', /^\/api\/caca$/, () => OS.cacaCilindros(env, u, q)],
+    ['POST', /^\/api\/caca\/tentativa$/, () => OS.registrarTentativaCaca(env, u, b)],
+    ['GET', /^\/api\/central$/, () => OS.centralHoje(env, u, q)],
     ['GET', /^\/api\/gestao\/utilizacao$/, () => Intel.utilizacaoAtivos(env, u, q)],
     ['GET', /^\/api\/gestao\/balanco-gas$/, () => Intel.balancoGas(env, u, q)],
     ['GET', /^\/api\/fila-dia$/, () => Intel.filaDoDia(env, u, q)],
@@ -303,7 +311,7 @@ async function trocarSenha(env, u, b) {
   return { ok: true };
 }
 
-const NUMERICOS = ['dias_livres', 'diaria', 'aviso_teste_dias', 'custo_m3'];
+const NUMERICOS = ['dias_livres', 'diaria', 'aviso_teste_dias', 'custo_m3', 'sla_entrega_horas', 'sla_retirada_horas'];
 async function salvarParametros(env, u, b) {
   const ops = [];
   for (const [k, v] of Object.entries(b)) {
@@ -321,7 +329,7 @@ async function salvarParametros(env, u, b) {
   }
   if (ops.length) {
     await env.DB.batch(ops);
-    limparCacheParams();
+    limparCacheParams(env);
   }
   await registrar(env, u.id, 'parametros', null, JSON.stringify(b).slice(0, 1000));
   return paramsPublicos(await params(env, { forcar: true }));

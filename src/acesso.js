@@ -114,16 +114,17 @@ export function tokenAleatorio(bytes = 24) {
   return bytesParaHex(crypto.getRandomValues(new Uint8Array(bytes)));
 }
 
-let temAdmin = false;
+const _adminPorDb = new WeakSet();
 export async function garantirAdmin(env) {
-  if (temAdmin) return;
-  const n = await env.DB.prepare(`SELECT count(*) n FROM usuarios`).first('n');
-  if (n > 0) { temAdmin = true; return; }
+  const db = env?.DB;
+  if (db && _adminPorDb.has(db)) return;
+  const n = await db.prepare(`SELECT count(*) n FROM usuarios`).first('n');
+  if (n > 0) { if (db) _adminPorDb.add(db); return; }
   if (!env.ADMIN_EMAIL || !env.ADMIN_SENHA) return;
   const { hash, sal } = await hashSenha(env.ADMIN_SENHA);
-  await env.DB.prepare(`INSERT INTO usuarios (nome, email, senha_hash, sal, perfil, funcao) VALUES (?,?,?,?, 'gestao', 'admin')`)
+  await db.prepare(`INSERT INTO usuarios (nome, email, senha_hash, sal, perfil, funcao) VALUES (?,?,?,?, 'gestao', 'admin')`)
     .bind(env.ADMIN_NOME || 'Administrador', env.ADMIN_EMAIL.trim().toLowerCase(), hash, sal).run();
-  temAdmin = true;
+  if (db) _adminPorDb.add(db);
 }
 
 export async function entrar(env, email, senha, ip) {

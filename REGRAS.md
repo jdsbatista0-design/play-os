@@ -14,7 +14,7 @@ Este arquivo é a fonte de verdade do sistema. Toda mudança no Play OS precisa 
 
 - O Play OS cuida **só de cilindros e gás hélio**: receber do fornecedor, encher, separar e entregar, contrato, cobrar atraso e renovar prazo, retiradas e controle do gás que volta.
 - **Sem decoração.** A única exceção é o "Uso Interno": gás gasto na própria loja para encher balões. Ele continua, porque é o que mostra quanto do hélio sai em balão.
-- **Sem Olist.** Nenhuma tela ou API pode exigir pedido ou número do Olist. Nota fiscal e faturamento continuam no Olist, fora do sistema.
+- **Sem Olist — ERP é o Gestor (06/12/2026).** O Olist foi abandonado e o ERP atual da Play Balão é o **Gestor**, sem integração obrigatória. Nenhum cilindro sai para cliente (entrega ou troca, no balcão, no lote ou na rota) sem informar o **nº do pedido no Gestor** (texto digitado, máx. 40 caracteres). Retirada/devolução não exige pedido.
 
 ## 2. Tamanhos oficiais (iguais às tabelas de preço — confirmados pelo Jow em dez/2026)
 
@@ -32,9 +32,12 @@ Este arquivo é a fonte de verdade do sistema. Toda mudança no Play OS precisa 
 
 - **5 dias livres** corridos depois do dia da entrega.
 - Se o prazo final cair no **sábado ou domingo, passa para segunda**. Vale também para prazo prorrogado.
-- Depois do prazo: **R$ 30 por dia**. Sem caução.
+- Depois do prazo: valor da **diária** definida em Configurações (padrão inicial R$ 30 em bancos novos). Sem caução.
 - Dias livres e diária são parâmetros que a gestão edita na tela de Configurações. O texto do contrato usa sempre o valor do parâmetro.
-- **Migração obrigatória:** o banco de produção foi criado com diária 100. Ao subir a versão do esquema, trocar a diária de 100 para 30.
+- **Diária preservada em migrações (06/12/2026):** nenhuma atualização do esquema altera o valor de diária já salvo no banco.
+- **Fim do prazo no recolhimento (06/12/2026):** o prazo do cliente termina no dia em que o cilindro é recolhido (pelo motorista ou no balcão), gravado em `comodatos.recolhido_em`, mesmo que o estoque faça a leitura do manômetro depois. O estorno de retirada limpa `recolhido_em`. Em extravio, o comodato encerra na data do extravio (a diária para), mas `recolhido_em` permanece nulo.
+- **Prazo por cilindro mesmo com contrato-mãe (06/12/2026):** mesmo quando o cliente tem contrato-mãe (365 dias), cada cilindro segue o prazo individual do seu comodato.
+- **Diária em conta corrente (06/12/2026):** `devido = dias de atraso × diária`; `saldo = devido − pago − abonado`. Pagamento soma ao já pago; abono perdoa somente o saldo acumulado até o dia (se o cilindro segue no cliente, novos dias voltam a contar). Extrato imutável em `diarias_lancamentos` (`pagamento` ou `abono`, motivo, `pedido_gestor`). Com saldo zero, o status reflete o último lançamento (`pago` ou `abonado`).
 
 ## 4. Gás
 
@@ -81,9 +84,21 @@ Este arquivo é a fonte de verdade do sistema. Toda mudança no Play OS precisa 
 - **Balanço semanal de gás**: saldo inicial + entradas do fornecedor − entregue a clientes + residual que voltou − uso interno = saldo esperado. Saldo medido no inventário − saldo esperado = perda, em m³ e em R$ pelo custo.
 - **Placar**: m³ que saiu para clientes, m³ de uso interno (balões), perda %, diárias a cobrar (R$) e cilindros fora do prazo.
 
+## 9. Ordem de Serviço, TMA, SLA, Caça-cilindros e Tela "Hoje" (06/12/2026)
+
+- **Ordem de Serviço (`OS-00001`):** todo atendimento ao cliente (entrega, troca ou retirada; balcão ou rota) gera uma OS sequencial (`ordens_servico`). No balcão, a OS abre e fecha junto com a operação (lote de troca = 1 OS só; duplo clique com mesma `idempotency_key` não duplica). Na rota, a OS acompanha a parada (`aberta → em_rota → concluida` ou `cancelada`; `frustrado` volta para `aberta`); a medição posterior pelo estoque pertence à mesma OS da recolha.
+- **TMA e SLA (horas úteis seg–sex em Curitiba UTC-3):**
+  - **TMA:** da saída para a rua (`saiu_em`) até a entrega/troca concluída.
+  - **SLA de entrega:** da OS aberta até entrega/troca concluída (meta provisória: `sla_entrega_horas = 24`h úteis).
+  - **SLA de retirada:** do pedido de retirada até a recolha concluída (meta provisória: `sla_retirada_horas = 48`h úteis).
+  - Só entram OS de rota. Feriados ainda contam (pendente).
+- **Caça-cilindros:** lista operacional de vencidos (ordenado por dias e m³), perdidos (desconhecidos/extraviados com último cliente) e parados no caminhão (> 24h úteis em transporte), com registro validado de tentativas de cobrança/contato (`canal` + `resultado`).
+- **Tela inicial "Hoje" (`GET /api/central`):** frase orientadora, 4 sinais clicáveis e uma lista única em 3 níveis (**Agora · Hoje · Prevenir**), filtrada por dono (cada pessoa vê só o seu; gestão vê tudo + contagem e filtro por dono).
+
 ---
 
 ### Histórico de decisões
 
+- 06/12/2026 — Decisões do Jow: (1) nenhuma migração altera a diária salva; (2) prazo termina em `recolhido_em` (dia da recolha); (3) ERP é o Gestor, nº do pedido obrigatório em entrega/troca (máx. 40 chars); (4) OS sequencial (`OS-00001`) para todo atendimento; (5) medir TMA e SLA de entrega/retirada em horas úteis (24h/48h); (6) criar Caça-cilindros; (7) tela inicial inteligente "Hoje" em 3 níveis com dono por item; (8) diária em conta corrente (`diarias_lancamentos`) e ambiente preview isolado (`DB_DEMO`).
 - Dez/2026 — Gestão do sistema detalhada em GESTAO.md (10 níveis).
 - Dez/2026 — Só cilindros e gás, sem decoração e sem Olist. 5 dias livres, R$ 30/dia, fim de semana passa para segunda. Gás medido no manômetro (bar). O gás que sobra é da Play. Tamanhos oficiais confirmados (0,5 · 1 · 1,5 · 2,2 · 2,8 · 5,3 · 7,8). Prorrogação, abono, data passada e encerramento com cilindro no cliente: só o Jow.

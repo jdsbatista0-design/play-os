@@ -124,7 +124,7 @@ test('Nível 3 (Balanço físico de gás): calcula saldo inicial + entradas − 
 test('Nível 4 (Pedidos de prorrogação): Alzira pede, prazo não muda enquanto pendente, só Jow aprova ou recusa', async () => {
   const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente Prorrog N4', documento: cpfValido(1), whatsapp: '41999990020' });
   const c = (await Cil.criar(env, jow, { tipo: 'G', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' })).criados[0];
-  const ent = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c, data: '2026-12-01' });
+  const ent = await Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c, data: '2026-12-01', pedido_gestor: 'PED-N4-01' });
 
   const prazoAntes = await env.DB.prepare(`SELECT data_devolucao FROM contratos WHERE id = ?`).bind(ent.contrato_id).first('data_devolucao');
 

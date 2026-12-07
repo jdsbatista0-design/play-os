@@ -9,21 +9,22 @@ export function json(dados, status = 200, extra = {}) {
   });
 }
 
-let _paramsCache = null;
-let _paramsExp = 0;
+let _paramsPorDb = new WeakMap();
 
-export function limparCacheParams() {
-  _paramsCache = null;
-  _paramsExp = 0;
+export function limparCacheParams(env = null) {
+  if (env?.DB) _paramsPorDb.delete(env.DB);
+  else _paramsPorDb = new WeakMap();
 }
 
 export async function params(env, { forcar = false } = {}) {
   const agora = Date.now();
-  if (!forcar && _paramsCache && agora < _paramsExp) return { ..._paramsCache };
-  const r = await env.DB.prepare(`SELECT chave, valor FROM parametros`).all();
-  _paramsCache = Object.fromEntries(r.results.map((x) => [x.chave, x.valor]));
-  _paramsExp = agora + 15000;
-  return { ..._paramsCache };
+  const db = env?.DB;
+  const cached = db ? _paramsPorDb.get(db) : null;
+  if (!forcar && cached && agora < cached.exp) return { ...cached.dados };
+  const r = await db.prepare(`SELECT chave, valor FROM parametros`).all();
+  const dados = Object.fromEntries(r.results.map((x) => [x.chave, x.valor]));
+  if (db) _paramsPorDb.set(db, { dados, exp: agora + 15000 });
+  return { ...dados };
 }
 
 export function paramsPublicos(p) {

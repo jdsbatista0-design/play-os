@@ -1,7 +1,7 @@
 // Esquema do banco D1 do Play OS — v20 (Gestão à Vista, Controle Real de Gás e Blindagem de Custódia).
 // 100% independente de ERP/Olist · Migrações estritamente aditivas (nunca apaga tabelas ou dados existentes).
 
-const VERSAO = '23';
+const VERSAO = '24';
 
 const SQL = `
 CREATE TABLE IF NOT EXISTS meta (chave TEXT PRIMARY KEY, valor TEXT);
@@ -385,6 +385,8 @@ const PARAMETROS_PADRAO = {
   diaria: '30',
   custo_m3: '165',
   aviso_teste_dias: '90',
+  sla_entrega_horas: '24',
+  sla_retirada_horas: '48',
   prefixo_cilindro: 'PB',
   termo_texto: TERMO_COMODATO_PADRAO,
   empresa_whatsapp: '',
@@ -401,16 +403,16 @@ const TIPOS = [
   ['T', 'T', 7.80, 7],
 ];
 
-let pronto = false;
+const _esquemaProntoPorDb = new WeakSet();
 
 export async function garantirEsquema(env) {
-  if (pronto) return;
   const db = env.DB;
+  if (_esquemaProntoPorDb.has(db)) return;
 
   let versao = null;
   try { versao = await db.prepare(`SELECT valor FROM meta WHERE chave = 'versao'`).first('valor'); } catch {}
 
-  if (versao === VERSAO) { pronto = true; return; }
+  if (versao === VERSAO) { _esquemaProntoPorDb.add(db); return; }
 
   const addCols = async (tabela, lista) => {
     const tem = new Set((await db.prepare(`PRAGMA table_info(${tabela})`).all()).results.map((c) => c.name));
@@ -424,10 +426,8 @@ export async function garantirEsquema(env) {
     try { await db.prepare(sql).run(); } catch {}
   }
 
-  // Migrações aditivas para bancos vindos de versões anteriores (v14–v20)
+  // Migrações aditivas (v14–v24). Regra 06/12/2026: nenhuma migração altera a diária já salva.
   await addCols('cilindro_tipos', [['ativo', 'INTEGER NOT NULL DEFAULT 1'], ['bar_cheio', 'REAL']]);
-  // v21: diária decidida pelo Jow é R$ 30 (produção nasceu com 100)
-  try { await db.prepare(`UPDATE parametros SET valor = '30' WHERE chave = 'diaria' AND CAST(valor AS REAL) = 100`).run(); } catch {}
   await addCols('cilindros', [
     ['gas_m3', 'REAL'],
     ['gas_aferido_em', 'TEXT'],
@@ -457,6 +457,7 @@ export async function garantirEsquema(env) {
   ]);
   await addCols('comodatos', [
     ['termo_texto', 'TEXT'],
+    ['recolhido_em', 'TEXT'],
     ['diarias_lancadas', 'REAL NOT NULL DEFAULT 0'],
     ['diaria_status', "TEXT NOT NULL DEFAULT 'aberta'"],
     ['diaria_cobrada_em', 'TEXT'],
@@ -465,25 +466,87 @@ export async function garantirEsquema(env) {
     ['diaria_abonada_por', 'INTEGER'],
     ['diaria_abono_motivo', 'TEXT'],
     ['diaria_valor_pago', 'REAL NOT NULL DEFAULT 0'],
+    ['diaria_abonada_valor', 'REAL NOT NULL DEFAULT 0'],
   ]);
   try {
     await db.prepare(`
       CREATE TABLE IF NOT EXISTS diarias_lancamentos (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         comodato_id INTEGER NOT NULL REFERENCES comodatos(id),
+        tipo TEXT NOT NULL DEFAULT 'pagamento' CHECK (tipo IN ('pagamento','abono')),
         valor REAL NOT NULL,
+        motivo TEXT,
+        pedido_gestor TEXT,
         pedido_olist TEXT,
         usuario_id INTEGER REFERENCES usuarios(id),
         em TEXT NOT NULL DEFAULT (datetime('now'))
       )
     `).run();
   } catch {}
+  await addCols('diarias_lancamentos', [
+    ['tipo', "TEXT NOT NULL DEFAULT 'pagamento'"],
+    ['motivo', 'TEXT'],
+    ['pedido_gestor', 'TEXT'],
+  ]);
   await addCols('cilindro_operacoes', [
     ['nota', 'TEXT'],
     ['fornecedor', 'TEXT'],
     ['categoria_mov', "TEXT NOT NULL DEFAULT 'fisica'"],
     ['destino_uso', 'TEXT'],
+    ['os_id', 'INTEGER'],
+    ['pedido_gestor', 'TEXT'],
   ]);
+  await addCols('rotas_paradas', [
+    ['os_id', 'INTEGER'],
+    ['pedido_gestor', 'TEXT'],
+    ['saiu_em', 'TEXT'],
+  ]);
+  try {
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS ordens_servico (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        numero TEXT NOT NULL UNIQUE,
+        tipo TEXT NOT NULL CHECK (tipo IN ('entrega','troca','retirada')),
+        canal TEXT NOT NULL DEFAULT 'balcao' CHECK (canal IN ('balcao','rota')),
+        status TEXT NOT NULL DEFAULT 'aberta' CHECK (status IN ('aberta','em_rota','concluida','cancelada')),
+        cliente_id INTEGER REFERENCES clientes(id),
+        pedido_gestor TEXT,
+        parada_id INTEGER REFERENCES rotas_paradas(id),
+        aberta_em TEXT NOT NULL DEFAULT (datetime('now')),
+        saiu_em TEXT,
+        concluida_em TEXT,
+        cancelada_em TEXT,
+        motivo_cancelamento TEXT,
+        aberta_por INTEGER REFERENCES usuarios(id),
+        concluida_por INTEGER REFERENCES usuarios(id),
+        obs TEXT
+      )
+    `).run();
+    await db.prepare(`CREATE INDEX IF NOT EXISTS os_status_idx ON ordens_servico(status, aberta_em)`).run();
+    await db.prepare(`CREATE INDEX IF NOT EXISTS os_cliente_idx ON ordens_servico(cliente_id, id)`).run();
+  } catch {}
+  try {
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS caca_tentativas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        cliente_id INTEGER REFERENCES clientes(id),
+        comodato_id INTEGER REFERENCES comodatos(id),
+        cilindro_id INTEGER REFERENCES cilindros(id),
+        canal TEXT NOT NULL CHECK (canal IN ('whatsapp','ligacao','visita','outro')),
+        resultado TEXT NOT NULL CHECK (resultado IN ('sem_resposta','vai_devolver','retirada_agendada','pediu_prazo','nao_esta_com_cliente','recusou','encontrado','outro')),
+        obs TEXT,
+        usuario_id INTEGER REFERENCES usuarios(id),
+        em TEXT NOT NULL DEFAULT (datetime('now'))
+      )
+    `).run();
+    await db.prepare(`CREATE INDEX IF NOT EXISTS caca_tent_cli ON caca_tentativas(cliente_id, id)`).run();
+    await db.prepare(`CREATE INDEX IF NOT EXISTS caca_tent_com ON caca_tentativas(comodato_id, id)`).run();
+  } catch {}
+  // Histórico imutável de movimentos (impede UPDATE e DELETE no banco)
+  try {
+    await db.prepare(`CREATE TRIGGER IF NOT EXISTS movimentos_imutavel_upd BEFORE UPDATE ON movimentos BEGIN SELECT RAISE(ABORT, 'Historico de movimentos e imutavel'); END`).run();
+    await db.prepare(`CREATE TRIGGER IF NOT EXISTS movimentos_imutavel_del BEFORE DELETE ON movimentos BEGIN SELECT RAISE(ABORT, 'Historico de movimentos e imutavel'); END`).run();
+  } catch {}
   await addCols('movimentos', [
     ['categoria_mov', "TEXT NOT NULL DEFAULT 'fisica'"],
     ['gas_m3_antes', 'REAL'],
@@ -595,7 +658,7 @@ export async function garantirEsquema(env) {
 
   await semear(db);
   await db.prepare(`INSERT OR REPLACE INTO meta (chave, valor) VALUES ('versao', ?)`).bind(VERSAO).run();
-  pronto = true;
+  _esquemaProntoPorDb.add(db);
 }
 
 async function semear(db) {
