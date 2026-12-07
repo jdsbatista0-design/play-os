@@ -1,0 +1,77 @@
+// Servidor HTTP local para demonstração do Play OS com banco fictício de 30 dias (Seção 6).
+// Roda 100% em SQLite local — nunca acessa Cloudflare nem o banco de produção.
+import fs from 'node:fs';
+import path from 'node:path';
+import http from 'node:http';
+import { registerHooks } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { abrirEnvSqlite, gerarDemo30Dias } from './demo_gerar.mjs';
+
+registerHooks({
+  load(url, context, nextLoad) {
+    if (url.endsWith('.html') || url.endsWith('.txt')) {
+      const txt = fs.readFileSync(fileURLToPath(url), 'utf8');
+      return { format: 'module', shortCircuit: true, source: `export default ${JSON.stringify(txt)};` };
+    }
+    if (url.endsWith('.png')) {
+      const buf = fs.readFileSync(fileURLToPath(url));
+      const b64 = buf.toString('base64');
+      return {
+        format: 'module',
+        shortCircuit: true,
+        source: `const b = Buffer.from(${JSON.stringify(b64)}, 'base64'); export default b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);`,
+      };
+    }
+    return nextLoad(url, context);
+  },
+});
+
+const dbPath = path.resolve('.wrangler/demo-30d.sqlite');
+const regen = process.argv.includes('--regen');
+if (regen || !fs.existsSync(dbPath)) {
+  const res = await gerarDemo30Dias(dbPath);
+  console.log('Banco demo gerado em:', res.dbPath, '| Hoje:', res.hoje);
+}
+
+const env = abrirEnvSqlite(dbPath);
+const { default: worker } = await import('../src/index.js');
+
+const porta = Number(process.env.PORT || 8788);
+const server = http.createServer(async (req, res) => {
+  try {
+    const chunks = [];
+    for await (const ch of req) chunks.push(ch);
+    const body = chunks.length ? Buffer.concat(chunks) : undefined;
+    const url = `http://127.0.0.1:${porta}${req.url || '/'}`;
+    const headers = new Headers();
+    for (const [k, v] of Object.entries(req.headers)) {
+      if (v != null) headers.set(k, Array.isArray(v) ? v.join(', ') : String(v));
+    }
+    const webReq = new Request(url, {
+      method: req.method,
+      headers,
+      body: ['GET', 'HEAD'].includes(req.method || 'GET') ? undefined : body,
+    });
+    const webRes = await worker.fetch(webReq, env);
+    res.statusCode = webRes.status;
+    webRes.headers.forEach((v, k) => res.setHeader(k, v));
+    const arr = new Uint8Array(await webRes.arrayBuffer());
+    res.end(Buffer.from(arr));
+  } catch (e) {
+    res.statusCode = 500;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.end(JSON.stringify({ erro: e?.message || 'Erro interno no servidor demo' }));
+  }
+});
+
+server.listen(porta, '127.0.0.1', () => {
+  console.log(`\n=== PLAY OS DEMO LOCAL (30 DIAS FICTÍCIOS) ===`);
+  console.log(`URL: http://127.0.0.1:${porta}`);
+  console.log(`Banco local: ${dbPath} (produção NÃO tocada)`);
+  console.log(`\nLogins de teste (senha: demo1234):`);
+  console.log(` - Gestão (Jow):      jow@demo.local`);
+  console.log(` - Estoque (Álvaro):  alvaro@demo.local`);
+  console.log(` - Motorista (Wagner): wagner@demo.local`);
+  console.log(` - Cobrança (Alzira): alzira@demo.local`);
+  console.log(` - Vendas (Karen):    karen@demo.local\n`);
+});

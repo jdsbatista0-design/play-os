@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "demo": "node scripts/demo_servidor.mjs",
+    "demo:gerar": "node scripts/demo_gerar.mjs",
     "deploy": "wrangler deploy",
     "dev": "wrangler dev",
     "start": "wrangler dev",
