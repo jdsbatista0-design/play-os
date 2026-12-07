@@ -10,6 +10,7 @@ import * as Cli from '../src/clientes_custodia.js';
 import * as Ctr from '../src/contratos.js';
 import * as Intel from '../src/inteligencia.js';
 import * as Usu from '../src/usuarios.js';
+import * as OS from '../src/os.js';
 import { permissoesEfetivas } from '../src/acesso.js';
 
 function criarEnvMemoria() {
@@ -80,7 +81,7 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
   const [
     visao, matriz, clientesBase, util, gv, invs, ops, cliCust, ctrs, diarias, modelos,
     params, users, perms, audit, excecoes, balanco,
-    filaJow, filaAlvaro, filaWagner, filaAlzira, filaVend,
+    centralJow, osLista, cacaDados, osInd,
   ] = await Promise.all([
     Intel.visaoGeral(env, u),
     Intel.matrizCilindros(env, u, qVazia),
@@ -99,11 +100,10 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
     env.DB.prepare(`SELECT * FROM auditoria ORDER BY id DESC LIMIT 50`).all().then((r) => r.results),
     Intel.relatorioExcecoes(env, u, new URLSearchParams('dias=30')),
     Intel.balancoGas(env, u, new URLSearchParams('dias=7')),
-    Intel.filaDoDia(env, u, new URLSearchParams('pessoa=jow')),
-    Intel.filaDoDia(env, u, new URLSearchParams('pessoa=alvaro')),
-    Intel.filaDoDia(env, u, new URLSearchParams('pessoa=wagner')),
-    Intel.filaDoDia(env, u, new URLSearchParams('pessoa=alzira')),
-    Intel.filaDoDia(env, u, new URLSearchParams('pessoa=vendedoras')),
+    OS.centralHoje(env, u, qVazia),
+    OS.listarOS(env, u, qVazia),
+    OS.cacaCilindros(env, u, qVazia),
+    OS.indicadoresOS(env, u, qVazia),
   ]);
 
   const { document, window, els } = criarDOMFake();
@@ -124,7 +124,7 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
   ctx.__init = {
     eu: u, ref: { tamanhos: tipos },
     visao, matriz, clientesBase, util, gv, invs, ops, cliCust, ctrs, diarias, modelos,
-    params, users, perms, audit, excecoes, balanco,
+    params, users, perms, audit, excecoes, balanco, centralJow, osLista, cacaDados, osInd,
   };
   vm.runInContext(`
     S.eu = __init.eu; S.ref = __init.ref; S.tipos = __init.ref.tamanhos || [];
@@ -134,15 +134,16 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
     S.ctrModelos = __init.modelos; S.cfgParams = __init.params; S.cfgUsers = __init.users;
     S.cfgPermMeta = __init.perms; S.auditLista = __init.audit; S.cfgExcecoes = __init.excecoes;
     S.balancoData = __init.balanco;
+    S.centralData = __init.centralJow; S.osData = __init.osLista; S.cacaData = __init.cacaDados; S.osIndData = __init.osInd;
   `, ctx);
 
   const cenarios = [
-    ['inicio (Jow)', () => { ctx.__fila = filaJow; return `S.aba='inicio';S.filaData=__fila;render();`; }],
-    ['inicio (Álvaro)', () => { ctx.__fila = filaAlvaro; return `S.aba='inicio';S.filaData=__fila;render();`; }],
-    ['inicio (Wagner)', () => { ctx.__fila = filaWagner; return `S.aba='inicio';S.filaData=__fila;render();`; }],
-    ['inicio (Alzira)', () => { ctx.__fila = filaAlzira; return `S.aba='inicio';S.filaData=__fila;render();`; }],
-    ['inicio (Vendedoras)', () => { ctx.__fila = filaVend; return `S.aba='inicio';S.filaData=__fila;render();`; }],
-    ['rotas', () => `S.aba='rotas';render();`],
+    ['Hoje (Central)', () => `S.aba='inicio';render();`],
+    ['rotas/dia', () => `S.aba='rotas';S.rotasSub='dia';render();`],
+    ['rotas/os', () => `S.aba='rotas';S.rotasSub='os';render();`],
+    ['rotas/caca (Vencidos)', () => `S.aba='rotas';S.rotasSub='caca';S.cacaTab='vencidos';render();`],
+    ['rotas/caca (Perdidos)', () => `S.aba='rotas';S.rotasSub='caca';S.cacaTab='perdidos';render();`],
+    ['rotas/caca (Caminhão)', () => `S.aba='rotas';S.rotasSub='caca';S.cacaTab='caminhao';render();`],
     ['cilindros/frota (Lista)', () => `S.aba='cilindros';S.cilSub='frota';S.gvModo='kanban';render();`],
     ['cilindros/frota (Por Tamanho)', () => `S.aba='cilindros';S.cilSub='frota';S.gvModo='matriz';render();`],
     ['cilindros/inventario', () => `S.aba='cilindros';S.cilSub='inventario';render();`],
@@ -152,6 +153,7 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
     ['clientes/diarias', () => `S.aba='clientes';S.cliSub='diarias';render();`],
     ['gestao/indicadores (Balanço)', () => `S.aba='gestao';S.cfgSub='indicadores';S.indTab='balanco';render();`],
     ['gestao/indicadores (Giro)', () => `S.aba='gestao';S.cfgSub='indicadores';S.indTab='giro';render();`],
+    ['gestao/tma (TMA e prazos)', () => `S.aba='gestao';S.cfgSub='tma';render();`],
     ['gestao/regras (Parâmetros & Equipe)', () => `S.aba='gestao';S.cfgSub='regras';S.cfgTab='geral';render();`],
     ['gestao/regras (Modelos)', () => `S.aba='gestao';S.cfgSub='regras';S.cfgTab='modelos';render();`],
     ['gestao/auditoria', () => `S.aba='gestao';S.cfgSub='auditoria';render();`],
@@ -187,9 +189,30 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
     if (S.aba !== 'gestao' || S.cfgSub !== 'indicadores' || S.indTab !== 'giro') throw new Error('ir inicio/giro falhou');
     ir('clientes', 'diarias');
     if (S.aba !== 'clientes' || S.cliSub !== 'diarias') throw new Error('ir clientes/diarias falhou');
+    ir('rotas', 'os');
+    if (S.aba !== 'rotas' || S.rotasSub !== 'os') throw new Error('ir rotas/os falhou');
+    ir('rotas', 'caca');
+    if (S.aba !== 'rotas' || S.rotasSub !== 'caca') throw new Error('ir rotas/caca falhou');
+    ir('gestao', 'tma');
+    if (S.aba !== 'gestao' || S.cfgSub !== 'tma') throw new Error('ir gestao/tma falhou');
     ir('config', 'auditoria');
     if (S.aba !== 'gestao' || S.cfgSub !== 'auditoria') throw new Error('atalho legado config/auditoria falhou');
   `, ctx);
+
+  // Valida campo obrigatório pedido_gestor em Entrega/Troca (borda vermelha) e dispensado em Retirada
+  vm.runInContext(`
+    _W = { modo: 'entrega', cliente_id: 1, cliente_nome: 'Cliente Teste', pedido_gestor: '', erroPedido: '', buscaCli: '', buscaEnt: '', capEnt: '', buscaSai: '', capSai: '', entradas: [], saidas: [{ codigo: 'PB-0002', tipo: 'T', tipo_nome: 'T', m3: 7.8, gas_aferido_m3: 7.8 }], novoCliAberto: false, provFormAberto: false, salvando: false };
+    concluirFluxo('agora');
+  `, ctx);
+  const modalEntSemPed = els.get('modal-root').innerHTML;
+  assert.ok(modalEntSemPed.includes('Nº do pedido no Gestor') && modalEntSemPed.includes('err-inp'), 'entrega sem pedido no Gestor deve travar com borda vermelha');
+
+  vm.runInContext(`
+    _W = { modo: 'retirada', cliente_id: 1, cliente_nome: 'Cliente Teste', pedido_gestor: '', erroPedido: '', buscaCli: '', buscaEnt: '', capEnt: '', buscaSai: '', capSai: '', entradas: [], saidas: [], novoCliAberto: false, provFormAberto: false, salvando: false };
+    renderFluxo();
+  `, ctx);
+  const modalRet = els.get('modal-root').innerHTML;
+  assert.ok(!modalRet.includes('Nº do pedido no Gestor'), 'retirada não deve exigir pedido no Gestor');
 
   // Testa blindagem de custos para a equipe (Álvaro / estoque) tanto na camada HTTP quanto nos modais
   await env.DB.prepare(`INSERT INTO usuarios (id, nome, email, senha_hash, sal, perfil, funcao, ativo) VALUES (2,'Álvaro','alvaro@play.test','x','y','operacao','estoque',1)`).run();
