@@ -144,17 +144,17 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
     ['Hoje (Central)', () => `S.aba='inicio';render();`],
     ['rotas/dia', () => `S.aba='rotas';S.rotasSub='dia';render();`],
     ['rotas/os', () => `S.aba='rotas';S.rotasSub='os';render();`],
-    ['rotas/caca (Vencidos)', () => `S.aba='rotas';S.rotasSub='caca';S.cacaTab='vencidos';render();`],
-    ['rotas/caca (Perdidos)', () => `S.aba='rotas';S.rotasSub='caca';S.cacaTab='perdidos';render();`],
-    ['rotas/caca (Caminhão)', () => `S.aba='rotas';S.rotasSub='caca';S.cacaTab='caminhao';render();`],
-    ['cilindros/frota (Lista)', () => `S.aba='cilindros';S.cilSub='frota';S.gvModo='kanban';render();`],
-    ['cilindros/frota (Kanban)', () => `S.aba='cilindros';S.cilSub='frota';S.gvModo='board';render();`],
-    ['cilindros/frota (Por Tamanho)', () => `S.aba='cilindros';S.cilSub='frota';S.gvModo='matriz';render();`],
-    ['cilindros/inventario', () => `S.aba='cilindros';S.cilSub='inventario';render();`],
-    ['cilindros/historico', () => `S.aba='cilindros';S.cilSub='historico';render();`],
+    ['cilindros/todos (Lista)', () => `S.aba='cilindros';S.cilSub='frota';S.gvModo='kanban';render();`],
+    ['cilindros/todos (Kanban)', () => `S.aba='cilindros';S.cilSub='frota';S.gvModo='board';render();`],
+    ['cilindros/todos (Por Tamanho)', () => `S.aba='cilindros';S.cilSub='frota';S.gvModo='matriz';render();`],
+    ['cilindros/caca (Vencidos)', () => `S.aba='cilindros';S.cilSub='caca';S.cacaTab='vencidos';render();`],
+    ['cilindros/caca (Perdidos)', () => `S.aba='cilindros';S.cilSub='caca';S.cacaTab='perdidos';render();`],
+    ['cilindros/caca (Caminhão)', () => `S.aba='cilindros';S.cilSub='caca';S.cacaTab='caminhao';render();`],
+    ['cilindros/controle (Inventário)', () => `S.aba='cilindros';S.cilSub='controle';S.cilCtrlTab='inventario';render();`],
+    ['cilindros/controle (Movimentações)', () => `S.aba='cilindros';S.cilSub='controle';S.cilCtrlTab='historico';render();`],
     ['clientes/clientes', () => `S.aba='clientes';S.cliSub='clientes';render();`],
-    ['clientes/contratos', () => `S.aba='clientes';S.cliSub='contratos';render();`],
-    ['clientes/diarias', () => `S.aba='clientes';S.cliSub='diarias';render();`],
+    ['clientes/contratos (Abertos)', () => `S.aba='clientes';S.cliSub='contratos';S.ctrSit='abertos';render();`],
+    ['clientes/contratos (Vencidos e renovação + Diárias)', () => `S.aba='clientes';S.cliSub='contratos';S.ctrSit='atrasado';render();`],
     ['gestao/indicadores (Balanço)', () => `S.aba='gestao';S.cfgSub='indicadores';S.indTab='balanco';render();`],
     ['gestao/indicadores (Giro)', () => `S.aba='gestao';S.cfgSub='indicadores';S.indTab='giro';render();`],
     ['gestao/tma (TMA e prazos)', () => `S.aba='gestao';S.cfgSub='tma';render();`],
@@ -192,11 +192,17 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
     ir('inicio', 'giro');
     if (S.aba !== 'gestao' || S.cfgSub !== 'indicadores' || S.indTab !== 'giro') throw new Error('ir inicio/giro falhou');
     ir('clientes', 'diarias');
-    if (S.aba !== 'clientes' || S.cliSub !== 'diarias') throw new Error('ir clientes/diarias falhou');
+    if (S.aba !== 'clientes' || S.cliSub !== 'contratos' || S.ctrSit !== 'atrasado') throw new Error('atalho legado clientes/diarias deve abrir Contratos > Vencidos e renovação');
     ir('rotas', 'os');
     if (S.aba !== 'rotas' || S.rotasSub !== 'os') throw new Error('ir rotas/os falhou');
     ir('rotas', 'caca');
-    if (S.aba !== 'rotas' || S.rotasSub !== 'caca') throw new Error('ir rotas/caca falhou');
+    if (S.aba !== 'cilindros' || S.cilSub !== 'caca') throw new Error('atalho legado rotas/caca deve abrir Cilindros > Caça-cilindros');
+    ir('cilindros', 'caca');
+    if (S.aba !== 'cilindros' || S.cilSub !== 'caca') throw new Error('ir cilindros/caca falhou');
+    ir('cilindros', 'inventario');
+    if (S.aba !== 'cilindros' || S.cilSub !== 'controle' || S.cilCtrlTab !== 'inventario') throw new Error('ir cilindros/inventario deve abrir Inventário e histórico na aba Inventário');
+    ir('cilindros', 'historico');
+    if (S.aba !== 'cilindros' || S.cilSub !== 'controle' || S.cilCtrlTab !== 'historico') throw new Error('ir cilindros/historico deve abrir Inventário e histórico na aba Movimentações');
     ir('gestao', 'tma');
     if (S.aba !== 'gestao' || S.cfgSub !== 'tma') throw new Error('ir gestao/tma falhou');
     ir('config', 'auditoria');

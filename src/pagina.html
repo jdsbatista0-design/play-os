@@ -420,26 +420,27 @@ const S = {
   indTab: 'balanco', // 'balanco' | 'giro'
   visao: null, filaData: null, filaPessoa: '', balancoData: null, balDias: 7,
   centralData: null, centralDono: '',
-  // Rotas, Ordens de Serviço e Caça-cilindros
-  rotasSub: 'dia', // 'dia' | 'os' | 'caca'
+  // Rotas e Ordens de Serviço
+  rotasSub: 'dia', // 'dia' | 'os'
   osData: null, osStatus: 'abertas', osBusca: '',
   cacaData: null, cacaTab: 'vencidos', // 'vencidos' | 'perdidos' | 'caminhao'
   osIndData: null, osIndDias: 30,
-  // Fluxo da Frota (Quadro + Matriz + Rotas do Dia)
+  // Gestão à Vista de Cilindros (Quadro + Matriz + Rotas do Dia)
   gvData: null, gvModo: 'kanban', // 'kanban' | 'matriz' | 'rotas'
   gvMatrizUn: 'qtd', // 'qtd' | 'nominal' | 'gas'
   gvMostrarVazias: false, gvFiltrosAbertos: false, gvEtapaLista: '', gvLimitesCol: {},
   gvMacro: 'todos', // 'todos' | 'play' | 'entrega' | 'cliente' | 'retirada' | 'extraviado'
   gvF: { q: '', cap: '', etapa: '', gas: '', contrato: '', diasMin: '', atrasados: false, pendencias: false, cliente_id: '' },
   modoMotorista: false,
-  // Cilindros
-  cilSub: 'frota', // 'frota' | 'inventario' | 'historico'
+  // Cilindros (Todos · Caça-cilindros · Inventário e movimentações)
+  cilSub: 'frota', // 'frota' | 'caca' | 'controle' (legado: 'inventario' | 'historico')
+  cilCtrlTab: 'inventario', // 'inventario' | 'historico'
   cilData: null, cilFiltro: 'todos', cilCap: '', cilBusca: '', cilGas: '', cilAtraso: false, cilLimite: 40,
   invLista: [], invSessao: null, opLista: [],
-  // Clientes, Contratos & Diárias
-  cliSub: 'clientes', // 'clientes' | 'contratos' | 'diarias'
+  // Clientes & Contratos (inclui Vencidos, Renovações e Diárias)
+  cliSub: 'clientes', // 'clientes' | 'contratos'
   cliData: null, cliBusca: '', cliFiltro: 'todos', cliLimite: 30,
-  ctrDados: null, ctrSit: 'abertos', ctrBusca: '', ctrModelos: [],
+  ctrDados: null, ctrSit: 'abertos', ctrBusca: '', ctrModelos: [], ctrProrrogacoes: [],
   diariasDados: null, diariaFiltro: 'pendentes',
   // Indicadores & Configurações
   utilData: null, utilDias: 30, utilPeriodo: '30', utilTab: 'parados_em_clientes',
@@ -564,6 +565,8 @@ document.addEventListener('keydown', (e) => {
 function ir(aba, sub = '') {
   fecharModal();
   // Compatibilidade com atalhos e hashes legados
+  if (aba === 'rotas' && sub === 'caca') { aba = 'cilindros'; sub = 'caca'; }
+  if (aba === 'clientes' && sub === 'diarias') { aba = 'clientes'; sub = 'contratos'; S.ctrSit = 'atrasado'; }
   if (aba === 'esteira' || aba === 'gestao_vista' || aba === 'fluxo') {
     if (sub === 'rotas') { aba = 'rotas'; sub = ''; }
     else { aba = 'cilindros'; S.cilSub = 'frota'; S.gvModo = sub === 'matriz' ? 'matriz' : 'kanban'; sub = 'frota'; }
@@ -584,9 +587,12 @@ function ir(aba, sub = '') {
   S.aba = aba;
   S.sbAbertos[aba] = true;
   S.sbMob = false;
-  if (aba === 'cilindros' && ['frota', 'inventario', 'historico'].includes(sub)) S.cilSub = sub;
-  if (aba === 'rotas' && ['dia', 'os', 'caca'].includes(sub)) S.rotasSub = sub;
-  if (aba === 'clientes' && ['clientes', 'contratos', 'diarias'].includes(sub)) S.cliSub = sub;
+  if (aba === 'cilindros') {
+    if (sub === 'inventario' || sub === 'historico') { S.cilSub = 'controle'; S.cilCtrlTab = sub; sub = 'controle'; }
+    else if (['frota', 'caca', 'controle'].includes(sub)) S.cilSub = sub;
+  }
+  if (aba === 'rotas' && ['dia', 'os'].includes(sub)) S.rotasSub = sub;
+  if (aba === 'clientes' && ['clientes', 'contratos'].includes(sub)) S.cliSub = sub;
   if (aba === 'gestao') {
     if (sub === 'indicadores') S.cfgSub = 'indicadores';
     else if (sub === 'tma') S.cfgSub = 'tma';
@@ -625,18 +631,18 @@ async function aplicarHash() {
     if (r1 === 'rotas') { aba = 'rotas'; S.rotasSub = 'dia'; }
     else { aba = 'cilindros'; S.cilSub = 'frota'; S.gvModo = r1 === 'matriz' ? 'matriz' : 'kanban'; }
   } else if (r0 === 'rotas') {
-    aba = 'rotas';
-    if (['dia', 'os', 'caca'].includes(r1)) S.rotasSub = r1;
+    if (r1 === 'caca') { aba = 'cilindros'; S.cilSub = 'caca'; }
+    else { aba = 'rotas'; if (['dia', 'os'].includes(r1)) S.rotasSub = r1; }
   } else if (r0 === 'os') {
     aba = 'rotas'; S.rotasSub = 'os';
   } else if (r0 === 'caca') {
-    aba = 'rotas'; S.rotasSub = 'caca';
+    aba = 'cilindros'; S.cilSub = 'caca';
   } else if (r0 === 'tma') {
     aba = 'gestao'; S.cfgSub = 'tma';
   } else if (r0 === 'contratos') {
     aba = 'clientes'; S.cliSub = 'contratos';
   } else if (r0 === 'diarias') {
-    aba = 'clientes'; S.cliSub = 'diarias';
+    aba = 'clientes'; S.cliSub = 'contratos'; S.ctrSit = 'atrasado';
   } else if (r0 === 'indicadores') {
     aba = 'gestao'; S.cfgSub = 'indicadores'; S.indTab = 'giro';
   } else if (r0 === 'config' || r0 === 'gestao') {
@@ -647,8 +653,14 @@ async function aplicarHash() {
     else if (r1 === 'tma') S.cfgSub = 'tma';
     else S.cfgSub = S.eu.funcao === 'coordenacao' && !S.eu.gestao ? 'tma' : 'indicadores';
   }
-  if (aba === 'cilindros' && ['frota', 'inventario', 'historico'].includes(r1)) S.cilSub = r1;
-  if (aba === 'clientes' && ['clientes', 'contratos', 'diarias'].includes(r1)) S.cliSub = r1;
+  if (aba === 'cilindros') {
+    if (r1 === 'inventario' || r1 === 'historico') { S.cilSub = 'controle'; S.cilCtrlTab = r1; }
+    else if (['frota', 'caca', 'controle'].includes(r1)) S.cilSub = r1;
+  }
+  if (aba === 'clientes') {
+    if (r1 === 'diarias') { S.cliSub = 'contratos'; S.ctrSit = 'atrasado'; }
+    else if (['clientes', 'contratos'].includes(r1)) S.cliSub = r1;
+  }
   if (!['inicio', 'rotas', 'cilindros', 'clientes', 'gestao'].includes(aba)) aba = isMot ? 'rotas' : 'inicio';
   if (aba === 'gestao' && !podeBalanco) aba = isMot ? 'rotas' : 'inicio';
   if (aba === 'gestao' && !S.eu.gestao) S.cfgSub = S.eu.funcao === 'coordenacao' ? 'tma' : 'indicadores';
@@ -690,29 +702,28 @@ async function carregar(aba) {
       if (c.status === 'fulfilled') { S.cilData = c.value; S.tipos = c.value.tipos || S.tipos; }
       if (cl.status === 'fulfilled') S.clientesBase = cl.value;
     } else if (aba === 'rotas') {
-      const [gv, cl, osR, ccR] = await Promise.allSettled([
+      const [gv, cl, osR] = await Promise.allSettled([
         api('/api/gestao-vista'),
         api('/api/clientes'),
         api('/api/os?status=' + encodeURIComponent(S.osStatus || 'abertas')),
-        api('/api/caca'),
       ]);
       if (gv.status === 'fulfilled') { S.gvData = gv.value; S.cilData = gv.value; S.tipos = gv.value.tipos || S.tipos; }
       else throw gv.reason;
       if (cl.status === 'fulfilled') S.clientesBase = cl.value;
       if (osR.status === 'fulfilled' && osR.value) S.osData = osR.value;
-      if (ccR.status === 'fulfilled' && ccR.value) S.cacaData = ccR.value;
     } else if (aba === 'cilindros') {
-      const [gv, cl, inv, ops] = await Promise.allSettled([
-        api('/api/gestao-vista'), api('/api/clientes'), api('/api/inventarios'), api('/api/operacoes?limit=80'),
+      const [gv, cl, inv, ops, ccR] = await Promise.allSettled([
+        api('/api/gestao-vista'), api('/api/clientes'), api('/api/inventarios'), api('/api/operacoes?limit=80'), api('/api/caca'),
       ]);
       if (gv.status === 'fulfilled') { S.gvData = gv.value; S.cilData = gv.value; S.tipos = gv.value.tipos || S.tipos; }
       else throw gv.reason;
       if (cl.status === 'fulfilled') S.clientesBase = cl.value;
       if (inv.status === 'fulfilled') S.invLista = inv.value;
       if (ops.status === 'fulfilled') S.opLista = ops.value;
+      if (ccR.status === 'fulfilled' && ccR.value) S.cacaData = ccR.value;
     } else if (aba === 'clientes') {
-      const [cd, ct, di, mods, c, cl] = await Promise.allSettled([
-        api('/api/clientes-custodia'), api('/api/contratos'), api('/api/diarias?status=todos'), api('/api/contratos/modelos'), api('/api/cilindros/matriz'), api('/api/clientes'),
+      const [cd, ct, di, mods, c, cl, pr] = await Promise.allSettled([
+        api('/api/clientes-custodia'), api('/api/contratos'), api('/api/diarias?status=todos'), api('/api/contratos/modelos'), api('/api/cilindros/matriz'), api('/api/clientes'), api('/api/prorrogacoes?status=pendente'),
       ]);
       if (cd.status === 'fulfilled') S.cliData = cd.value;
       else { S.cliData = { clientes: [], resumo: { total_clientes: 0 } }; toast('Erro ao carregar clientes: ' + (cd.reason?.message || 'falha'), 'err'); }
@@ -722,6 +733,7 @@ async function carregar(aba) {
       if (mods.status === 'fulfilled') S.ctrModelos = mods.value;
       if (c.status === 'fulfilled') { S.cilData = c.value; S.tipos = c.value.tipos || S.tipos; }
       if (cl.status === 'fulfilled') S.clientesBase = cl.value;
+      if (pr.status === 'fulfilled' && Array.isArray(pr.value)) S.ctrProrrogacoes = pr.value;
     } else if (aba === 'gestao') {
       const ate = hojeIso();
       const de = somarDiasIso(ate, -(Number(S.osIndDias) || 30));
@@ -763,8 +775,9 @@ function render() {
   const podeBalanco = S.eu.gestao || ['estoque', 'operacao', 'coordenacao'].includes(S.eu.funcao);
   const rotasQtd = (S.gvData?.paradas || []).filter((p) => p.status !== 'concluido' && p.status !== 'cancelado').length
     || ((S.visao?.operacional?.esteira_aberta || 0) + (S.visao?.recolhimentos_contadores?.fora_esteira || 0));
-  const frotaQtd = (S.cilData?.cilindros || []).filter((c) => c.condicao_op !== 'baixado').length || (S.visao?.patrimonial?.total_ativos || 0);
+  const cilsQtd = (S.cilData?.cilindros || []).filter((c) => c.condicao_op !== 'baixado').length || (S.visao?.patrimonial?.total_ativos || 0);
   const ctrAbertos = S.ctrDados?.contadores?.total_abertos || 0;
+  const ctrPend = (S.ctrDados?.contadores?.atrasados || 0) + (S.diariasDados?.resumo?.pendentes_qtd || 0) + (S.ctrProrrogacoes || []).length;
   const agoraQtd = S.centralData?.contadores?.agora || '';
   const cacaQtd = S.cacaData?.resumo?.total_em_risco || S.centralData?.sinais?.fora_do_controle || '';
 
@@ -778,23 +791,21 @@ function render() {
       subs: [
         { id: 'dia', label: 'Rotas do dia', badge: rotasQtd || '', on: S.aba === 'rotas' && S.rotasSub === 'dia', go: () => "ir('rotas','dia')" },
         { id: 'os', label: 'Ordens de serviço', badge: S.osData?.contadores?.abertas || '', on: S.aba === 'rotas' && S.rotasSub === 'os', go: () => "ir('rotas','os')" },
-        { id: 'caca', label: 'Caça-cilindros', badge: cacaQtd, on: S.aba === 'rotas' && S.rotasSub === 'caca', go: () => "ir('rotas','caca')" },
       ],
     },
     {
-      id: 'cilindros', label: 'Cilindros', ic: IC.cil, show: true,
+      id: 'cilindros', label: 'Cilindros', ic: IC.cil, show: true, badge: cacaQtd || '',
       subs: [
-        { id: 'frota', label: frotaQtd ? `Frota (${frotaQtd})` : 'Frota', on: S.aba === 'cilindros' && S.cilSub === 'frota', go: () => "ir('cilindros','frota')" },
-        { id: 'inventario', label: 'Inventário', on: S.aba === 'cilindros' && S.cilSub === 'inventario', go: () => "ir('cilindros','inventario')" },
-        { id: 'historico', label: 'Movimentações', on: S.aba === 'cilindros' && S.cilSub === 'historico', go: () => "ir('cilindros','historico')" },
+        { id: 'frota', label: cilsQtd ? `Todos (${cilsQtd})` : 'Todos', on: S.aba === 'cilindros' && S.cilSub === 'frota', go: () => "ir('cilindros','frota')" },
+        { id: 'caca', label: 'Caça-cilindros', badge: cacaQtd, on: S.aba === 'cilindros' && S.cilSub === 'caca', go: () => "ir('cilindros','caca')" },
+        { id: 'controle', label: 'Inventário e histórico', on: S.aba === 'cilindros' && (S.cilSub === 'controle' || S.cilSub === 'inventario' || S.cilSub === 'historico'), go: () => "ir('cilindros','controle')" },
       ],
     },
     {
-      id: 'clientes', label: 'Clientes', ic: IC.cli, show: !isMot,
+      id: 'clientes', label: 'Clientes', ic: IC.cli, show: !isMot, badge: ctrPend || '',
       subs: [
         { id: 'clientes', label: 'Clientes', on: S.aba === 'clientes' && S.cliSub === 'clientes', go: () => "ir('clientes','clientes')" },
-        { id: 'contratos', label: 'Contratos', badge: ctrAbertos || '', on: S.aba === 'clientes' && S.cliSub === 'contratos', go: () => "ir('clientes','contratos')" },
-        { id: 'diarias', label: 'Diárias', badge: (S.diariasDados?.resumo?.pendentes_qtd || ''), on: S.aba === 'clientes' && S.cliSub === 'diarias', go: () => "ir('clientes','diarias')" },
+        { id: 'contratos', label: 'Contratos', badge: ctrPend || ctrAbertos || '', on: S.aba === 'clientes' && S.cliSub === 'contratos', go: () => "ir('clientes','contratos')" },
       ],
     },
     {
@@ -814,7 +825,7 @@ function render() {
   let corpo = '';
   try {
     if (S.aba === 'inicio') corpo = telaVisaoGeral();
-    else if (S.aba === 'rotas') corpo = S.rotasSub === 'os' ? telaOrdensServico() : S.rotasSub === 'caca' ? telaCacaCilindros() : telaRotasDia();
+    else if (S.aba === 'rotas') corpo = S.rotasSub === 'os' ? telaOrdensServico() : telaRotasDia();
     else if (S.aba === 'cilindros') corpo = telaCilindros();
     else if (S.aba === 'clientes') corpo = telaClientes();
     else if (S.aba === 'gestao') corpo = telaConfiguracoes();
@@ -1138,7 +1149,7 @@ function renderListaElegivelFluxo(lado) {
     const q = (w.buscaSai || '').trim().toLowerCase();
     const sel = new Set(w.saidas.map((x) => x.codigo));
     const list = cils.filter((c) => elegivelFluxo(c, 'saida') && !sel.has(c.codigo) && (!w.capSai || c.tipo === w.capSai) && (!q || `${c.codigo} ${c.numero_gravado || ''} ${c.tipo_nome}`.toLowerCase().includes(q)));
-    if (!list.length) return `<div class="small" style="padding:10px;text-align:center">Nenhum cilindro pronto elegível neste filtro (${w.capSai ? 'tente limpar a capacidade' : 'verifique a frota na Play'}).</div>`;
+    if (!list.length) return `<div class="small" style="padding:10px;text-align:center">Nenhum cilindro pronto elegível neste filtro (${w.capSai ? 'tente limpar a capacidade' : 'verifique os cilindros na Play'}).</div>`;
     return list.slice(0, 25).map((c) => `<button type="button" class="tap-item" style="padding:10px 12px" onclick="addSaidaFluxo('${esc(c.codigo)}')">
       <div><b class="mono">${esc(c.codigo)}</b> · <b>${esc(c.tipo_nome)}</b> <span class="small">(${numBR(c.m3)} m³)${c.numero_gravado ? ' · Série ' + esc(c.numero_gravado) : ''}</span>
       <span class="small">Gás aferido: ${esc(c.gas_info?.gas_label || numBR(c.m3) + ' m³')}</span></div>
@@ -1586,12 +1597,12 @@ function telaVisaoGeral() {
         <div class="kpi-v" style="color:${sig.clientes_esperando ? 'var(--err)' : 'var(--ok)'}">${sig.clientes_esperando || 0}</div>
         <div class="kpi-s">OS abertas fora do prazo</div>
       </button>
-      <button class="kpi-cell" onclick="ir('rotas','caca')">
+      <button class="kpi-cell" onclick="ir('cilindros','caca')">
         <div class="kpi-l">Fora do controle</div>
         <div class="kpi-v" style="color:${sig.fora_do_controle ? 'var(--err)' : 'var(--ok)'}">${sig.fora_do_controle || 0}</div>
         <div class="kpi-s">Vencidos, perdidos e caminhão</div>
       </button>
-      <button class="kpi-cell" onclick="ir('clientes','diarias')">
+      <button class="kpi-cell" onclick="S.ctrSit='atrasado';ir('clientes','contratos')">
         <div class="kpi-l">Diárias a receber</div>
         <div class="kpi-v" style="color:${sig.diarias_a_receber ? 'var(--warn)' : 'var(--ok)'}">${brl(sig.diarias_a_receber || 0)}</div>
         <div class="kpi-s">Saldo em conta corrente</div>
@@ -1634,8 +1645,8 @@ async function executarAcaoCentral(itemId) {
   if (it.acao === 'encher') return abrirModalEncherPequenos();
   if (it.acao === 'abrir_contrato') return r.contrato_id ? abrirContrato(r.contrato_id) : ir('clientes', 'contratos');
   if (it.acao === 'agendar_retirada') return mandarRecolhimentoParaEsteira(r.cliente_id, r.codigo || it.cilindro_codigo, 'retirada');
-  if (it.acao === 'abrir_caca') { if (r.aba_caca) S.cacaTab = r.aba_caca; return ir('rotas', 'caca'); }
-  if (it.acao === 'ver_diarias') return ir('clientes', 'diarias');
+  if (it.acao === 'abrir_caca') { if (r.aba_caca) S.cacaTab = r.aba_caca; return ir('cilindros', 'caca'); }
+  if (it.acao === 'ver_diarias') { S.ctrSit = 'atrasado'; return ir('clientes', 'contratos'); }
   if (it.acao === 'abrir_auditoria') return ir('gestao', 'auditoria');
   if (it.acao === 'decidir_prorrogacao') return decidirProrrogacaoRapida(r.pedido_id, it.titulo);
   if (it.acao === 'whatsapp') {
@@ -2579,7 +2590,7 @@ function atualizarGVCorpo() {
 }
 
 function telaGestaoVista() {
-  if (!S.gvData) return `<div class="card"><div class="sub">Carregando frota...</div></div>`;
+  if (!S.gvData) return `<div class="card"><div class="sub">Carregando cilindros...</div></div>`;
   const tipos = S.gvData.tipos || S.tipos || [];
   const etapasMeta = S.gvData.etapas_meta || ETAPAS_GV_FALLBACK;
   const nFiltros = contarFiltrosGV();
@@ -3086,7 +3097,7 @@ function telaCacaCilindros() {
         <div class="kpi-v" style="color:${r.caminhao_qtd ? 'var(--warn)' : 'var(--ok)'}">${r.caminhao_qtd || 0}</div>
         <div class="kpi-s">Mais de 24h úteis em transporte</div>
       </button>
-      <button class="kpi-cell" onclick="ir('clientes','diarias')">
+      <button class="kpi-cell" onclick="S.ctrSit='atrasado';ir('clientes','contratos')">
         <div class="kpi-l">Diárias pendentes</div>
         <div class="kpi-v" style="color:${r.diarias_pendentes_valor ? 'var(--warn)' : 'var(--ok)'}">${brl(r.diarias_pendentes_valor || 0)}</div>
         <div class="kpi-s">Saldo destes cilindros</div>
@@ -3229,8 +3240,19 @@ function filtrarCils() {
 }
 
 function telaCilindros() {
-  if (S.cilSub === 'inventario') return S.cilData ? telaInventario() : `<div class="card"><div class="sub">Carregando inventário...</div></div>`;
-  if (S.cilSub === 'historico') return S.cilData ? telaHistorico() : `<div class="card"><div class="sub">Carregando movimentações...</div></div>`;
+  if (S.cilSub === 'caca') return telaCacaCilindros();
+  if (S.cilSub === 'controle' || S.cilSub === 'inventario' || S.cilSub === 'historico') {
+    const tab = S.cilSub === 'historico' ? 'historico' : S.cilSub === 'inventario' ? 'inventario' : (S.cilCtrlTab || 'inventario');
+    const corpo = tab === 'historico'
+      ? (S.cilData ? telaHistorico() : `<div class="card"><div class="sub">Carregando movimentações...</div></div>`)
+      : (S.cilData ? telaInventario() : `<div class="card"><div class="sub">Carregando inventário...</div></div>`);
+    return `
+      <div class="pills" style="margin-bottom:12px">
+        <button class="${tab === 'inventario' ? 'on' : ''}" onclick="S.cilSub='controle';S.cilCtrlTab='inventario';render()">Inventário (QR) ${(S.invLista || []).length ? `(${S.invLista.length})` : ''}</button>
+        <button class="${tab === 'historico' ? 'on' : ''}" onclick="S.cilSub='controle';S.cilCtrlTab='historico';render()">Movimentações ${(S.opLista || []).length ? `(${S.opLista.length})` : ''}</button>
+      </div>
+      ${corpo}`;
+  }
   if (!S.gvData && S.cilData) S.gvData = S.cilData;
   return telaGestaoVista();
 }
@@ -3385,22 +3407,20 @@ function filtrarClientes() {
 
 function telaClientes() {
   if (!S.cliData) return `<div class="card"><div class="sub">Carregando...</div></div>`;
-  const subTxt = S.cliSub === 'contratos'
+  const emContratos = S.cliSub === 'contratos' || S.cliSub === 'diarias';
+  if (S.cliSub === 'diarias') { S.cliSub = 'contratos'; S.ctrSit = 'atrasado'; }
+  const subTxt = emContratos
     ? `${S.ctrDados?.contadores?.total_abertos || 0} contrato(s) em aberto`
-    : S.cliSub === 'diarias'
-      ? `${S.diariasDados?.resumo?.pendentes_qtd || 0} diária(s) pendente(s) de cobrança`
-      : `${S.cliData.resumo?.total_clientes || 0} cliente(s) cadastrados`;
-  const subAct = S.cliSub === 'clientes'
-    ? `<div class="row"><button class="btn sm" onclick="abrirModalImportarCSV()">Importar CSV</button><button class="btn sm pri" onclick="abrirModalNovoCliente()">${IC.plus} Novo Cliente</button></div>`
-    : S.cliSub === 'contratos'
-      ? `<button class="btn sm pri" onclick="abrirNovoContrato()">${IC.plus} Novo Contrato</button>`
-      : '';
+    : `${S.cliData.resumo?.total_clientes || 0} cliente(s) cadastrados`;
+  const subAct = emContratos
+    ? `<button class="btn sm pri" onclick="abrirNovoContrato()">${IC.plus} Novo Contrato</button>`
+    : `<div class="row"><button class="btn sm" onclick="abrirModalImportarCSV()">Importar CSV</button><button class="btn sm pri" onclick="abrirModalNovoCliente()">${IC.plus} Novo Cliente</button></div>`;
   return `
     <div class="between" style="margin-bottom:10px">
       <div class="small" style="font-weight:600">${subTxt}</div>
       ${subAct}
     </div>
-    ${S.cliSub === 'contratos' ? telaContratosLista() : S.cliSub === 'diarias' ? telaDiariasLista() : telaClientesLista()}`;
+    ${emContratos ? telaContratosLista() : telaClientesLista()}`;
 }
 
 function telaDiariasLista() {
@@ -3657,13 +3677,21 @@ async function importarCSVSub() {
 }
 
 // ======================== CONTRATOS (COMODATO / LOCAÇÃO / CUSTÓDIA — RÁPIDO E COMPLETO) ========================
+function contratoPrecisaRenovar(c) {
+  if (!c || ['arquivado', 'cancelado'].includes(c.status)) return false;
+  if (c.vencido) return true;
+  if (!c.data_devolucao) return false;
+  const lim = somarDiasIso(hojeIso(), 3);
+  return String(c.data_devolucao).slice(0, 10) <= lim;
+}
+
 function filtrarContratos() {
   const q = (S.ctrBusca || '').trim().toLowerCase();
   return (S.ctrDados?.contratos || []).filter((c) => {
     if (S.ctrSit === 'abertos' && ['arquivado', 'cancelado'].includes(c.status)) return false;
     if (S.ctrSit === 'aguardando_assinatura' && (['arquivado', 'cancelado'].includes(c.status) || !!c.assinado_em)) return false;
     if (S.ctrSit === 'ativo' && c.situacao !== 'ativo') return false;
-    if (S.ctrSit === 'atrasado' && !c.vencido) return false;
+    if (S.ctrSit === 'atrasado' && !contratoPrecisaRenovar(c)) return false;
     if (S.ctrSit === 'arquivado' && !['arquivado', 'cancelado'].includes(c.status)) return false;
     if (q) {
       const cilsTxt = (c.cilindros_ativos || []).map((x) => `${x.codigo} ${x.tipo}`).join(' ');
@@ -3676,6 +3704,14 @@ function filtrarContratos() {
 function telaContratosLista() {
   const cc = S.ctrDados?.contadores || { aguardando_assinatura: 0, ativos: 0, atrasados: 0, arquivados: 0, total_abertos: 0 };
   const lista = filtrarContratos();
+  const ctrsRenovarQtd = (S.ctrDados?.contratos || []).filter(contratoPrecisaRenovar).length;
+  const diariasPend = S.diariasDados?.resumo?.pendentes_qtd || 0;
+  const pedsProrr = S.ctrProrrogacoes || [];
+  const totalVencRen = Math.max(ctrsRenovarQtd, cc.atrasados || 0) + pedsProrr.length;
+  const subVencRen = [
+    diariasPend ? `${diariasPend} diária(s)` : '',
+    pedsProrr.length ? `${pedsProrr.length} pedido(s) prorr.` : '',
+  ].filter(Boolean).join(' · ') || 'Vencidos ou vencendo em 3d';
   return `
     <div class="grid g4" style="margin-bottom:12px">
       <button class="stat click ${S.ctrSit === 'aguardando_assinatura' ? 'on' : ''}" onclick="S.ctrSit=S.ctrSit==='aguardando_assinatura'?'abertos':'aguardando_assinatura';render()">
@@ -3689,9 +3725,9 @@ function telaContratosLista() {
         <div class="stat-s">Em vigência no prazo</div>
       </button>
       <button class="stat click ${S.ctrSit === 'atrasado' ? 'on' : ''}" onclick="S.ctrSit=S.ctrSit==='atrasado'?'abertos':'atrasado';render()">
-        <div class="stat-l">Vencidos</div>
-        <div class="stat-v" style="color:${cc.atrasados ? 'var(--err)' : 'var(--ok)'}">${cc.atrasados}</div>
-        <div class="stat-s">Prazo ultrapassado</div>
+        <div class="stat-l">Vencidos e renovação</div>
+        <div class="stat-v" style="color:${(totalVencRen || diariasPend) ? 'var(--err)' : 'var(--ok)'}">${totalVencRen || diariasPend}</div>
+        <div class="stat-s">${esc(subVencRen)}</div>
       </button>
       <button class="stat click ${S.ctrSit === 'arquivado' ? 'on' : ''}" onclick="S.ctrSit=S.ctrSit==='arquivado'?'abertos':'arquivado';render()">
         <div class="stat-l">Encerrados</div>
@@ -3709,7 +3745,27 @@ function telaContratosLista() {
       </div>
     </div>
 
-    <div class="card flush" id="ctr-l">${renderCtrRows(lista)}</div>`;
+    <div class="card flush" id="ctr-l">${renderCtrRows(lista)}</div>
+    ${S.ctrSit === 'atrasado' ? `
+      ${pedsProrr.length ? `<div class="card" style="margin-top:12px">
+        <div class="between" style="margin-bottom:8px"><b>Pedidos de prorrogação aguardando aprovação (${pedsProrr.length})</b><span class="small">A diária continua correndo até aprovação da Gestão</span></div>
+        ${pedsProrr.map((p) => `<div class="item-row" style="padding:8px 0">
+          <div style="flex:1;min-width:200px">
+            <b>${esc(p.cliente_nome || 'Cliente')}</b> ${p.contrato_codigo ? `<span class="mono small">· ${esc(p.contrato_codigo)}</span>` : ''} ${p.cilindro_codigo ? `<span class="badge brand mono">${esc(p.cilindro_codigo)}</span>` : ''}
+            <div class="small">+${p.dias} dia(s) · pedido por ${esc(p.solicitado_por_nome || 'Equipe')} · "${esc(p.motivo || '')}"</div>
+          </div>
+          <div class="row" style="gap:6px">
+            ${S.eu?.gestao
+              ? `<button class="btn xs ok" onclick="decidirProrrogacaoSub(${p.id},'aprovado')">Aprovar</button><button class="btn xs danger" onclick="decidirProrrogacaoSub(${p.id},'recusado')">Recusar</button>`
+              : `<span class="badge warn">Aguardando Gestão</span>`}
+          </div>
+        </div>`).join('')}
+      </div>` : ''}
+      <div style="margin-top:14px">
+        <div class="between" style="margin-bottom:8px"><b>Diárias e cobranças de atraso</b><span class="small">Conta corrente por cilindro vencido</span></div>
+        ${telaDiariasLista()}
+      </div>
+    ` : ''}`;
 }
 
 function renderCtrRows(arg = null) {
@@ -3735,8 +3791,8 @@ function renderCtrRows(arg = null) {
       </div>
       <div class="row" onclick="event.stopPropagation()">
         ${aberto && !c.assinado_em ? `<button class="btn xs pri" onclick="enviarCtr(${c.id})">Enviar p/ Assinar</button><button class="btn xs" onclick="copiar('${esc(link)}','Link de assinatura copiado!')">Copiar link</button>` : ''}
-        ${aberto && c.vencido ? `<button class="btn xs danger" onclick="cobrarCtrVencido(${c.id})">Cobrar</button><button class="btn xs" onclick="abrirProrrogarCtr(${c.id})">Prorrogar</button>` : ''}
-        ${aberto && c.assinado_em && !c.vencido ? `<button class="btn xs" onclick="abrirProrrogarCtr(${c.id})">Prorrogar</button><button class="btn xs" onclick="window.open('/contrato/${esc(c.token)}','_blank')">PDF</button>` : ''}
+        ${aberto && c.vencido ? `<button class="btn xs danger" onclick="cobrarCtrVencido(${c.id})">Cobrar</button><button class="btn xs" onclick="abrirProrrogarCtr(${c.id})">Renovar / Prorrogar</button>` : ''}
+        ${aberto && c.assinado_em && !c.vencido ? `<button class="btn xs" onclick="abrirProrrogarCtr(${c.id})">Renovar / Prorrogar</button><button class="btn xs" onclick="window.open('/contrato/${esc(c.token)}','_blank')">PDF</button>` : ''}
         ${!aberto ? `<button class="btn xs" onclick="window.open('/contrato/${esc(c.token)}','_blank')">PDF</button>` : ''}
       </div>
     </div>`;
@@ -4079,12 +4135,12 @@ function telaFilaDoDia() {
           <b style="color:var(--ink)">Diárias (${dias.length}) & Contratos Sem Assinatura (${sAss.length})</b>
           <div class="row" style="gap:6px">
             <button class="btn xs" onclick="ir('clientes','contratos')">Contratos</button>
-            <button class="btn xs pri" onclick="ir('clientes','diarias')">Diárias →</button>
+            <button class="btn xs pri" onclick="S.ctrSit='atrasado';ir('clientes','contratos')">Vencidos e diárias →</button>
           </div>
         </div>
         ${dias.slice(0, 8).map((d) => `<div class="item-row">
           <div><b>${esc(d.cliente_nome)}</b> · <span class="mono">${esc(d.cilindro_codigo)}</span> <span class="badge err">${d.dias_atraso}d · ${brl(d.saldo_cobrar)}</span></div>
-          <button class="btn xs" onclick="ir('clientes','diarias')">Cobrar →</button>
+          <button class="btn xs" onclick="S.ctrSit='atrasado';ir('clientes','contratos')">Cobrar →</button>
         </div>`).join('')}
         ${sAss.slice(0, 6).map((c) => `<div class="item-row">
           <div><b>${esc(c.cliente_nome)}</b> <span class="mono small">${esc(c.codigo)}</span>${c.na_rua ? ` <span class="badge err">Na rua</span>` : ''}</div>
@@ -4129,7 +4185,7 @@ async function decidirProrrogacaoSub(id, decisao) {
   }
   try {
     await api(`/api/prorrogacoes/${id}/decidir`, { method: 'POST', body: { decisao, motivo } });
-    await carregar('inicio');
+    await carregar(S.aba || 'inicio');
     toast(decisao === 'aprovado' ? 'Prorrogação aprovada e aplicada!' : 'Pedido recusado.', 'ok');
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -4176,7 +4232,7 @@ function telaIndicadores() {
     <!-- DISTRIBUIÇÃO FÍSICA + RITMO & GIRO -->
     <div class="card">
       <div class="between" style="margin-bottom:8px">
-        <div><b>Distribuição da Frota (${r.total_proprios || 0} próprios · ${numBR(p.m3_total_frota || 0)} m³)</b><div class="small">Toque na legenda para abrir filtrado</div></div>
+        <div><b>Distribuição dos cilindros (${r.total_proprios || 0} próprios · ${numBR(p.m3_total_frota || 0)} m³)</b><div class="small">Toque na legenda para abrir filtrado</div></div>
         <span class="badge brand">${numBR(r.taxa_utilizacao_media_pct || 0, 0)}% ocupação média</span>
       </div>
       <div class="sbar">

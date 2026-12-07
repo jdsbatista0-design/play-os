@@ -454,13 +454,13 @@ export async function utilizacaoAtivos(env, u, q) {
     const ciclos = lista.reduce((s, c) => s + c.ciclos, 0);
     const usoPct = total > 0 ? round2((emUso / total) * 100) : 0;
 
-    let statusDemanda = 'saudavel', recomendacao = 'Frota equilibrada';
+    let statusDemanda = 'saudavel', recomendacao = 'Estoque equilibrado';
     if (total === 0) { statusDemanda = 'sem_frota'; recomendacao = 'Sem cilindros cadastrados'; }
     else if (disponiveis === 0 && (emUso > 0 || vaziosNaPlay > 0)) {
       statusDemanda = 'critico';
-      recomendacao = vaziosNaPlay > 0 ? `0 prontos — envasar ${vaziosNaPlay} vazio(s)` : '0 prontos — recolher vencidos ou reforçar frota';
+      recomendacao = vaziosNaPlay > 0 ? `0 prontos — envasar ${vaziosNaPlay} vazio(s)` : '0 prontos — recolher vencidos ou reforçar estoque';
     } else if (usoPct >= 65) { statusDemanda = 'alto_giro'; recomendacao = 'Alta demanda — monitorar reposição'; }
-    else if (usoPct < 30 && disponiveis >= 2) { statusDemanda = 'ocioso'; recomendacao = 'Frota ociosa na Play'; }
+    else if (usoPct < 30 && disponiveis >= 2) { statusDemanda = 'ocioso'; recomendacao = 'Cilindros ociosos na Play'; }
 
     return {
       codigo: t.codigo, nome: t.nome, m3: num(t.m3),
