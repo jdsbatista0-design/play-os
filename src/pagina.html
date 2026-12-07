@@ -74,6 +74,28 @@ button,[onclick]{cursor:pointer}
 .seg-card.on{border-color:var(--brand);background:var(--brand-soft);box-shadow:0 0 0 2px rgba(11,61,82,.08)}
 .seg-card b{font-size:14px;color:var(--ink)}
 .seg-card span{font-size:12px;color:var(--muted)}
+.modal.wide{width:min(900px,96vw)}
+.seg-bar{display:flex;background:var(--subtle);padding:3px;border-radius:11px;gap:3px;border:1px solid var(--line)}
+.seg-bar button{flex:1;border:0;background:transparent;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:600;color:var(--muted);transition:.12s;cursor:pointer;white-space:nowrap}
+.seg-bar button:hover{color:var(--ink)}
+.seg-bar button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(15,23,42,.1)}
+.os-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:18px;align-items:start}
+.os-col{display:flex;flex-direction:column;gap:12px;min-width:0}
+.os-sec-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}
+.os-sec-h label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);margin:0}
+.cli-chip{background:#fff;border:1.5px solid var(--brand);border-radius:11px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.cli-pick-list{max-height:175px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;background:#fff;margin-top:5px}
+.cli-pick-it{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;border:0;border-bottom:1px solid #f1f5f9;background:#fff;text-align:left;cursor:pointer;font-size:13px}
+.cli-pick-it:last-child{border-bottom:0}
+.cli-pick-it:hover{background:var(--brand-soft)}
+.cap-pills{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}
+.cap-pills button{border:1px solid var(--line-2);background:#fff;color:var(--ink-2);padding:4px 9px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;transition:.1s}
+.cap-pills button:hover{background:var(--subtle)}
+.cap-pills button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+@media (max-width:920px){
+  .modal.wide{width:100%}
+  .os-grid{grid-template-columns:1fr;gap:14px}
+}
 .sb-bg{display:none;position:fixed;inset:0;background:rgba(15,23,42,.42);backdrop-filter:blur(3px);z-index:44}
 .shell.sb-closed .sidebar{display:none}
 .menu-toggle{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 9px;color:var(--ink);cursor:pointer;transition:.12s}
@@ -541,9 +563,9 @@ async function api(url, opts = {}) {
 }
 function copiar(t, msg = 'Copiado!') { navigator.clipboard?.writeText(t).then(() => toast(msg, 'ok')).catch(() => toast(msg, 'ok')); }
 
-function abrirModal(html) {
+function abrirModal(html, opts = {}) {
   document.getElementById('modal-root').innerHTML = `<div class="backdrop" id="md-bg">
-    <div class="modal" onclick="event.stopPropagation()">${html}</div>
+    <div class="modal ${opts?.wide ? 'wide' : ''}" onclick="event.stopPropagation()">${html}</div>
   </div>`;
   document.getElementById('md-bg').onclick = fecharModal;
 }
@@ -1133,17 +1155,24 @@ async function iniciarFluxo(modo, pre = {}) {
     try { const [c, cl] = await Promise.all([api('/api/cilindros/matriz'), api('/api/clientes')]); S.cilData = c; S.clientesBase = cl; } catch {}
   }
   const cils = S.cilData?.cilindros || [];
+  const podeBalcao = S.eu?.gestao || ['estoque', 'operacao'].includes(S.eu?.funcao);
+  const canalDefault = !podeBalcao ? 'rota' : (pre.canal || (S.aba === 'rotas' ? 'rota' : 'balcao'));
   _W = {
     modo, // 'entrega' | 'troca' | 'retirada'
+    canal: canalDefault, // 'rota' | 'balcao'
+    data_programada: pre.data_programada || hojeIso(),
+    obs: pre.obs || '',
     cliente_id: pre.cliente_id || null,
     cliente_nome: pre.cliente_nome || '',
+    cliente_info: null,
+    contrato_status: null, // { carregando, assinado, codigo, pendente }
     pedido_gestor: pre.pedido_gestor || '',
     erroPedido: '',
     buscaCli: '',
     buscaEnt: '', capEnt: '',
     buscaSai: '', capSai: '',
-    entradas: [], // [{ codigo, tipo, tipo_nome, m3, condicao_op, gas_m3, nao_aferido } | { sem_identificacao: true, tempId, tipo_estimado, numero_serie, condicao_fisica, gas_situacao, gas_m3, obs }]
-    saidas: [], // [{ codigo, tipo, tipo_nome, m3, gas_aferido_m3 }]
+    entradas: [],
+    saidas: [],
     novoCliAberto: false,
     provFormAberto: false,
     salvando: false,
@@ -1161,6 +1190,43 @@ async function iniciarFluxo(modo, pre = {}) {
     }
   }
   renderFluxo();
+  if (_W.cliente_id) verificarContratoClienteOS(_W.cliente_id);
+}
+
+async function selecionarClienteFluxo(id, nome = '') {
+  const w = _W; if (!w) return;
+  const obj = (S.clientesBase || []).find((c) => Number(c.id) === Number(id));
+  w.cliente_id = id ? Number(id) : null;
+  w.cliente_nome = obj?.nome || nome || '';
+  w.cliente_info = obj || null;
+  w.buscaCli = '';
+  w.ctrGerado = null;
+  w.precisaContrato = false;
+  w.contrato_status = w.cliente_id ? { carregando: true } : null;
+  renderFluxo();
+  if (w.cliente_id) await verificarContratoClienteOS(w.cliente_id);
+}
+
+async function verificarContratoClienteOS(cliId) {
+  const w = _W;
+  if (!w || Number(w.cliente_id) !== Number(cliId)) return;
+  try {
+    const d = await api(`/api/clientes-custodia/${cliId}`);
+    if (_W !== w || Number(w.cliente_id) !== Number(cliId)) return;
+    w.cliente_info = d.cliente || w.cliente_info;
+    const ctrs = d.contratos || [];
+    const assinado = ctrs.find((ct) => !['arquivado', 'cancelado'].includes(ct.status) && !!ct.assinado_em);
+    const pendente = !assinado ? ctrs.find((ct) => !['arquivado', 'cancelado'].includes(ct.status) && !ct.assinado_em) : null;
+    w.contrato_status = {
+      carregando: false,
+      assinado: assinado ? { id: assinado.id, codigo: assinado.codigo, contrato_mae: !!assinado.contrato_mae } : null,
+      pendente: pendente ? { id: pendente.id, codigo: pendente.codigo, token: pendente.token, link: `${location.origin}/contrato/${pendente.token}` } : null,
+    };
+    if (assinado) { w.precisaContrato = false; w.erroContrato = ''; }
+    renderFluxo();
+  } catch {
+    if (_W === w) { w.contrato_status = { carregando: false, assinado: null, pendente: null }; renderFluxo(); }
+  }
 }
 
 function addSaidaFluxo(codigo) {
@@ -1233,88 +1299,156 @@ function renderListaElegivelFluxo(lado) {
   </button>`).join('');
 }
 
-function renderFluxo() {
-  const w = _W; if (!w) return;
-  const tipos = S.tipos || [];
-  const titulos = {
-    entrega: 'Nova Ordem de Serviço · Entrega',
-    troca: 'Nova Ordem de Serviço · Troca',
-    retirada: 'Nova Ordem de Serviço · Retirada',
-  };
-  const exigeCli = w.modo === 'entrega' || w.modo === 'troca';
-
-  const entNom = w.entradas.reduce((s, x) => s + (Number(x.m3) || 0), 0);
-  const entGas = w.entradas.reduce((s, x) => s + (x.nao_aferido || x.gas_situacao === 'nao_aferido' || x.gas_m3 == null ? 0 : Number(x.gas_m3)), 0);
-  const saiNom = w.saidas.reduce((s, x) => s + (Number(x.m3) || 0), 0);
-  const saiGas = w.saidas.reduce((s, x) => s + (Number(x.gas_aferido_m3 ?? x.m3) || 0), 0);
-
+function renderListaCliFluxo(baseArg = null) {
+  const w = _W; if (!w) return '';
   const normTxt = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const qCli = normTxt(w.buscaCli || '');
   const qCliDig = String(w.buscaCli || '').replace(/\D+/g, '');
-  const clisFiltrados = (S.clientesBase || []).filter((c) => {
+  const list = (baseArg || S.clientesBase || []).filter((c) => {
     if (!qCli) return true;
     if (qCliDig.length >= 3 && `${c.documento || ''}${c.whatsapp || ''}${c.telefone || ''}`.replace(/\D+/g, '').includes(qCliDig)) return true;
     return normTxt(`${c.nome} ${c.nome_fantasia || ''} ${c.bairro || ''} ${c.documento || ''}`).includes(qCli);
   });
-  const cliSelObj = w.cliente_id ? (S.clientesBase || []).find((c) => Number(c.id) === Number(w.cliente_id)) : null;
-  const listaCliOpts = cliSelObj && !clisFiltrados.some((c) => Number(c.id) === Number(cliSelObj.id)) ? [cliSelObj, ...clisFiltrados] : clisFiltrados;
+  if (!list.length) return `<div class="small" style="padding:10px;text-align:center">Nenhum cliente encontrado. Clique em <b>+ Novo cliente</b> acima.</div>`;
+  return list.slice(0, 25).map((c) => `<button type="button" class="cli-pick-it" onclick="selecionarClienteFluxo(${c.id},'${esc(c.nome).replace(/'/g, '')}')">
+    <div style="min-width:0">
+      <div style="font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.nome)}</div>
+      <div class="small">${esc([c.documento, c.bairro, c.whatsapp || c.telefone].filter(Boolean).join(' · ') || 'Sem detalhes')}</div>
+    </div>
+    <span class="small" style="color:var(--brand);font-weight:600;flex-shrink:0">Escolher →</span>
+  </button>`).join('');
+}
+
+function renderFluxo() {
+  const w = _W; if (!w) return;
+  const tipos = S.tipos || [];
+  const podeBalcao = S.eu?.gestao || ['estoque', 'operacao'].includes(S.eu?.funcao);
+  const canal = podeBalcao ? (w.canal || 'balcao') : 'rota';
+  const exigeCli = w.modo === 'entrega' || w.modo === 'troca' || canal === 'rota';
+  const exigePed = w.modo === 'entrega' || w.modo === 'troca';
+
+  const entGas = w.entradas.reduce((s, x) => s + (x.nao_aferido || x.gas_situacao === 'nao_aferido' || x.gas_m3 == null ? 0 : Number(x.gas_m3)), 0);
+  const saiGas = w.saidas.reduce((s, x) => s + (Number(x.gas_aferido_m3 ?? x.m3) || 0), 0);
+
+  const cliObj = w.cliente_id ? (w.cliente_info || (S.clientesBase || []).find((c) => Number(c.id) === Number(w.cliente_id))) : null;
+  const cs = w.contrato_status;
+  const ctrAtivo = cs?.assinado || null;
+  const ctrPend = w.ctrGerado || cs?.pendente || null;
+
+  // Bloco inteligente de status do contrato dentro do card do cliente selecionado
+  let statusContratoHtml = '';
+  if (exigePed && w.cliente_id) {
+    if (cs?.carregando) {
+      statusContratoHtml = `<div class="small" style="color:var(--muted)">Verificando contrato assinado...</div>`;
+    } else if (ctrAtivo) {
+      statusContratoHtml = `<div class="between" style="padding:7px 9px;border-radius:8px;background:var(--ok-bg);color:var(--ok);font-size:12.5px;font-weight:600">
+        <span>✓ Contrato ${esc(ctrAtivo.codigo)} assinado${ctrAtivo.contrato_mae ? ' (Anual)' : ''}</span>
+        <button type="button" class="btn xs ghost" style="color:var(--ok);padding:2px 6px" onclick="abrirContrato(${ctrAtivo.id})">Ver</button>
+      </div>`;
+    } else if (ctrPend) {
+      statusContratoHtml = `<div style="padding:8px 10px;border-radius:8px;background:var(--warn-bg);border:1px solid var(--warn-bd)">
+        <div class="between" style="gap:6px;margin-bottom:6px">
+          <span style="font-size:12.5px;font-weight:700;color:var(--warn)">Contrato ${esc(ctrPend.codigo)} aguarda assinatura</span>
+          <button type="button" class="btn xs ghost" style="padding:2px 6px" onclick="verificarContratoClienteOS(${w.cliente_id})">↻ Atualizar</button>
+        </div>
+        <div class="row" style="gap:5px;flex-wrap:wrap">
+          <button type="button" class="btn xs pri" onclick="window.open('${esc(ctrPend.link)}','_blank')">Ver / Assinar</button>
+          <button type="button" class="btn xs" onclick="enviarCtr(${ctrPend.id})">${IC.send} WhatsApp</button>
+          <button type="button" class="btn xs" onclick="copiar('${esc(ctrPend.link)}','Link copiado!')">Copiar link</button>
+        </div>
+      </div>`;
+    } else {
+      statusContratoHtml = `<div style="padding:8px 10px;border-radius:8px;background:${w.precisaContrato ? 'var(--err-bg)' : '#fffbeb'};border:1px solid ${w.precisaContrato ? 'var(--err-bd)' : '#fde68a'}">
+        <div style="font-size:12.5px;font-weight:700;color:${w.precisaContrato ? 'var(--err)' : '#92400e'};margin-bottom:6px">Sem contrato assinado — gere para liberar a saída</div>
+        <div class="row" style="gap:6px;flex-wrap:wrap">
+          <button type="button" class="btn xs pri" onclick="gerarContratoNoFluxo(false)">Gerar Comodato</button>
+          <button type="button" class="btn xs" onclick="gerarContratoNoFluxo(true)">Gerar Contrato-Mãe</button>
+        </div>
+      </div>`;
+    }
+  }
 
   const blocoCliente = `
-    <div style="margin-bottom:12px">
-      <div class="between" style="margin-bottom:5px">
-        <label style="font-size:12.5px;font-weight:700;color:var(--ink-2)">1. Cliente ${exigeCli ? '*' : '(origem)'}</label>
-        <button type="button" class="btn xs ghost" onclick="_W.novoCliAberto=!_W.novoCliAberto;renderFluxo()">+ Novo cliente</button>
+    <div>
+      <div class="os-sec-h">
+        <label>Cliente ${exigeCli ? '*' : '(opcional)'}</label>
+        ${!w.cliente_id ? `<button type="button" class="btn xs ghost" onclick="_W.novoCliAberto=!_W.novoCliAberto;renderFluxo()">+ Novo cliente</button>` : ''}
       </div>
       ${w.novoCliAberto ? `<form style="padding:10px;border-radius:10px;background:var(--brand-soft);margin-bottom:8px" onsubmit="event.preventDefault();criarCliRapidoFluxo(this)">
-        <div class="grid g2" style="gap:8px">
+        <div class="grid g2" style="gap:6px">
           <input class="input" name="nome" placeholder="Nome / Razão Social *" required>
           <input class="input" name="documento" placeholder="CPF ou CNPJ *" required>
           <input class="input" name="whatsapp" placeholder="WhatsApp">
-          <input class="input mono" name="cep" placeholder="CEP * (ex.: 80230-010)" required maxlength="10" onblur="buscarCepAuto(this.value,this.form)">
+          <input class="input mono" name="cep" placeholder="CEP *" required maxlength="10" onblur="buscarCepAuto(this.value,this.form)">
           <input class="input" name="rua" placeholder="Rua / Logradouro *" required>
           <input class="input" name="numero" placeholder="Número *" required>
           <input class="input" name="bairro" placeholder="Bairro *" required>
           <input class="input" name="cidade" placeholder="Cidade *" value="Curitiba" required>
-          <input class="input mono" name="estado" placeholder="Estado (UF) *" value="PR" maxlength="2" style="text-transform:uppercase" required>
+          <input class="input mono" name="estado" placeholder="UF *" value="PR" maxlength="2" style="text-transform:uppercase" required>
           <input class="input" name="pais" placeholder="País *" value="Brasil" required>
         </div>
-        <div style="margin-top:8px;display:flex;justify-content:flex-end"><button class="btn sm pri">Criar e selecionar</button></div>
+        <div class="row" style="margin-top:8px;justify-content:flex-end;gap:6px">
+          <button type="button" class="btn xs" onclick="_W.novoCliAberto=false;renderFluxo()">Cancelar</button>
+          <button class="btn xs pri">Criar e selecionar</button>
+        </div>
       </form>` : ''}
-      <input class="input" style="margin-bottom:6px;padding:7px 10px" placeholder="Buscar cliente por nome, CPF/CNPJ ou WhatsApp..." value="${esc(w.buscaCli || '')}" oninput="_W.buscaCli=this.value;filtrarSelectCliFluxo()">
-      <select id="fl-cli-sel" class="input" onchange="_W.cliente_id=this.value?Number(this.value):null;_W.cliente_nome=this.selectedOptions[0]?.dataset.nome||'';renderFluxo()">
-        <option value="">${exigeCli ? 'Selecione o cliente...' : 'Cliente de origem (opcional)...'} (${listaCliOpts.length})</option>
-        ${listaCliOpts.slice(0, 200).map((c) => `<option value="${c.id}" data-nome="${esc(c.nome)}" ${Number(w.cliente_id) === Number(c.id) ? 'selected' : ''}>${esc(c.nome)}${c.documento ? ' · ' + esc(c.documento) : ''}${c.bairro ? ' — ' + esc(c.bairro) : ''}</option>`).join('')}
-      </select>
-    </div>
-    ${exigeCli ? `<div style="margin-bottom:12px">
-      <label style="display:block;font-size:12.5px;font-weight:700;color:${w.erroPedido ? 'var(--err)' : 'var(--ink-2)'};margin-bottom:4px">Nº do pedido no Gestor *</label>
-      <input id="fl-ped-gestor" class="input mono ${w.erroPedido ? 'err-inp' : ''}" maxlength="40" placeholder="Ex.: 48219" value="${esc(w.pedido_gestor || '')}" oninput="_W.pedido_gestor=this.value;if(_W.erroPedido&&this.value.trim()){_W.erroPedido='';this.classList.remove('err-inp');const e=document.getElementById('fl-ped-err');if(e)e.textContent='';}">
+
+      ${w.cliente_id ? `<div class="cli-chip">
+        <div class="between" style="gap:8px">
+          <div style="min-width:0">
+            <div class="row" style="gap:6px"><b style="font-size:14px">${esc(w.cliente_nome || cliObj?.nome || 'Cliente')}</b>${badgeRegimeCliente(cliObj?.regime_cilindros)}</div>
+            <div class="small">${esc([cliObj?.bairro, cliObj?.cidade, cliObj?.whatsapp || cliObj?.telefone].filter(Boolean).join(' · ') || 'Cliente selecionado')}</div>
+          </div>
+          <button type="button" class="btn xs ghost" onclick="selecionarClienteFluxo(null)">Trocar</button>
+        </div>
+        ${statusContratoHtml}
+      </div>` : `<div>
+        <input id="fl-cli-busca" class="input" style="padding:9px 11px;font-size:14px" placeholder="Digite nome, CPF/CNPJ ou WhatsApp do cliente..." value="${esc(w.buscaCli || '')}" oninput="_W.buscaCli=this.value;filtrarSelectCliFluxo()" autocomplete="off">
+        <div id="fl-cli-list" class="cli-pick-list">${renderListaCliFluxo()}</div>
+      </div>`}
+    </div>`;
+
+  const blocoPedidoECanal = `
+    ${exigePed ? `<div>
+      <div class="os-sec-h"><label style="${w.erroPedido ? 'color:var(--err)' : ''}">Nº do pedido no Gestor *</label></div>
+      <input id="fl-ped-gestor" class="input mono ${w.erroPedido ? 'err-inp' : ''}" maxlength="40" placeholder="Ex.: 48219" value="${esc(w.pedido_gestor || '')}" oninput="_W.pedido_gestor=this.value;if(_W.erroPedido&&this.value.trim()){_W.erroPedido='';this.classList.remove('err-inp');const e=document.getElementById('fl-ped-err');if(e)e.textContent='';}atualizarRodapeFluxo()">
       <div id="fl-ped-err" class="small" style="color:var(--err);font-weight:600;margin-top:3px">${esc(w.erroPedido || '')}</div>
-    </div>` : ''}`;
+    </div>` : ''}
+    <div>
+      <div class="os-sec-h"><label>Como será atendida</label></div>
+      <div class="seg-bar">
+        <button type="button" class="${canal === 'rota' ? 'on' : ''}" onclick="_W.canal='rota';renderFluxo()">Rota (Wagner)</button>
+        ${podeBalcao ? `<button type="button" class="${canal === 'balcao' ? 'on' : ''}" onclick="_W.canal='balcao';renderFluxo()">Balcão (Agora)</button>` : ''}
+      </div>
+      ${canal === 'rota' ? `<div class="grid g2" style="margin-top:8px;gap:8px">
+        <div class="field" style="margin:0"><label>Data da rota</label><input class="input" type="date" style="padding:7px 9px;font-size:13.5px" value="${esc(w.data_programada || hojeIso())}" onchange="_W.data_programada=this.value"></div>
+        <div class="field" style="margin:0"><label>Observação p/ motorista</label><input class="input" style="padding:7px 9px;font-size:13.5px" value="${esc(w.obs || '')}" placeholder="Ex.: Portaria fundos" oninput="_W.obs=this.value"></div>
+      </div>` : ''}
+    </div>`;
 
   const cilsDoCli = w.cliente_id
     ? (S.cilData?.cilindros || []).filter((c) => Number(c.cliente_id) === Number(w.cliente_id) && ['no_cliente', 'em_transporte'].includes(c.localizacao) && !w.entradas.some((e) => !e.sem_identificacao && e.codigo === c.codigo))
     : [];
 
   const blocoEntrada = (w.modo === 'retirada' || w.modo === 'troca') ? `
-    <div class="card" style="padding:12px;margin-bottom:12px;background:#fafbfc">
+    <div class="card" style="padding:12px;margin-bottom:0;background:#fafbfc">
       <div class="between" style="margin-bottom:8px">
-        <div><b style="font-size:13.5px">${w.modo === 'troca' ? '2. O que VOLTA do cliente' : '2. Cilindro(s) retornando'} (${w.entradas.length})</b></div>
-        <div class="row">
+        <b style="font-size:13px">${w.modo === 'troca' ? 'Volta do cliente' : 'Cilindro(s) para recolher'} (${w.entradas.length})</b>
+        <div class="row" style="gap:5px">
           <button type="button" class="btn xs" onclick="abrirLeitorQR((cod)=>{addEntradaFluxo(cod);renderFluxo()})">${IC.qr} Bipar</button>
-          <button type="button" class="btn xs" onclick="_W.provFormAberto=!_W.provFormAberto;renderFluxo()">+ Sem etiqueta</button>
+          ${canal === 'balcao' ? `<button type="button" class="btn xs" onclick="_W.provFormAberto=!_W.provFormAberto;renderFluxo()">+ Sem etiqueta</button>` : ''}
         </div>
       </div>
 
       ${cilsDoCli.length ? `<div style="margin-bottom:8px">
-        <div class="small" style="font-weight:600;margin-bottom:4px;color:var(--brand)">Cilindros atualmente com ${esc(w.cliente_nome)} (toque para recolher):</div>
-        <div class="row" style="gap:6px">${cilsDoCli.map((c) => `<button type="button" class="btn xs" style="border-color:var(--brand);color:var(--brand)" onclick="addEntradaFluxo('${esc(c.codigo)}')">+ <b class="mono">${esc(c.codigo)}</b> ${esc(c.tipo_nome)} (${numBR(c.m3)} m³)</button>`).join('')}</div>
+        <div class="small" style="font-weight:600;margin-bottom:4px;color:var(--brand)">Com ${esc(w.cliente_nome)} agora (toque para adicionar):</div>
+        <div class="row" style="gap:5px;flex-wrap:wrap">${cilsDoCli.map((c) => `<button type="button" class="btn xs" style="border-color:var(--brand);color:var(--brand)" onclick="addEntradaFluxo('${esc(c.codigo)}')">+ <b class="mono">${esc(c.codigo)}</b> ${esc(c.tipo_nome)}</button>`).join('')}</div>
       </div>` : ''}
 
       ${w.provFormAberto ? `<form style="background:#fff;border:1px solid var(--line-2);border-radius:10px;padding:10px;margin-bottom:10px" onsubmit="event.preventDefault();addProvisorioFluxo(this)">
-        <b style="font-size:13px;display:block;margin-bottom:6px">Receber sem etiqueta (vai p/ Aguardando identificação)</b>
+        <b style="font-size:13px;display:block;margin-bottom:6px">Receber sem etiqueta (Aguardando identificação)</b>
         <div class="grid g2" style="gap:8px">
-          <div class="field" style="margin:0"><label>Capacidade estimada</label><select class="input" name="tipo_estimado"><option value="">Indefinida</option>${tipos.map((t) => `<option value="${esc(t.codigo)}">${esc(t.nome)} (${numBR(t.m3)} m³)</option>`).join('')}</select></div>
+          <div class="field" style="margin:0"><label>Tamanho estimado</label><select class="input" name="tipo_estimado"><option value="">Indefinido</option>${tipos.map((t) => `<option value="${esc(t.codigo)}">${esc(t.nome)} (${numBR(t.m3)} m³)</option>`).join('')}</select></div>
           <div class="field" style="margin:0"><label>Série gravada</label><input class="input mono" name="numero_serie" placeholder="Opcional"></div>
           <div class="field" style="margin:0"><label>Condição</label><select class="input" name="condicao_fisica"><option value="boa">Boa</option><option value="avaria">Avaria</option><option value="manutencao">Manutenção</option></select></div>
           <div class="field" style="margin:0"><label>Gás</label><select class="input" name="gas_situacao" onchange="this.closest('form').querySelector('.prov-m3').style.display=this.value==='residual'?'block':'none'"><option value="nao_aferido">Não aferido</option><option value="vazio">Vazio</option><option value="residual">Residual (m³)</option><option value="cheio">Cheio</option></select></div>
@@ -1324,166 +1458,130 @@ function renderFluxo() {
         <div class="row" style="justify-content:flex-end"><button type="button" class="btn xs" onclick="_W.provFormAberto=false;renderFluxo()">Cancelar</button><button class="btn xs pri">Adicionar</button></div>
       </form>` : ''}
 
-      ${w.entradas.length ? `<div style="margin-bottom:10px;display:flex;flex-direction:column;gap:6px">${w.entradas.map((it, idx) => it.sem_identificacao ? `
+      ${w.entradas.length ? `<div style="margin-bottom:8px;display:flex;flex-direction:column;gap:6px">${w.entradas.map((it, idx) => it.sem_identificacao ? `
         <div style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:9px;padding:8px 10px">
           <div class="between">
             <div><span class="badge" style="background:#ede9fe;color:#6d28d9">SEM ID</span> <b>${esc(it.tipo_nome)}</b></div>
             <button type="button" class="btn xs ghost" onclick="_W.entradas.splice(${idx},1);renderFluxo()">Remover</button>
           </div>
-          <div class="small">Gás: ${it.gas_situacao === 'nao_aferido' ? 'Não aferido' : it.gas_situacao + (it.gas_m3 != null ? ` (${numBR(it.gas_m3)} m³)` : '')}</div>
         </div>` : `
         <div style="background:#fff;border:1px solid var(--line);border-radius:9px;padding:8px 10px">
           <div class="between">
-            <div><b class="mono">${esc(it.codigo)}</b> · ${esc(it.tipo_nome)} (${numBR(it.m3)} m³)</div>
+            <div><b class="mono">${esc(it.codigo)}</b> · ${esc(it.tipo_nome)} <span class="small">(${numBR(it.m3)} m³)</span></div>
             <button type="button" class="btn xs ghost" onclick="_W.entradas.splice(${idx},1);renderFluxo()">Remover</button>
           </div>
-          <div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap">
-            ${!it.nao_aferido ? `<input class="input num" style="width:128px;padding:5px 8px;min-height:34px;font-size:13px" type="number" step="1" min="0" value="${it.bar ?? ''}" placeholder="Manômetro (bar)" oninput="_W.entradas[${idx}].bar=this.value;_W.entradas[${idx}].gas_m3=calcM3Bar('${esc(it.tipo)}',this.value);const s=document.getElementById('fl-m3-${idx}');if(s)s.textContent=_W.entradas[${idx}].gas_m3!=null?numBR(_W.entradas[${idx}].gas_m3)+' m³':'informe bar (0=vazio)';atualizarResumoFluxo()">
+          ${canal === 'balcao' ? `<div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap">
+            ${!it.nao_aferido ? `<input class="input num" style="width:124px;padding:5px 8px;min-height:34px;font-size:13px" type="number" step="1" min="0" value="${it.bar ?? ''}" placeholder="Manômetro (bar)" oninput="_W.entradas[${idx}].bar=this.value;_W.entradas[${idx}].gas_m3=calcM3Bar('${esc(it.tipo)}',this.value);const s=document.getElementById('fl-m3-${idx}');if(s)s.textContent=_W.entradas[${idx}].gas_m3!=null?numBR(_W.entradas[${idx}].gas_m3)+' m³':'0 = vazio';atualizarRodapeFluxo()">
             <span id="fl-m3-${idx}" class="small num">${it.gas_m3 != null ? `${numBR(it.gas_m3)} m³` : `0 = vazio · cheio ${barCheioTipo(it.tipo)} bar`}</span>` : ''}
             <label class="row small" style="cursor:pointer"><input type="checkbox" ${it.condicao_op === 'bloqueado_inspecao' ? 'checked' : ''} onchange="_W.entradas[${idx}].condicao_op=this.checked?'bloqueado_inspecao':'';renderFluxo()"> Avaria</label>
             <label class="row small" style="cursor:pointer"><input type="checkbox" ${it.nao_aferido ? 'checked' : ''} onchange="_W.entradas[${idx}].nao_aferido=this.checked;if(this.checked){_W.entradas[${idx}].bar='';_W.entradas[${idx}].gas_m3=null;}renderFluxo()"> Não medi</label>
           </div>
-          ${it.nao_aferido ? `<div style="margin-top:6px"><input class="input" style="padding:5px 8px;min-height:34px;font-size:13px" value="${esc(it.motivo || '')}" placeholder="Motivo de não medir (vira pendência da gestão) *" oninput="_W.entradas[${idx}].motivo=this.value"></div>` : ''}
+          ${it.nao_aferido ? `<div style="margin-top:6px"><input class="input" style="padding:5px 8px;min-height:34px;font-size:13px" value="${esc(it.motivo || '')}" placeholder="Motivo de não medir *" oninput="_W.entradas[${idx}].motivo=this.value"></div>` : ''}` : `<div class="small" style="margin-top:3px">Motorista medirá o manômetro na coleta</div>`}
         </div>`).join('')}</div>` : ''}
 
       <details ${!cilsDoCli.length && !w.entradas.length ? 'open' : ''}>
         <summary class="small" style="cursor:pointer;font-weight:600;color:var(--muted);margin-bottom:6px">Buscar outro cilindro fora da Play</summary>
-        <div class="row" style="margin-bottom:8px;flex-wrap:nowrap">
-          <input class="input" style="flex:1;min-width:0;padding:8px 10px;font-size:14px" placeholder="Código, série ou cliente..." value="${esc(w.buscaEnt)}" oninput="_W.buscaEnt=this.value;document.getElementById('fl-ent-l').innerHTML=renderListaElegivelFluxo('entrada')">
-          <select class="input" style="width:auto;min-width:112px;flex-shrink:0;padding:8px;font-size:13.5px" onchange="_W.capEnt=this.value;document.getElementById('fl-ent-l').innerHTML=renderListaElegivelFluxo('entrada')">
-            <option value="">Tamanho</option>
-            ${tipos.map((t) => `<option value="${esc(t.codigo)}" ${w.capEnt === t.codigo ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}
-          </select>
-        </div>
-        <div id="fl-ent-l" class="tap-list" style="max-height:215px">${renderListaElegivelFluxo('entrada')}</div>
+        <input class="input" style="margin-bottom:6px;padding:7px 10px;font-size:13.5px" placeholder="Código, série ou cliente..." value="${esc(w.buscaEnt)}" oninput="_W.buscaEnt=this.value;document.getElementById('fl-ent-l').innerHTML=renderListaElegivelFluxo('entrada')">
+        <div id="fl-ent-l" class="tap-list" style="max-height:170px">${renderListaElegivelFluxo('entrada')}</div>
       </details>
     </div>` : '';
 
   const blocoSaida = (w.modo === 'entrega' || w.modo === 'troca') ? `
-    <div class="card" style="padding:12px;margin-bottom:12px;background:#fafbfc">
+    <div class="card" style="padding:12px;margin-bottom:0;background:#fafbfc">
       <div class="between" style="margin-bottom:8px">
-        <div><b style="font-size:13.5px">${w.modo === 'troca' ? '3. O que SAI da Play (pronto)' : '2. Cilindro(s) saindo da Play'} (${w.saidas.length})</b></div>
+        <b style="font-size:13px">${w.modo === 'troca' ? 'Sai da Play (pronto)' : 'Cilindro(s) para entrega'} (${w.saidas.length})</b>
         <button type="button" class="btn xs" onclick="abrirLeitorQR((cod)=>{addSaidaFluxo(cod);renderFluxo()})">${IC.qr} Bipar</button>
       </div>
 
-      ${w.saidas.length ? `<div style="margin-bottom:8px;display:flex;flex-direction:column;gap:6px">${w.saidas.map((it, idx) => `
-        <div class="between" style="background:var(--brand-soft);border:1px solid #c6e2ee;border-radius:9px;padding:8px 10px">
-          <div><b class="mono">${esc(it.codigo)}</b> · ${esc(it.tipo_nome)} <span class="small">(${numBR(it.gas_aferido_m3)} m³)</span></div>
+      ${w.saidas.length ? `<div style="margin-bottom:8px;display:flex;flex-direction:column;gap:5px">${w.saidas.map((it, idx) => `
+        <div class="between" style="background:var(--brand-soft);border:1px solid #c6e2ee;border-radius:9px;padding:7px 10px">
+          <span><b class="mono">${esc(it.codigo)}</b> · ${esc(it.tipo_nome)} <span class="small">(${numBR(it.gas_aferido_m3)} m³)</span></span>
           <button type="button" class="btn xs ghost" onclick="_W.saidas.splice(${idx},1);renderFluxo()">Remover</button>
         </div>`).join('')}</div>` : ''}
 
-      <div class="row" style="margin-bottom:8px;flex-wrap:nowrap">
-        <input class="input" style="flex:1;min-width:0;padding:8px 10px;font-size:14px" placeholder="Filtrar código ou série..." value="${esc(w.buscaSai)}" oninput="_W.buscaSai=this.value;document.getElementById('fl-sai-l').innerHTML=renderListaElegivelFluxo('saida')">
-        <select class="input" style="width:auto;min-width:128px;flex-shrink:0;padding:8px;font-size:13.5px" onchange="_W.capSai=this.value;document.getElementById('fl-sai-l').innerHTML=renderListaElegivelFluxo('saida')">
-          <option value="">Todos tamanhos</option>
-          ${tipos.map((t) => `<option value="${esc(t.codigo)}" ${w.capSai === t.codigo ? 'selected' : ''}>${esc(t.nome)} (${numBR(t.m3)} m³)</option>`).join('')}
-        </select>
+      <div class="cap-pills">
+        <button type="button" class="${!w.capSai ? 'on' : ''}" onclick="_W.capSai='';renderFluxo()">Todos</button>
+        ${tipos.map((t) => `<button type="button" class="${w.capSai === t.codigo ? 'on' : ''}" onclick="_W.capSai='${esc(t.codigo)}';renderFluxo()">${esc(t.nome)}</button>`).join('')}
       </div>
-      <div id="fl-sai-l" class="tap-list" style="max-height:215px">${renderListaElegivelFluxo('saida')}</div>
+      <input class="input" style="margin-bottom:8px;padding:7px 10px;font-size:13.5px" placeholder="Filtrar código ou série..." value="${esc(w.buscaSai)}" oninput="_W.buscaSai=this.value;document.getElementById('fl-sai-l').innerHTML=renderListaElegivelFluxo('saida')">
+      <div id="fl-sai-l" class="tap-list" style="max-height:${w.modo === 'troca' ? '160px' : '260px'}">${renderListaElegivelFluxo('saida')}</div>
     </div>` : '';
 
-  const resumo = (w.entradas.length || w.saidas.length) ? `
-    <div id="fl-resumo-gas" class="ctx-line num" style="margin-bottom:0">
-      <span>${w.entradas.length ? `Volta: <b>${w.entradas.length} cil.</b> (${numBR(entGas)} m³)` : ''}${w.entradas.length && w.saidas.length ? ' · ' : ''}${w.saidas.length ? `Sai: <b>${w.saidas.length} cil.</b> (${numBR(saiGas)} m³)` : ''}</span>
-      <span class="small">${esc(w.cliente_nome || '')}</span>
-    </div>` : '';
+  const titModo = { entrega: 'Entrega', troca: 'Troca', retirada: 'Retirada' }[w.modo] || 'Atendimento';
+  const btnTexto = canal === 'rota'
+    ? (w.salvando ? 'Agendando...' : 'Agendar na Rota ✓')
+    : (w.salvando ? 'Concluindo...' : 'Concluir no Balcão ✓');
 
-  const podeBalcao = S.eu?.gestao || ['estoque', 'operacao'].includes(S.eu?.funcao);
-  const proxEtapaOS = podeBalcao ? 'Concluir OS no balcão' : 'Enviar OS para Rota';
-
-  const renderPainelCtrGerado = (cg) => `
-    <div style="margin-top:8px;padding:10px;border-radius:10px;background:#ecfdf5;border:1px solid #a7f3d0">
-      <div class="between" style="gap:6px;flex-wrap:wrap;margin-bottom:6px">
-        <span style="font-size:13px;font-weight:700;color:#065f46">Contrato <span class="mono">${esc(cg.codigo)}</span> gerado</span>
-        <span class="badge warn">Aguardando assinatura</span>
-      </div>
-      <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px">
-        <button type="button" class="btn xs pri" onclick="window.open('${esc(cg.link)}','_blank')">Ver contrato / Assinar</button>
-        <button type="button" class="btn xs" onclick="enviarCtr(${cg.id})">${IC.send} WhatsApp</button>
-        <button type="button" class="btn xs" onclick="copiar('${esc(cg.link)}','Link do contrato copiado!')">Copiar link</button>
-      </div>
-      <div class="small" style="color:#065f46">Após o cliente assinar, finalize usando o botão abaixo (<b>${proxEtapaOS}</b>).</div>
-    </div>`;
-
-  const alertaCtr = w.precisaContrato ? `
-    <div class="card" style="padding:12px;margin-top:10px;border-left:4px solid var(--err);background:#fef2f2">
-      <div style="font-weight:700;color:var(--err);font-size:13.5px;margin-bottom:4px">Contrato assinado necessário para liberar a saída</div>
-      <div class="small" style="margin-bottom:8px">${esc(w.erroContrato || 'Gere o contrato agora para colher a assinatura do cliente antes de liberar o cilindro.')}</div>
-      ${w.ctrGerado ? renderPainelCtrGerado(w.ctrGerado) : `<div class="row" style="gap:6px;flex-wrap:wrap">
-        <button type="button" class="btn sm pri" onclick="gerarContratoNoFluxo(false)">Gerar Contrato (Comodato)</button>
-        <button type="button" class="btn sm" onclick="gerarContratoNoFluxo(true)">Gerar Contrato-Mãe (Anual)</button>
-      </div>`}
-    </div>` : '';
-
-  const podeRota = (w.modo === 'entrega' && w.cliente_id) || (w.modo === 'troca' && w.cliente_id) || (w.modo === 'retirada' && w.cliente_id && !w.entradas.some((e) => e.sem_identificacao));
-
-  const blocoContratoProativo = (exigeCli && w.cliente_id && !w.precisaContrato) ? `
-    <div class="card" style="padding:10px 12px;margin-top:10px;background:#f8fafc">
-      <div class="between" style="gap:6px;flex-wrap:wrap">
-        <div>
-          <b style="font-size:13px">Contrato do cliente</b>
-          <div class="small">${w.ctrGerado ? `Contrato <b class="mono">${esc(w.ctrGerado.codigo)}</b> pronto para assinatura` : 'Sem contrato assinado ainda? Gere agora antes de liberar a saída.'}</div>
+  abrirModal(`
+    <div class="dh">
+      <div><h3>Nova Ordem de Serviço · ${titModo}</h3><div class="small">Preencha o atendimento à esquerda e escolha o(s) cilindro(s) à direita</div></div>
+      <button class="btn xs ghost" onclick="fecharModal()">Fechar</button>
+    </div>
+    <div class="db">
+      <div class="os-grid">
+        <div class="os-col">
+          <div>
+            <div class="os-sec-h"><label>Tipo de atendimento</label></div>
+            <div class="seg-bar">
+              <button type="button" class="${w.modo === 'entrega' ? 'on' : ''}" onclick="_W.modo='entrega';renderFluxo()">Entrega</button>
+              <button type="button" class="${w.modo === 'troca' ? 'on' : ''}" onclick="_W.modo='troca';renderFluxo()">Troca</button>
+              <button type="button" class="${w.modo === 'retirada' ? 'on' : ''}" onclick="_W.modo='retirada';renderFluxo()">Retirada</button>
+            </div>
+          </div>
+          ${blocoCliente}
+          ${blocoPedidoECanal}
         </div>
-        ${!w.ctrGerado ? `<div class="row" style="gap:5px;flex-wrap:wrap">
-          <button type="button" class="btn xs pri" onclick="gerarContratoNoFluxo(false)">Gerar Comodato</button>
-          <button type="button" class="btn xs" onclick="gerarContratoNoFluxo(true)">Gerar Contrato-Mãe</button>
-        </div>` : ''}
+        <div class="os-col">
+          ${blocoEntrada}
+          ${blocoSaida}
+        </div>
       </div>
-      ${w.ctrGerado ? renderPainelCtrGerado(w.ctrGerado) : ''}
-    </div>` : '';
-
-  const tabsModo = `<div class="pills" style="margin-bottom:10px">
-    <button type="button" class="${w.modo === 'entrega' ? 'on' : ''}" onclick="_W.modo='entrega';renderFluxo()">Entrega</button>
-    <button type="button" class="${w.modo === 'troca' ? 'on' : ''}" onclick="_W.modo='troca';renderFluxo()">Troca</button>
-    <button type="button" class="${w.modo === 'retirada' ? 'on' : ''}" onclick="_W.modo='retirada';renderFluxo()">Retirada / Devolução</button>
-  </div>`;
-
-  abrirModal(`<div class="dh"><div><h3>${titulos[w.modo]}</h3><div class="small">Gera número OS automático e vincula cliente, contrato e cilindro</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
-    <div class="db">${tabsModo}${blocoCliente}${blocoEntrada}${blocoSaida}${resumo}${blocoContratoProativo}${alertaCtr}</div>
+    </div>
     <div class="df">
-      <button class="btn sm ghost" onclick="fecharModal()">Cancelar</button>
-      <div class="row">
-        ${podeBalcao
-          ? `${podeRota ? `<button class="btn sm" ${w.salvando ? 'disabled' : ''} onclick="concluirFluxo('rota')">Enviar p/ Rota</button>` : ''}
-             <button class="btn sm pri" ${w.salvando ? 'disabled' : ''} onclick="concluirFluxo('agora')">${w.salvando ? 'Salvando...' : 'Concluir no balcão ✓'}</button>`
-          : `<button class="btn sm pri" ${w.salvando || !podeRota ? 'disabled' : ''} onclick="concluirFluxo('rota')">${w.salvando ? 'Salvando...' : 'Criar OS e Enviar p/ Rota ✓'}</button>`}
+      <div id="fl-foot-info" class="small" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${textoRodapeFluxo()}</div>
+      <div class="row" style="gap:8px;flex-shrink:0">
+        <button class="btn sm ghost" onclick="fecharModal()">Cancelar</button>
+        <button class="btn sm pri" ${w.salvando ? 'disabled' : ''} onclick="concluirFluxo('${canal === 'rota' ? 'rota' : 'agora'}')">${btnTexto}</button>
       </div>
-    </div>`, { side: true });
+    </div>`, { wide: true });
 }
 
-function atualizarResumoFluxo() {
-  const w = _W; if (!w) return;
-  const el = document.getElementById('fl-resumo-gas');
-  if (!el) return;
-  const entGas = w.entradas.reduce((s, x) => s + (x.nao_aferido || x.gas_situacao === 'nao_aferido' || x.gas_m3 == null ? 0 : Number(x.gas_m3)), 0);
-  const saiGas = w.saidas.reduce((s, x) => s + (Number(x.gas_aferido_m3 ?? x.m3) || 0), 0);
-  el.innerHTML = `<span>${w.entradas.length ? `Volta: <b>${w.entradas.length} cil.</b> (${numBR(entGas)} m³)` : ''}${w.entradas.length && w.saidas.length ? ' · ' : ''}${w.saidas.length ? `Sai: <b>${w.saidas.length} cil.</b> (${numBR(saiGas)} m³)` : ''}</span><span class="small">${esc(w.cliente_nome || '')}</span>`;
+function textoRodapeFluxo() {
+  const w = _W; if (!w) return '';
+  const canal = (S.eu?.gestao || ['estoque', 'operacao'].includes(S.eu?.funcao)) ? (w.canal || 'balcao') : 'rota';
+  const faltam = [];
+  if ((w.modo === 'entrega' || w.modo === 'troca' || canal === 'rota') && !w.cliente_id) faltam.push('cliente');
+  if ((w.modo === 'entrega' || w.modo === 'troca') && !String(w.pedido_gestor || '').trim()) faltam.push('nº do pedido');
+  if (canal === 'balcao') {
+    if ((w.modo === 'entrega' || w.modo === 'troca') && !w.saidas.length) faltam.push('cilindro saindo');
+    if ((w.modo === 'retirada' || w.modo === 'troca') && !w.entradas.length) faltam.push('cilindro voltando');
+  }
+  if (faltam.length) return `Falta informar: <b>${faltam.join(' · ')}</b>`;
+  const partes = [];
+  if (w.cliente_nome) partes.push(esc(w.cliente_nome));
+  if (w.saidas.length) partes.push(`${w.saidas.length} saindo`);
+  if (w.entradas.length) partes.push(`${w.entradas.length} voltando`);
+  if (String(w.pedido_gestor || '').trim()) partes.push(`Ped. ${esc(w.pedido_gestor.trim())}`);
+  return `<span style="color:var(--ok);font-weight:600">Pronto: ${partes.join(' · ')}</span>`;
 }
+function atualizarRodapeFluxo() {
+  const el = document.getElementById('fl-foot-info');
+  if (el) el.innerHTML = textoRodapeFluxo();
+}
+function atualizarResumoFluxo() { atualizarRodapeFluxo(); }
+
 let _cliBuscTimer = null;
 function filtrarSelectCliFluxo() {
   const w = _W; if (!w) return;
-  const sel = document.getElementById('fl-cli-sel');
-  const normTxt = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const qCli = normTxt(w.buscaCli || '');
-  const qDig = String(w.buscaCli || '').replace(/\D+/g, '');
-  const pintar = (base) => {
-    if (!sel) return;
-    const list = (base || []).filter((c) => {
-      if (!qCli) return true;
-      if (qDig.length >= 3 && `${c.documento || ''}${c.whatsapp || ''}${c.telefone || ''}`.replace(/\D+/g, '').includes(qDig)) return true;
-      return normTxt(`${c.nome} ${c.nome_fantasia || ''} ${c.bairro || ''} ${c.documento || ''}`).includes(qCli);
-    });
-    const exigeCli = w.modo === 'entrega' || w.modo === 'troca';
-    sel.innerHTML = `<option value="">${exigeCli ? 'Selecione o cliente...' : 'Cliente de origem (opcional)...'} (${list.length})</option>` +
-      list.slice(0, 200).map((c) => `<option value="${c.id}" data-nome="${esc(c.nome)}" ${Number(w.cliente_id) === Number(c.id) ? 'selected' : ''}>${esc(c.nome)}${c.documento ? ' · ' + esc(c.documento) : ''}${c.bairro ? ' — ' + esc(c.bairro) : ''}</option>`).join('');
-  };
-  pintar(S.clientesBase || []);
+  const box = document.getElementById('fl-cli-list');
+  if (box) box.innerHTML = renderListaCliFluxo();
   clearTimeout(_cliBuscTimer);
   if ((w.buscaCli || '').trim().length >= 2) {
     _cliBuscTimer = setTimeout(async () => {
       try {
         const res = await api('/api/clientes?q=' + encodeURIComponent(w.buscaCli.trim()));
-        pintar(res);
+        const b2 = document.getElementById('fl-cli-list');
+        if (b2) b2.innerHTML = renderListaCliFluxo(res);
       } catch {}
     }, 180);
   }
@@ -1494,8 +1592,9 @@ async function criarCliRapidoFluxo(f) {
   try {
     const r = await api('/api/clientes-custodia', { method: 'POST', body: b });
     S.clientesBase = await api('/api/clientes');
-    _W.cliente_id = r.id; _W.cliente_nome = b.nome; _W.novoCliAberto = false;
-    toast('Cliente criado!', 'ok'); renderFluxo();
+    _W.novoCliAberto = false;
+    toast('Cliente criado!', 'ok');
+    await selecionarClienteFluxo(r.id, b.nome);
   } catch (e) { toast(e.message, 'err'); }
 }
 
@@ -1547,7 +1646,8 @@ async function concluirFluxo(acao) {
             cilindro_entrega: sai,
             cilindro_recolha: ent,
             pedido_gestor: (tipoPar === 'entrega' || tipoPar === 'troca') ? ped : undefined,
-            data_programada: hojeIso(),
+            data_programada: w.data_programada || hojeIso(),
+            obs: String(w.obs || '').trim() || undefined,
           },
         });
       }
