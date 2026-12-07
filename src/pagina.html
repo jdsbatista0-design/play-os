@@ -1179,7 +1179,8 @@ function elegivelFluxo(c, op) {
   if (!c || c.condicao_op === 'baixado') return false;
   if (op === 'saida') {
     if (c.propriedade && c.propriedade !== 'play' && c.dono_cliente_id && _W?.cliente_id && Number(c.dono_cliente_id) !== Number(_W.cliente_id)) return false;
-    return c.localizacao === 'na_play' && ['cheio', 'parcial'].includes(c.condicao_op) && !c.bloqueado && c.situacao_com !== 'uso_interno';
+    const condOk = (c.propriedade && c.propriedade !== 'play') ? ['cheio', 'parcial'].includes(c.condicao_op) : c.condicao_op === 'cheio';
+    return c.localizacao === 'na_play' && condOk && !c.bloqueado && c.situacao_com !== 'uso_interno';
   }
   if (op === 'entrada') return ['no_cliente', 'em_transporte'].includes(c.localizacao);
   return true;
@@ -3442,7 +3443,7 @@ function abrirConcluirParada(id) {
   const p = (S.gvData?.paradas || []).find((x) => x.id === id); if (!p) return;
   const ti = rotaTipoInfo(p.tipo);
   const cils = S.cilData?.cilindros || [];
-  const prontos = cils.filter((c) => ['na_play', 'em_transporte'].includes(c.localizacao) && ['cheio', 'parcial'].includes(c.condicao_op) && !c.bloqueado);
+  const prontos = cils.filter((c) => ['na_play', 'em_transporte'].includes(c.localizacao) && (c.propriedade && c.propriedade !== 'play' ? ['cheio', 'parcial'].includes(c.condicao_op) : c.condicao_op === 'cheio') && !c.bloqueado);
   const cilsCli = cils.filter((c) => c.localizacao === 'no_cliente' && (!p.cliente_id || Number(c.cliente_id) === Number(p.cliente_id)));
   const faltaPedido = ['entrega', 'troca'].includes(p.tipo) && !String(p.pedido_gestor || '').trim();
   abrirModal(`
@@ -3780,7 +3781,8 @@ async function abrirCilindro(codigo) {
     else if (c.localizacao === 'no_fornecedor') acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();abrirModalCargaFornecedor()">Confirmar retorno do fornecedor →</button>`;
     else if (c.localizacao === 'em_transporte' && c.situacao_com === 'aguardando_retirada') acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();iniciarFluxo('retirada',{cilindro_retorno:'${esc(c.codigo)}'})">Receber e medir manômetro →</button>`;
     else if (c.localizacao === 'em_transporte') acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();ir('rotas','dia')">Abrir Rotas do dia →</button>`;
-    else if (c.localizacao === 'na_play' && ['cheio', 'parcial'].includes(c.condicao_op)) acaoPrincipal = `<div class="grid g2"><button class="btn pri lg" onclick="fecharModal();iniciarFluxo('entrega',{cilindro_saida:'${esc(c.codigo)}'})">Entregar →</button><button class="btn lg" onclick="fecharModal();abrirModalUsoInterno('${esc(c.codigo)}')">Uso Interno</button></div>`;
+    else if (c.localizacao === 'na_play' && c.condicao_op === 'cheio') acaoPrincipal = `<div class="grid g2"><button class="btn pri lg" onclick="fecharModal();iniciarFluxo('entrega',{cilindro_saida:'${esc(c.codigo)}'})">Entregar →</button><button class="btn lg" onclick="fecharModal();abrirModalUsoInterno('${esc(c.codigo)}')">Uso Interno</button></div>`;
+    else if (c.localizacao === 'na_play' && c.condicao_op === 'parcial') acaoPrincipal = `<div class="grid g2"><button class="btn pri lg" onclick="fecharModal();abrirModalEncher('${esc(c.codigo)}')">Encher cilindro →</button><button class="btn lg" onclick="fecharModal();abrirModalUsoInterno('${esc(c.codigo)}')">Uso Interno</button></div>`;
     else if (c.localizacao === 'no_cliente') acaoPrincipal = `<div class="grid g2"><button class="btn acc lg" onclick="fecharModal();iniciarFluxo('troca',{cilindro_retorno:'${esc(c.codigo)}',cliente_id:${c.cliente_id},cliente_nome:'${esc(c.cliente_nome || '').replace(/'/g, '')}'})">Trocar →</button><button class="btn pri lg" onclick="fecharModal();iniciarFluxo('retirada',{cilindro_retorno:'${esc(c.codigo)}',cliente_id:${c.cliente_id},cliente_nome:'${esc(c.cliente_nome || '').replace(/'/g, '')}'})">Receber devolução</button></div>`;
     else if (c.localizacao === 'na_play') acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();abrirModalEncher('${esc(c.codigo)}')">Registrar enchimento →</button>`;
 

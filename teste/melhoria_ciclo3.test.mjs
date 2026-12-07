@@ -239,3 +239,29 @@ test('Ciclo 3.6: OS de retirada só aceita cilindros fora da Play e UI exibe tam
   assert.ok(html.includes('const tipoLabel =') && html.includes('const tipoLabelCurto ='), 'UI deve formatar tamanho em m³ junto com sigla');
   assert.ok(html.includes('Cilindro(s) fora da Play para retirar') && html.includes("const soComFora = w.modo === 'retirada'"), 'Nova OS de Retirada deve restringir a cilindros e clientes com cilindros fora da Play');
 });
+
+test('Ciclo 3.7: Cilindro com gás residual (parcial) NÃO pode sair para entrega/rota, mas pode ser usado internamente', async () => {
+  const { env, jow } = await setup();
+  const rCli = await env.DB.prepare(`INSERT INTO clientes (nome, documento, documento_limpo, bairro) VALUES (?,?,?,?)`)
+    .bind('Eventos Sol', '11.222.333/0001-81', '11222333000181', 'Água Verde').run();
+  const criado = await Ctr.criar(env, jow, { tipo: 'comodato_cilindro', cliente_id: rCli.meta.last_row_id, data_retirada: '2026-12-07', data_devolucao: '2026-12-12' });
+  await Ctr.aceitarPublico(env, criado.contrato.token, { nome: 'Maria Sol', documento: '11.222.333/0001-81', aceito: true, aceite_entrega_tecnica: true }, '127.0.0.1');
+
+  await env.DB.prepare(`INSERT INTO cilindros (codigo, tipo, local, gas, gas_m3, localizacao, condicao_op, situacao_com, propriedade) VALUES ('PB-9100','T','loja','parcial',1.56,'na_play','parcial','disponivel','play')`).run();
+
+  // Bloqueado na rota de entrega
+  await assert.rejects(
+    () => Ops.criarParada(env, jow, { tipo: 'entrega', cliente_id: rCli.meta.last_row_id, pedido_gestor: 'PED-9100', cilindro_entrega: 'PB-9100' }),
+    (e) => e.status === 400 && e.message.includes('não pode sair para entrega'),
+  );
+
+  // Bloqueado na entrega direta no balcão
+  await assert.rejects(
+    () => Ops.registrarOperacao(env, jow, { tipo: 'entrega', cliente_id: rCli.meta.last_row_id, pedido_gestor: 'PED-9100', cilindro_id: 'PB-9100' }),
+    (e) => e.status === 400 && e.message.includes('não pode sair para entrega'),
+  );
+
+  // Uso interno continua permitido normalmente
+  const uso = await Ops.registrarOperacao(env, jow, { tipo: 'uso_interno', cilindro_id: 'PB-9100', destino_uso: 'Decoração interna' });
+  assert.ok(uso.operacao?.id);
+});

@@ -163,8 +163,8 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     if (est.localizacao === 'em_transporte' && est.situacao_com === 'aguardando_retirada') {
       throw new Erro(400, `O cilindro ${cil.codigo} está em retorno de cliente e precisa passar por recebimento e conferência de manômetro na Play antes de sair novamente.`);
     }
-    if (cil.propriedade === 'play' && !['cheio', 'parcial'].includes(est.condicao_op)) {
-      throw new Erro(400, `O cilindro ${cil.codigo} está "${LABELS_CONDICAO[est.condicao_op]}". Marque como pronto antes de entregar.`);
+    if (cil.propriedade === 'play' && est.condicao_op !== 'cheio') {
+      throw new Erro(400, `O cilindro ${cil.codigo} está "${LABELS_CONDICAO[est.condicao_op]}" e não pode sair para entrega. Apenas cilindros cheios podem sair para clientes.`);
     }
     if (situacaoTeste(cil.validade_teste, hoje) === 'vencido') {
       throw new Erro(400, `Teste hidrostático vencido em ${cil.validade_teste}. Bloqueie e envie para inspeção.`);
@@ -283,7 +283,9 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     if (estSai.localizacao === 'em_transporte' && estSai.situacao_com === 'aguardando_retirada') {
       throw new Erro(400, `O cilindro de saída ${sai.codigo} está em retorno e precisa passar por recebimento na Play antes de sair.`);
     }
-    if (!['cheio', 'parcial'].includes(estSai.condicao_op)) throw new Erro(400, `O cilindro de saída ${sai.codigo} está "${LABELS_CONDICAO[estSai.condicao_op]}".`);
+    if (sai.propriedade === 'play' ? estSai.condicao_op !== 'cheio' : !['cheio', 'parcial'].includes(estSai.condicao_op)) {
+      throw new Erro(400, `O cilindro de saída ${sai.codigo} está "${LABELS_CONDICAO[estSai.condicao_op]}" e não pode sair para entrega (apenas cilindros cheios).`);
+    }
     if (situacaoTeste(sai.validade_teste, hoje) === 'vencido') throw new Erro(400, `Cilindro ${sai.codigo} com teste hidrostático vencido.`);
 
     const kAberto = await env.DB.prepare(`SELECT * FROM comodatos WHERE cilindro_id = ? AND status = 'aberto'`).bind(ret.id).first();
@@ -1075,6 +1077,12 @@ export async function criarParada(env, u, b) {
   if (cilEnt && cilEnt.propriedade !== 'play' && cilEnt.dono_cliente_id && Number(cilEnt.dono_cliente_id) !== Number(cl.id)) {
     throw new Erro(400, `O cilindro ${cilEnt.codigo} pertence a outro cliente e só pode ser entregue ao próprio dono.`);
   }
+  if (cilEnt && ['entrega', 'troca'].includes(tipo) && cilEnt.propriedade === 'play') {
+    const estEnt = derivarEstado3D(cilEnt);
+    if (estEnt.condicao_op !== 'cheio') {
+      throw new Erro(400, `O cilindro ${cilEnt.codigo} está "${LABELS_CONDICAO[estEnt.condicao_op]}" e não pode sair para entrega na rota. Apenas cilindros cheios podem sair.`);
+    }
+  }
   const cilRec = b.cilindro_recolha ? await buscarCilindro(env, b.cilindro_recolha) : null;
   if (cilRec && ['retirada', 'devolucao', 'troca'].includes(tipo)) {
     const locRec = derivarEstado3D(cilRec).localizacao;
@@ -1816,8 +1824,8 @@ export async function registrarOperacaoLote(env, u, b, opc = {}) {
       }
       if (cSai.propriedade === 'play') {
         temPlayNaSaida = true;
-        if (!['cheio', 'parcial'].includes(estS.condicao_op)) {
-          throw new Erro(400, `O cilindro ${cSai.codigo} está "${LABELS_CONDICAO[estS.condicao_op]}". Marque como pronto antes de entregar.`);
+        if (estS.condicao_op !== 'cheio') {
+          throw new Erro(400, `O cilindro ${cSai.codigo} está "${LABELS_CONDICAO[estS.condicao_op]}" e não pode sair para entrega. Apenas cilindros cheios podem sair para clientes.`);
         }
       }
       if (situacaoTeste(cSai.validade_teste, hoje) === 'vencido') {

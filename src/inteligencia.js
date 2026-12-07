@@ -1146,7 +1146,7 @@ export async function filaDoDia(env, u, q = null) {
     const porTam = new Map();
     for (const c of cils.filter((x) => x.localizacao === 'na_play')) {
       const it = porTam.get(c.tipo) || { tipo: c.tipo, nome: c.tipo_nome, prontos: 0, vazios: 0 };
-      if (c.condicao_op === 'cheio' || c.condicao_op === 'parcial') it.prontos++;
+      if (c.condicao_op === 'cheio') it.prontos++;
       else if (c.condicao_op === 'vazio' || c.condicao_op === 'aguardando_envase') it.vazios++;
       porTam.set(c.tipo, it);
     }

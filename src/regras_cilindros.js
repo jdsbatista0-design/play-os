@@ -639,7 +639,8 @@ export function elegivelParaOperacao(c, operacao) {
   const bloq = CONDICOES_BLOQUEADAS.has(est.condicao_op) || c.teste === 'vencido';
   if (operacao === 'consultar') return true;
   if (operacao === 'entregar' || operacao === 'troca_saida') {
-    return est.localizacao === 'na_play' && ['cheio', 'parcial'].includes(est.condicao_op) && !bloq && est.situacao_com !== 'uso_interno';
+    const condOk = (c.propriedade && c.propriedade !== 'play') ? ['cheio', 'parcial'].includes(est.condicao_op) : est.condicao_op === 'cheio';
+    return est.localizacao === 'na_play' && condOk && !bloq && est.situacao_com !== 'uso_interno';
   }
   if (operacao === 'recolher' || operacao === 'troca_entrada') {
     return ['no_cliente', 'em_transporte'].includes(est.localizacao);
