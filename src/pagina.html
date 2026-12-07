@@ -1395,15 +1395,14 @@ function renderFluxo() {
     <div style="margin-top:8px;padding:10px;border-radius:10px;background:#ecfdf5;border:1px solid #a7f3d0">
       <div class="between" style="gap:6px;flex-wrap:wrap;margin-bottom:6px">
         <span style="font-size:13px;font-weight:700;color:#065f46">Contrato <span class="mono">${esc(cg.codigo)}</span> gerado</span>
-        <span class="badge warn">Etapa atual: assinatura do cliente</span>
+        <span class="badge warn">Aguardando assinatura</span>
       </div>
-      <div class="small" style="color:#065f46;margin-bottom:8px"><b>Próxima etapa:</b> após a assinatura do cliente, clique em <b>${proxEtapaOS}</b>.</div>
-      <div class="row" style="gap:6px;flex-wrap:wrap">
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px">
         <button type="button" class="btn xs pri" onclick="window.open('${esc(cg.link)}','_blank')">Ver contrato / Assinar</button>
         <button type="button" class="btn xs" onclick="enviarCtr(${cg.id})">${IC.send} WhatsApp</button>
         <button type="button" class="btn xs" onclick="copiar('${esc(cg.link)}','Link do contrato copiado!')">Copiar link</button>
-        <button type="button" class="btn xs ok" onclick="concluirFluxo('${podeBalcao ? 'agora' : 'rota'}')">Próxima etapa: ${proxEtapaOS} →</button>
       </div>
+      <div class="small" style="color:#065f46">Após o cliente assinar, finalize usando o botão abaixo (<b>${proxEtapaOS}</b>).</div>
     </div>`;
 
   const alertaCtr = w.precisaContrato ? `
@@ -1574,7 +1573,6 @@ async function concluirFluxo(acao) {
     const msgOs = r.os_numero ? ` (${r.os_numero})` : '';
     toast(`Operação ${r.lote_id}${msgOs} concluída!${msgProv}`, 'ok');
     await carregar(S.aba);
-    if (r.contrato_id) abrirContrato(r.contrato_id);
   } catch (e) {
     w.salvando = false;
     if (/contrato assinado/i.test(String(e.message || ''))) {
@@ -3098,7 +3096,6 @@ async function confirmarParadaSub(id, f) {
   try {
     const r = await api(`/api/logistica/${id}/concluir`, { method: 'POST', body: b });
     fecharModal(); await carregar('rotas'); toast('Rota concluída e localização atualizada!', 'ok');
-    if (r.contrato_id) abrirContrato(r.contrato_id);
   } catch (e) { toast(e.message, 'err'); }
 }
 
@@ -4105,7 +4102,7 @@ async function abrirContrato(id) {
         ${aberto ? `<div class="row" style="gap:6px">
           <button class="btn sm" onclick="abrirProrrogarCtr(${c.id})">Renovar / Prorrogar</button>
           <button class="btn sm ghost" onclick="abrirEncerrarCtr(${c.id})">Encerrar</button>
-          ${c.assinado_em
+          ${c.assinado_em && !cils.some((x) => x.papel === 'ativo')
             ? `<button class="btn sm ok" onclick="fecharModal();iniciarFluxo('entrega',{cliente_id:${Number(c.cliente_id || 0)},cliente_nome:'${esc(c.cliente_nome || '').replace(/'/g, '')}'})">Próxima etapa: Criar OS →</button>`
             : `<button class="btn sm pri" onclick="fecharModal()">Concluir</button>`}
         </div>` : `<button class="btn sm pri" onclick="fecharModal()">Concluir</button>`}
