@@ -934,9 +934,39 @@ export async function balancoGas(env, u, q = null) {
   const invRef = aberturaRes.results[0] || null;
   const liquidoPeriodo = round2(entradasFornM3 - entregueCliM3 + residualRetM3 - usoInternoM3 - perdaEnchM3);
   const saldoInicialEstimado = !invRef;
-  const saldoInicialM3 = invRef
-    ? round2(num(invRef.saldo_gas_medido_m3))
-    : round2(Math.max(0, saldoMedidoM3 - liquidoPeriodo - ajustesM3));
+  let saldoInicialM3 = 0;
+  if (invRef) {
+    // Se o inventário de referência foi feito ANTES de `desde`, soma o líquido entre a data do inventário e `desde`
+    const invData = String(invRef.fechado_em || invRef.criado_em || '').slice(0, 10);
+    let deltaIntermediario = 0;
+    if (invData && invData < desde) {
+      const opsInt = (await env.DB.prepare(`
+        SELECT op.tipo, op.status, op.volume_antes, op.volume_depois, op.volume_transferido, op.perda_m3, op.tipo_medicao, ts.m3 cap_saida
+        FROM cilindro_operacoes op
+        LEFT JOIN cilindros cs ON cs.id = op.cilindro_saida_id
+        LEFT JOIN cilindro_tipos ts ON ts.codigo = cs.tipo
+        WHERE op.status != 'cancelado'
+          AND substr(datetime(op.em, '-3 hours'), 1, 10) > ?
+          AND substr(datetime(op.em, '-3 hours'), 1, 10) < ?
+      `).bind(invData, desde).all()).results || [];
+      for (const op of opsInt) {
+        if (op.tipo === 'retorno_fornecedor') deltaIntermediario = round2(deltaIntermediario + num(op.volume_depois));
+        else if (op.tipo === 'entrega' || op.tipo === 'troca') deltaIntermediario = round2(deltaIntermediario - (op.volume_antes != null ? num(op.volume_antes) : num(op.cap_saida)));
+        if ((op.tipo === 'retirada' || op.tipo === 'devolucao' || op.tipo === 'troca') && op.tipo_medicao !== 'nao_aferido' && op.volume_depois != null) {
+          deltaIntermediario = round2(deltaIntermediario + num(op.volume_depois));
+        }
+        if ((op.tipo === 'uso_interno' || op.tipo === 'encerrar_uso_interno') && op.status === 'concluido') {
+          deltaIntermediario = round2(deltaIntermediario - (op.volume_transferido != null ? num(op.volume_transferido) : Math.max(0, num(op.volume_antes) - num(op.volume_depois))));
+        }
+        if (op.tipo === 'preparacao' && op.status === 'concluido') {
+          deltaIntermediario = round2(deltaIntermediario - num(op.perda_m3));
+        }
+      }
+    }
+    saldoInicialM3 = round2(Math.max(0, num(invRef.saldo_gas_medido_m3) + deltaIntermediario));
+  } else {
+    saldoInicialM3 = round2(Math.max(0, saldoMedidoM3 - liquidoPeriodo - ajustesM3));
+  }
 
   const saldoEsperadoM3 = round2(saldoInicialM3 + liquidoPeriodo);
   const diferencaM3 = round2(saldoMedidoM3 - saldoEsperadoM3);
@@ -957,6 +987,7 @@ export async function balancoGas(env, u, q = null) {
     meta_perda_pct: metaPerdaPct,
     saldo_inicial_m3: saldoInicialM3,
     saldo_inicial_estimado: saldoInicialEstimado,
+    aviso_base: saldoInicialEstimado ? 'Sem inventário de abertura anterior ao período — saldo inicial estimado (registre um Inventário de Abertura para auditar perdas invisíveis).' : null,
     inventario_referencia_id: invRef?.id || null,
     entradas_fornecedor_m3: entradasFornM3,
     entregue_clientes_m3: entregueCliM3,

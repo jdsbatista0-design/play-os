@@ -207,6 +207,9 @@ export function proximaAcaoCilindro(c, hoje = hojeBR(), avisoTesteDias = 90) {
     return { acao: 'recebimento', label: 'Confirmar conclusão do transporte', prioridade: 'alta' };
   }
   if (est.localizacao === 'no_cliente') {
+    if (c.propriedade && c.propriedade !== 'play') {
+      return { acao: 'detalhe', label: 'Casco próprio do cliente', prioridade: 'baixa' };
+    }
     if (est.situacao_com === 'aguardando_troca') return { acao: 'troca', label: 'Programar troca no cliente', prioridade: 'alta' };
     if (est.situacao_com === 'aguardando_retirada') return { acao: 'retirada', label: 'Programar retirada no cliente', prioridade: 'alta' };
     if (diasParado != null && diasParado >= 30) return { acao: 'retirada', label: `Parado há ${diasParado}d no cliente — confirmar custódia ou recolher`, prioridade: 'alta' };
@@ -275,13 +278,16 @@ export function calcularMatrizCapacidades(tipos, cilindros) {
     } else if (est.localizacao === 'no_fornecedor') {
       row.no_fornecedor++;
     } else if (est.localizacao === 'na_play') {
+      const ehPlay = !c.propriedade || c.propriedade === 'play';
       if (est.condicao_op === 'cheio' && (est.situacao_com === 'disponivel' || est.situacao_com === 'reservado')) {
         row.cheios_disponiveis++;
-        row.m3_disponivel = round2(row.m3_disponivel + row.m3);
-      } else if (est.condicao_op === 'parcial') {
+        const volCh = c.gas_m3 != null && c.gas_m3 !== '' ? num(c.gas_m3) : row.m3;
+        row.m3_disponivel = round2(row.m3_disponivel + volCh);
+      } else if (est.condicao_op === 'parcial' && ehPlay && est.situacao_com !== 'uso_interno') {
         row.parciais_na_play++;
-        row.m3_disponivel = round2(row.m3_disponivel + row.m3);
-      } else {
+        const volParc = c.gas_m3 != null && c.gas_m3 !== '' ? num(c.gas_m3) : 0;
+        row.m3_disponivel = round2(row.m3_disponivel + volParc);
+      } else if (est.condicao_op === 'vazio' || est.condicao_op === 'aguardando_envase') {
         row.vazios_na_play++;
       }
     }
@@ -473,10 +479,11 @@ export function descreverEstadoCilindro(c, hoje = hojeBR(), avisoTesteDias = 90)
   const diasAtraso = Number(c.diasAtraso || 0);
 
   const pendencias = [];
+  const ehPlay = !c.propriedade || c.propriedade === 'play';
   if (diasAtraso > 0) pendencias.push({ codigo: 'atraso', label: `Devolução atrasada ${diasAtraso}d`, severidade: 'err' });
-  if (est.localizacao === 'no_cliente' && !c.contrato_assinado_em && c.contrato_ativo_id) {
+  if (ehPlay && est.localizacao === 'no_cliente' && !c.contrato_assinado_em && c.contrato_ativo_id) {
     pendencias.push({ codigo: 'sem_assinatura', label: 'Contrato sem assinatura', severidade: 'warn' });
-  } else if (est.localizacao === 'no_cliente' && !c.contrato_ativo_id) {
+  } else if (ehPlay && est.localizacao === 'no_cliente' && !c.contrato_ativo_id) {
     pendencias.push({ codigo: 'sem_contrato', label: 'Sem contrato vinculado', severidade: 'warn' });
   }
   if (teste === 'vencido') pendencias.push({ codigo: 'teste_vencido', label: 'Teste hidrostático vencido', severidade: 'err' });

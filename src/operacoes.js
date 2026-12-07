@@ -25,11 +25,11 @@ const TIPOS_FISICOS = new Set(['entrega', 'troca', 'retirada', 'devolucao', 'uso
 const limpo = (v) => { const s = String(v ?? '').trim(); return s || null; };
 
 async function buscarCilindro(env, codigoOuId) {
-  if (!codigoOuId) return null;
-  const s = String(codigoOuId).trim();
+  const s = String(codigoOuId ?? '').trim();
+  if (!s) throw new Erro(400, 'Informe o código ou ID do cilindro.');
   const c = /^\d+$/.test(s)
-    ? await env.DB.prepare(`SELECT c.*, t.nome tipo_nome, t.m3 FROM cilindros c JOIN cilindro_tipos t ON t.codigo = c.tipo WHERE c.id = ?`).bind(Number(s)).first()
-    : await env.DB.prepare(`SELECT c.*, t.nome tipo_nome, t.m3 FROM cilindros c JOIN cilindro_tipos t ON t.codigo = c.tipo WHERE upper(c.codigo) = upper(?) OR upper(trim(COALESCE(c.numero_gravado,''))) = upper(?)`).bind(s, s).first();
+    ? await env.DB.prepare(`SELECT c.*, t.nome tipo_nome, t.m3, t.bar_cheio FROM cilindros c JOIN cilindro_tipos t ON t.codigo = c.tipo WHERE c.id = ?`).bind(Number(s)).first()
+    : await env.DB.prepare(`SELECT c.*, t.nome tipo_nome, t.m3, t.bar_cheio FROM cilindros c JOIN cilindro_tipos t ON t.codigo = c.tipo WHERE upper(c.codigo) = upper(?) OR upper(trim(COALESCE(c.numero_gravado,''))) = upper(?)`).bind(s, s).first();
   if (!c) throw new Erro(404, `Cilindro "${s}" não encontrado.`);
   return c;
 }
@@ -160,13 +160,18 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     if (!['na_play', 'em_transporte'].includes(est.localizacao)) {
       throw new Erro(400, `O cilindro ${cil.codigo} está em "${LABELS_LOCALIZACAO[est.localizacao]}" e não pode ser entregue.`);
     }
+    if (est.localizacao === 'em_transporte' && est.situacao_com === 'aguardando_retirada') {
+      throw new Erro(400, `O cilindro ${cil.codigo} está em retorno de cliente e precisa passar por recebimento e conferência de manômetro na Play antes de sair novamente.`);
+    }
     if (cil.propriedade === 'play' && !['cheio', 'parcial'].includes(est.condicao_op)) {
       throw new Erro(400, `O cilindro ${cil.codigo} está "${LABELS_CONDICAO[est.condicao_op]}". Marque como pronto antes de entregar.`);
     }
     if (situacaoTeste(cil.validade_teste, hoje) === 'vencido') {
       throw new Erro(400, `Teste hidrostático vencido em ${cil.validade_teste}. Bloqueie e envie para inspeção.`);
     }
-    const situacaoCom = b.situacao_com === 'em_locacao' ? 'em_locacao' : (cil.propriedade === 'play' ? 'em_comodato' : 'sem_vinculo');
+    const situacaoCom = cil.propriedade !== 'play'
+      ? 'sem_vinculo'
+      : (b.situacao_com === 'em_locacao' ? 'em_locacao' : 'em_comodato');
     const emTransito = b.estagio === 'saida';
     const locDestino = emTransito ? 'em_transporte' : 'no_cliente';
     const val3d = validarEstado3D(locDestino, est.condicao_op, situacaoCom, { cliente_id: cliente.id });
@@ -264,11 +269,16 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     const estSai = derivarEstado3D(sai);
     if (!['no_cliente', 'em_transporte'].includes(estRet.localizacao)) throw new Erro(400, `O cilindro de retorno ${ret.codigo} precisa estar no cliente ou em retirada.`);
     if (!['na_play', 'em_transporte'].includes(estSai.localizacao)) throw new Erro(400, `O cilindro de saída ${sai.codigo} precisa estar na Play ou em transporte.`);
+    if (estSai.localizacao === 'em_transporte' && estSai.situacao_com === 'aguardando_retirada') {
+      throw new Erro(400, `O cilindro de saída ${sai.codigo} está em retorno e precisa passar por recebimento na Play antes de sair.`);
+    }
     if (!['cheio', 'parcial'].includes(estSai.condicao_op)) throw new Erro(400, `O cilindro de saída ${sai.codigo} está "${LABELS_CONDICAO[estSai.condicao_op]}".`);
     if (situacaoTeste(sai.validade_teste, hoje) === 'vencido') throw new Erro(400, `Cilindro ${sai.codigo} com teste hidrostático vencido.`);
 
-    const clienteId = b.cliente_id ? Number(b.cliente_id) : ret.cliente_id;
-    if (!clienteId || (ret.cliente_id && Number(ret.cliente_id) !== Number(clienteId))) {
+    const kAberto = await env.DB.prepare(`SELECT * FROM comodatos WHERE cilindro_id = ? AND status = 'aberto'`).bind(ret.id).first();
+    const clienteRealRet = ret.cliente_id || kAberto?.cliente_id || null;
+    const clienteId = b.cliente_id ? Number(b.cliente_id) : clienteRealRet;
+    if (!clienteId || (clienteRealRet && Number(clienteRealRet) !== Number(clienteId))) {
       throw new Erro(400, `O cilindro ${ret.codigo} está sob custódia de outro cliente.`);
     }
     const cliente = await env.DB.prepare(`SELECT * FROM clientes WHERE id = ?`).bind(clienteId).first();
@@ -279,23 +289,34 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     if (sai.propriedade === 'play' && !validarCpfCnpj(cliente.documento)) {
       throw new Erro(400, `O cliente "${cliente.nome}" não possui CPF/CNPJ válido cadastrado. Atualize o documento do cliente antes de liberar a saída do cilindro.`);
     }
+    const ctrAssinadoSai = sai.propriedade === 'play'
+      ? await Ctr.buscarContratoAssinadoCliente(env, cliente.id, b.contrato_id || null)
+      : null;
+    if (sai.propriedade === 'play' && !ctrAssinadoSai && (!u.gestao || b.exigir_assinatura === true)) {
+      throw new Erro(400, 'Cilindro não pode sair na troca sem contrato assinado (ou contrato-mãe assinado para cliente recorrente).');
+    }
 
     const leituraRet = await lerManometro(env, ret, b);
     const volRet = leituraRet.m3;
     const condRet = condicaoPorVolume(volRet, ret.m3, b.condicao_retorno);
     const volSai = sai.gas_m3 != null && sai.gas_m3 !== '' ? round2(num(sai.gas_m3)) : calcVolumeRef(estSai.condicao_op, sai.m3);
-    const sitRet = condRet === 'bloqueado_inspecao' ? 'sem_vinculo' : 'disponivel';
+    const sitRet = condRet === 'bloqueado_inspecao' || ret.propriedade !== 'play' ? 'sem_vinculo' : 'disponivel';
     const valRet3d = validarEstado3D('na_play', condRet, sitRet);
     if (!valRet3d.ok) throw new Erro(400, valRet3d.erro);
 
-    const sitSai = b.situacao_com === 'em_locacao' ? 'em_locacao' : 'em_comodato';
+    const sitSai = sai.propriedade !== 'play'
+      ? 'sem_vinculo'
+      : (b.situacao_com === 'em_locacao' ? 'em_locacao' : 'em_comodato');
     const valSai3d = validarEstado3D('no_cliente', estSai.condicao_op, sitSai, { cliente_id: clienteId });
     if (!valSai3d.ok) throw new Erro(400, valSai3d.erro);
 
-    const kAberto = await env.DB.prepare(`SELECT * FROM comodatos WHERE cilindro_id = ? AND status = 'aberto'`).bind(ret.id).first();
     // B2: saneia eventual comodato órfão aberto no cilindro de saída antes da troca
-    await encerrarCustodiaAberta(env, u, sai.id, hoje, 'Saneamento automático antes de saída em troca');
-    const contratoVinculado = b.contrato_id ? Number(b.contrato_id) : (ret.contrato_ativo_id || (kAberto ? await env.DB.prepare(`SELECT id FROM contratos WHERE comodato_id = ? AND status NOT IN ('arquivado','cancelado') ORDER BY id DESC LIMIT 1`).bind(kAberto.id).first('id') : null));
+    if (sai.propriedade === 'play') {
+      await encerrarCustodiaAberta(env, u, sai.id, hoje, 'Saneamento automático antes de saída em troca');
+    }
+    const contratoVinculado = sai.propriedade !== 'play'
+      ? null
+      : (ctrAssinadoSai?.id || (b.contrato_id ? Number(b.contrato_id) : (ret.contrato_ativo_id || (kAberto ? await env.DB.prepare(`SELECT id FROM contratos WHERE comodato_id = ? AND status NOT IN ('arquivado','cancelado') ORDER BY id DESC LIMIT 1`).bind(kAberto.id).first('id') : null))));
 
     const dias = Number.isFinite(parseInt(b.dias_livres, 10)) ? parseInt(b.dias_livres, 10) : num(p.dias_livres || 5);
     const token = tokenAleatorio(16);
@@ -306,23 +327,30 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     if (kAberto) {
       batchOps.push(env.DB.prepare(`UPDATE comodatos SET status = 'encerrado', recolhido_em = COALESCE(recolhido_em, ?), devolvido_em = ?, recebido_por = ? WHERE id = ? AND status = 'aberto'`).bind(hoje, hoje, u.id, kAberto.id));
     }
+    const idxRetUpd = batchOps.length;
     batchOps.push(
       env.DB.prepare(`UPDATE cilindros SET local = ?, gas = ?, gas_m3 = ?, localizacao = 'na_play', condicao_op = ?, situacao_com = ?, cliente_id = NULL, contrato_ativo_id = NULL, ultima_mov_em = datetime('now')
         WHERE id = ? AND localizacao IN ('no_cliente','em_transporte')`).bind(legRet.local, legRet.gas, volRet, condRet, sitRet, ret.id),
-      env.DB.prepare(`INSERT INTO comodatos (cilindro_id, cliente_id, entregue_em, dias_livres, diaria, termo_token, troca_de, entregue_por, obs)
-        SELECT ?,?,?,?,?,?,?,?,? FROM cilindros WHERE id = ? AND localizacao IN ('na_play','em_transporte')`)
-        .bind(sai.id, clienteId, hoje, dias, num(p.diaria || 30), token, kAberto?.id || null, u.id, obs, sai.id),
+    );
+    let idxNovoKom = -1;
+    if (sai.propriedade === 'play') {
+      idxNovoKom = batchOps.length;
+      batchOps.push(
+        env.DB.prepare(`INSERT INTO comodatos (cilindro_id, cliente_id, entregue_em, dias_livres, diaria, termo_token, troca_de, entregue_por, obs)
+          SELECT ?,?,?,?,?,?,?,?,? FROM cilindros WHERE id = ? AND localizacao IN ('na_play','em_transporte')`)
+          .bind(sai.id, clienteId, hoje, dias, num(p.diaria || 30), token, kAberto?.id || null, u.id, obs, sai.id),
+      );
+    }
+    const idxSaiUpd = batchOps.length;
+    batchOps.push(
       env.DB.prepare(`UPDATE cilindros SET local = ?, gas = ?, localizacao = 'no_cliente', condicao_op = ?, situacao_com = ?, cliente_id = ?, contrato_ativo_id = ?, ultima_mov_em = datetime('now')
         WHERE id = ? AND localizacao IN ('na_play','em_transporte')`).bind(legSai.local, legSai.gas, estSai.condicao_op, sitSai, clienteId, contratoVinculado, sai.id),
     );
     const bRes = await env.DB.batch(batchOps);
-    const idxRetUpd = kAberto ? 1 : 0;
-    const idxNovoKom = kAberto ? 2 : 1;
-    const idxSaiUpd = kAberto ? 3 : 2;
     if (bRes[idxRetUpd].meta.changes !== 1 || bRes[idxSaiUpd].meta.changes !== 1) {
       throw new Erro(409, 'Um dos cilindros mudou de situação durante a troca. Recarregue e tente novamente.');
     }
-    const novoKomId = bRes[idxNovoKom].meta.last_row_id;
+    const novoKomId = idxNovoKom >= 0 ? bRes[idxNovoKom].meta.last_row_id : null;
 
     if (contratoVinculado) {
       await env.DB.batch([
@@ -454,6 +482,10 @@ export async function registrarOperacao(env, u, b, opc = {}) {
   if (tipo === 'recebimento') {
     const cil = await buscarCilindro(env, b.cilindro_destino || b.cilindro_id || b.codigo || b.cilindro_retorno);
     const est = derivarEstado3D(cil);
+    if (est.condicao_op === 'baixado') throw new Erro(400, `O cilindro ${cil.codigo} está baixado e não pode ser recebido.`);
+    if (est.localizacao === 'no_fornecedor') {
+      throw new Erro(400, `O cilindro ${cil.codigo} está no fornecedor. Registre o retorno do fornecedor informando o nº da Nota Fiscal.`);
+    }
     const leitura = await lerManometro(env, cil, b);
     const vol = leitura.m3;
     const cond = condicaoPorVolume(vol, cil.m3, b.condicao_op);
@@ -502,15 +534,33 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     const estO = derivarEstado3D(orig);
     if (estD.localizacao !== 'na_play') throw new Erro(400, `O cilindro ${dest.codigo} precisa estar na Play para ser enchido.`);
     if (estO.localizacao !== 'na_play') throw new Erro(400, `O cilindro de origem ${orig.codigo} precisa estar na Play.`);
+    if (['baixado', 'inapto', 'bloqueado_inspecao', 'em_manutencao'].includes(estD.condicao_op)) {
+      throw new Erro(400, `O cilindro ${dest.codigo} está "${LABELS_CONDICAO[estD.condicao_op]}" e não pode ser enchido.`);
+    }
+    if (['baixado', 'inapto', 'bloqueado_inspecao', 'em_manutencao'].includes(estO.condicao_op)) {
+      throw new Erro(400, `O cilindro de origem ${orig.codigo} está "${LABELS_CONDICAO[estO.condicao_op]}" e não pode fornecer gás.`);
+    }
+    if (estO.situacao_com === 'uso_interno' || estD.situacao_com === 'uso_interno') {
+      throw new Erro(400, 'Encerre o uso interno antes de realizar enchimento.');
+    }
+    if (orig.propriedade !== 'play') {
+      throw new Erro(400, `O cilindro ${orig.codigo} pertence a cliente/terceiro e não pode ser usado como origem de gás.`);
+    }
     if (situacaoTeste(dest.validade_teste, hoje) === 'vencido') throw new Erro(400, 'Teste hidrostático vencido: bloqueado até inspeção.');
     const origAntes = (await lerManometro(env, orig, b, 'bar_origem_antes')).m3;
     const origDepois = (await lerManometro(env, orig, b, 'bar_origem_depois')).m3;
     if (origDepois > origAntes) throw new Erro(400, 'A leitura da origem depois do enchimento não pode ser maior que a de antes.');
+    if (orig.gas_m3 != null && orig.gas_m3 !== '' && origAntes > round2(num(orig.gas_m3) + 0.25)) {
+      throw new Erro(400, `Leitura inicial da origem (${origAntes} m³) supera o saldo aferido em ${orig.codigo} (${num(orig.gas_m3)} m³). Confira o manômetro ou registre a entrada correta.`);
+    }
     const destAntes = num(dest.gas_m3);
     const destDepois = (await lerManometro(env, dest, b, 'bar')).m3;
     const saiu = round2(origAntes - origDepois);
     const entrou = round2(Math.max(0, destDepois - destAntes));
-    const perda = round2(saiu - entrou);
+    if (entrou > round2(saiu + 0.05)) {
+      throw new Erro(400, `Leitura inconsistente: o gás que entrou no destino (${entrou} m³) é maior que o que saiu da origem (${saiu} m³), gerando perda negativa.`);
+    }
+    const perda = round2(Math.max(0, saiu - entrou));
     const condD = condicaoPorVolume(destDepois, dest.m3);
     const condO = condicaoPorVolume(origDepois, orig.m3);
     const sitD = dest.propriedade === 'play' ? 'disponivel' : 'sem_vinculo';
@@ -544,6 +594,7 @@ export async function registrarOperacao(env, u, b, opc = {}) {
   if (tipo === 'retorno_fornecedor') {
     const cil = await buscarCilindro(env, b.cilindro_destino || b.cilindro_id || b.codigo || b.cilindro_retorno);
     const est = derivarEstado3D(cil);
+    if (est.condicao_op === 'baixado') throw new Erro(400, `O cilindro ${cil.codigo} está baixado e não pode retornar do fornecedor.`);
     if (est.localizacao === 'no_cliente') {
       throw new Erro(400, `O cilindro ${cil.codigo} está com cliente e não pode dar entrada como retorno do fornecedor. Registre a devolução primeiro.`);
     }
@@ -592,18 +643,27 @@ export async function registrarOperacao(env, u, b, opc = {}) {
   if (tipo === 'manutencao' || tipo === 'inspecao') {
     const cil = await buscarCilindro(env, b.cilindro_id || b.codigo);
     const est = derivarEstado3D(cil);
-    if (est.localizacao === 'no_cliente') throw new Erro(400, 'Cilindro está no cliente. Registre a retirada antes de manutenção/inspeção.');
+    if (est.condicao_op === 'baixado') throw new Erro(400, `O cilindro ${cil.codigo} já está baixado.`);
+    if (!['na_play', 'em_manutencao'].includes(est.localizacao)) {
+      throw new Erro(400, `O cilindro ${cil.codigo} está em "${LABELS_LOCALIZACAO[est.localizacao]}". Precisa estar na Play ou em manutenção.`);
+    }
     const resultado = b.resultado || (tipo === 'manutencao' ? 'em_andamento' : 'aprovado');
     let locNova = est.localizacao;
     let condNova = est.condicao_op;
     let sitNova = est.situacao_com;
+    let gasNovo = cil.gas_m3;
     if (tipo === 'manutencao' && resultado === 'em_andamento') {
       locNova = 'em_manutencao'; condNova = 'em_manutencao'; sitNova = 'sem_vinculo';
     } else if (resultado === 'reprovado') {
       locNova = 'na_play'; condNova = 'inapto'; sitNova = 'sem_vinculo';
     } else if (resultado === 'aprovado') {
       locNova = 'na_play';
-      condNova = ['cheio', 'parcial', 'vazio'].includes(b.condicao_op) ? b.condicao_op : 'vazio';
+      const gasAtual = cil.gas_m3 != null && cil.gas_m3 !== '' ? num(cil.gas_m3) : 0;
+      if (b.condicao_op === 'cheio' && gasAtual < num(cil.m3) * 0.95) {
+        throw new Erro(400, 'Aprovação de inspeção não cria gás. Registre como vazio e faça enchimento com origem ou nota fiscal.');
+      }
+      condNova = ['cheio', 'parcial', 'vazio'].includes(b.condicao_op) ? b.condicao_op : (gasAtual > 0.01 ? (gasAtual >= num(cil.m3) * 0.95 ? 'cheio' : 'parcial') : 'vazio');
+      if (condNova === 'vazio') gasNovo = 0;
       sitNova = cil.propriedade === 'play' ? 'disponivel' : 'sem_vinculo';
     }
     const leg = paraCamposLegados(locNova, condNova);
@@ -611,8 +671,8 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     await env.DB.batch([
       env.DB.prepare(`INSERT INTO cilindro_inspecoes (cilindro_id, tipo, data_realizacao, validade_nova, fornecedor, custo, resultado, obs, usuario_id) VALUES (?,?,?,?,?,?,?,?,?)`)
         .bind(cil.id, b.subtipo || (tipo === 'inspecao' ? 'hidrostatico' : 'manutencao'), hoje, novaVal, limpo(b.fornecedor), 0, resultado, obs, u.id),
-      env.DB.prepare(`UPDATE cilindros SET local = ?, gas = ?, localizacao = ?, condicao_op = ?, situacao_com = ?, ultima_inspecao = ?, validade_teste = COALESCE(?, validade_teste), condicao_fisica = COALESCE(?, condicao_fisica), ultima_mov_em = datetime('now') WHERE id = ?`)
-        .bind(leg.local, leg.gas, locNova, condNova, sitNova, hoje, novaVal, limpo(b.condicao_fisica), cil.id),
+      env.DB.prepare(`UPDATE cilindros SET local = ?, gas = ?, gas_m3 = ?, localizacao = ?, condicao_op = ?, situacao_com = ?, ultima_inspecao = ?, validade_teste = COALESCE(?, validade_teste), condicao_fisica = COALESCE(?, condicao_fisica), ultima_mov_em = datetime('now') WHERE id = ?`)
+        .bind(leg.local, leg.gas, gasNovo, locNova, condNova, sitNova, hoje, novaVal, limpo(b.condicao_fisica), cil.id),
       await movSql(env, u, { cilindro_id: cil.id, tipo, local_antes: cil.local, local_depois: leg.local, gas_antes: cil.gas, gas_depois: leg.gas, obs: obs || `${tipo}: ${resultado}${novaVal ? ` (val. ${novaVal})` : ''}` }),
     ]);
     const rOp = await env.DB.prepare(`INSERT INTO cilindro_operacoes (idempotency_key, tipo, status, cilindro_destino_id, obs, usuario_id, em) VALUES (?,?,?,?,?,?,?)`).bind(idem, tipo, 'concluido', cil.id, obs || resultado, u.id, tsNow).run();
@@ -682,13 +742,18 @@ export async function registrarOperacao(env, u, b, opc = {}) {
   if (tipo === 'uso_interno') {
     const cil = await buscarCilindro(env, b.cilindro_id || b.codigo || b.cilindro_destino);
     const est = derivarEstado3D(cil);
+    if (cil.propriedade !== 'play') throw new Erro(400, `O cilindro ${cil.codigo} pertence a cliente/terceiro e não pode ser usado em uso interno da loja.`);
     if (est.localizacao !== 'na_play') throw new Erro(400, `O cilindro ${cil.codigo} precisa estar fisicamente na Play para uso interno.`);
     if (!['cheio', 'parcial'].includes(est.condicao_op)) throw new Erro(400, `O cilindro ${cil.codigo} está "${LABELS_CONDICAO[est.condicao_op]}". Selecione um cilindro com gás.`);
     if (est.situacao_com === 'uso_interno') throw new Erro(400, `O cilindro ${cil.codigo} já está em uso interno.`);
     const finalidade = limpo(b.finalidade) || obs || 'Decoração / Uso interno Play Balão';
+    const gasAtual = cil.gas_m3 != null && cil.gas_m3 !== '' ? round2(num(cil.gas_m3)) : calcVolumeRef(est.condicao_op, cil.m3);
     const volAntes = b.gas_antes != null && b.gas_antes !== ''
       ? round2(Math.min(num(cil.m3), Math.max(0, num(b.gas_antes))))
-      : (cil.gas_m3 != null && cil.gas_m3 !== '' ? round2(num(cil.gas_m3)) : calcVolumeRef(est.condicao_op, cil.m3));
+      : gasAtual;
+    if (cil.gas_m3 != null && cil.gas_m3 !== '' && volAntes > round2(gasAtual + 0.05)) {
+      throw new Erro(400, `O gás inicial informado (${volAntes} m³) não pode ser maior que o gás aferido no cilindro (${gasAtual} m³).`);
+    }
 
     // Se o usuário já informou volume final no mesmo lançamento (registro direto concluído), já retorna ao ciclo!
     const encerrarJa = b.encerrar_imediatamente === true || (b.gas_depois != null && b.gas_depois !== '');
@@ -729,15 +794,20 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     if (est.situacao_com !== 'uso_interno') throw new Erro(400, `O cilindro ${cil.codigo} não está em uso interno.`);
     const volAntes = cil.gas_m3 != null && cil.gas_m3 !== '' ? round2(num(cil.gas_m3)) : calcVolumeRef(est.condicao_op, cil.m3);
     const condInf = ['vazio', 'parcial', 'cheio', 'bloqueado_inspecao'].includes(b.condicao_op) ? b.condicao_op : 'vazio';
-    const volDepois = condInf === 'vazio' || condInf === 'bloqueado_inspecao'
+    const volDepoisRaw = condInf === 'vazio' || condInf === 'bloqueado_inspecao'
       ? 0
-      : (b.gas_depois != null && b.gas_depois !== '' ? round2(Math.min(num(cil.m3), Math.max(0, num(b.gas_depois)))) : calcVolumeRef(condInf, cil.m3));
+      : (b.gas_depois != null && b.gas_depois !== '' ? round2(Math.max(0, num(b.gas_depois))) : calcVolumeRef(condInf, cil.m3));
+    if (volDepoisRaw > round2(volAntes + 0.05)) {
+      throw new Erro(400, `O gás restante (${volDepoisRaw} m³) não pode ser maior que o gás antes do uso interno (${volAntes} m³).`);
+    }
+    const volDepois = round2(Math.min(volAntes, volDepoisRaw));
     const consumo = round2(Math.max(0, volAntes - volDepois));
-    const sitFinal = condInf === 'bloqueado_inspecao' ? 'sem_vinculo' : 'disponivel';
+    const sitFinal = condInf === 'bloqueado_inspecao' || cil.propriedade !== 'play' ? 'sem_vinculo' : 'disponivel';
     const leg = paraCamposLegados('na_play', condInf);
     await env.DB.batch([
       env.DB.prepare(`UPDATE cilindros SET local=?, gas=?, gas_m3=?, gas_aferido_em=datetime('now'), localizacao='na_play', condicao_op=?, situacao_com=?, ultima_mov_em=datetime('now') WHERE id=?`)
         .bind(leg.local, leg.gas, volDepois, condInf, sitFinal, cil.id),
+      env.DB.prepare(`UPDATE cilindro_operacoes SET status='concluido' WHERE tipo='uso_interno' AND status='em_andamento' AND cilindro_destino_id=?`).bind(cil.id),
       await movSql(env, u, { cilindro_id: cil.id, tipo: 'encerrar_uso_interno', local_antes: cil.local, local_depois: leg.local, gas_antes: cil.gas, gas_depois: leg.gas, obs: obs || `Fim uso interno (consumo: ${consumo} m³)` }),
     ]);
     const rOp = await env.DB.prepare(`
@@ -767,21 +837,99 @@ export async function estornarOperacao(env, u, opId, b = {}) {
 
   const batchOps = [
     env.DB.prepare(`UPDATE cilindro_operacoes SET status = 'cancelado' WHERE id = ?`).bind(op.id),
-    env.DB.prepare(`INSERT INTO cilindro_operacoes (tipo, status, cliente_id, contrato_id, cilindro_saida_id, cilindro_retorno_id, estorno_de, obs, usuario_id) VALUES ('estorno','concluido',?,?,?,?,?,?,?)`)
-      .bind(op.cliente_id, op.contrato_id, op.cilindro_saida_id, op.cilindro_retorno_id, op.id, `Estorno #${op.id}: ${motivo}`, u.id),
+    env.DB.prepare(`INSERT INTO cilindro_operacoes (tipo, status, cliente_id, contrato_id, cilindro_origem_id, cilindro_destino_id, cilindro_saida_id, cilindro_retorno_id, estorno_de, obs, usuario_id) VALUES ('estorno','concluido',?,?,?,?,?,?,?,?,?)`)
+      .bind(op.cliente_id, op.contrato_id, op.cilindro_origem_id, op.cilindro_destino_id, op.cilindro_saida_id, op.cilindro_retorno_id, op.id, `Estorno #${op.id}: ${motivo}`, u.id),
   ];
 
   if (op.tipo === 'entrega' && op.cilindro_saida_id) {
+    const cSai = await env.DB.prepare(`SELECT id, propriedade, localizacao, cliente_id FROM cilindros WHERE id = ?`).bind(op.cilindro_saida_id).first();
+    if (cSai && cSai.localizacao === 'no_cliente' && op.cliente_id && Number(cSai.cliente_id) !== Number(op.cliente_id)) {
+      throw new Erro(409, 'Não é possível estornar esta entrega porque o cilindro já está sob custódia de outro cliente.');
+    }
     await encerrarCustodiaAberta(env, u, op.cilindro_saida_id, hojeBR(), `Estorno entrega #${op.id}: ${motivo}`);
+    const sitVolta = cSai?.propriedade === 'play' ? 'disponivel' : 'sem_vinculo';
     batchOps.push(
-      env.DB.prepare(`UPDATE cilindros SET local = 'loja', localizacao = 'na_play', situacao_com = 'disponivel', cliente_id = NULL, contrato_ativo_id = NULL, ultima_mov_em = datetime('now') WHERE id = ?`).bind(op.cilindro_saida_id),
+      env.DB.prepare(`UPDATE cilindros SET local = 'loja', localizacao = 'na_play', situacao_com = ?, cliente_id = NULL, contrato_ativo_id = NULL, ultima_mov_em = datetime('now') WHERE id = ?`).bind(sitVolta, op.cilindro_saida_id),
       await movSql(env, u, { cilindro_id: op.cilindro_saida_id, tipo: 'estorno', local_antes: 'cliente', local_depois: 'loja', cliente_id: op.cliente_id, obs: `Estorno mov #${op.id}: ${motivo}` }),
     );
+  } else if (op.tipo === 'troca' && op.cilindro_saida_id && op.cilindro_retorno_id) {
+    const cSai = await env.DB.prepare(`SELECT id, propriedade, localizacao, cliente_id FROM cilindros WHERE id = ?`).bind(op.cilindro_saida_id).first();
+    const cRet = await env.DB.prepare(`SELECT id, propriedade, localizacao, cliente_id FROM cilindros WHERE id = ?`).bind(op.cilindro_retorno_id).first();
+    if (cSai && cSai.localizacao === 'no_cliente' && op.cliente_id && Number(cSai.cliente_id) !== Number(op.cliente_id)) {
+      throw new Erro(409, 'Não é possível estornar esta troca porque o cilindro entregue já está com outro cliente.');
+    }
+    if (cRet && cRet.localizacao === 'no_cliente' && op.cliente_id && Number(cRet.cliente_id) !== Number(op.cliente_id)) {
+      throw new Erro(409, 'Não é possível estornar esta troca porque o cilindro devolvido já foi entregue a outro cliente.');
+    }
+    // 1) Reverte cilindro entregue (sai -> na_play) e encerra comodato aberto na troca
+    await encerrarCustodiaAberta(env, u, op.cilindro_saida_id, hojeBR(), `Estorno troca #${op.id}: ${motivo}`);
+    const sitSaiVolta = cSai?.propriedade === 'play' ? 'disponivel' : 'sem_vinculo';
+    batchOps.push(
+      env.DB.prepare(`UPDATE cilindros SET local = 'loja', localizacao = 'na_play', situacao_com = ?, cliente_id = NULL, contrato_ativo_id = NULL, ultima_mov_em = datetime('now') WHERE id = ?`).bind(sitSaiVolta, op.cilindro_saida_id),
+      await movSql(env, u, { cilindro_id: op.cilindro_saida_id, tipo: 'estorno', local_antes: 'cliente', local_depois: 'loja', cliente_id: op.cliente_id, obs: `Estorno troca (saída) #${op.id}: ${motivo}` }),
+    );
+    // 2) Reabre comodato anterior do cilindro devolvido (ret -> no_cliente)
+    const kAnt = await env.DB.prepare(`SELECT id FROM comodatos WHERE cilindro_id = ? AND status = 'encerrado' ORDER BY id DESC LIMIT 1`).bind(op.cilindro_retorno_id).first();
+    if (kAnt) {
+      batchOps.push(env.DB.prepare(`UPDATE comodatos SET status = 'aberto', recolhido_em = NULL, devolvido_em = NULL, recebido_por = NULL WHERE id = ?`).bind(kAnt.id));
+    }
+    if (op.contrato_id) {
+      batchOps.push(
+        env.DB.prepare(`UPDATE contrato_cilindros SET papel = 'ativo', devolvido_em = NULL, substituido_por = NULL WHERE contrato_id = ? AND cilindro_id = ?`).bind(op.contrato_id, op.cilindro_retorno_id),
+        env.DB.prepare(`DELETE FROM contrato_cilindros WHERE contrato_id = ? AND cilindro_id = ? AND papel = 'ativo'`).bind(op.contrato_id, op.cilindro_saida_id),
+      );
+    }
+    const sitRetVolta = cRet?.propriedade === 'play' ? 'em_comodato' : 'sem_vinculo';
+    batchOps.push(
+      env.DB.prepare(`UPDATE cilindros SET local = 'cliente', localizacao = 'no_cliente', situacao_com = ?, cliente_id = ?, contrato_ativo_id = ?, ultima_mov_em = datetime('now') WHERE id = ?`).bind(sitRetVolta, op.cliente_id, op.contrato_id || null, op.cilindro_retorno_id),
+      await movSql(env, u, { cilindro_id: op.cilindro_retorno_id, tipo: 'estorno', local_antes: 'loja', local_depois: 'cliente', cliente_id: op.cliente_id, obs: `Estorno troca (retorno) #${op.id}: ${motivo}` }),
+    );
+  } else if (op.tipo === 'preparacao' && op.cilindro_origem_id && op.cilindro_destino_id) {
+    const orig = await env.DB.prepare(`SELECT c.*, t.m3 FROM cilindros c JOIN cilindro_tipos t ON t.codigo = c.tipo WHERE c.id = ?`).bind(op.cilindro_origem_id).first();
+    const dst = await env.DB.prepare(`SELECT c.*, t.m3 FROM cilindros c JOIN cilindro_tipos t ON t.codigo = c.tipo WHERE c.id = ?`).bind(op.cilindro_destino_id).first();
+    if (orig && dst) {
+      const saiuOrig = round2(num(op.volume_transferido) + Math.max(0, num(op.perda_m3)));
+      const origGasNovo = round2(Math.min(num(orig.m3), Math.max(0, num(orig.gas_m3) + saiuOrig)));
+      const dstGasNovo = op.volume_antes != null ? round2(Math.max(0, num(op.volume_antes))) : 0;
+      const condO = condicaoPorVolume(origGasNovo, orig.m3);
+      const condD = condicaoPorVolume(dstGasNovo, dst.m3);
+      const legO = paraCamposLegados(orig.localizacao || 'na_play', condO);
+      const legD = paraCamposLegados(dst.localizacao || 'na_play', condD);
+      batchOps.push(
+        env.DB.prepare(`UPDATE cilindros SET local = ?, gas = ?, gas_m3 = ?, condicao_op = ?, ultima_mov_em = datetime('now') WHERE id = ?`).bind(legO.local, legO.gas, origGasNovo, condO, orig.id),
+        env.DB.prepare(`UPDATE cilindros SET local = ?, gas = ?, gas_m3 = ?, condicao_op = ?, ultima_mov_em = datetime('now') WHERE id = ?`).bind(legD.local, legD.gas, dstGasNovo, condD, dst.id),
+        await movSql(env, u, { cilindro_id: orig.id, tipo: 'estorno', local_antes: orig.local, local_depois: legO.local, gas_antes: orig.gas, gas_depois: legO.gas, obs: `Estorno envase #${op.id} (+${saiuOrig} m³ restaurados): ${motivo}` }),
+        await movSql(env, u, { cilindro_id: dst.id, tipo: 'estorno', local_antes: dst.local, local_depois: legD.local, gas_antes: dst.gas, gas_depois: legD.gas, obs: `Estorno envase #${op.id} (restaurado p/ ${dstGasNovo} m³): ${motivo}` }),
+      );
+    }
+  } else if (op.tipo === 'retorno_fornecedor' && op.cilindro_destino_id) {
+    const cForn = await env.DB.prepare(`SELECT id, localizacao, local, gas FROM cilindros WHERE id = ?`).bind(op.cilindro_destino_id).first();
+    if (cForn && cForn.localizacao === 'no_cliente') {
+      throw new Erro(409, 'Não é possível estornar esta entrada de fornecedor porque o cilindro já foi entregue a um cliente.');
+    }
+    batchOps.push(
+      env.DB.prepare(`UPDATE cilindros SET local = 'loja', gas = 'vazio', gas_m3 = 0, localizacao = 'no_fornecedor', condicao_op = 'vazio', situacao_com = 'sem_vinculo', ultima_mov_em = datetime('now') WHERE id = ?`).bind(op.cilindro_destino_id),
+      await movSql(env, u, { cilindro_id: op.cilindro_destino_id, tipo: 'estorno', local_antes: cForn?.local || 'loja', local_depois: 'loja', gas_antes: cForn?.gas || 'cheio', gas_depois: 'vazio', obs: `Estorno retorno fornecedor #${op.id}: ${motivo}` }),
+    );
+  } else if (op.tipo === 'uso_interno' && op.cilindro_destino_id) {
+    const cUi = await env.DB.prepare(`SELECT c.*, t.m3 FROM cilindros c JOIN cilindro_tipos t ON t.codigo = c.tipo WHERE c.id = ?`).bind(op.cilindro_destino_id).first();
+    if (cUi) {
+      const volRest = op.volume_antes != null ? round2(num(op.volume_antes)) : num(cUi.gas_m3);
+      const condR = condicaoPorVolume(volRest, cUi.m3);
+      const legR = paraCamposLegados('na_play', condR);
+      batchOps.push(
+        env.DB.prepare(`UPDATE cilindros SET local = ?, gas = ?, gas_m3 = ?, localizacao = 'na_play', condicao_op = ?, situacao_com = 'disponivel', ultima_mov_em = datetime('now') WHERE id = ?`).bind(legR.local, legR.gas, volRest, condR, cUi.id),
+        await movSql(env, u, { cilindro_id: cUi.id, tipo: 'estorno', local_antes: cUi.local, local_depois: legR.local, gas_antes: cUi.gas, gas_depois: legR.gas, obs: `Estorno uso interno #${op.id}: ${motivo}` }),
+      );
+    }
   } else if (['retirada', 'devolucao'].includes(op.tipo) && op.cilindro_retorno_id) {
     // C4: estorno de devolução recoloca o cilindro no cliente e reabre comodato e contrato
-    const cilAtual = await env.DB.prepare(`SELECT id, localizacao, cliente_id FROM cilindros WHERE id = ?`).bind(op.cilindro_retorno_id).first();
+    const cilAtual = await env.DB.prepare(`SELECT id, propriedade, localizacao, cliente_id FROM cilindros WHERE id = ?`).bind(op.cilindro_retorno_id).first();
     if (cilAtual && cilAtual.localizacao === 'no_cliente' && Number(cilAtual.cliente_id) !== Number(op.cliente_id)) {
       throw new Erro(409, 'Não é possível estornar esta devolução porque o cilindro já foi entregue para outro cliente.');
+    }
+    if (!op.cliente_id) {
+      throw new Erro(409, 'Esta devolução não tem cliente vinculado para reabrir custódia.');
     }
     if (op.comodato_id) {
       batchOps.push(env.DB.prepare(`UPDATE comodatos SET status = 'aberto', recolhido_em = NULL, devolvido_em = NULL, recebido_por = NULL WHERE id = ?`).bind(op.comodato_id));
@@ -792,12 +940,17 @@ export async function estornarOperacao(env, u, opId, b = {}) {
         env.DB.prepare(`UPDATE contratos SET status = CASE WHEN assinado_em IS NOT NULL THEN 'ativo' ELSE 'aguardando_assinatura' END, devolvido_em = NULL, arquivado_em = NULL, atualizado_em = datetime('now') WHERE id = ? AND status = 'arquivado'`).bind(op.contrato_id),
       );
     }
+    const sitReabre = cilAtual?.propriedade === 'play' ? 'em_comodato' : 'sem_vinculo';
     batchOps.push(
-      env.DB.prepare(`UPDATE cilindros SET local = 'cliente', localizacao = 'no_cliente', situacao_com = 'em_comodato', cliente_id = ?, contrato_ativo_id = ?, ultima_mov_em = datetime('now') WHERE id = ?`)
-        .bind(op.cliente_id, op.contrato_id || null, op.cilindro_retorno_id),
+      env.DB.prepare(`UPDATE cilindros SET local = 'cliente', localizacao = 'no_cliente', situacao_com = ?, cliente_id = ?, contrato_ativo_id = ?, ultima_mov_em = datetime('now') WHERE id = ?`)
+        .bind(sitReabre, op.cliente_id, op.contrato_id || null, op.cilindro_retorno_id),
       await movSql(env, u, { cilindro_id: op.cilindro_retorno_id, tipo: 'estorno', local_antes: 'loja', local_depois: 'cliente', cliente_id: op.cliente_id, comodato_id: op.comodato_id || null, obs: `Estorno devolução #${op.id}: ${motivo}` }),
     );
   } else if (op.tipo === 'extravio' && op.cilindro_destino_id) {
+    const cExt = await env.DB.prepare(`SELECT id, localizacao FROM cilindros WHERE id = ?`).bind(op.cilindro_destino_id).first();
+    if (cExt && cExt.localizacao === 'no_cliente') {
+      throw new Erro(409, 'Não é possível estornar este extravio porque o cilindro já foi localizado e entregue a um cliente.');
+    }
     batchOps.push(
       env.DB.prepare(`UPDATE cilindros SET local = 'loja', localizacao = 'na_play', condicao_op = 'vazio', situacao_com = 'disponivel', ultima_mov_em = datetime('now') WHERE id = ?`).bind(op.cilindro_destino_id),
       await movSql(env, u, { cilindro_id: op.cilindro_destino_id, tipo: 'estorno', local_antes: 'baixado', local_depois: 'loja', obs: `Extravio revertido #${op.id}: ${motivo}` }),
@@ -1591,6 +1744,10 @@ export async function regularizarProvisorio(env, u, id, b) {
 export async function registrarOperacaoLote(env, u, b, opc = {}) {
   const modo = String(b.modo || '').trim(); // 'entrega' | 'retirada' | 'troca'
   if (!['entrega', 'retirada', 'troca'].includes(modo)) throw new Erro(400, 'Modo de operação inválido.');
+  if (!u?.gestao && !pode(u, 'operacoes') && !pode(u, 'operacoes_externas')) {
+    await registrar(env, u?.id, 'acesso_negado', `operacao_lote:${modo}`, `Sem permissão para movimentar cilindros (${u?.funcao || ''})`);
+    throw new Erro(403, 'Sem permissão para registrar movimentações de cilindros.');
+  }
   const entradas = Array.isArray(b.entradas) ? b.entradas : [];
   const saidas = Array.isArray(b.saidas) ? b.saidas : [];
   const loteId = `OP-${Date.now().toString(36).toUpperCase()}`;
@@ -1651,10 +1808,12 @@ export async function registrarOperacaoLote(env, u, b, opc = {}) {
   }
   const somenteMotorista = !u.gestao && !pode(u, 'operacoes') && ['motorista', 'entrega'].includes(u.funcao);
   const vistosEnt = new Set();
+  const codsSaida = new Set(saidas.map((x) => String(x.codigo || x.cilindro_id || '').trim().toUpperCase()).filter(Boolean));
   for (const it of entradas) {
     if (it.sem_identificacao) continue;
     const cod = String(it.codigo || it.cilindro_id || '').trim();
     if (!cod || vistosEnt.has(cod)) throw new Erro(400, `Cilindro de retorno inválido ou duplicado (${cod}).`);
+    if (codsSaida.has(cod.toUpperCase())) throw new Erro(400, `O cilindro ${cod} não pode estar simultaneamente na Entrada e na Saída.`);
     vistosEnt.add(cod);
     const cEnt = await buscarCilindro(env, cod);
     const estE = derivarEstado3D(cEnt);

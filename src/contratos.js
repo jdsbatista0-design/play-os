@@ -555,7 +555,7 @@ export async function criarDaCotacao(env, u, cotacaoId, b = {}, origin = '') {
     pedido_olist: b.pedido_olist || c.pedido_olist || null,
     titulo: b.titulo || `${TIPOS_CONTRATO[tipo]} — ${c.nome}`,
     itens,
-    endereco_evento: b.endereco_evento || enderecoCliente || null,
+    endereco_evento: b.endereco_evento || null,
     data_retirada: retirada,
     data_devolucao: devolucao,
     valor_locacao: b.valor_locacao ?? 0,
@@ -840,7 +840,10 @@ export async function dispararWebhook(env, contratoId, evento, origin = '', usua
 
 // Verifica se existe contrato assinado (específico, contrato-mãe recorrente ou contrato assinado aberto do cliente).
 export async function buscarContratoAssinadoCliente(env, clienteId, contratoId = null) {
-  if (contratoId) {
+  if (contratoId && clienteId) {
+    const esp = await env.DB.prepare(`SELECT id, codigo, contrato_mae, assinado_em, aceite_entrega_tecnica FROM contratos WHERE id = ? AND cliente_id = ? AND status NOT IN ('arquivado','cancelado') AND assinado_em IS NOT NULL`).bind(Number(contratoId), Number(clienteId)).first();
+    if (esp) return esp;
+  } else if (contratoId) {
     const esp = await env.DB.prepare(`SELECT id, codigo, contrato_mae, assinado_em, aceite_entrega_tecnica FROM contratos WHERE id = ? AND status NOT IN ('arquivado','cancelado') AND assinado_em IS NOT NULL`).bind(Number(contratoId)).first();
     if (esp) return esp;
   }
@@ -1021,6 +1024,10 @@ export async function paginaPublica(env, token) {
 
 // ---------- NÍVEL 4 (GESTAO.md / REGRAS.md): PEDIDOS DE PRORROGAÇÃO (OPERADOR PEDE, SÓ GESTÃO APROVA) ----------
 export async function pedirProrrogacao(env, u, b = {}) {
+  if (!u?.gestao && !pode(u, 'contratos') && !pode(u, 'cobranca_diarias') && !pode(u, 'operacoes')) {
+    await registrar(env, u?.id, 'acesso_negado', 'pedir_prorrogacao', `Sem permissão para pedir prorrogação (${u?.funcao || ''})`);
+    throw new Erro(403, 'Sem permissão para solicitar prorrogação de prazo.');
+  }
   const dias = parseInt(b.dias, 10);
   if (!(dias >= 1 && dias <= 60)) throw new Erro(400, 'Informe quantos dias pedir de prorrogação (1 a 60 dias).');
   const motivo = String(b.motivo || '').trim();
