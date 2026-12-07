@@ -159,7 +159,7 @@ async function rotear(req, env) {
     // Boot, busca global e referências
     ['GET', /^\/api\/boot$/, async () => ({ eu: euObj(), ref: await referencias(env) })],
     ['GET', /^\/api\/eu$/, () => euObj()],
-    ['GET', /^\/api\/buscar$/, () => buscarGlobal(env, q)],
+    ['GET', /^\/api\/buscar$/, () => buscarGlobal(env, u, q)],
 
     // 1. Painel patrimonial & Gestão à Vista
     ['GET', /^\/api\/visao-geral$/, () => Intel.visaoGeral(env, u)],
@@ -294,16 +294,31 @@ async function referencias(env) {
   };
 }
 
-async function buscarGlobal(env, q) {
+async function buscarGlobal(env, u, q) {
   const raw = String(q.get('q') || '').trim();
   if (raw.length < 2) return { cilindros: [], clientes: [], contratos: [] };
   const t = `%${raw}%`;
+  const soCilindros = !u?.gestao && ['motorista', 'entrega'].includes(u?.funcao);
   const [cils, clis, ctrs] = await Promise.all([
-    env.DB.prepare(`SELECT c.codigo, c.tipo, c.numero_gravado, c.localizacao, cl.nome cliente_nome FROM cilindros c LEFT JOIN clientes cl ON cl.id = c.cliente_id WHERE c.codigo LIKE ? OR COALESCE(c.numero_gravado,'') LIKE ? OR COALESCE(cl.nome,'') LIKE ? LIMIT 10`).bind(t, t, t).all(),
-    Cli.listarClientesSimples(env, new URLSearchParams(`q=${encodeURIComponent(raw)}&limit=10`)),
-    env.DB.prepare(`SELECT id, codigo, cliente_nome, status FROM contratos WHERE codigo LIKE ? OR cliente_nome LIKE ? ORDER BY id DESC LIMIT 10`).bind(t, t).all(),
+    env.DB.prepare(`
+      SELECT c.id, c.codigo, c.tipo, c.numero_gravado, c.localizacao, c.condicao_op, cl.nome cliente_nome
+      FROM cilindros c LEFT JOIN clientes cl ON cl.id = c.cliente_id
+      WHERE c.codigo LIKE ? OR COALESCE(c.numero_gravado,'') LIKE ? OR COALESCE(cl.nome,'') LIKE ?
+      ORDER BY c.codigo ASC LIMIT 10
+    `).bind(t, t, t).all(),
+    soCilindros
+      ? Promise.resolve([])
+      : Cli.listarClientesSimples(env, new URLSearchParams(`q=${encodeURIComponent(raw)}&limit=10`)),
+    soCilindros
+      ? Promise.resolve({ results: [] })
+      : env.DB.prepare(`
+          SELECT id, codigo, cliente_nome, status, assinado_em
+          FROM contratos
+          WHERE codigo LIKE ? OR cliente_nome LIKE ?
+          ORDER BY id DESC LIMIT 10
+        `).bind(t, t).all(),
   ]);
-  return { cilindros: cils.results, clientes: clis, contratos: ctrs.results };
+  return { cilindros: cils.results || [], clientes: clis || [], contratos: ctrs.results || [] };
 }
 
 async function trocarSenha(env, u, b) {

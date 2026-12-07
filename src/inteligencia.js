@@ -31,7 +31,7 @@ export async function matrizCilindros(env, u, q) {
           cl.nome cliente_nome, cl.telefone cliente_telefone, cl.whatsapp cliente_whatsapp,
           cl.endereco cliente_endereco, cl.bairro cliente_bairro, cl.cidade cliente_cidade,
           dono.nome dono_nome,
-          k.id comodato_id, k.entregue_em, k.dias_livres, k.prorrogacao_dias, k.termo_aceite_em,
+          k.id comodato_id, k.entregue_em, k.dias_livres, k.prorrogacao_dias, k.termo_aceite_em, k.regime comodato_regime,
           ct.codigo contrato_codigo, ct.status contrato_status, ct.data_devolucao contrato_devolucao, ct.assinado_em contrato_assinado_em
         FROM cilindros c
         JOIN cilindro_tipos t ON t.codigo = c.tipo
@@ -53,7 +53,8 @@ export async function matrizCilindros(env, u, q) {
     const teste = situacaoTeste(c.validade_teste, hoje, avisoDias);
     const refDt = String(c.ultima_mov_em || c.criado_em || hoje).slice(0, 10);
     const diasSituacao = Math.max(0, diasEntre(refDt, hoje));
-    const limite = c.entregue_em ? prazoComodato(c) : (c.contrato_devolucao || null);
+    const trocaLivre = c.comodato_regime === 'troca_livre';
+    const limite = trocaLivre ? null : (c.entregue_em ? prazoComodato(c) : (c.contrato_devolucao || null));
     const diasAtraso = limite && est.localizacao === 'no_cliente' && limite < hoje
       ? Math.max(0, diasEntre(limite, hoje)) : 0;
     const extraviado = est.condicao_op === 'extraviado' || est.localizacao === 'desconhecida';
@@ -183,7 +184,7 @@ export async function calcularAvisosRecolhimento(env, cilsEnriquecidos = null, h
           SELECT c.*, t.nome tipo_nome, t.m3,
             cl.nome cliente_nome, cl.telefone cliente_telefone, cl.whatsapp cliente_whatsapp,
             cl.endereco cliente_endereco, cl.bairro cliente_bairro, cl.cidade cliente_cidade,
-            k.id comodato_id, k.entregue_em, k.dias_livres, k.prorrogacao_dias,
+            k.id comodato_id, k.entregue_em, k.dias_livres, k.prorrogacao_dias, k.regime comodato_regime,
             ct.codigo contrato_codigo, ct.data_devolucao contrato_devolucao
           FROM cilindros c
           JOIN cilindro_tipos t ON t.codigo = c.tipo
@@ -198,7 +199,8 @@ export async function calcularAvisosRecolhimento(env, cilsEnriquecidos = null, h
 
   const avisos = [];
   for (const c of fonte) {
-    const limite = c.entregue_em ? prazoComodato(c) : (c.limite || c.contrato_devolucao || null);
+    const trocaLivre = c.comodato_regime === 'troca_livre' || c.regime === 'troca_livre';
+    const limite = trocaLivre ? null : (c.entregue_em ? prazoComodato(c) : (c.limite || c.contrato_devolucao || null));
     const diasParaVencer = limite ? diasEntre(hoje, limite) : null;
     const diasAtraso = diasParaVencer != null && diasParaVencer < 0 ? Math.abs(diasParaVencer) : 0;
     const refDt = String(c.ultima_mov_em || c.entregue_em || c.criado_em || hoje).slice(0, 10);
@@ -267,22 +269,24 @@ export async function utilizacaoAtivos(env, u, q) {
       LEFT JOIN contratos ct ON ct.id = c.contrato_ativo_id
       WHERE c.condicao_op != 'baixado'
     `),
-    env.DB.prepare(`SELECT id, tipo, status, cliente_id, cilindro_saida_id, cilindro_retorno_id, cilindro_destino_id, volume_antes, volume_depois, volume_transferido, perda_m3, destino_uso, obs, em FROM cilindro_operacoes WHERE status != 'cancelado' ORDER BY em ASC`),
-    env.DB.prepare(`SELECT cilindro_id, tipo, local_depois, em FROM movimentos ORDER BY id ASC`),
+    env.DB.prepare(`SELECT id, tipo, status, cliente_id, cilindro_saida_id, cilindro_retorno_id, cilindro_destino_id, volume_antes, volume_depois, volume_transferido, perda_m3, destino_uso, obs, em, CASE WHEN length(em) > 10 THEN substr(datetime(em, '-3 hours'), 1, 10) ELSE substr(em, 1, 10) END dt_br FROM cilindro_operacoes WHERE status != 'cancelado' ORDER BY id DESC LIMIT 5000`),
+    env.DB.prepare(`SELECT cilindro_id, tipo, local_depois, em FROM movimentos ORDER BY id DESC LIMIT 8000`),
     env.DB.prepare(`SELECT codigo, nome, m3, bar_cheio, ordem FROM cilindro_tipos WHERE COALESCE(ativo, 1) = 1 ORDER BY ordem`),
     env.DB.prepare(`SELECT AVG(julianday(devolvido_em) - julianday(entregue_em)) media FROM comodatos WHERE devolvido_em IS NOT NULL AND entregue_em IS NOT NULL`),
     env.DB.prepare(`SELECT id, codigo, cliente_id, cliente_nome, data_devolucao, assinado_em, status FROM contratos WHERE status NOT IN ('arquivado','cancelado')`),
   ]);
 
+  const opsOrd = [...opsRes.results].reverse();
+  const movsOrd = [...movsRes.results].reverse();
   const opsPorCil = new Map();
-  for (const op of opsRes.results) {
+  for (const op of opsOrd) {
     const ids = new Set([op.cilindro_saida_id, op.cilindro_retorno_id, op.cilindro_destino_id].filter(Boolean));
     for (const cid of ids) {
       const arr = opsPorCil.get(cid) || []; arr.push(op); opsPorCil.set(cid, arr);
     }
   }
   const movsPorCil = new Map();
-  for (const m of movsRes.results) {
+  for (const m of movsOrd) {
     const arr = movsPorCil.get(m.cilindro_id) || []; arr.push(m); movsPorCil.set(m.cilindro_id, arr);
   }
 
@@ -322,8 +326,8 @@ export async function utilizacaoAtivos(env, u, q) {
   let enchOps = 0, enchTransf = 0, enchPerda = 0;
   const ultimosUsoInt = [];
   const movs90Cli = new Map();
-  for (const op of opsRes.results) {
-    const dt = String(op.em || '').slice(0, 10);
+  for (const op of opsOrd) {
+    const dt = String(op.dt_br || op.em || '').slice(0, 10);
     if (dt >= cut30) {
       if (op.tipo === 'entrega') entregas30++;
       else if (op.tipo === 'troca') trocas30++;
@@ -515,6 +519,7 @@ export async function utilizacaoAtivos(env, u, q) {
     riscos_patrimoniais: riscosPatrimoniais,
     mais_utilizados: maisUtilizados,
     menos_utilizados: menosUtilizados,
+    todos_cilindros: ativos,
     parados_na_play: paradosNaPlay,
     parados_em_clientes: paradosEmClientes,
     extraviados,
@@ -533,7 +538,7 @@ export async function visaoGeral(env, u) {
     utilizacaoAtivos(env, u, new URLSearchParams('dias_parado=30')),
     env.DB.batch([
       env.DB.prepare(`SELECT status, tipo, count(*) n FROM rotas_paradas WHERE status IN ('pendente','programado','em_rota') GROUP BY status, tipo`),
-      env.DB.prepare(`SELECT k.id, k.entregue_em, k.dias_livres, k.prorrogacao_dias, k.diaria, k.diaria_status, k.diaria_valor_pago, k.diaria_abonada_valor, k.diaria_abonada_em, k.recolhido_em, k.devolvido_em, k.status, c.localizacao FROM comodatos k JOIN cilindros c ON c.id = k.cilindro_id WHERE ${SQL_FILTRO_COMODATOS_PENDENTES}`),
+      env.DB.prepare(`SELECT k.id, k.entregue_em, k.dias_livres, k.prorrogacao_dias, k.diaria, k.regime, k.diaria_status, k.diaria_valor_pago, k.diaria_abonada_valor, k.diaria_abonada_em, k.recolhido_em, k.devolvido_em, k.status, c.localizacao FROM comodatos k JOIN cilindros c ON c.id = k.cilindro_id WHERE ${SQL_FILTRO_COMODATOS_PENDENTES}`),
       env.DB.prepare(`SELECT count(*) n FROM contratos WHERE status NOT IN ('arquivado','cancelado') AND assinado_em IS NULL`),
       env.DB.prepare(`SELECT count(*) n FROM inventario_itens WHERE divergencia IS NOT NULL AND aprovado_em IS NULL AND COALESCE(excluido, 0) = 0`),
       env.DB.prepare(`
@@ -565,7 +570,7 @@ export async function visaoGeral(env, u) {
 
   const entregasAtrasadasLista = extra[4]?.results || [];
   const comodatosAtivos = extra[1]?.results || [];
-  const comodatosVencidosNoCliente = comodatosAtivos.filter((k) => k.status === 'aberto' && k.localizacao === 'no_cliente' && prazoComodato(k) < hoje).length;
+  const comodatosVencidosNoCliente = comodatosAtivos.filter((k) => k.status === 'aberto' && k.regime !== 'troca_livre' && k.localizacao === 'no_cliente' && prazoComodato(k) < hoje).length;
   let diariasACobrarQtd = 0, diariasACobrarValor = 0;
   for (const k of comodatosAtivos) {
     const cc = contaCorrenteDiaria(k, hoje);
@@ -687,11 +692,12 @@ export async function exportarCSV(env, u, tipo) {
   }
   if (tipo === 'utilizacao' || tipo === 'produtividade') {
     const p = await utilizacaoAtivos(env, u, new URLSearchParams());
+    const lista = p.todos_cilindros || [...p.mais_utilizados, ...p.menos_utilizados.filter((x) => !p.mais_utilizados.some((y) => y.id === x.id))];
     return {
       nome: `utilizacao-ativos-${data}.csv`,
       csv: gerarCSV(
         ['Código', 'Capacidade', 'm³', 'Localização', 'Cliente', 'Ciclos', 'Dias na Play', 'Dias em Clientes', 'Dias em Manutenção', 'Dias Sem Mov.', 'Taxa Utilização %', 'Manutenções', 'Extraviado'],
-        [...p.mais_utilizados, ...p.menos_utilizados.filter((x) => !p.mais_utilizados.some((y) => y.id === x.id))].map((c) => [c.codigo, c.tipo, c.m3, c.localizacao, c.cliente_nome, c.ciclos, c.dias_play, c.dias_cliente, c.dias_manutencao, c.dias_sem_mov, c.utilizacao_pct, c.manutencoes, c.extraviado ? 'SIM' : 'NÃO']),
+        lista.map((c) => [c.codigo, c.tipo, c.m3, c.localizacao, c.cliente_nome, c.ciclos, c.dias_play, c.dias_cliente, c.dias_manutencao, c.dias_sem_mov, c.utilizacao_pct, c.manutencoes, c.extraviado ? 'SIM' : 'NÃO']),
       ),
     };
   }
@@ -770,7 +776,7 @@ export async function relatorioExcecoes(env, u, q = null) {
       LEFT JOIN usuarios us ON us.id = op.usuario_id
       LEFT JOIN cilindros cr ON cr.id = op.cilindro_retorno_id
       LEFT JOIN cilindros cd ON cd.id = op.cilindro_destino_id
-      WHERE op.tipo_medicao = 'nao_aferido' AND substr(op.em, 1, 10) >= ?
+      WHERE op.tipo_medicao = 'nao_aferido' AND CASE WHEN length(op.em) > 10 THEN substr(datetime(op.em, '-3 hours'), 1, 10) ELSE substr(op.em, 1, 10) END >= ?
       ORDER BY op.id DESC LIMIT 60
     `).bind(desde),
     env.DB.prepare(`
@@ -781,7 +787,7 @@ export async function relatorioExcecoes(env, u, q = null) {
       LEFT JOIN cilindros cs ON cs.id = op.cilindro_saida_id
       LEFT JOIN cilindros cr ON cr.id = op.cilindro_retorno_id
       LEFT JOIN cilindros cd ON cd.id = op.cilindro_destino_id
-      WHERE op.tipo = 'estorno' AND substr(op.em, 1, 10) >= ?
+      WHERE op.tipo = 'estorno' AND CASE WHEN length(op.em) > 10 THEN substr(datetime(op.em, '-3 hours'), 1, 10) ELSE substr(op.em, 1, 10) END >= ?
       ORDER BY op.id DESC LIMIT 60
     `).bind(desde),
     env.DB.prepare(`
@@ -791,13 +797,13 @@ export async function relatorioExcecoes(env, u, q = null) {
       LEFT JOIN usuarios us ON us.id = op.usuario_id
       LEFT JOIN cilindros co ON co.id = op.cilindro_origem_id
       LEFT JOIN cilindros cd ON cd.id = op.cilindro_destino_id
-      WHERE op.tipo = 'preparacao' AND COALESCE(op.perda_m3, 0) > 0 AND substr(op.em, 1, 10) >= ?
+      WHERE op.tipo = 'preparacao' AND COALESCE(op.perda_m3, 0) > 0 AND CASE WHEN length(op.em) > 10 THEN substr(datetime(op.em, '-3 hours'), 1, 10) ELSE substr(op.em, 1, 10) END >= ?
       ORDER BY op.id DESC LIMIT 60
     `).bind(desde),
     env.DB.prepare(`
       SELECT a.id, a.em, a.alvo, a.detalhe, a.ip, u.nome usuario_nome, u.funcao
       FROM auditoria a LEFT JOIN usuarios u ON u.id = a.usuario_id
-      WHERE a.acao = 'acesso_negado' AND substr(a.em, 1, 10) >= ?
+      WHERE a.acao = 'acesso_negado' AND CASE WHEN length(a.em) > 10 THEN substr(datetime(a.em, '-3 hours'), 1, 10) ELSE substr(a.em, 1, 10) END >= ?
       ORDER BY a.id DESC LIMIT 80
     `).bind(desde),
     env.DB.prepare(`
@@ -807,7 +813,7 @@ export async function relatorioExcecoes(env, u, q = null) {
         'inventario_editado','inventario_excluido','inventario_item_editado','inventario_item_excluido',
         'mov_estornada','usuario_desativado','usuario_permissoes_alteradas','parametros',
         'contrato_renovado','contrato_arquivado','acesso_negado'
-      ) AND substr(a.em, 1, 10) >= ?
+      ) AND CASE WHEN length(a.em) > 10 THEN substr(datetime(a.em, '-3 hours'), 1, 10) ELSE substr(a.em, 1, 10) END >= ?
       ORDER BY a.id DESC LIMIT 100
     `).bind(desde),
   ]);
@@ -860,7 +866,7 @@ export async function balancoGas(env, u, q = null) {
       FROM cilindro_operacoes op
       LEFT JOIN cilindros cs ON cs.id = op.cilindro_saida_id
       LEFT JOIN cilindro_tipos ts ON ts.codigo = cs.tipo
-      WHERE op.status != 'cancelado' AND substr(op.em, 1, 10) >= ?
+      WHERE op.status != 'cancelado' AND CASE WHEN length(op.em) > 10 THEN substr(datetime(op.em, '-3 hours'), 1, 10) ELSE substr(op.em, 1, 10) END >= ?
       ORDER BY op.id ASC
     `).bind(desde),
     env.DB.prepare(`
@@ -873,7 +879,7 @@ export async function balancoGas(env, u, q = null) {
       FROM inventario_sessoes
       WHERE COALESCE(excluido, 0) = 0 AND saldo_gas_medido_m3 IS NOT NULL
         AND tipo IN ('abertura', 'completo')
-        AND substr(COALESCE(fechado_em, criado_em), 1, 10) <= ?
+        AND CASE WHEN length(COALESCE(fechado_em, criado_em)) > 10 THEN substr(datetime(COALESCE(fechado_em, criado_em), '-3 hours'), 1, 10) ELSE substr(COALESCE(fechado_em, criado_em), 1, 10) END <= ?
       ORDER BY id DESC LIMIT 1
     `).bind(desde),
     env.DB.prepare(`
@@ -881,7 +887,7 @@ export async function balancoGas(env, u, q = null) {
       JOIN inventario_sessoes s ON s.id = i.sessao_id
       WHERE COALESCE(s.excluido, 0) = 0 AND COALESCE(i.excluido, 0) = 0
         AND i.divergencia IS NOT NULL AND i.aprovado_em IS NULL
-        AND substr(s.criado_em, 1, 10) >= ?
+        AND CASE WHEN length(s.criado_em) > 10 THEN substr(datetime(s.criado_em, '-3 hours'), 1, 10) ELSE substr(s.criado_em, 1, 10) END >= ?
     `).bind(desde),
   ]);
 
@@ -1151,7 +1157,7 @@ export async function filaDoDia(env, u, q = null) {
   } else if (pessoa === 'wagner') {
     const vencidosSemRota = [];
     const cilsEmRota = new Set(paradas.map((p) => p.cil_recolha_codigo).filter(Boolean));
-    for (const k of coms.filter((x) => x.status === 'aberto')) {
+    for (const k of coms.filter((x) => x.status === 'aberto' && x.regime !== 'troca_livre')) {
       const lim = prazoComodato(k);
       if (lim <= hoje && !cilsEmRota.has(k.cilindro_codigo)) {
         vencidosSemRota.push({
@@ -1177,7 +1183,7 @@ export async function filaDoDia(env, u, q = null) {
     fila.pedidos_prorrogacao = pedProrrRes.results;
   } else if (pessoa === 'vendedoras') {
     const vencendo = [];
-    for (const k of coms.filter((x) => x.status === 'aberto')) {
+    for (const k of coms.filter((x) => x.status === 'aberto' && x.regime !== 'troca_livre')) {
       const lim = prazoComodato(k);
       if (lim >= hoje && lim <= amanha) {
         vencendo.push({

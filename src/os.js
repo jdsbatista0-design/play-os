@@ -3,7 +3,7 @@ import { Erro, params } from './util.js';
 import { registrar, pode } from './acesso.js';
 import {
   hojeBR, somarDias, diasEntre, num, round2,
-  prazoComodato, contaCorrenteDiaria, horasUteisEntre, parseTsUtc,
+  prazoComodato, contaCorrenteDiaria, horasUteisEntre, parseTsUtc, situacaoTeste,
   SQL_FILTRO_COMODATOS_PENDENTES,
 } from './regras.js';
 
@@ -557,7 +557,7 @@ export async function centralHoje(env, u, q = null, opc = {}) {
     env.DB.batch([
       env.DB.prepare(`SELECT id, nome, funcao, perfil FROM usuarios WHERE ativo = 1`),
       env.DB.prepare(`
-        SELECT c.id, c.codigo, c.tipo, c.propriedade, c.localizacao, c.condicao_op, c.situacao_com, c.gas_m3, c.cliente_id, c.contrato_ativo_id,
+        SELECT c.id, c.codigo, c.tipo, c.propriedade, c.validade_teste, c.localizacao, c.condicao_op, c.situacao_com, c.gas_m3, c.cliente_id, c.contrato_ativo_id,
           t.nome tipo_nome, t.m3, cl.nome cliente_nome, ct.codigo contrato_codigo, ct.assinado_em contrato_assinado_em
         FROM cilindros c
         JOIN cilindro_tipos t ON t.codigo = c.tipo
@@ -569,7 +569,7 @@ export async function centralHoje(env, u, q = null, opc = {}) {
         SELECT DISTINCT c.tipo
         FROM cilindro_operacoes op
         JOIN cilindros c ON c.id = op.cilindro_saida_id
-        WHERE op.tipo IN ('entrega','troca') AND op.status != 'cancelado' AND substr(op.em,1,10) >= ?
+        WHERE op.tipo IN ('entrega','troca') AND op.status != 'cancelado' AND substr(datetime(op.em, '-3 hours'),1,10) >= ?
       `).bind(ha30d),
       env.DB.prepare(`
         SELECT k.*, c.codigo cilindro_codigo, c.localizacao cil_loc, c.condicao_op cil_cond,
@@ -594,7 +594,7 @@ export async function centralHoje(env, u, q = null, opc = {}) {
       env.DB.prepare(`
         SELECT a.id, a.alvo, a.detalhe, a.em, u.nome usuario_nome
         FROM auditoria a LEFT JOIN usuarios u ON u.id = a.usuario_id
-        WHERE a.acao = 'acesso_negado' AND substr(a.em,1,10) >= ?
+        WHERE a.acao = 'acesso_negado' AND substr(datetime(a.em, '-3 hours'),1,10) >= ?
         ORDER BY a.id DESC LIMIT 20
       `).bind(ha7d),
       env.DB.prepare(`SELECT codigo, nome, m3 FROM cilindro_tipos WHERE COALESCE(ativo, 1) = 1 ORDER BY ordem`),
@@ -616,11 +616,13 @@ export async function centralHoje(env, u, q = null, opc = {}) {
   const bloqueados = lote[5].results || [];
   const tiposLista = lote[6].results || [];
 
-  // Cheios prontos e tamanhos em falta (0 cheios, mas vendeu nos últimos 30 dias)
+  // Cheios prontos (próprios da Play, disponíveis e com teste hidrostático em dia) e tamanhos em falta
   const prontosPorTipo = new Map();
   let cheiosProntosTotal = 0;
   for (const c of cils) {
-    if (c.localizacao === 'na_play' && c.condicao_op === 'cheio' && c.situacao_com === 'disponivel') {
+    const ehPlay = !c.propriedade || c.propriedade === 'play';
+    const testeOk = situacaoTeste(c.validade_teste, hoje) !== 'vencido';
+    if (ehPlay && testeOk && c.localizacao === 'na_play' && c.condicao_op === 'cheio' && c.situacao_com === 'disponivel') {
       cheiosProntosTotal++;
       prontosPorTipo.set(c.tipo, (prontosPorTipo.get(c.tipo) || 0) + 1);
     }
