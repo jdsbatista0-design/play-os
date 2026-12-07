@@ -699,18 +699,20 @@ export async function centralHoje(env, u, q = null, opc = {}) {
   }
 
   for (const t of tamanhosEmFalta) {
+    const ehGrande = Number(t.m3 || 0) >= 4;
+    const m3Txt = Number(t.m3 || 0) > 0 ? `${String(Number(t.m3)).replace('.', ',')} m³ (${t.nome})` : t.nome;
     addItem({
       id: `falta-${t.codigo}`,
       nivel: 'agora',
       tipo: 'falta_produto',
       dono_papel: 'estoque',
-      titulo: `Sem ${t.nome} cheio para sair`,
+      titulo: `Sem ${m3Txt} cheio para sair`,
       detalhe: `Tamanho teve saída nos últimos 30 dias e está zerado`,
       dias: 5,
       valor_reais: 300,
-      acao: 'encher',
-      acao_label: 'Encher pequenos',
-      ref: { tipo: t.codigo },
+      acao: ehGrande ? 'carga_fornecedor' : 'encher',
+      acao_label: ehGrande ? 'Registrar carga fornecedor' : 'Encher cilindro',
+      ref: { tipo: t.codigo, m3: t.m3 },
     });
   }
 
@@ -781,7 +783,7 @@ export async function centralHoje(env, u, q = null, opc = {}) {
       valor_reais: g.saldo,
       acao: g.papel === 'motorista' ? 'abrir_rota' : 'abrir_caca',
       acao_label: g.papel === 'motorista' ? 'Abrir rota' : 'Abrir no Caça',
-      ref: { cliente_id: g.cliente_id, cliente_nome: g.cliente_nome, whatsapp: g.whatsapp, codigo: g.itens[0].codigo, comodato_id: g.itens[0].comodato_id },
+      ref: { cliente_id: g.cliente_id, cliente_nome: g.cliente_nome, whatsapp: g.whatsapp, codigo: g.itens[0].codigo, codigos: cods, comodato_id: g.itens[0].comodato_id, aba_caca: 'vencidos' },
     });
   }
 
@@ -819,7 +821,7 @@ export async function centralHoje(env, u, q = null, opc = {}) {
         cilindro_codigo: p.codigo,
         acao: 'abrir_caca',
         acao_label: 'Abrir no Caça',
-        ref: { cilindro_id: p.cilindro_id, codigo: p.codigo, cliente_id: p.ultimo_cliente_id },
+        ref: { cilindro_id: p.cilindro_id, codigo: p.codigo, cliente_id: p.ultimo_cliente_id, aba_caca: 'perdidos' },
       });
     } else {
       perdidosSemCliente.push(p);
@@ -872,8 +874,8 @@ export async function centralHoje(env, u, q = null, opc = {}) {
       dias: 1,
       valor_reais: 0,
       cilindro_codigo: c.codigo,
-      acao: 'receber_medir',
-      acao_label: 'Receber e medir',
+      acao: 'conferir_manometro',
+      acao_label: 'Medir manômetro',
       ref: { codigo: c.codigo },
     });
   }
@@ -897,18 +899,19 @@ export async function centralHoje(env, u, q = null, opc = {}) {
 
   // ===== NÍVEL 3: PREVENIR =====
   for (const v of vencendoEmBreve) {
+    const temWpp = Boolean(v.cliente_whatsapp || v.cliente_telefone);
     addItem({
       id: `prev-${v.id}`,
       nivel: 'prevenir',
       tipo: 'vence_em_breve',
       dono_papel: 'vendas',
       titulo: `${v.cilindro_codigo} com ${v.cliente_nome} vence em ${v.limite.split('-').reverse().join('/')}`,
-      detalhe: 'Oferecer a próxima carga de hélio antes de encerrar',
+      detalhe: temWpp ? 'Oferecer a próxima carga de hélio antes de encerrar' : 'Cliente sem telefone cadastrado — atualize na ficha',
       dias: 1,
       valor_reais: 0,
       cilindro_codigo: v.cilindro_codigo,
-      acao: 'whatsapp',
-      acao_label: 'WhatsApp',
+      acao: temWpp ? 'whatsapp' : 'abrir_cliente',
+      acao_label: temWpp ? 'WhatsApp' : 'Abrir cliente',
       ref: { cliente_id: v.cliente_id, cliente_nome: v.cliente_nome, codigo: v.cilindro_codigo, whatsapp: v.cliente_whatsapp || v.cliente_telefone || '' },
     });
   }

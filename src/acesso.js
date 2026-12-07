@@ -5,10 +5,10 @@ const DIAS_SESSAO = 30;
 
 export const FUNCOES = {
   admin: { nome: 'Administrador', perfil: 'gestao', descricao: 'Acesso total ao sistema, equipe, parâmetros e auditoria' },
-  gestao: { nome: 'Gestão / Sócio (Jow)', perfil: 'gestao', descricao: 'Aprovações, prorrogações, abonos, editar/excluir inventários e relatório antifraude' },
-  estoque: { nome: 'Estoque (Álvaro)', perfil: 'operacao', descricao: 'Fornecedor c/ NF, enchimento c/ origem, manômetro no retorno e contagem de inventário' },
-  motorista: { nome: 'Motorista (Wagner)', perfil: 'operacao', descricao: 'Rotas do dia, entregas, coletas (volta em transporte p/ conferência) e assinatura' },
-  coordenacao: { nome: 'Coordenação / Cobrança (Alzira)', perfil: 'operacao', descricao: 'Clientes, contratos, cobrança de diárias e acompanhamento (não abona, não estorna)' },
+  gestao: { nome: 'Gestão / Sócio', perfil: 'gestao', descricao: 'Aprovações, prorrogações, abonos, editar/excluir inventários e relatório antifraude' },
+  estoque: { nome: 'Estoque', perfil: 'operacao', descricao: 'Fornecedor c/ NF, enchimento c/ origem, manômetro no retorno e contagem de inventário' },
+  motorista: { nome: 'Motorista', perfil: 'operacao', descricao: 'Rotas do dia, entregas, coletas (volta em transporte p/ conferência) e assinatura' },
+  coordenacao: { nome: 'Coordenação / Cobrança', perfil: 'operacao', descricao: 'Clientes, contratos, cobrança de diárias e acompanhamento (não abona, não estorna)' },
   vendas: { nome: 'Vendas / Balcão', perfil: 'operacao', descricao: 'Consulta de frota, clientes, contratos e registro de faltas' },
   // Retrocompatibilidade para usuários já existentes no D1
   operacao: { nome: 'Operação / Estoque', perfil: 'operacao', descricao: 'Operação de estoque e movimentações de pátio' },

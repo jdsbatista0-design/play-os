@@ -36,6 +36,7 @@ export async function listarUsuarios(env) {
   const rows = (await env.DB.prepare(`
     SELECT id, nome,
       CASE WHEN email LIKE '%@convite.pendente' THEN '' ELSE email END email,
+      CASE WHEN email LIKE '%@convite.pendente' THEN 1 ELSE 0 END pendente,
       perfil, funcao, ativo, permissoes_json, criado_em,
       CASE WHEN convite IS NOT NULL AND convite_expira > datetime('now') THEN convite END convite
     FROM usuarios
@@ -43,6 +44,7 @@ export async function listarUsuarios(env) {
   `).all()).results;
   return rows.map((r) => ({
     ...r,
+    pendente: Boolean(r.pendente),
     funcao_nome: FUNCOES[r.funcao]?.nome || r.funcao,
     permissoes_custom: parsePermissoesCustom(r.permissoes_json),
     permissoes_efetivas: permissoesEfetivas(r.funcao, r.perfil, r.permissoes_json),
@@ -55,8 +57,9 @@ export async function salvarUsuario(env, u, id, b) {
     throw new Erro(403, 'Somente a gestão pode cadastrar ou alterar funcionários.');
   }
   const nome = String(b.nome || '').trim();
-  const email = String(b.email || '').trim().toLowerCase();
-  if (!nome || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Erro(400, 'Preencha nome e e-mail válido.');
+  let email = String(b.email || '').trim().toLowerCase();
+  if (!nome) throw new Erro(400, 'Preencha o nome do funcionário.');
+  if (!id && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Erro(400, 'Preencha um e-mail válido.');
   if (!FUNCOES[b.funcao]) throw new Erro(400, 'Escolha uma função válida.');
   const perfil = FUNCOES[b.funcao].perfil;
   const ativo = b.ativo === false || b.ativo === 0 || b.ativo === '0' ? 0 : 1;
@@ -83,6 +86,9 @@ export async function salvarUsuario(env, u, id, b) {
     if (id) {
       const ant = await env.DB.prepare(`SELECT id, nome, email, perfil, funcao, ativo, permissoes_json FROM usuarios WHERE id = ?`).bind(id).first();
       if (!ant) throw new Erro(404, 'Funcionário não encontrado.');
+      const antPendente = /@convite\.pendente$/i.test(String(ant.email || ''));
+      if (!email && antPendente) email = ant.email;
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Erro(400, 'Preencha um e-mail válido.');
       const novoPerms = permsJson !== undefined ? permsJson : (ant.funcao !== b.funcao ? null : ant.permissoes_json);
 
       await env.DB.prepare(`UPDATE usuarios SET nome=?, email=?, perfil=?, funcao=?, ativo=?, permissoes_json=? WHERE id=?`)

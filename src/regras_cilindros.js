@@ -506,15 +506,15 @@ export function descreverEstadoCilindro(c, hoje = hojeBR(), avisoTesteDias = 90)
   if (etapa === 'extraviados') proxima_acao = { acao: 'localizar', label: 'Registrar localização', estilo: 'sec' };
   else if (etapa === 'prontos') proxima_acao = { acao: 'entrega', label: 'Entregar', estilo: 'pri' };
   else if (etapa === 'vazios') proxima_acao = { acao: 'preparacao', label: 'Registrar enchimento', estilo: 'sec' };
-  else if (etapa === 'preparacao') proxima_acao = { acao: 'preparacao', label: 'Marcar pronto', estilo: 'pri' };
-  else if (etapa === 'residual') proxima_acao = { acao: 'uso_interno', label: 'Usar na Loja / Encher', estilo: 'sec' };
+  else if (etapa === 'preparacao') proxima_acao = { acao: est.localizacao === 'no_fornecedor' ? 'retorno_fornecedor' : 'preparacao', label: est.localizacao === 'no_fornecedor' ? 'Confirmar retorno' : 'Marcar pronto', estilo: 'pri' };
+  else if (etapa === 'residual') proxima_acao = { acao: 'uso_interno', label: 'Usar na Loja', estilo: 'sec' };
   else if (etapa === 'nos_clientes') proxima_acao = { acao: 'retirada', label: 'Receber devolução', estilo: 'pri' };
   else if (etapa === 'em_entrega') proxima_acao = { acao: 'confirmar_entrega', label: 'Confirmar entrega', estilo: 'pri' };
   else if (etapa === 'em_retorno') proxima_acao = { acao: 'retirada', label: 'Confirmar recebimento', estilo: 'pri' };
   else if (etapa === 'em_conferencia') proxima_acao = { acao: 'conferir', label: 'Conferir e classificar', estilo: 'pri' };
   else if (etapa === 'uso_interno') proxima_acao = { acao: 'encerrar_uso_interno', label: 'Encerrar uso interno', estilo: 'sec' };
   else if (etapa === 'manutencao') proxima_acao = { acao: 'inspecao', label: 'Registrar inspeção', estilo: 'sec' };
-  else if (etapa === 'reservados') proxima_acao = { acao: 'entrega', label: 'Confirmar entrega', estilo: 'pri' };
+  else if (etapa === 'reservados') proxima_acao = { acao: 'confirmar_entrega', label: 'Abrir na rota', estilo: 'pri' };
 
   const localizacao_label = est.localizacao === 'no_cliente'
     ? (c.cliente_nome ? `Cliente: ${c.cliente_nome}` : 'No cliente')
