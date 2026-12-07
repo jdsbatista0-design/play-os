@@ -60,9 +60,26 @@ Documento vivo de auditoria em 4 níveis, diagnóstico priorizado (P0–P3), reg
 
 ---
 
-## Backlog Priorizado para o Ciclo 3
+## Ciclo 3 — Ramo `melhoria/ciclo-3` (Esquema `v28` · 75/75 testes)
 
-1. **[P0/Escopo B] Cotação de Decoração com Balões:** restaurar e modernizar o módulo de cotação (composição de produtos, custos, mão de obra, consumo de gás, margem com semáforo e geração de orçamento comercial para WhatsApp/PDF), isolado de Gestor/Tray e ocultando custos de quem não tem permissão. *(Aguardando sinal verde do Jow para priorizar.)*
-2. **[P2] Fluxo dedicado de Enchimento de Casco Próprio do Cliente:** entrada do casco do cliente, aferição/enchimento e devolução guiados em 1 fluxo rápido com recibo.
-3. **[P2] Hardening de autenticação e limpeza:** rate-limit por `email + IP`, limpeza periódica da tabela `tentativas`, relatório detalhado de erros na importação CSV de clientes (sem quebrar importação legada) e remoção de funções mortas/legadas em `src/pagina.html` e `src/cilindros.js`.
-4. **[P3] Inteligência gerencial e UX:** filtros rápidos por regime de cliente (`Comodato` / `Troca livre` / `Casco próprio`) na tela de Clientes e atalhos de teclado (`/` ou `Ctrl+K`) para a busca global no desktop.
+### Escopo entregue — Escopo B completo: Cotação de Decoração com Balões
+
+| Sev. | Entrega | Solução aplicada | Arquivos |
+|---|---|---|---|
+| **P0/Escopo B** | **Banco `v28` e catálogo inicial de insumos de balões** | Criadas tabelas idempotentes `decor_insumos`, `decor_cotacoes` (`ORC-00001`) e `decor_cotacao_itens` (sem conflitar com tabelas legadas do D1); seed inicial com 12 materiais clássicos (Látex 5"–24", Bubble 18"/24", Metalizados 18"/40", Fitilho/Peso, Vinil, Estrutura) já com consumo padrão de gás hélio em litros/un e parâmetros `decor_*` | `src/esquema.js` |
+| **P0/Escopo B** | **Motor de precificação com gás automático e semáforo de margem** | Função pura `calcularCotacaoDecoracao` calcula materiais + perda de látex (%) + gás hélio automático (L → m³ × `custo_m3`) + mão de obra em blocos de 15 min + entrega/montagem → margem padrão → arredondamento → desconto/valor final → semáforo (`ok` / `alerta` / `erro`) | `src/regras.js` |
+| **P0/Escopo B** | **API completa, RBAC, blindagem de custos e proposta pública `/orcamento/:token`** | Módulo `src/decoracao.js` + rotas em `src/index.js` + permissão granular `cotacoes` em `src/acesso.js` (Gestão, Vendas e Coordenação acessam; Estoque e Motorista bloqueados com `403` + `acesso_negado`); custos unitários, `custo_base`, `custo_gas` e `lucro_reais` totalmente ocultos de não-gestão (no módulo e em `sanitizarCustosHttp`); proposta pública `/orcamento/:token` imprimível (PDF) com aprovação eletrônica online do cliente | `src/decoracao.js`, `src/index.js`, `src/acesso.js` |
+| **P1/UX** | **Tela `Orçamentos` (Orçamentos + Insumos) + simulação ao vivo + WhatsApp** | Novo item **`Orçamentos`** no menu lateral (oculto para Estoque e Motorista), editor de composição com recálculo ao vivo (`/api/decoracao/simular`), resumo transparente de gás em m³ e preço final, envio em 1 clique no WhatsApp, duplicação de orçamento, edição de insumos e parâmetros de decoração pela Gestão e 2 orçamentos demo no gerador local | `src/pagina.html`, `scripts/demo_gerar.mjs` |
+
+### Evidências e validação do Ciclo 3
+- **Antes:** Escopo B inexistente na interface e API (72 testes); 3 novos testes TDD em [teste/melhoria_ciclo3.test.mjs](teste/melhoria_ciclo3.test.mjs) falhavam antes da implementação.
+- **Depois:** **`75/75` testes passando** em ~572 ms (zero regressão), validando cálculo puro, RBAC, blindagem de custos para Vendas, página pública `/orcamento/:token`, aprovação eletrônica, renderização do frontend em [teste/frontend_render.test.mjs](teste/frontend_render.test.mjs) e geração demo 30d.
+- **Servidor local:** atualizado em `http://127.0.0.1:8788` com banco demo `v28` contendo 2 orçamentos fictícios prontos (`ORC-00001` enviado e `ORC-00002` aprovado).
+
+---
+
+## Backlog Priorizado para o Ciclo 4
+
+1. **[P2] Fluxo dedicado de Enchimento de Casco Próprio do Cliente:** entrada do casco do cliente, aferição/enchimento e devolução guiados em 1 fluxo rápido com recibo.
+2. **[P2] Hardening de autenticação e limpeza:** rate-limit por `email + IP`, limpeza periódica da tabela `tentativas`, relatório detalhado de erros na importação CSV de clientes e remoção de funções mortas/legadas em `src/pagina.html` e `src/cilindros.js`.
+3. **[P3] Inteligência gerencial e UX:** filtros rápidos por regime de cliente (`Comodato` / `Troca livre` / `Casco próprio`) na tela de Clientes, atalho `Ctrl+K` para busca global no desktop e modelos/kits prontos de decoração (ex.: "Combo Arco + Buquê Hélio") para montar orçamento em 1 clique.
