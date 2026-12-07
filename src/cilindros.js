@@ -138,16 +138,17 @@ export async function criar(env, u, b, opc = {}) {
   const ultimo = await env.DB.prepare(`SELECT codigo FROM cilindros WHERE codigo LIKE ? ORDER BY length(codigo) DESC, codigo DESC LIMIT 1`).bind(`${prefixo}-%`).first('codigo');
   let seq = ultimo ? parseInt(ultimo.split('-').pop(), 10) || 0 : 0;
   const criados = [];
+  const clienteIdCriar = localizacao === 'no_cliente' && b.cliente_id ? Number(b.cliente_id) : null;
   for (let i = 0; i < qtd; i++) {
     seq += 1;
     const codigo = `${prefixo}-${String(seq).padStart(4, '0')}`;
     const r = await env.DB.prepare(`
       INSERT INTO cilindros (
-        codigo, tipo, propriedade, dono_cliente_id, numero_gravado, fabricante, data_aquisicao, valor_aquisicao,
+        codigo, tipo, propriedade, dono_cliente_id, cliente_id, numero_gravado, fabricante, data_aquisicao, valor_aquisicao,
         foto, condicao_fisica, validade_teste, local, gas, gas_m3, localizacao, condicao_op, situacao_com, ultima_mov_em, obs
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,datetime('now'),?)`)
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,datetime('now'),?)`)
       .bind(
-        codigo, b.tipo, propriedade, propriedade === 'play' ? null : b.dono_cliente_id,
+        codigo, b.tipo, propriedade, propriedade === 'play' ? null : b.dono_cliente_id, clienteIdCriar,
         serie, limpo(b.fabricante), limpo(b.data_aquisicao), b.valor_aquisicao != null && b.valor_aquisicao !== '' ? round2(num(b.valor_aquisicao)) : null,
         foto, b.condicao_fisica || 'boa', limpo(b.validade_teste),
         leg.local, leg.gas, gasM3, localizacao, condicaoOp, situacaoCom, limpo(b.obs)
@@ -166,13 +167,24 @@ export async function editar(env, u, codigo, b) {
     const dup = await env.DB.prepare(`SELECT codigo FROM cilindros WHERE upper(trim(numero_gravado)) = upper(?) AND id != ?`).bind(serieNova, c.id).first();
     if (dup) throw new Erro(409, `Número de série "${serieNova}" já pertence ao cilindro ${dup.codigo}.`);
   }
+  if (b.tipo && b.tipo !== c.tipo) {
+    const tipoNovo = await env.DB.prepare(`SELECT codigo FROM cilindro_tipos WHERE codigo = ?`).bind(b.tipo).first();
+    if (!tipoNovo) throw new Erro(400, `Capacidade "${b.tipo}" inválida.`);
+    if (!u?.gestao && (c.localizacao === 'no_cliente' || num(c.gas_m3) > 0)) {
+      throw new Erro(403, 'Só a gestão pode alterar a capacidade de um cilindro com gás ou em cliente.');
+    }
+  }
+  const propNova = ['play', 'cliente', 'terceiro'].includes(b.propriedade) ? b.propriedade : null;
+  if (propNova === 'cliente' && !c.dono_cliente_id && !b.dono_cliente_id) {
+    throw new Erro(400, 'Informe o cliente dono ao alterar propriedade para cliente.');
+  }
   const fotoNova = b.foto !== undefined ? (b.foto && (String(b.foto).startsWith('data:image/') || String(b.foto).startsWith('/')) ? String(b.foto).slice(0, 420000) : null) : c.foto;
   const valAq = b.valor_aquisicao !== undefined ? (b.valor_aquisicao === '' || b.valor_aquisicao === null ? null : round2(num(b.valor_aquisicao))) : c.valor_aquisicao;
   await env.DB.prepare(`
     UPDATE cilindros SET
       numero_gravado = ?, validade_teste = ?, obs = ?, tipo = COALESCE(?, tipo),
       fabricante = ?, data_aquisicao = ?, valor_aquisicao = ?, condicao_fisica = ?, foto = ?,
-      propriedade = COALESCE(?, propriedade)
+      propriedade = COALESCE(?, propriedade), dono_cliente_id = COALESCE(?, dono_cliente_id)
     WHERE id = ?
   `).bind(
     serieNova, b.validade_teste !== undefined ? limpo(b.validade_teste) : c.validade_teste,
@@ -180,7 +192,7 @@ export async function editar(env, u, codigo, b) {
     b.fabricante !== undefined ? limpo(b.fabricante) : c.fabricante,
     b.data_aquisicao !== undefined ? limpo(b.data_aquisicao) : c.data_aquisicao,
     valAq, b.condicao_fisica || c.condicao_fisica || 'boa', fotoNova,
-    ['play', 'cliente', 'terceiro'].includes(b.propriedade) ? b.propriedade : null,
+    propNova, b.dono_cliente_id ? Number(b.dono_cliente_id) : null,
     c.id
   ).run();
   await registrar(env, u.id, 'cilindro_editado', c.codigo, b.motivo || 'Cadastro atualizado', {

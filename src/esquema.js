@@ -1,7 +1,7 @@
 // Esquema do banco D1 do Play OS — v20 (Gestão à Vista, Controle Real de Gás e Blindagem de Custódia).
 // 100% independente de ERP/Olist · Migrações estritamente aditivas (nunca apaga tabelas ou dados existentes).
 
-const VERSAO = '25';
+const VERSAO = '26';
 
 const SQL = `
 CREATE TABLE IF NOT EXISTS meta (chave TEXT PRIMARY KEY, valor TEXT);
@@ -668,6 +668,30 @@ export async function garantirEsquema(env) {
     `UPDATE cilindros SET situacao_com = CASE WHEN local = 'cliente' THEN 'em_comodato' WHEN local IN ('manutencao','baixado','conferir') THEN 'sem_vinculo' ELSE 'disponivel' END WHERE situacao_com = 'disponivel' AND local != 'loja'`,
   ]) {
     try { await db.prepare(sqlNorm).run(); } catch {}
+  }
+
+  // Índices de performance v26 (evita full scans em queries quentes do painel Hoje, Caça, OS e Balanço)
+  for (const idxSql of [
+    `CREATE INDEX IF NOT EXISTS idx_ops_saida ON cilindro_operacoes(cilindro_saida_id, id)`,
+    `CREATE INDEX IF NOT EXISTS idx_ops_retorno ON cilindro_operacoes(cilindro_retorno_id, id)`,
+    `CREATE INDEX IF NOT EXISTS idx_ops_origem ON cilindro_operacoes(cilindro_origem_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_ops_destino ON cilindro_operacoes(cilindro_destino_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_ops_os ON cilindro_operacoes(os_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_com_cil_id ON comodatos(cilindro_id, id)`,
+    `CREATE INDEX IF NOT EXISTS idx_com_rec ON comodatos(recolhido_em)`,
+    `CREATE INDEX IF NOT EXISTS idx_com_dev ON comodatos(devolvido_em)`,
+    `CREATE INDEX IF NOT EXISTS idx_aud_acao_em ON auditoria(acao, em)`,
+    `CREATE INDEX IF NOT EXISTS idx_prorr_ped_status ON prorrogacao_pedidos(status)`,
+    `CREATE INDEX IF NOT EXISTS idx_prov_status ON cilindros_provisorios(status)`,
+    `CREATE INDEX IF NOT EXISTS idx_diarias_lanc_com ON diarias_lancamentos(comodato_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_cil_ctr_ativo ON cilindros(contrato_ativo_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_rotas_os ON rotas_paradas(os_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_rotas_cils ON rotas_paradas(cilindro_recolha_id, cilindro_entrega_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_caca_cil_id ON caca_tentativas(cilindro_id, id)`,
+    `CREATE INDEX IF NOT EXISTS idx_sessoes_usr ON sessoes(usuario_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_inv_it_div ON inventario_itens(divergencia, aprovado_em)`,
+  ]) {
+    try { await db.prepare(idxSql).run(); } catch {}
   }
 
   await semear(db);

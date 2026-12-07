@@ -140,12 +140,17 @@ async function rotear(req, env) {
   // Exportação CSV patrimonial (UTF-8 BOM + ;)
   m = caminho.match(/^\/api\/exportar\/([a-z_]+)$/);
   if (m && metodo === 'GET') {
+    if (m[1] === 'auditoria' && !u.gestao) {
+      await registrar(env, u?.id, 'acesso_negado', 'exportar_auditoria', `Tentativa de exportar auditoria sem perfil de gestão (${u?.funcao || ''})`);
+      throw new Erro(403, 'Somente a gestão pode exportar a trilha de auditoria.');
+    }
     const exp = await Intel.exportarCSV(env, u, m[1]);
     return new Response(exp.csv, {
       headers: {
         'Content-Type': 'text/csv; charset=utf-8',
         'Content-Disposition': `attachment; filename="${exp.nome}"`,
         'Cache-Control': 'no-store',
+        ...seguranca(),
       },
     });
   }
@@ -336,9 +341,14 @@ async function salvarParametros(env, u, b) {
 }
 
 const ESTOQUE = ['admin', 'gestao', 'estoque', 'operacao'];
-const CLIENTES = ['admin', 'gestao', 'estoque', 'operacao', 'coordenacao', 'motorista', 'entrega', 'comercial', 'vendas'];
+const CLIENTES = ['admin', 'gestao', 'estoque', 'operacao', 'coordenacao', 'comercial', 'vendas'];
 async function so(u, funcoes, fn, env = null, req = null, alvo = null) {
-  if (u.gestao || funcoes.includes(u.funcao)) return fn();
+  if (u.gestao) return fn();
+  const perms = Array.isArray(u.permissoes_efetivas) ? u.permissoes_efetivas : null;
+  const permNecessaria = funcoes === ESTOQUE ? 'operacoes' : 'contratos';
+  if (funcoes.includes(u.funcao) && (!perms || perms.includes('*') || perms.includes(permNecessaria) || perms.includes('cilindros_criar'))) {
+    return fn();
+  }
   if (env) await registrar(env, u?.id, 'acesso_negado', alvo || 'rota', `Função ${u?.funcao || ''} bloqueada`, { ip: req?.headers?.get('CF-Connecting-IP') || null });
   throw new Erro(403, 'Esta ação exige outra permissão.');
 }
@@ -361,9 +371,13 @@ async function paginaConvite(env, req, token) {
     const ja = await env.DB.prepare(`SELECT id FROM usuarios WHERE email = ? AND id != ?`).bind(email, c.id).first();
     if (ja) throw new Erro(409, 'Este e-mail já está em uso.');
     const h = await hashSenha(String(b.senha));
-    await env.DB.prepare(`UPDATE usuarios SET email = ?, senha_hash = ?, sal = ?, convite = NULL, convite_expira = NULL WHERE id = ?`).bind(email, h.hash, h.sal, c.id).run();
+    await env.DB.batch([
+      env.DB.prepare(`UPDATE usuarios SET email = ?, senha_hash = ?, sal = ?, convite = NULL, convite_expira = NULL WHERE id = ?`).bind(email, h.hash, h.sal, c.id),
+      env.DB.prepare(`DELETE FROM sessoes WHERE usuario_id = ?`).bind(c.id),
+    ]);
     await registrar(env, c.id, 'convite_aceito', email, null);
     const r = await entrar(env, email, b.senha, req.headers.get('CF-Connecting-IP') || '');
+    if (r.erro || !r.token) throw new Erro(429, r.erro || 'Não foi possível iniciar sessão agora.');
     return json({ ok: true }, 200, { 'Set-Cookie': cookieSessao(r.token, req) });
   }
   const corpoHtml = c ? `<p>Olá, <b>${esc(c.nome)}</b>! Crie seu acesso ao Play OS (${esc((FUNCOES[c.funcao] || {}).nome || '')}).</p>
@@ -425,7 +439,10 @@ function exigirCabecalho(req) {
   if (req.headers.get('X-PB') !== '1') throw new Erro(403, 'Requisição recusada.');
 }
 async function corpo(req) {
-  try { return await req.json(); } catch { throw new Erro(400, 'Dados inválidos.'); }
+  try {
+    const v = await req.json();
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  } catch { throw new Erro(400, 'Dados inválidos.'); }
 }
 function seguranca() {
   return { 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' };

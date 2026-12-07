@@ -18,7 +18,7 @@ async function carregarCustodia(env) {
       FROM cilindros c
       JOIN cilindro_tipos t ON t.codigo = c.tipo
       LEFT JOIN contratos ct ON ct.id = c.contrato_ativo_id
-      WHERE c.cliente_id IS NOT NULL AND c.condicao_op != 'baixado'
+      WHERE c.cliente_id IS NOT NULL AND c.localizacao = 'no_cliente' AND c.condicao_op != 'baixado'
     `),
     env.DB.prepare(`
       SELECT cliente_id, count(*) total_movs, max(substr(em,1,10)) ultima_mov

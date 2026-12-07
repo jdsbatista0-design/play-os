@@ -142,11 +142,15 @@ export async function listarOS(env, u, q = null) {
     });
   }
 
+  const contRows = (await env.DB.prepare(`
+    SELECT status, count(*) n FROM ordens_servico GROUP BY status
+  `).all()).results || [];
+  const porSt = Object.fromEntries(contRows.map((x) => [x.status, Number(x.n) || 0]));
   const cont = {
-    abertas: rows.filter((r) => r.status === 'aberta' || r.status === 'em_rota').length,
-    concluidas: rows.filter((r) => r.status === 'concluida').length,
-    canceladas: rows.filter((r) => r.status === 'cancelada').length,
-    total: rows.length,
+    abertas: (porSt.aberta || 0) + (porSt.em_rota || 0),
+    concluidas: porSt.concluida || 0,
+    canceladas: porSt.cancelada || 0,
+    total: contRows.reduce((s, x) => s + (Number(x.n) || 0), 0),
   };
   return { itens, contadores: cont };
 }
@@ -435,34 +439,35 @@ export async function cacaCilindros(env, u, q = null, opc = {}) {
     };
   }).sort((a, b) => (b.ultimo_cliente_id ? 1 : 0) - (a.ultimo_cliente_id ? 1 : 0) || b.dias_sem_noticia - a.dias_sem_noticia);
 
-  // 3) Parados no caminhão (> 24 horas úteis em transporte)
+  // 3) Parados no caminhão (> 24 horas úteis em transporte) — busca última operação em 1 query (sem N+1)
   const paradosCaminhao = [];
-  for (const c of (camRes.results || [])) {
+  const camAcima = (camRes.results || []).filter((c) => horasUteisEntre(c.ultima_mov_em, agoraIso) > 24);
+  const ultOpPorCil = new Map();
+  if (camAcima.length) {
+    const ids = camAcima.map((c) => c.id);
+    const ph = ids.map(() => '?').join(',');
+    const opsCam = (await env.DB.prepare(`
+      SELECT op.cilindro_retorno_id, op.cilindro_saida_id, op.cliente_id, cl.nome cliente_nome, op.os_id, o.numero os_numero
+      FROM cilindro_operacoes op
+      LEFT JOIN clientes cl ON cl.id = op.cliente_id
+      LEFT JOIN ordens_servico o ON o.id = op.os_id
+      WHERE op.cilindro_retorno_id IN (${ph}) OR op.cilindro_saida_id IN (${ph})
+      ORDER BY op.id DESC
+    `).bind(...ids, ...ids).all()).results || [];
+    for (const op of opsCam) {
+      if (op.cilindro_retorno_id && !ultOpPorCil.has(op.cilindro_retorno_id)) ultOpPorCil.set(op.cilindro_retorno_id, op);
+      if (op.cilindro_saida_id && !ultOpPorCil.has(op.cilindro_saida_id)) ultOpPorCil.set(op.cilindro_saida_id, op);
+    }
+  }
+  for (const c of camAcima) {
     const h = horasUteisEntre(c.ultima_mov_em, agoraIso);
-    if (h <= 24) continue;
     const voltando = c.situacao_com === 'aguardando_retirada';
     const par = voltando ? retAgendadaPorCil.get(c.id) : entParadaPorCil.get(c.id);
-    // Busca última operação de retirada/entrega caso a parada já tenha sido concluída
-    let cliId = c.cliente_id || par?.cliente_id || null;
-    let cliNome = c.cliente_nome || par?.cliente_nome || null;
-    let osId = par?.os_id || null;
-    let osNum = par?.os_numero || null;
-    if (!cliNome || !osNum) {
-      const ultOp = await env.DB.prepare(`
-        SELECT op.cliente_id, cl.nome cliente_nome, op.os_id, o.numero os_numero
-        FROM cilindro_operacoes op
-        LEFT JOIN clientes cl ON cl.id = op.cliente_id
-        LEFT JOIN ordens_servico o ON o.id = op.os_id
-        WHERE op.cilindro_retorno_id = ? OR op.cilindro_saida_id = ?
-        ORDER BY op.id DESC LIMIT 1
-      `).bind(c.id, c.id).first();
-      if (ultOp) {
-        cliId = cliId || ultOp.cliente_id;
-        cliNome = cliNome || ultOp.cliente_nome;
-        osId = osId || ultOp.os_id;
-        osNum = osNum || ultOp.os_numero;
-      }
-    }
+    const ultOp = ultOpPorCil.get(c.id) || null;
+    const cliId = c.cliente_id || par?.cliente_id || ultOp?.cliente_id || null;
+    const cliNome = c.cliente_nome || par?.cliente_nome || ultOp?.cliente_nome || null;
+    const osId = par?.os_id || ultOp?.os_id || null;
+    const osNum = par?.os_numero || ultOp?.os_numero || null;
     paradosCaminhao.push({
       cilindro_id: c.id,
       codigo: c.codigo,
@@ -552,7 +557,7 @@ export async function centralHoje(env, u, q = null, opc = {}) {
     env.DB.batch([
       env.DB.prepare(`SELECT id, nome, funcao, perfil FROM usuarios WHERE ativo = 1`),
       env.DB.prepare(`
-        SELECT c.id, c.codigo, c.tipo, c.localizacao, c.condicao_op, c.situacao_com, c.gas_m3, c.cliente_id, c.contrato_ativo_id,
+        SELECT c.id, c.codigo, c.tipo, c.propriedade, c.localizacao, c.condicao_op, c.situacao_com, c.gas_m3, c.cliente_id, c.contrato_ativo_id,
           t.nome tipo_nome, t.m3, cl.nome cliente_nome, ct.codigo contrato_codigo, ct.assinado_em contrato_assinado_em
         FROM cilindros c
         JOIN cilindro_tipos t ON t.codigo = c.tipo
@@ -708,7 +713,7 @@ export async function centralHoje(env, u, q = null, opc = {}) {
   }
 
   for (const c of cils) {
-    if (c.localizacao === 'no_cliente' && (!c.contrato_ativo_id || !c.contrato_assinado_em)) {
+    if ((!c.propriedade || c.propriedade === 'play') && c.localizacao === 'no_cliente' && (!c.contrato_ativo_id || !c.contrato_assinado_em)) {
       addItem({
         id: `sem-ass-${c.id}`,
         nivel: 'agora',
