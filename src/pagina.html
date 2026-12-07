@@ -1424,9 +1424,10 @@ async function gerarContratoNoFluxo(destino, mae = false) {
       window.open(link, '_blank');
       toast(`Contrato ${r.contrato.codigo} aberto para assinatura! Após assinar, clique em Concluir agora ✓.`, 'ok');
     } else {
-      const tel = cli?.whatsapp || cli?.telefone || '';
+      const telDig = String(cli?.whatsapp || cli?.telefone || '').replace(/\D+/g, '');
+      const tel55 = telDig ? (telDig.length <= 11 ? '55' + telDig : telDig) : '';
       const msg = `Olá ${cli?.nome || w.cliente_nome}! Para liberar a entrega do seu cilindro, confira e assine o contrato (${r.contrato.codigo}) da Play Balão pelo celular:\n${link}`;
-      if (tel) window.open(`https://wa.me/${String(tel).replace(/\D+/g, '')}?text=${encodeURIComponent(msg)}`, '_blank');
+      if (tel55) window.open(`https://wa.me/${tel55}?text=${encodeURIComponent(msg)}`, '_blank');
       copiar(link, `Contrato ${r.contrato.codigo} criado e link copiado!`);
     }
   } catch (e) { toast(e.message, 'err'); }
@@ -1801,9 +1802,12 @@ function executarAcaoCilindro(acao, codigo) {
   if (!c) return abrirCilindro(codigo);
   if (acao === 'localizar') return abrirModalLocalizar(codigo);
   if (acao === 'preparacao') return abrirModalEncher(codigo);
+  if (acao === 'retorno_fornecedor') return abrirModalCargaFornecedor();
   if (acao === 'uso_interno') return abrirModalUsoInterno(codigo);
   if (acao === 'encerrar_uso_interno') return abrirModalEncerrarUsoInterno(codigo);
-  if (acao === 'entrega' || acao === 'confirmar_entrega') return iniciarFluxo('entrega', { cilindro_saida: codigo });
+  if (acao === 'confirmar_entrega') return ir('rotas', 'dia');
+  if (acao === 'conferir') return abrirModalLocalizar(codigo);
+  if (acao === 'entrega') return iniciarFluxo('entrega', { cilindro_saida: codigo });
   if (acao === 'retirada') return iniciarFluxo('retirada', { cilindro_retorno: codigo, cliente_id: c.cliente_id, cliente_nome: c.cliente_nome || '' });
   if (acao === 'inspecao') return abrirModalInspecao(codigo);
   return abrirCilindro(codigo);
@@ -2161,9 +2165,9 @@ function renderCargaFornecedor() {
         </div>
         ${cf.itens.length ? `<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px">${cf.itens.map((it, idx) => `
           <div class="between" style="background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 10px;gap:8px">
-            <div><b class="mono">${esc(it.codigo)}</b> · ${esc(it.tipo_nome)} <span class="small">(${numBR(calcM3Bar(it.tipo, it.bar) ?? it.m3)} m³)</span></div>
+            <div><b class="mono">${esc(it.codigo)}</b> · ${esc(it.tipo_nome)} <span id="cf-m3-${idx}" class="small">(${numBR(calcM3Bar(it.tipo, it.bar) ?? it.m3)} m³)</span></div>
             <div class="row" style="gap:6px">
-              <input class="input num" style="width:92px;padding:4px 8px;min-height:32px;font-size:13px" type="number" step="1" min="0" value="${it.bar}" oninput="_CF.itens[${idx}].bar=Number(this.value);renderCargaFornecedor()">
+              <input class="input num" style="width:92px;padding:4px 8px;min-height:32px;font-size:13px" type="number" step="1" min="0" value="${it.bar}" oninput="_CF.itens[${idx}].bar=Number(this.value);atualizarResumoCargaForn(${idx})">
               <span class="small">bar</span>
               <button type="button" class="btn xs ghost" onclick="_CF.itens.splice(${idx},1);renderCargaFornecedor()">✕</button>
             </div>
@@ -2177,7 +2181,7 @@ function renderCargaFornecedor() {
         </div>
         <div id="cf-list" class="tap-list" style="max-height:190px">${renderListaCargaForn()}</div>
       </div>
-      <div class="ctx-line num">
+      <div id="cf-tot-line" class="ctx-line num">
         <span>Total: <b>${cf.itens.length} cilindro(s)</b> · <b>${numBR(totM3)} m³</b></span>
         ${ehGestao && cf.itens.length ? `<span class="small">Custo: <b>${brl(totM3 * (Number(cf.custo_m3) || 165))}</b></span>` : ''}
       </div>
@@ -2186,6 +2190,15 @@ function renderCargaFornecedor() {
       <button class="btn sm ghost" onclick="fecharModal()">Cancelar</button>
       <button class="btn sm pri" onclick="confirmarCargaFornecedor()">Registrar Carga ✓</button>
     </div>`, { side: true });
+}
+function atualizarResumoCargaForn(idx) {
+  const cf = _CF; if (!cf) return;
+  const it = cf.itens[idx];
+  const elM3 = document.getElementById(`cf-m3-${idx}`);
+  if (it && elM3) elM3.textContent = `(${numBR(calcM3Bar(it.tipo, it.bar) ?? it.m3)} m³)`;
+  const totM3 = cf.itens.reduce((s, x) => s + (calcM3Bar(x.tipo, x.bar) ?? x.m3), 0);
+  const totEl = document.getElementById('cf-tot-line');
+  if (totEl) totEl.innerHTML = `<span>Total: <b>${cf.itens.length} cilindro(s)</b> · <b>${numBR(totM3)} m³</b></span>${S.eu?.gestao && cf.itens.length ? `<span class="small">Custo: <b>${brl(totM3 * (Number(cf.custo_m3) || 165))}</b></span>` : ''}`;
 }
 async function confirmarCargaFornecedor() {
   const cf = _CF; if (!cf) return;
@@ -2475,7 +2488,7 @@ function telaGestaoVista() {
   const tipos = S.gvData.tipos || S.tipos || [];
   const etapasMeta = S.gvData.etapas_meta || ETAPAS_GV_FALLBACK;
   const nFiltros = contarFiltrosGV();
-  const modo = S.gvModo === 'matriz' ? 'matriz' : 'kanban';
+  const modo = S.gvModo === 'matriz' ? 'matriz' : (S.gvModo === 'board' ? 'board' : 'kanban');
 
   const topo = `
     <div class="between" style="margin-bottom:10px;gap:8px;flex-wrap:wrap">
@@ -2489,6 +2502,7 @@ function telaGestaoVista() {
       <div class="row" style="gap:6px">
         <div class="pills">
           <button class="${modo === 'kanban' ? 'on' : ''}" onclick="S.gvModo='kanban';render()">Lista</button>
+          <button class="${modo === 'board' ? 'on' : ''}" onclick="S.gvModo='board';render()">Kanban</button>
           <button class="${modo === 'matriz' ? 'on' : ''}" onclick="S.gvModo='matriz';render()">Por Tamanho</button>
         </div>
         <button class="btn sm ${nFiltros ? 'pri' : ''}" onclick="S.gvFiltrosAbertos=!S.gvFiltrosAbertos;render()">Filtros${nFiltros ? ` (${nFiltros})` : ''}</button>
@@ -2544,8 +2558,34 @@ function renderGVCorpo() {
   const etapasVisiveis = etapas.filter((e) => S.gvMostrarVazias || e.qtd > 0 || S.gvF.etapa === e.id);
   const faixa = renderFaixaSomatorio(filtrados, nFiltros ? 'Filtro ativo' : '');
 
+  if (S.gvModo === 'board') {
+    return faixa + `
+      <div class="gv-board">
+        ${etapasVisiveis.map((col) => {
+          const lim = S.gvLimitesCol[col.id] || 20;
+          const cards = col.id === 'aguardando_id'
+            ? (col.provisorios || []).map((pr) => cardProvisorio(pr)).join('')
+            : col.itens.slice(0, lim).map((c) => cardCilindro(c)).join('');
+          return `<div class="gv-col" ondragover="event.preventDefault();this.classList.add('drop-over')" ondragleave="this.classList.remove('drop-over')" ondrop="gvDrop(event,'${esc(col.id)}')">
+            <div class="gv-col-h" style="border-top-color:${col.cor}">
+              <div class="between">
+                <b style="font-size:13.5px">${esc(col.nome)}</b>
+                <span class="badge ${col.id === 'extraviados' && col.qtd ? 'err' : col.id === 'prontos' ? 'ok' : 'brand'}">${col.qtd}</span>
+              </div>
+              <div class="small num" style="margin-top:3px">Gás afer.: <b>${numBR(col.gas_aferido_m3)} m³</b> · Nom.: ${numBR(col.nominal_m3)} m³${col.pendencias_qtd ? ` · <span style="color:var(--err)">${col.pendencias_qtd} pend.</span>` : ''}</div>
+            </div>
+            <div class="gv-col-body">
+              ${cards || `<div class="small" style="text-align:center;padding:16px">Nenhum cilindro</div>`}
+              ${col.id !== 'aguardando_id' && col.itens.length > lim ? `<button class="btn xs" onclick="S.gvLimitesCol['${esc(col.id)}']=${lim + 25};atualizarGVCorpo()">Ver mais (${col.itens.length - lim})</button>` : ''}
+            </div>
+          </div>`;
+        }).join('') || `<div class="card empty"><b>Nenhuma etapa neste filtro</b></div>`}
+      </div>`;
+  }
+
   if (S.gvModo === 'matriz') {
     const un = S.gvMatrizUn;
+    const etapasMtx = etapasVisiveis.filter((e) => e.id !== 'aguardando_id');
     const fmt = (cel) => un === 'qtd' ? String(cel.qtd) : un === 'nominal' ? numBR(cel.nominal_m3) : (cel.qtd && cel.sem_afericao === cel.qtd ? '—' : numBR(cel.gas_aferido_m3));
     const fmtTot = (e) => un === 'qtd' ? String(e.qtd) : un === 'nominal' ? numBR(e.nominal_m3) : (e.qtd && e.sem_afericao_qtd === e.qtd ? '—' : numBR(e.gas_aferido_m3));
     const totGeral = calcTotaisLista(filtrados);
@@ -2556,19 +2596,19 @@ function renderGVCorpo() {
           <button class="${un === 'nominal' ? 'on' : ''}" onclick="S.gvMatrizUn='nominal';atualizarGVCorpo()">Nominal (m³)</button>
           <button class="${un === 'gas' ? 'on' : ''}" onclick="S.gvMatrizUn='gas';atualizarGVCorpo()">Gás aferido (m³)</button>
         </div>
-        <span class="small">Toque em qualquer número para abrir os cilindros</span>
+        <span class="small">Toque em qualquer número para abrir os cilindros${provs.length ? ` · + ${provs.length} sem identificação` : ''}</span>
       </div>
       <div class="mtx-wrap">
         <table class="mtx-tbl num">
           <thead><tr>
             <th>Capacidade</th>
-            ${etapasVisiveis.map((e) => `<th style="border-top:3px solid ${e.cor}">${esc(e.nome)}</th>`).join('')}
+            ${etapasMtx.map((e) => `<th style="border-top:3px solid ${e.cor}">${esc(e.nome)}</th>`).join('')}
             <th>Total</th>
           </tr></thead>
           <tbody>
             ${linhas.map((l) => `<tr>
               <td>${esc(l.nome)} <span class="small">(${numBR(l.m3)} m³)</span></td>
-              ${etapasVisiveis.map((e) => {
+              ${etapasMtx.map((e) => {
                 const cel = l.celulas[e.id];
                 return `<td><button class="mtx-cell ${cel.qtd ? '' : 'z'}" onclick="abrirCelulaMatriz('${esc(l.codigo)}','${esc(e.id)}')">${fmt(cel)}</button></td>`;
               }).join('')}
@@ -2577,7 +2617,7 @@ function renderGVCorpo() {
           </tbody>
           <tfoot><tr>
             <td>TOTAL</td>
-            ${etapasVisiveis.map((e) => `<td>${fmtTot(e)}</td>`).join('')}
+            ${etapasMtx.map((e) => `<td>${fmtTot(e)}</td>`).join('')}
             <td>${un === 'qtd' ? totGeral.total : un === 'nominal' ? numBR(totGeral.nominal) : numBR(totGeral.gasAferido)}</td>
           </tr></tfoot>
         </table>
@@ -2608,6 +2648,10 @@ function renderGVCorpo() {
     if (f.cap && c.tipo !== f.cap) return false;
     if (f.cliente_id && String(c.cliente_id || '') !== String(f.cliente_id)) return false;
     if (f.gas && (c.gas_info?.gas_situacao || 'nao_aferido') !== f.gas) return false;
+    if (f.contrato === 'livre' && c.etapa === 'nos_clientes') return false;
+    if (f.contrato === 'assinado' && !(c.etapa === 'nos_clientes' && c.contrato_assinado_em)) return false;
+    if (f.contrato === 'sem_assinatura' && !(c.etapa === 'nos_clientes' && !c.contrato_assinado_em)) return false;
+    if (f.contrato === 'atrasado' && !(c.diasAtraso > 0)) return false;
     if (dMin > 0 && Number(c.dias_na_situacao || 0) < dMin) return false;
     if (f.atrasados && !(c.diasAtraso > 0)) return false;
     if (f.pendencias && !c.tem_pendencia) return false;
@@ -2874,29 +2918,39 @@ function telaOrdensServico() {
         ${[['abertas', `Abertas (${c.abertas || 0})`], ['concluidas', `Concluídas (${c.concluidas || 0})`], ['canceladas', `Canceladas (${c.canceladas || 0})`], ['todas', `Todas (${c.total || 0})`]].map(([k, l]) => `<button class="${S.osStatus === k ? 'on' : ''}" onclick="mudarFiltroOS('${k}')">${l}</button>`).join('')}
       </div>
       <div class="row" style="gap:6px">
-        <input class="input" style="min-width:210px;padding:7px 10px" placeholder="Buscar OS, pedido, cliente ou cilindro..." value="${esc(S.osBusca)}" oninput="S.osBusca=this.value;render()">
+        <input class="input" style="min-width:210px;padding:7px 10px" placeholder="Buscar OS, pedido, cliente ou cilindro..." value="${esc(S.osBusca)}" oninput="S.osBusca=this.value;atualizarListaOS()">
         <button class="btn sm pri" onclick="iniciarFluxo('entrega')">${IC.plus} Nova saída</button>
       </div>
     </div>
-    <div class="card flush">
-      ${itens.map((o) => `<div class="item-row">
-        <div style="flex:1;min-width:220px">
-          <div class="row" style="gap:6px;flex-wrap:wrap">
-            <b class="mono">${esc(o.numero)}</b>
-            <span class="badge brand">${esc(lbl(o.tipo))}</span>
-            <span class="badge">${o.canal === 'rota' ? 'Rota' : 'Balcão'}</span>
-            <span class="badge ${stCor(o.status)}">${esc(stLbl(o.status))}</span>
-            ${o.pedido_gestor ? `<span class="badge mono">Ped. ${esc(o.pedido_gestor)}</span>` : ''}
-          </div>
-          <div style="margin-top:4px;font-weight:600">${esc(o.cliente_nome || 'Cliente não informado')}</div>
-          <div class="small">${(o.cilindros || []).length ? `Cilindros: <b class="mono">${esc(o.cilindros.join(', '))}</b> · ` : ''}Aberta ${esc(String(o.aberta_em || '').slice(0, 16))}${o.concluida_em ? ` · Concluída ${esc(String(o.concluida_em).slice(0, 16))}` : ''}</div>
-        </div>
-        <div class="row" style="gap:6px">
-          ${o.parada_id && ['aberta', 'em_rota'].includes(o.status) ? `<button class="btn xs pri" onclick="ir('rotas','dia')">Abrir rota</button>` : ''}
-          ${(o.cilindros || [])[0] ? `<button class="btn xs ghost" onclick="abrirCilindro('${esc(o.cilindros[0])}')">${esc(o.cilindros[0])}</button>` : ''}
-        </div>
-      </div>`).join('') || `<div class="empty"><b>Nenhuma ordem de serviço neste filtro</b></div>`}
-    </div>`;
+    <div id="os-lista" class="card flush">${renderRowsOS(itens)}</div>`;
+}
+function renderRowsOS(itens) {
+  const stCor = (st) => st === 'concluida' ? 'ok' : st === 'cancelada' ? 'err' : st === 'em_rota' ? 'acc' : 'warn';
+  const stLbl = (st) => ({ aberta: 'Aberta', em_rota: 'Em rota', concluida: 'Concluída', cancelada: 'Cancelada' }[st] || st);
+  return itens.map((o) => `<div class="item-row">
+    <div style="flex:1;min-width:220px">
+      <div class="row" style="gap:6px;flex-wrap:wrap">
+        <b class="mono">${esc(o.numero)}</b>
+        <span class="badge brand">${esc(lbl(o.tipo))}</span>
+        <span class="badge">${o.canal === 'rota' ? 'Rota' : 'Balcão'}</span>
+        <span class="badge ${stCor(o.status)}">${esc(stLbl(o.status))}</span>
+        ${o.pedido_gestor ? `<span class="badge mono">Ped. ${esc(o.pedido_gestor)}</span>` : ''}
+      </div>
+      <div style="margin-top:4px;font-weight:600">${esc(o.cliente_nome || 'Cliente não informado')}</div>
+      <div class="small">${(o.cilindros || []).length ? `Cilindros: <b class="mono">${esc(o.cilindros.join(', '))}</b> · ` : ''}Aberta ${esc(String(o.aberta_em || '').slice(0, 16))}${o.concluida_em ? ` · Concluída ${esc(String(o.concluida_em).slice(0, 16))}` : ''}</div>
+    </div>
+    <div class="row" style="gap:6px">
+      ${o.parada_id && ['aberta', 'em_rota'].includes(o.status) ? `<button class="btn xs pri" onclick="ir('rotas','dia')">Abrir rota</button>` : ''}
+      ${(o.cilindros || [])[0] ? `<button class="btn xs ghost" onclick="abrirCilindro('${esc(o.cilindros[0])}')">${esc(o.cilindros[0])}</button>` : ''}
+    </div>
+  </div>`).join('') || `<div class="empty"><b>Nenhuma ordem de serviço neste filtro</b></div>`;
+}
+function atualizarListaOS() {
+  const d = S.osData || { itens: [] };
+  const q = (S.osBusca || '').trim().toLowerCase();
+  const itens = (d.itens || []).filter((o) => !q || `${o.numero} ${o.pedido_gestor || ''} ${o.cliente_nome || ''} ${(o.cilindros || []).join(' ')} ${o.obs || ''}`.toLowerCase().includes(q));
+  const el = document.getElementById('os-lista');
+  if (el) el.innerHTML = renderRowsOS(itens);
 }
 async function mudarFiltroOS(st) {
   S.osStatus = st;
@@ -3127,9 +3181,17 @@ async function abrirCilindro(codigo) {
     let acaoPrincipal = '';
     if (ext) acaoPrincipal = `<button class="btn lg" style="width:100%" onclick="fecharModal();abrirModalLocalizar('${esc(c.codigo)}')">Registrar localização →</button>`;
     else if (c.situacao_com === 'uso_interno') acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();abrirModalEncerrarUsoInterno('${esc(c.codigo)}')">Encerrar uso interno →</button>`;
+    else if (c.localizacao === 'em_conferencia') acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();abrirModalLocalizar('${esc(c.codigo)}')">Conferir manômetro e classificar →</button>`;
+    else if (c.localizacao === 'no_fornecedor') acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();abrirModalCargaFornecedor()">Confirmar retorno do fornecedor →</button>`;
+    else if (c.localizacao === 'em_transporte' && c.situacao_com === 'aguardando_retirada') acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();iniciarFluxo('retirada',{cilindro_retorno:'${esc(c.codigo)}'})">Receber e medir manômetro →</button>`;
+    else if (c.localizacao === 'em_transporte') acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();ir('rotas','dia')">Abrir Rotas do dia →</button>`;
     else if (c.localizacao === 'na_play' && ['cheio', 'parcial'].includes(c.condicao_op)) acaoPrincipal = `<div class="grid g2"><button class="btn pri lg" onclick="fecharModal();iniciarFluxo('entrega',{cilindro_saida:'${esc(c.codigo)}'})">Entregar →</button><button class="btn lg" onclick="fecharModal();abrirModalUsoInterno('${esc(c.codigo)}')">Uso Interno</button></div>`;
     else if (c.localizacao === 'no_cliente') acaoPrincipal = `<div class="grid g2"><button class="btn acc lg" onclick="fecharModal();iniciarFluxo('troca',{cilindro_retorno:'${esc(c.codigo)}',cliente_id:${c.cliente_id},cliente_nome:'${esc(c.cliente_nome || '').replace(/'/g, '')}'})">Trocar →</button><button class="btn pri lg" onclick="fecharModal();iniciarFluxo('retirada',{cilindro_retorno:'${esc(c.codigo)}',cliente_id:${c.cliente_id},cliente_nome:'${esc(c.cliente_nome || '').replace(/'/g, '')}'})">Receber devolução</button></div>`;
     else if (c.localizacao === 'na_play') acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();abrirModalEncher('${esc(c.codigo)}')">Registrar enchimento →</button>`;
+
+    const gasAferidoHtml = (ext || c.localizacao === 'no_cliente' || c.gas_m3 == null || c.gas_m3 === '')
+      ? `<span class="small">Não aferido (${numBR(c.m3)} m³ nominal)</span>`
+      : `${numBR(c.gas_m3)} m³ / ${numBR(c.m3)} m³ nominal`;
 
     abrirModal(`
       <div class="dh">
@@ -3142,7 +3204,7 @@ async function abrirCilindro(codigo) {
             <div style="font-size:13.5px;display:flex;flex-direction:column;gap:4px">
               <div><b>Estado atual:</b> <span class="badge ${ext ? 'err' : c.condicao_op === 'cheio' ? 'ok' : 'brand'}">${ext ? 'Extraviado' : esc(lbl(c.condicao_op))}</span></div>
               <div><b>Localização:</b> ${esc(c.localizacao_nome)}${c.cliente_nome ? ` (${esc(c.cliente_nome)})` : ''} · há ${c.dias_na_situacao}d</div>
-              <div><b>Gás aferido:</b> ${ext || c.localizacao === 'no_cliente' ? '<span class="small">Não aferido</span>' : `${numBR(c.gas_m3_real)} m³ / ${numBR(c.m3)} m³ nominal`}</div>
+              <div><b>Gás aferido:</b> ${gasAferidoHtml}</div>
               <div><b>Teste hidrostático:</b> ${dataBR(c.validade_teste)} <span class="badge ${c.teste === 'ok' ? 'ok' : c.teste === 'vencido' ? 'err' : 'warn'}">${esc(lbl(c.teste))}</span></div>
               ${d.contrato_ativo ? `<div><b>Contrato:</b> <a href="javascript:void(0)" onclick="fecharModal();abrirContrato(${d.contrato_ativo.id})">${esc(d.contrato_ativo.codigo)}</a> (dev. ${dataBR(d.contrato_ativo.data_devolucao)})</div>` : ''}
             </div>
@@ -3273,7 +3335,7 @@ function telaDiariasLista() {
             <span class="badge brand mono">${esc(x.cilindro_codigo)} · ${esc(x.tipo_nome)}</span>
             <span class="badge ${x.status === 'pago' ? 'ok' : x.status === 'abonado' ? '' : x.status === 'cobrado' ? 'warn' : 'err'}">${x.status === 'aberta' ? 'Em aberto' : x.status === 'cobrado' ? 'Cobrado' : x.status === 'pago' ? 'Pago ✓' : 'Abonado'}</span>
           </div>
-          <div class="small" style="margin-top:3px">Venceu em <b>${dataBR(x.limite)}</b> · <b>${x.dias_atraso} dia(s)</b> de atraso (${brl(x.diaria_unitaria)}/dia) · Total: <b>${brl(x.valor_total)}</b>${x.cilindro_devolvido ? ` · Devolvido ${dataBR(x.devolvido_em)}` : ' · Ainda no cliente'}</div>
+          <div class="small" style="margin-top:3px">Venceu em <b>${dataBR(x.limite)}</b> · <b>${x.dias_atraso} dia(s)</b> (${brl(x.diaria_unitaria)}/dia) · Bruto: <b>${brl(x.valor_total)}</b>${x.valor_pago > 0 ? ` · Pago: <b style="color:var(--ok)">${brl(x.valor_pago)}</b>` : ''}${x.valor_abonado > 0 ? ` · Abonado: <b>${brl(x.valor_abonado)}</b>` : ''}${x.saldo_cobrar > 0 ? ` · Saldo: <b style="color:var(--err)">${brl(x.saldo_cobrar)}</b>` : ''}${x.cilindro_devolvido ? ` · Devolvido ${dataBR(x.devolvido_em)}` : ' · Ainda no cliente'}</div>
           ${x.abono_motivo ? `<div class="small" style="color:var(--muted)">Abonado por ${esc(x.abonado_por_nome || 'Gestão')}: "${esc(x.abono_motivo)}"</div>` : ''}
         </div>
         <div class="row" style="gap:5px;flex-wrap:wrap">
@@ -3487,7 +3549,7 @@ function filtrarContratos() {
   const q = (S.ctrBusca || '').trim().toLowerCase();
   return (S.ctrDados?.contratos || []).filter((c) => {
     if (S.ctrSit === 'abertos' && ['arquivado', 'cancelado'].includes(c.status)) return false;
-    if (S.ctrSit === 'aguardando_assinatura' && c.situacao !== 'aguardando_assinatura') return false;
+    if (S.ctrSit === 'aguardando_assinatura' && (['arquivado', 'cancelado'].includes(c.status) || !!c.assinado_em)) return false;
     if (S.ctrSit === 'ativo' && c.situacao !== 'ativo') return false;
     if (S.ctrSit === 'atrasado' && !c.vencido) return false;
     if (S.ctrSit === 'arquivado' && !['arquivado', 'cancelado'].includes(c.status)) return false;
@@ -3727,6 +3789,7 @@ async function devolverParcialCtr(ctrId, cilId, cod) {
 }
 async function enviarCtr(id) {
   const d = await api(`/api/contratos/${id}`), c = d.contrato, link = `${location.origin}/contrato/${c.token}`;
+  api(`/api/contratos/${id}/enviar`, { method: 'POST', body: { canal: 'whatsapp' } }).catch(() => {});
   abrirWhatsApp(c.cliente_telefone, `Olá ${c.cliente_nome}! Segue seu contrato (${c.codigo}) da Play Balão.\nPrazo de devolução: *${dataBR(c.data_devolucao)}*.\nConfira e assine pelo celular:\n${link}`, c.cliente_nome);
 }
 async function cobrarCtrVencido(id) {
@@ -4008,7 +4071,7 @@ function telaIndicadores() {
         ${fatias.filter((f) => f.qtd > 0).map((f) => `<div style="width:${Math.max(3, (f.qtd / tot) * 100)}%;background:${f.cor}" title="${f.nome}: ${f.qtd}"></div>`).join('') || `<div style="width:100%;background:var(--line)"></div>`}
       </div>
       <div class="sleg">
-        ${fatias.map((f) => `<button onclick="S.cilSub='frota';S.cilFiltro='${f.filtro}';S.cilCap='';ir('cilindros')"><span class="sdot" style="background:${f.cor}"></span>${f.nome}: <b>${f.qtd}</b></button>`).join('')}
+        ${fatias.map((f) => `<button onclick="abrirFrotaPorFiltroLeg('${esc(f.filtro)}')"><span class="sdot" style="background:${f.cor}"></span>${f.nome}: <b>${f.qtd}</b></button>`).join('')}
       </div>
     </div>
 
@@ -4047,7 +4110,7 @@ function telaIndicadores() {
           <button class="${S.utilTab === 'extraviados' ? 'on' : ''}" onclick="S.utilTab='extraviados';render()">Extraviados (${(d.extraviados || []).length})</button>
         </div>
         <div class="row">
-          ${[30, 60, 90].map((dias) => `<button class="btn xs ${S.utilDias === dias ? 'pri' : ''}" onclick="S.utilDias=${dias};carregar('inicio')">≥${dias}d</button>`).join('')}
+          ${[30, 60, 90].map((dias) => `<button class="btn xs ${S.utilDias === dias ? 'pri' : ''}" onclick="S.utilDias=${dias};carregar('gestao')">≥${dias}d</button>`).join('')}
         </div>
       </div>
 
@@ -4156,30 +4219,11 @@ function telaInventario() {
         <div class="pills">
           ${[['todos', `Todos (${its.length})`], ['div', `Divergências (${divs})`], ['falta', `Faltando (${faltando})`], ['ok', `OK (${okQtd})`]].map(([k, l]) => `<button class="${S.invFiltro === k ? 'on' : ''}" onclick="S.invFiltro='${k}';render()">${l}</button>`).join('')}
         </div>
-        <input class="input" style="max-width:240px;padding:7px 10px" placeholder="Filtrar código na lista..." value="${esc(S.invBusca)}" oninput="S.invBusca=this.value;render()">
+        <input class="input" style="max-width:240px;padding:7px 10px" placeholder="Filtrar código na lista..." value="${esc(S.invBusca)}" oninput="S.invBusca=this.value;atualizarListaInvItens()">
       </div>
 
-      <div class="clist">
-        <div class="clist-head"><b style="color:var(--ink)">Itens da conferência (${filtrados.length})</b><span>Toque no código para abrir a ficha</span></div>
-        ${filtrados.slice(0, 120).map((it) => `<div class="item-row" style="padding:10px 14px;${it.excluido ? 'opacity:.65;text-decoration:line-through' : ''}">
-          <div style="cursor:pointer" onclick="abrirCilindro('${esc(it.codigo)}')">
-            <div class="row" style="gap:6px">
-              <b class="mono">${esc(it.codigo)}</b>
-              <span class="badge">${esc(it.tipo || '—')}</span>
-              ${it.numero_gravado ? `<span class="small mono">Série ${esc(it.numero_gravado)}</span>` : ''}
-              ${it.excluido ? `<span class="badge err">EXCLUÍDO</span>` : (it.editado ? `<span class="badge warn">EDITADO</span>` : '')}
-            </div>
-            <div class="small">${it.encontrado ? `Bipado ✓ (${esc(lbl(it.condicao_encontrada || it.cond_atual))}${it.bar_lido != null ? ` · ${it.bar_lido} bar = ${numBR(it.gas_m3_medido)} m³` : ''})` : `Esperado em ${esc(lbl(it.localizacao_registrada))} · ainda não bipado`}</div>
-            ${it.excluido ? `<div class="small" style="color:var(--err)">Excluído por ${esc(it.excluido_nome || 'Gestão')} (${esc(String(it.excluido_em || '').slice(0, 16))}): ${esc(it.excluido_motivo || '')}</div>`
-              : (it.editado ? `<div class="small" style="color:var(--warn)">Editado por ${esc(it.editado_nome || 'Gestão')} (${esc(String(it.editado_em || '').slice(0, 16))}): ${esc(it.editado_motivo || '')}</div>` : '')}
-          </div>
-          <div class="row" style="gap:5px">
-            <span class="badge ${it.excluido ? 'err' : it.divergencia ? (it.aprovado_em ? 'ok' : 'err') : (it.encontrado ? 'ok' : '')}">${it.excluido ? 'Excluído' : it.aprovado_em ? 'Conciliado ✓' : it.divergencia ? esc(lbl(it.divergencia)) : it.encontrado ? 'OK ✓' : 'Pendente'}</span>
-            ${!it.excluido && !s.excluido && it.divergencia && !it.aprovado_em ? `<button class="btn xs ${it.divergencia === 'falta' ? 'danger' : 'pri'}" onclick="conciliarInv(${it.id},'${esc(it.codigo)}','${esc(it.divergencia)}')">${it.divergencia === 'falta' ? 'Marcar extraviado' : 'Ajustar cadastro'}</button>` : ''}
-            ${S.eu.gestao && !it.excluido && !s.excluido ? `<button class="btn xs ghost" onclick="abrirModalEditarItemInv(${it.id})">Editar</button><button class="btn xs ghost" style="color:var(--err)" onclick="abrirModalExcluirItemInv(${it.id},'${esc(it.codigo)}')">Excluir</button>` : ''}
-          </div>
-        </div>`).join('') || `<div class="empty"><b>Nenhum item neste filtro</b></div>`}
-        ${filtrados.length > 120 ? `<div class="small" style="padding:10px;text-align:center">Mostrando 120 de ${filtrados.length} itens — use a busca ou os filtros acima.</div>` : ''}
+      <div id="inv-itens-box" class="clist">
+        ${renderInvItensBox(s, filtrados)}
       </div>`;
   }
 
@@ -4754,6 +4798,7 @@ async function gerarAcessoFunc(id, nome) {
     const r = await api(`/api/usuarios/${id}/convite`, { method: 'POST', body: {} });
     const link = `${location.origin}/convite/${r.convite}`;
     const msg = `Olá ${nome}! Seu acesso ao Play OS está pronto. Clique no link para criar sua senha e entrar:\n${link}`;
+    window._conviteWpp = { msg, nome };
     abrirModal(`
       <div class="dh"><h3>Link de Acesso · ${esc(nome)}</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
       <div class="db">
@@ -4762,10 +4807,55 @@ async function gerarAcessoFunc(id, nome) {
       </div>
       <div class="df">
         <button class="btn sm" onclick="copiar('${esc(link)}','Link copiado!')">Copiar link</button>
-        <button class="btn sm ok" onclick="abrirWhatsApp('','${esc(msg).replace(/'/g, '')}','${esc(nome).replace(/'/g, '')}')">${IC.send} Enviar no WhatsApp</button>
+        <button class="btn sm ok" onclick="abrirWhatsApp('',window._conviteWpp.msg,window._conviteWpp.nome)">${IC.send} Enviar no WhatsApp</button>
       </div>`);
     carregar('gestao');
   } catch (e) { toast(e.message, 'err'); }
+}
+function abrirFrotaPorFiltroLeg(filtro) {
+  limparFiltrosGV();
+  if (filtro === 'prontos') { S.gvMacro = 'play'; S.gvF.etapa = 'prontos'; }
+  else if (filtro === 'vazios') { S.gvMacro = 'play'; S.gvF.etapa = 'vazios'; }
+  else if (filtro === 'clientes') { S.gvMacro = 'cliente'; }
+  else if (filtro === 'manutencao') { S.gvMacro = 'play'; S.gvF.etapa = 'manutencao'; }
+  else if (filtro === 'extraviados') { S.gvMacro = 'extraviado'; }
+  ir('cilindros', 'frota');
+}
+function renderInvItensBox(s, filtrados) {
+  return `<div class="clist-head"><b style="color:var(--ink)">Itens da conferência (${filtrados.length})</b><span>Toque no código para abrir a ficha</span></div>
+    ${filtrados.slice(0, 120).map((it) => `<div class="item-row" style="padding:10px 14px;${it.excluido ? 'opacity:.65;text-decoration:line-through' : ''}">
+      <div style="cursor:pointer" onclick="abrirCilindro('${esc(it.codigo)}')">
+        <div class="row" style="gap:6px">
+          <b class="mono">${esc(it.codigo)}</b>
+          <span class="badge">${esc(it.tipo || '—')}</span>
+          ${it.numero_gravado ? `<span class="small mono">Série ${esc(it.numero_gravado)}</span>` : ''}
+          ${it.excluido ? `<span class="badge err">EXCLUÍDO</span>` : (it.editado ? `<span class="badge warn">EDITADO</span>` : '')}
+        </div>
+        <div class="small">${it.encontrado ? `Bipado ✓ (${esc(lbl(it.condicao_encontrada || it.cond_atual))}${it.bar_lido != null ? ` · ${it.bar_lido} bar = ${numBR(it.gas_m3_medido)} m³` : ''})` : `Esperado em ${esc(lbl(it.localizacao_registrada))} · ainda não bipado`}</div>
+        ${it.excluido ? `<div class="small" style="color:var(--err)">Excluído por ${esc(it.excluido_nome || 'Gestão')} (${esc(String(it.excluido_em || '').slice(0, 16))}): ${esc(it.excluido_motivo || '')}</div>`
+          : (it.editado ? `<div class="small" style="color:var(--warn)">Editado por ${esc(it.editado_nome || 'Gestão')} (${esc(String(it.editado_em || '').slice(0, 16))}): ${esc(it.editado_motivo || '')}</div>` : '')}
+      </div>
+      <div class="row" style="gap:5px">
+        <span class="badge ${it.excluido ? 'err' : it.divergencia ? (it.aprovado_em ? 'ok' : 'err') : (it.encontrado ? 'ok' : '')}">${it.excluido ? 'Excluído' : it.aprovado_em ? 'Conciliado ✓' : it.divergencia ? esc(lbl(it.divergencia)) : it.encontrado ? 'OK ✓' : 'Pendente'}</span>
+        ${!it.excluido && !s.excluido && it.divergencia && !it.aprovado_em ? `<button class="btn xs ${it.divergencia === 'falta' ? 'danger' : 'pri'}" onclick="conciliarInv(${it.id},'${esc(it.codigo)}','${esc(it.divergencia)}')">${it.divergencia === 'falta' ? 'Marcar extraviado' : 'Ajustar cadastro'}</button>` : ''}
+        ${S.eu.gestao && !it.excluido && !s.excluido ? `<button class="btn xs ghost" onclick="abrirModalEditarItemInv(${it.id})">Editar</button><button class="btn xs ghost" style="color:var(--err)" onclick="abrirModalExcluirItemInv(${it.id},'${esc(it.codigo)}')">Excluir</button>` : ''}
+      </div>
+    </div>`).join('') || `<div class="empty"><b>Nenhum item neste filtro</b></div>`}
+    ${filtrados.length > 120 ? `<div class="small" style="padding:10px;text-align:center">Mostrando 120 de ${filtrados.length} itens — use a busca ou os filtros acima.</div>` : ''}`;
+}
+function atualizarListaInvItens() {
+  if (!S.invSessao) return;
+  const s = S.invSessao.sessao, its = S.invSessao.itens || [];
+  const q = (S.invBusca || '').trim().toLowerCase();
+  const filtrados = its.filter((it) => {
+    if (S.invFiltro === 'div' && !it.divergencia) return false;
+    if (S.invFiltro === 'falta' && it.encontrado) return false;
+    if (S.invFiltro === 'ok' && !(it.encontrado && !it.divergencia)) return false;
+    if (q && !`${it.codigo} ${it.tipo || ''} ${it.numero_gravado || ''}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const el = document.getElementById('inv-itens-box');
+  if (el) el.innerHTML = renderInvItensBox(s, filtrados);
 }
 function abrirConvite() {
   abrirModal(`<div class="dh"><h3>Convidar Funcionário por Link</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>

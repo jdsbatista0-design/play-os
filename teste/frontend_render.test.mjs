@@ -148,6 +148,7 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
     ['rotas/caca (Perdidos)', () => `S.aba='rotas';S.rotasSub='caca';S.cacaTab='perdidos';render();`],
     ['rotas/caca (Caminhão)', () => `S.aba='rotas';S.rotasSub='caca';S.cacaTab='caminhao';render();`],
     ['cilindros/frota (Lista)', () => `S.aba='cilindros';S.cilSub='frota';S.gvModo='kanban';render();`],
+    ['cilindros/frota (Kanban)', () => `S.aba='cilindros';S.cilSub='frota';S.gvModo='board';render();`],
     ['cilindros/frota (Por Tamanho)', () => `S.aba='cilindros';S.cilSub='frota';S.gvModo='matriz';render();`],
     ['cilindros/inventario', () => `S.aba='cilindros';S.cilSub='inventario';render();`],
     ['cilindros/historico', () => `S.aba='cilindros';S.cilSub='historico';render();`],
