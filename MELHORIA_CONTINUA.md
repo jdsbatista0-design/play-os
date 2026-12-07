@@ -40,12 +40,29 @@ Documento vivo de auditoria em 4 níveis, diagnóstico priorizado (P0–P3), reg
 
 ---
 
-## Backlog Priorizado para o Ciclo 2
+## Ciclo 2 — Ramo `melhoria/ciclo-2` (Esquema `v27` · 72/72 testes)
 
-1. **[P0/Escopo B] Cotação de Decoração com Balões:** restaurar e modernizar o módulo de cotação (composição de produtos, custos, mão de obra, consumo de gás, margem com semáforo e geração de orçamento comercial para WhatsApp/PDF), isolado de Gestor/Tray e ocultando custos de quem não tem permissão. *(Aguardando confirmação do Jow para iniciar no Ciclo 2.)*
-2. **[P1] Regime de Troca Livre vs Comodato:** diferenciar formalmente no cadastro de cliente/contrato o regime `comodato` (com diária) do regime `troca_livre` e do fluxo `enchimento_casco_cliente` (com entrada, enchimento e devolução guiados em 1 fluxo dedicado).
-3. **[P1] Escalabilidade de `utilizacaoAtivos` e `detalheClienteCustodia`:** substituir leitura completa de `movimentos`/`cilindro_operacoes` por agregações SQL com janela de data e evitar carregar toda a carteira em `detalheClienteCustodia(id)`.
-4. **[P2] Busca global no mobile + `/api/buscar` unificado:** habilitar busca rápida de cilindros, clientes e contratos no cabeçalho mobile e integrar `GET /api/buscar` no desktop.
-5. **[P2] Padronização de fuso horário UTC-3 (`datetime(em, '-3 hours')`)** em todas as queries de corte diário (`balancoGas`, `relatorioExcecoes`, `centralHoje`) e validação de endereço/CPF com relatório de erros na importação CSV.
-6. **[P2] Hardening de autenticação e rotas:** rate-limit por `email + IP`, limpeza periódica da tabela `tentativas`, UI para troca da própria senha (`POST /api/senha`), e remoção de código morto em `src/pagina.html` e funções legadas não roteadas em `src/cilindros.js`.
-7. **[P3] CSV de Utilização completo** (remover corte `.slice(0, 15)` na exportação) e unificação definitiva do conceito de "Cheios prontos" (excluindo teste vencido e terceiros em todas as telas).
+### Melhorias implementadas (P1, P2 e P3)
+
+| Sev. | Problema / Oportunidade | Solução aplicada | Arquivos |
+|---|---|---|---|
+| **P1** | **Falta de diferenciação entre Comodato, Troca Livre e Casco Próprio** gerava cobrança indevida de diária e atrasos falsos para clientes em regime de troca livre | Criadas colunas `clientes.regime_cilindros` (`comodato` \| `troca_livre` \| `casco_cliente`) e `comodatos.regime` na migração **`v27`**; só a Gestão pode ativar `troca_livre` (antifraude com `403` + `acesso_negado`); `situacaoComodato`, `matrizCilindros`, `calcularAvisosRecolhimento`, `visaoGeral` e `filaDoDia` isentam `troca_livre` de diária automática e atraso falso, mantendo 100% da rastreabilidade de custódia e contrato; seletor e badges de regime adicionados no cadastro, listagem e detalhe do cliente | `src/esquema.js`, `src/regras.js`, `src/clientes_custodia.js`, `src/operacoes.js`, `src/inteligencia.js`, `src/pagina.html`, `REGRAS.md` |
+| **P1** | **`detalheClienteCustodia(id)` lia a carteira inteira de clientes** e `utilizacaoAtivos` lia `cilindro_operacoes` e `movimentos` sem limite (risco de Error 1102/CPU no D1) | `detalheClienteCustodia(id)` reescrito para **O(1)** (1 único `DB.batch` filtrado por `cliente_id`); `utilizacaoAtivos` limitado a janelas recentes (`LIMIT 5000` / `LIMIT 8000` invertidos) preservando 100% da precisão | `src/clientes_custodia.js`, `src/inteligencia.js` |
+| **P2** | **Sem busca global no celular** e busca do desktop não achava contratos nem funcionava na aba Gestão | Adicionado botão de busca rápida no cabeçalho mobile (`abrirBuscaMobile`) e integrado `GET /api/buscar?q=` com debounce no desktop e no mobile (encontrando **Cilindros**, **Clientes** e **Contratos**); `buscarGlobal` respeita permissão do motorista (exibe apenas cilindros) | `src/index.js`, `src/pagina.html` |
+| **P2** | **Usuários não tinham tela para alterar a própria senha** (rota `POST /api/senha` já existia no backend sem UI) | Adicionado botão **`Senha`** no rodapé do menu lateral e modal `abrirModalTrocarSenha()` com validação de confirmação e mínimo de 6 caracteres, encerrando outras sessões ao salvar | `src/pagina.html` |
+| **P2** | **Divergência de fuso horário UTC vs UTC-3 (Curitiba)** nos cortes diários entre 21h e 23h59 | Padronizado corte diário em horário de Curitiba (`CASE WHEN length(em) > 10 THEN substr(datetime(em, '-3 hours'), 1, 10) ELSE substr(em, 1, 10) END`) em `centralHoje`, `utilizacaoAtivos`, `balancoGas` e `relatorioExcecoes`, preservando datas retroativas puras (`YYYY-MM-DD`) | `src/os.js`, `src/inteligencia.js` |
+| **P3** | **CSV de Utilização truncava em no máximo 30 cilindros** e **`cheios_prontos` da Central Hoje incluía teste vencido e casco de cliente** | `utilizacaoAtivos` passou a expor `todos_cilindros` e `exportarCSV('utilizacao')` exporta **100% da frota própria**; `centralHoje` agora filtra `cheios_prontos` por `propriedade === 'play'` e `situacaoTeste !== 'vencido'` | `src/inteligencia.js`, `src/os.js` |
+
+### Evidências e validação do Ciclo 2
+- **Antes:** `69` testes (3 novos testes TDD do Ciclo 2 falhavam reproduzindo ausência de `troca_livre`, CSV truncado em 15/30 linhas, `cheios_prontos` inflado por teste vencido/terceiro e ausência de busca mobile / modal de senha / seletor de regime).
+- **Depois:** **`72/72` testes passando** em ~517 ms (zero regressão), incluindo [teste/melhoria_ciclo2.test.mjs](teste/melhoria_ciclo2.test.mjs) e novos asserts de renderização e permissão em [teste/frontend_render.test.mjs](teste/frontend_render.test.mjs).
+- **Servidor local:** atualizado em `http://127.0.0.1:8788` com banco demo `v27`.
+
+---
+
+## Backlog Priorizado para o Ciclo 3
+
+1. **[P0/Escopo B] Cotação de Decoração com Balões:** restaurar e modernizar o módulo de cotação (composição de produtos, custos, mão de obra, consumo de gás, margem com semáforo e geração de orçamento comercial para WhatsApp/PDF), isolado de Gestor/Tray e ocultando custos de quem não tem permissão. *(Aguardando sinal verde do Jow para priorizar.)*
+2. **[P2] Fluxo dedicado de Enchimento de Casco Próprio do Cliente:** entrada do casco do cliente, aferição/enchimento e devolução guiados em 1 fluxo rápido com recibo.
+3. **[P2] Hardening de autenticação e limpeza:** rate-limit por `email + IP`, limpeza periódica da tabela `tentativas`, relatório detalhado de erros na importação CSV de clientes (sem quebrar importação legada) e remoção de funções mortas/legadas em `src/pagina.html` e `src/cilindros.js`.
+4. **[P3] Inteligência gerencial e UX:** filtros rápidos por regime de cliente (`Comodato` / `Troca livre` / `Casco próprio`) na tela de Clientes e atalhos de teclado (`/` ou `Ctrl+K`) para a busca global no desktop.
