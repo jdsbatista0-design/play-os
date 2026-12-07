@@ -1158,7 +1158,9 @@ async function iniciarFluxo(modo, pre = {}) {
   const podeBalcao = S.eu?.gestao || ['estoque', 'operacao'].includes(S.eu?.funcao);
   const canalDefault = !podeBalcao ? 'rota' : (pre.canal || (S.aba === 'rotas' ? 'rota' : 'balcao'));
   _W = {
-    modo, // 'entrega' | 'troca' | 'retirada'
+    modo, // 'entrega' | 'troca' | 'retirada' | 'enchimento'
+    enchEtapa: pre.enchEtapa || 'receber', // 'receber' | 'devolver' (para modo === 'enchimento')
+    regime: pre.regime || 'comodato', // 'comodato' | 'troca_livre' (para entrega/troca)
     canal: canalDefault, // 'rota' | 'balcao'
     data_programada: pre.data_programada || hojeIso(),
     obs: pre.obs || '',
@@ -1174,6 +1176,7 @@ async function iniciarFluxo(modo, pre = {}) {
     entradas: [],
     saidas: [],
     novoCliAberto: false,
+    novoCascoAberto: false,
     provFormAberto: false,
     salvando: false,
   };
@@ -1214,6 +1217,7 @@ async function verificarContratoClienteOS(cliId) {
     const d = await api(`/api/clientes-custodia/${cliId}`);
     if (_W !== w || Number(w.cliente_id) !== Number(cliId)) return;
     w.cliente_info = d.cliente || w.cliente_info;
+    w.regime = d.cliente?.regime_cilindros === 'troca_livre' ? 'troca_livre' : 'comodato';
     const ctrs = d.contratos || [];
     const assinado = ctrs.find((ct) => !['arquivado', 'cancelado'].includes(ct.status) && !!ct.assinado_em);
     const pendente = !assinado ? ctrs.find((ct) => !['arquivado', 'cancelado'].includes(ct.status) && !ct.assinado_em) : null;
@@ -1319,25 +1323,53 @@ function renderListaCliFluxo(baseArg = null) {
   </button>`).join('');
 }
 
+async function cadastrarCascoClienteNoFluxo(f) {
+  const w = _W; if (!w || !w.cliente_id) return toast('Selecione o cliente primeiro.', 'err');
+  const b = Object.fromEntries(new FormData(f).entries());
+  try {
+    const r = await api('/api/cilindros', {
+      method: 'POST',
+      body: {
+        tipo: b.tipo,
+        numero_gravado: b.numero_gravado || undefined,
+        validade_teste: b.validade_teste || undefined,
+        propriedade: 'cliente',
+        dono_cliente_id: w.cliente_id,
+        localizacao: 'na_play',
+        condicao_op: 'vazio',
+        obs: b.obs || `Casco próprio de ${w.cliente_nome}`,
+      },
+    });
+    const novoCod = r.criados[0];
+    S.cilData = await api('/api/cilindros/matriz');
+    w.novoCascoAberto = false;
+    toast(`Casco próprio ${novoCod} cadastrado na Play! Pronto para encher.`, 'ok');
+    renderFluxo();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
 function renderFluxo() {
   const w = _W; if (!w) return;
   const tipos = S.tipos || [];
   const podeBalcao = S.eu?.gestao || ['estoque', 'operacao'].includes(S.eu?.funcao);
   const canal = podeBalcao ? (w.canal || 'balcao') : 'rota';
-  const exigeCli = w.modo === 'entrega' || w.modo === 'troca' || canal === 'rota';
-  const exigePed = w.modo === 'entrega' || w.modo === 'troca';
-
-  const entGas = w.entradas.reduce((s, x) => s + (x.nao_aferido || x.gas_situacao === 'nao_aferido' || x.gas_m3 == null ? 0 : Number(x.gas_m3)), 0);
-  const saiGas = w.saidas.reduce((s, x) => s + (Number(x.gas_aferido_m3 ?? x.m3) || 0), 0);
+  const ehEnch = w.modo === 'enchimento';
+  const enchEtapa = w.enchEtapa || 'receber';
+  const exigeCli = w.modo === 'entrega' || w.modo === 'troca' || ehEnch || canal === 'rota';
+  const exigePed = w.modo === 'entrega' || w.modo === 'troca' || (ehEnch && enchEtapa === 'devolver');
+  const exigeCtrPlay = w.modo === 'entrega' || w.modo === 'troca';
+  const diasPadrao = Number(S.ref?.dias_livres) || 5;
+  const diariaCfg = Number(S.ref?.diaria ?? 30);
 
   const cliObj = w.cliente_id ? (w.cliente_info || (S.clientesBase || []).find((c) => Number(c.id) === Number(w.cliente_id))) : null;
   const cs = w.contrato_status;
   const ctrAtivo = cs?.assinado || null;
   const ctrPend = w.ctrGerado || cs?.pendente || null;
+  const regimeAtual = w.regime || (cliObj?.regime_cilindros === 'troca_livre' ? 'troca_livre' : 'comodato');
 
-  // Bloco inteligente de status do contrato dentro do card do cliente selecionado
+  // Bloco inteligente de status do contrato dentro do card do cliente selecionado (só para casco Play!)
   let statusContratoHtml = '';
-  if (exigePed && w.cliente_id) {
+  if (exigeCtrPlay && w.cliente_id) {
     if (cs?.carregando) {
       statusContratoHtml = `<div class="small" style="color:var(--muted)">Verificando contrato assinado...</div>`;
     } else if (ctrAtivo) {
@@ -1366,7 +1398,27 @@ function renderFluxo() {
         </div>
       </div>`;
     }
+  } else if (ehEnch && w.cliente_id) {
+    statusContratoHtml = `<div class="small" style="padding:6px 9px;border-radius:8px;background:#f0f9ff;color:var(--brand);font-weight:600">Casco próprio do cliente · sem contrato de comodato e sem diária</div>`;
   }
+
+  const blocoRegime = (exigeCtrPlay && w.cliente_id) ? `
+    <div>
+      <div class="os-sec-h"><label>Regime do cilindro Play</label></div>
+      <div class="seg-bar">
+        <button type="button" class="${regimeAtual === 'comodato' ? 'on' : ''}" onclick="_W.regime='comodato';renderFluxo()">Comodato (${diasPadrao}d · ${brl(diariaCfg)}/d)</button>
+        <button type="button" class="${regimeAtual === 'troca_livre' ? 'on' : ''}" ${!S.eu?.gestao && cliObj?.regime_cilindros !== 'troca_livre' ? 'disabled title="Somente Gestão pode liberar Troca livre"' : ''} onclick="_W.regime='troca_livre';renderFluxo()">Troca livre (sem diária)</button>
+      </div>
+    </div>` : '';
+
+  const blocoEnchEtapa = ehEnch ? `
+    <div>
+      <div class="os-sec-h"><label>Etapa do enchimento (casco próprio)</label></div>
+      <div class="seg-bar">
+        <button type="button" class="${enchEtapa === 'receber' ? 'on' : ''}" onclick="_W.enchEtapa='receber';_W.saidas=[];renderFluxo()">1. Receber casco p/ encher</button>
+        <button type="button" class="${enchEtapa === 'devolver' ? 'on' : ''}" onclick="_W.enchEtapa='devolver';_W.entradas=[];renderFluxo()">2. Devolver casco cheio</button>
+      </div>
+    </div>` : '';
 
   const blocoCliente = `
     <div>
@@ -1425,6 +1477,100 @@ function renderFluxo() {
         <div class="field" style="margin:0"><label>Observação p/ motorista</label><input class="input" style="padding:7px 9px;font-size:13.5px" value="${esc(w.obs || '')}" placeholder="Ex.: Portaria fundos" oninput="_W.obs=this.value"></div>
       </div>` : ''}
     </div>`;
+
+  // Painel dedicado da coluna direita para ENCHIMENTO DE CASCO PRÓPRIO DO CLIENTE
+  let blocoEnchimentoDir = '';
+  if (ehEnch) {
+    const cascosDoCli = w.cliente_id
+      ? (S.cilData?.cilindros || []).filter((c) => c.propriedade !== 'play' && Number(c.dono_cliente_id) === Number(w.cliente_id) && c.condicao_op !== 'baixado')
+      : [];
+    const cascosNaPlayVazios = cascosDoCli.filter((c) => c.localizacao === 'na_play' && ['vazio', 'parcial', 'aguardando_envase'].includes(c.condicao_op));
+    const cascosNaPlayCheios = cascosDoCli.filter((c) => c.localizacao === 'na_play' && ['cheio', 'parcial'].includes(c.condicao_op) && !w.saidas.some((s) => s.codigo === c.codigo));
+    const cascosFora = cascosDoCli.filter((c) => ['no_cliente', 'em_transporte'].includes(c.localizacao) && !w.entradas.some((e) => e.codigo === c.codigo));
+
+    if (!w.cliente_id) {
+      blocoEnchimentoDir = `<div class="card empty" style="background:#fafbfc"><b>Selecione o cliente dono do casco</b>Escolha o cliente à esquerda para ver ou cadastrar o casco próprio dele.</div>`;
+    } else if (enchEtapa === 'receber') {
+      blocoEnchimentoDir = `
+        <div class="card" style="padding:12px;margin-bottom:0;background:#fafbfc">
+          <div class="between" style="margin-bottom:8px">
+            <b style="font-size:13px">Casco(s) próprio(s) de ${esc(w.cliente_nome)}</b>
+            <button type="button" class="btn xs pri" onclick="_W.novoCascoAberto=!_W.novoCascoAberto;renderFluxo()">+ Cadastrar casco</button>
+          </div>
+          ${w.novoCascoAberto ? `<form style="background:#fff;border:1px solid var(--brand);border-radius:10px;padding:10px;margin-bottom:10px" onsubmit="event.preventDefault();cadastrarCascoClienteNoFluxo(this)">
+            <b style="font-size:13px;display:block;margin-bottom:6px">Novo casco próprio de ${esc(w.cliente_nome)}</b>
+            <div class="grid g2" style="gap:8px">
+              <div class="field" style="margin:0"><label>Tamanho *</label><select class="input" name="tipo" required>${tipos.map((t) => `<option value="${esc(t.codigo)}">${esc(t.nome)} (${numBR(t.m3)} m³)</option>`).join('')}</select></div>
+              <div class="field" style="margin:0"><label>Nº de série gravado</label><input class="input mono" name="numero_gravado" placeholder="Opcional"></div>
+              <div class="field" style="margin:0"><label>Validade teste</label><input class="input" name="validade_teste" type="date"></div>
+              <div class="field" style="margin:0"><label>Observação</label><input class="input" name="obs" placeholder="Ex.: Cor/identificação"></div>
+            </div>
+            <div class="row" style="margin-top:8px;justify-content:flex-end;gap:6px">
+              <button type="button" class="btn xs" onclick="_W.novoCascoAberto=false;renderFluxo()">Cancelar</button>
+              <button class="btn xs pri">Cadastrar casco na Play ✓</button>
+            </div>
+          </form>` : ''}
+
+          ${cascosNaPlayVazios.length ? `<div style="margin-bottom:10px">
+            <div class="small" style="font-weight:700;color:var(--brand);margin-bottom:5px">Já na Play aguardando enchimento (${cascosNaPlayVazios.length}):</div>
+            <div class="tap-list" style="max-height:160px">${cascosNaPlayVazios.map((c) => `<div class="tap-item" style="cursor:default">
+              <div class="tap-item-main">
+                <div class="tap-item-top"><b class="mono">${esc(c.codigo)}</b><span>·</span><b>${esc(c.tipo_nome)}</b><span class="small">(${numBR(c.m3)} m³)</span></div>
+                <div class="tap-item-sub">Na Play · ${esc(lbl(c.condicao_op))}${c.numero_gravado ? ' · Série ' + esc(c.numero_gravado) : ''}</div>
+              </div>
+              <button type="button" class="btn xs pri" onclick="fecharModal();abrirModalEncherPequenos({destino:'${esc(c.codigo)}'})">Encher agora →</button>
+            </div>`).join('')}</div>
+          </div>` : ''}
+
+          ${w.entradas.length ? `<div style="margin-bottom:8px;display:flex;flex-direction:column;gap:6px">${w.entradas.map((it, idx) => `
+            <div style="background:#fff;border:1px solid var(--brand);border-radius:9px;padding:8px 10px">
+              <div class="between">
+                <span><b class="mono">${esc(it.codigo)}</b> · ${esc(it.tipo_nome)} <span class="badge">Casco do cliente</span></span>
+                <button type="button" class="btn xs ghost" onclick="_W.entradas.splice(${idx},1);renderFluxo()">Remover</button>
+              </div>
+              ${canal === 'balcao' ? `<div class="row" style="margin-top:6px;gap:6px">
+                <input class="input num" style="width:124px;padding:5px 8px;min-height:34px;font-size:13px" type="number" step="1" min="0" value="${it.bar ?? ''}" placeholder="Manômetro (bar)" oninput="_W.entradas[${idx}].bar=this.value;_W.entradas[${idx}].gas_m3=calcM3Bar('${esc(it.tipo)}',this.value);atualizarRodapeFluxo()">
+                <label class="row small" style="cursor:pointer"><input type="checkbox" ${it.nao_aferido ? 'checked' : ''} onchange="_W.entradas[${idx}].nao_aferido=this.checked;renderFluxo()"> Não medi</label>
+              </div>
+              ${it.nao_aferido ? `<input class="input" style="margin-top:5px;padding:5px 8px;min-height:34px;font-size:13px" value="${esc(it.motivo || '')}" placeholder="Motivo *" oninput="_W.entradas[${idx}].motivo=this.value">` : ''}` : `<div class="small" style="margin-top:3px">Wagner buscará este casco na rota</div>`}
+            </div>`).join('')}</div>` : ''}
+
+          ${cascosFora.length ? `<div>
+            <div class="small" style="font-weight:600;margin-bottom:5px;color:var(--muted)">Cascos cadastrados com o cliente (toque para ${canal === 'rota' ? 'agendar coleta' : 'receber no balcão'}):</div>
+            <div class="tap-list" style="max-height:170px">${cascosFora.map((c) => `<button type="button" class="tap-item" onclick="addEntradaFluxo('${esc(c.codigo)}')">
+              <div class="tap-item-main">
+                <div class="tap-item-top"><b class="mono">${esc(c.codigo)}</b><span>·</span><b>${esc(c.tipo_nome)}</b><span class="small">(${numBR(c.m3)} m³)</span></div>
+                <div class="tap-item-sub">Com cliente${c.numero_gravado ? ' · Série ' + esc(c.numero_gravado) : ''}</div>
+              </div>
+              <span class="badge brand">+ ${canal === 'rota' ? 'Coletar' : 'Receber'}</span>
+            </button>`).join('')}</div>
+          </div>` : (!cascosNaPlayVazios.length && !w.entradas.length ? `<div class="small" style="padding:10px;text-align:center">Nenhum casco cadastrado para este cliente. Clique em <b>+ Cadastrar casco</b> acima${canal === 'rota' ? ' ou agende a coleta na rota com observação' : ''}.</div>` : '')}
+        </div>`;
+    } else {
+      blocoEnchimentoDir = `
+        <div class="card" style="padding:12px;margin-bottom:0;background:#fafbfc">
+          <div class="between" style="margin-bottom:8px">
+            <b style="font-size:13px">Casco(s) cheio(s) de ${esc(w.cliente_nome)} prontos p/ devolver (${w.saidas.length})</b>
+          </div>
+          ${w.saidas.length ? `<div style="margin-bottom:8px;display:flex;flex-direction:column;gap:5px">${w.saidas.map((it, idx) => `
+            <div class="between" style="background:var(--brand-soft);border:1px solid #c6e2ee;border-radius:9px;padding:7px 10px">
+              <span><b class="mono">${esc(it.codigo)}</b> · ${esc(it.tipo_nome)} <span class="small">(${numBR(it.gas_aferido_m3)} m³ · Casco próprio)</span></span>
+              <button type="button" class="btn xs ghost" onclick="_W.saidas.splice(${idx},1);renderFluxo()">Remover</button>
+            </div>`).join('')}</div>` : ''}
+          ${cascosNaPlayCheios.length ? `<div class="tap-list" style="max-height:200px">${cascosNaPlayCheios.map((c) => `<button type="button" class="tap-item" onclick="addSaidaFluxo('${esc(c.codigo)}')">
+            <div class="tap-item-main">
+              <div class="tap-item-top"><b class="mono">${esc(c.codigo)}</b><span>·</span><b>${esc(c.tipo_nome)}</b><span class="small">(${numBR(c.m3)} m³)</span></div>
+              <div class="tap-item-sub">Gás aferido: ${esc(c.gas_info?.gas_label || numBR(c.m3) + ' m³')} · Casco próprio</div>
+            </div>
+            <span class="badge ok">+ Devolver cheio</span>
+          </button>`).join('')}</div>` : (!w.saidas.length ? `<div class="small" style="padding:10px;text-align:center">Nenhum casco cheio deste cliente pronto na Play.${cascosNaPlayVazios.length ? ` Há ${cascosNaPlayVazios.length} casco(s) vazio(s) aguardando enchimento.` : ''}</div>` : '')}
+          ${cascosNaPlayVazios.length ? `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)">
+            <div class="small" style="margin-bottom:5px">Ainda vazio(s) na Play — clique para encher:</div>
+            <div class="row" style="gap:5px;flex-wrap:wrap">${cascosNaPlayVazios.map((c) => `<button type="button" class="btn xs" onclick="fecharModal();abrirModalEncherPequenos({destino:'${esc(c.codigo)}'})">Encher <b class="mono">${esc(c.codigo)}</b> →</button>`).join('')}</div>
+          </div>` : ''}
+        </div>`;
+    }
+  }
 
   const cilsDoCli = w.cliente_id
     ? (S.cilData?.cilindros || []).filter((c) => Number(c.cliente_id) === Number(w.cliente_id) && ['no_cliente', 'em_transporte'].includes(c.localizacao) && !w.entradas.some((e) => !e.sem_identificacao && e.codigo === c.codigo))
@@ -1507,14 +1653,14 @@ function renderFluxo() {
       <div id="fl-sai-l" class="tap-list" style="max-height:${w.modo === 'troca' ? '160px' : '260px'}">${renderListaElegivelFluxo('saida')}</div>
     </div>` : '';
 
-  const titModo = { entrega: 'Entrega', troca: 'Troca', retirada: 'Retirada' }[w.modo] || 'Atendimento';
+  const titModo = { entrega: 'Entrega', troca: 'Troca', retirada: 'Retirada', enchimento: 'Enchimento (Casco do Cliente)' }[w.modo] || 'Atendimento';
   const btnTexto = canal === 'rota'
-    ? (w.salvando ? 'Agendando...' : 'Agendar na Rota ✓')
-    : (w.salvando ? 'Concluindo...' : 'Concluir no Balcão ✓');
+    ? (w.salvando ? 'Agendando...' : ehEnch ? (enchEtapa === 'receber' ? 'Agendar coleta do casco ✓' : 'Agendar entrega do casco ✓') : 'Agendar na Rota ✓')
+    : (w.salvando ? 'Concluindo...' : ehEnch ? (enchEtapa === 'receber' ? 'Receber casco no Balcão ✓' : 'Devolver casco cheio ✓') : 'Concluir no Balcão ✓');
 
   abrirModal(`
     <div class="dh">
-      <div><h3>Nova Ordem de Serviço · ${titModo}</h3><div class="small">Preencha o atendimento à esquerda e escolha o(s) cilindro(s) à direita</div></div>
+      <div><h3>Nova Ordem de Serviço · ${titModo}</h3><div class="small">Comodato, troca livre, retirada ou enchimento de casco próprio — no balcão ou na rota</div></div>
       <button class="btn xs ghost" onclick="fecharModal()">Fechar</button>
     </div>
     <div class="db">
@@ -1526,14 +1672,16 @@ function renderFluxo() {
               <button type="button" class="${w.modo === 'entrega' ? 'on' : ''}" onclick="_W.modo='entrega';renderFluxo()">Entrega</button>
               <button type="button" class="${w.modo === 'troca' ? 'on' : ''}" onclick="_W.modo='troca';renderFluxo()">Troca</button>
               <button type="button" class="${w.modo === 'retirada' ? 'on' : ''}" onclick="_W.modo='retirada';renderFluxo()">Retirada</button>
+              <button type="button" class="${w.modo === 'enchimento' ? 'on' : ''}" onclick="_W.modo='enchimento';renderFluxo()">Enchimento</button>
             </div>
           </div>
+          ${blocoEnchEtapa}
           ${blocoCliente}
+          ${blocoRegime}
           ${blocoPedidoECanal}
         </div>
         <div class="os-col">
-          ${blocoEntrada}
-          ${blocoSaida}
+          ${ehEnch ? blocoEnchimentoDir : `${blocoEntrada}${blocoSaida}`}
         </div>
       </div>
     </div>
@@ -1549,16 +1697,20 @@ function renderFluxo() {
 function textoRodapeFluxo() {
   const w = _W; if (!w) return '';
   const canal = (S.eu?.gestao || ['estoque', 'operacao'].includes(S.eu?.funcao)) ? (w.canal || 'balcao') : 'rota';
+  const ehEnch = w.modo === 'enchimento';
+  const enchEtapa = w.enchEtapa || 'receber';
   const faltam = [];
-  if ((w.modo === 'entrega' || w.modo === 'troca' || canal === 'rota') && !w.cliente_id) faltam.push('cliente');
-  if ((w.modo === 'entrega' || w.modo === 'troca') && !String(w.pedido_gestor || '').trim()) faltam.push('nº do pedido');
+  if ((w.modo === 'entrega' || w.modo === 'troca' || ehEnch || canal === 'rota') && !w.cliente_id) faltam.push('cliente');
+  if ((w.modo === 'entrega' || w.modo === 'troca' || (ehEnch && enchEtapa === 'devolver')) && !String(w.pedido_gestor || '').trim()) faltam.push('nº do pedido');
   if (canal === 'balcao') {
-    if ((w.modo === 'entrega' || w.modo === 'troca') && !w.saidas.length) faltam.push('cilindro saindo');
-    if ((w.modo === 'retirada' || w.modo === 'troca') && !w.entradas.length) faltam.push('cilindro voltando');
+    if ((w.modo === 'entrega' || w.modo === 'troca' || (ehEnch && enchEtapa === 'devolver')) && !w.saidas.length) faltam.push('cilindro saindo');
+    if ((w.modo === 'retirada' || w.modo === 'troca' || (ehEnch && enchEtapa === 'receber')) && !w.entradas.length) faltam.push('cilindro voltando');
   }
   if (faltam.length) return `Falta informar: <b>${faltam.join(' · ')}</b>`;
   const partes = [];
   if (w.cliente_nome) partes.push(esc(w.cliente_nome));
+  if (w.modo === 'entrega' || w.modo === 'troca') partes.push(w.regime === 'troca_livre' ? 'Troca livre' : 'Comodato');
+  if (ehEnch) partes.push(enchEtapa === 'receber' ? 'Coleta/Entrada casco' : 'Devolução casco cheio');
   if (w.saidas.length) partes.push(`${w.saidas.length} saindo`);
   if (w.entradas.length) partes.push(`${w.entradas.length} voltando`);
   if (String(w.pedido_gestor || '').trim()) partes.push(`Ped. ${esc(w.pedido_gestor.trim())}`);
@@ -1600,8 +1752,9 @@ async function criarCliRapidoFluxo(f) {
 
 async function concluirFluxo(acao) {
   const w = _W; if (!w || w.salvando) return;
-  if ((w.modo === 'entrega' || w.modo === 'troca' || acao === 'rota') && !w.cliente_id) return toast('Selecione o cliente.', 'err');
-  const exigePedido = w.modo === 'entrega' || w.modo === 'troca';
+  const modoEf = w.modo === 'enchimento' ? ((w.enchEtapa || 'receber') === 'devolver' ? 'entrega' : 'retirada') : w.modo;
+  if ((modoEf === 'entrega' || modoEf === 'troca' || w.modo === 'enchimento' || acao === 'rota') && !w.cliente_id) return toast('Selecione o cliente.', 'err');
+  const exigePedido = modoEf === 'entrega' || modoEf === 'troca';
   const ped = String(w.pedido_gestor || '').trim();
   if (exigePedido && !ped) {
     w.erroPedido = 'Informe o nº do pedido no Gestor para liberar a saída.';
@@ -1616,9 +1769,9 @@ async function concluirFluxo(acao) {
   }
   w.erroPedido = '';
   if (acao === 'agora') {
-    if (w.modo === 'entrega' && !w.saidas.length) return toast('Selecione ao menos 1 cilindro para entrega.', 'err');
-    if (w.modo === 'retirada' && !w.entradas.length) return toast('Adicione ao menos 1 cilindro na Entrada (ou clique em + Sem etiqueta).', 'err');
-    if (w.modo === 'troca' && (!w.entradas.length || !w.saidas.length)) return toast('Na troca, informe ao menos 1 cilindro voltando e 1 saindo.', 'err');
+    if (modoEf === 'entrega' && !w.saidas.length) return toast('Selecione ao menos 1 cilindro para entrega.', 'err');
+    if (modoEf === 'retirada' && !w.entradas.length) return toast('Adicione ao menos 1 cilindro na Entrada (ou clique em + Sem etiqueta).', 'err');
+    if (modoEf === 'troca' && (!w.entradas.length || !w.saidas.length)) return toast('Na troca, informe ao menos 1 cilindro voltando e 1 saindo.', 'err');
     for (const ent of w.entradas) {
       if (ent.sem_identificacao) continue;
       if (ent.nao_aferido) {
@@ -1632,12 +1785,14 @@ async function concluirFluxo(acao) {
   w.salvando = true; renderFluxo();
   try {
     if (acao === 'rota') {
-      // Cria 1 parada por par (entrega/troca/retirada), já reservando o cilindro na Play e abrindo OS!
       const nParadas = Math.max(1, w.saidas.length, w.entradas.length);
       for (let i = 0; i < nParadas; i++) {
         const sai = w.saidas[i]?.codigo || null;
         const ent = w.entradas[i]?.codigo || null;
-        const tipoPar = sai && ent ? 'troca' : sai ? 'entrega' : ent ? 'retirada' : w.modo;
+        const tipoPar = sai && ent ? 'troca' : sai ? 'entrega' : ent ? 'retirada' : modoEf;
+        const obsAuto = w.modo === 'enchimento'
+          ? `[Enchimento casco próprio · ${w.enchEtapa === 'devolver' ? 'Entregar cheio' : 'Buscar p/ encher'}] ${String(w.obs || '').trim()}`.trim()
+          : (String(w.obs || '').trim() || undefined);
         await api('/api/logistica', {
           method: 'POST',
           body: {
@@ -1647,12 +1802,12 @@ async function concluirFluxo(acao) {
             cilindro_recolha: ent,
             pedido_gestor: (tipoPar === 'entrega' || tipoPar === 'troca') ? ped : undefined,
             data_programada: w.data_programada || hojeIso(),
-            obs: String(w.obs || '').trim() || undefined,
+            obs: obsAuto,
           },
         });
       }
       fecharModal();
-      toast(`${nParadas} parada(s) enviada(s) para Rotas do dia!`, 'ok');
+      toast(`${nParadas} OS enviada(s) para Rotas do dia!`, 'ok');
       ir('rotas', 'dia');
       return;
     }
@@ -1660,7 +1815,8 @@ async function concluirFluxo(acao) {
       method: 'POST',
       body: {
         idempotency_key: uuidIdem(),
-        modo: w.modo,
+        modo: modoEf,
+        regime: (modoEf === 'entrega' || modoEf === 'troca') && w.modo !== 'enchimento' ? w.regime : undefined,
         cliente_id: w.cliente_id || undefined,
         cliente_nome: w.cliente_nome || undefined,
         pedido_gestor: exigePedido ? ped : undefined,
@@ -2539,10 +2695,10 @@ async function abrirModalEncherPequenos(pre = {}) {
 function renderEncherPequenos() {
   const ep = _EP; if (!ep) return;
   const cils = S.cilData?.cilindros || [];
-  const origens = cils.filter((x) => x.localizacao === 'na_play' && ['cheio', 'parcial'].includes(x.condicao_op) && !x.bloqueado)
+  const origens = cils.filter((x) => x.propriedade === 'play' && x.localizacao === 'na_play' && ['cheio', 'parcial'].includes(x.condicao_op) && !x.bloqueado)
     .sort((a, b) => (Number(b.m3) - Number(a.m3)) || a.codigo.localeCompare(b.codigo));
   const destinos = cils.filter((x) => x.codigo !== ep.origem && x.localizacao === 'na_play' && ['vazio', 'parcial', 'aguardando_envase'].includes(x.condicao_op) && !x.bloqueado)
-    .sort((a, b) => (Number(a.m3) - Number(b.m3)) || a.codigo.localeCompare(b.codigo));
+    .sort((a, b) => (a.propriedade !== 'play' ? -1 : 0) - (b.propriedade !== 'play' ? -1 : 0) || (Number(a.m3) - Number(b.m3)) || a.codigo.localeCompare(b.codigo));
   const oObj = cils.find((x) => x.codigo === ep.origem);
   const dObj = cils.find((x) => x.codigo === ep.destino);
   const mAntes = oObj ? calcM3Bar(oObj.tipo, ep.bar_origem_antes) : null;
@@ -2576,7 +2732,7 @@ function renderEncherPequenos() {
         <div class="field">
           <select class="input" onchange="_EP.destino=this.value;const d=(S.cilData?.cilindros||[]).find(x=>x.codigo===this.value);if(d)_EP.bar_destino=barCheioTipo(d.tipo);renderEncherPequenos()">
             <option value="">Selecione o cilindro vazio/parcial...</option>
-            ${destinos.map((d) => `<option value="${esc(d.codigo)}" ${ep.destino === d.codigo ? 'selected' : ''}>${esc(d.codigo)} · ${esc(d.tipo_nome)} (${numBR(d.m3)} m³ · ${esc(lbl(d.condicao_op))})</option>`).join('')}
+            ${destinos.map((d) => `<option value="${esc(d.codigo)}" ${ep.destino === d.codigo ? 'selected' : ''}>${esc(d.codigo)} · ${esc(d.tipo_nome)} (${numBR(d.m3)} m³ · ${esc(lbl(d.condicao_op))})${d.propriedade !== 'play' ? ` · [CASCO DE ${esc(d.dono_nome || 'CLIENTE')}]` : ''}</option>`).join('')}
           </select>
         </div>
         <div class="field" style="margin:0"><label>Manômetro no destino DEPOIS (bar) *</label><input class="input num" type="number" step="1" min="0" value="${ep.bar_destino}" placeholder="Ex.: 200" oninput="_EP.bar_destino=this.value;atualizarPrevEP()"></div>

@@ -228,6 +228,14 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
   const modalRet = els.get('modal-root').innerHTML;
   assert.ok(!modalRet.includes('Nº do pedido no Gestor'), 'retirada não deve exigir pedido no Gestor');
 
+  // Valida aba Enchimento (Casco próprio do cliente) na Nova OS: receber p/ encher (sem pedido) e devolver cheio (com pedido)
+  vm.runInContext(`_W.modo = 'enchimento'; _W.enchEtapa = 'receber'; renderFluxo();`, ctx);
+  const modalEnchRec = els.get('modal-root').innerHTML;
+  assert.ok(modalEnchRec.includes('Receber casco p/ encher') && modalEnchRec.includes('Cadastrar casco') && !modalEnchRec.includes('Nº do pedido no Gestor'), 'Enchimento etapa receber não deve exigir pedido Gestor nem contrato de comodato');
+  vm.runInContext(`_W.modo = 'enchimento'; _W.enchEtapa = 'devolver'; renderFluxo();`, ctx);
+  const modalEnchDev = els.get('modal-root').innerHTML;
+  assert.ok(modalEnchDev.includes('Devolver casco cheio') && modalEnchDev.includes('Nº do pedido no Gestor'), 'Enchimento etapa devolver cheio deve exigir pedido Gestor');
+
   // Valida campos de endereço obrigatórios no modal de cadastro de cliente e no cadastro rápido
   await vm.runInContext(`abrirModalNovoCliente(null)`, ctx);
   const modalNovoCli = els.get('modal-root').innerHTML;

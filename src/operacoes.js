@@ -195,7 +195,16 @@ export async function registrarOperacao(env, u, b, opc = {}) {
       await encerrarCustodiaAberta(env, u, cil.id, hoje, 'Saneamento automático antes de nova entrega');
     }
     const ops = [];
-    const regimeCom = cliente.regime_cilindros === 'troca_livre' ? 'troca_livre' : 'comodato';
+    let regimeCom = cliente.regime_cilindros === 'troca_livre' ? 'troca_livre' : 'comodato';
+    if (b.regime === 'troca_livre' && regimeCom !== 'troca_livre') {
+      if (!u.gestao) {
+        await registrar(env, u?.id, 'acesso_negado', 'entrega_troca_livre', `Tentativa de liberar entrega em troca_livre sem perfil de gestão (${u?.funcao || ''})`);
+        throw new Erro(403, 'Somente a gestão pode liberar uma saída em regime de Troca Livre.');
+      }
+      regimeCom = 'troca_livre';
+    } else if (b.regime === 'comodato') {
+      regimeCom = 'comodato';
+    }
     const diariaCom = regimeCom === 'troca_livre' ? 0 : num(p.diaria || 30);
     if (!emTransito && cil.propriedade === 'play') {
       ops.push(
@@ -335,7 +344,16 @@ export async function registrarOperacao(env, u, b, opc = {}) {
         WHERE id = ? AND localizacao IN ('no_cliente','em_transporte')`).bind(legRet.local, legRet.gas, volRet, condRet, sitRet, ret.id),
     );
     let idxNovoKom = -1;
-    const regimeTroca = cliente.regime_cilindros === 'troca_livre' ? 'troca_livre' : 'comodato';
+    let regimeTroca = cliente.regime_cilindros === 'troca_livre' ? 'troca_livre' : 'comodato';
+    if (b.regime === 'troca_livre' && regimeTroca !== 'troca_livre') {
+      if (!u.gestao) {
+        await registrar(env, u?.id, 'acesso_negado', 'troca_troca_livre', `Tentativa de liberar troca em troca_livre sem perfil de gestão (${u?.funcao || ''})`);
+        throw new Erro(403, 'Somente a gestão pode liberar uma troca em regime de Troca Livre.');
+      }
+      regimeTroca = 'troca_livre';
+    } else if (b.regime === 'comodato') {
+      regimeTroca = 'comodato';
+    }
     const diariaTroca = regimeTroca === 'troca_livre' ? 0 : num(p.diaria || 30);
     if (sai.propriedade === 'play') {
       idxNovoKom = batchOps.length;
@@ -1895,6 +1913,7 @@ export async function registrarOperacaoLote(env, u, b, opc = {}) {
       contrato_id: contratoCompartilhado || undefined,
       gerar_contrato: !contratoCompartilhado,
       dias_livres: b.dias_livres,
+      regime: b.regime,
       os_id: osLote.id,
       pedido_gestor: pedidoGestor,
       obs: `[${loteId}] ${it.obs || obsBase || (modo === 'troca' ? 'Saída de troca' : 'Entrega')}`,
