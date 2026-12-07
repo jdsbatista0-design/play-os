@@ -271,6 +271,83 @@ export function resumoMargem(custoBase, precoCalculado, valorVenda) {
   return { custoBase: round2(base), descontoReais, descontoPct, lucroReais, margemPct, nivel };
 }
 
+// Cálculo completo de Cotação de Decoração com Balões (Escopo B do Play OS):
+// materiais + perda látex + gás hélio automático (litros -> m³ × custo_m3) + mão de obra (blocos) + entrega -> margem -> arredondamento -> desconto/manual -> semáforo.
+export function calcularCotacaoDecoracao(itens = [], opts = {}, p = {}) {
+  const perdaPct = Math.max(0, num(p.decor_perda_pct ?? p.perda_pct ?? 10)) / 100;
+  const blocoMin = Math.max(1, num(p.decor_bloco_min ?? p.bloco_minutos ?? 15));
+  const valorHora = Math.max(0, num(p.decor_valor_hora ?? p.valor_hora ?? 80));
+  const margemAlvoPct = Math.max(0, num(p.decor_margem_pct ?? p.margem_pct ?? 50)) / 100;
+  const arred = Math.max(1, num(p.decor_arredondar ?? p.arredondar_para ?? 5));
+  const custoM3 = Math.max(0, num(p.custo_m3 ?? 165));
+
+  let custoMateriais = 0;
+  let custoPerda = 0;
+  let gasM3Itens = 0;
+
+  const linhas = (itens || []).map((i) => {
+    const qtd = Math.max(0, num(i.quantidade));
+    const unit = precoUnitario(i);
+    const matBase = unit * qtd;
+    const perdaVal = i.aplica_perda ? matBase * perdaPct : 0;
+    const litrosUn = Math.max(0, num(i.gas_litros_un));
+    const gasM3 = i.usa_gas && litrosUn > 0 ? (qtd * litrosUn) / 1000 : 0;
+    const gasVal = gasM3 * custoM3;
+
+    custoMateriais += matBase;
+    custoPerda += perdaVal;
+    gasM3Itens += gasM3;
+
+    return {
+      ...i,
+      quantidade: qtd,
+      preco_unit: unit,
+      gas_m3: round2(gasM3),
+      custo_gas_item: round2(gasVal),
+      subtotal_custo: round2(matBase + perdaVal + gasVal),
+    };
+  });
+
+  const gasExtra = Math.max(0, num(opts.gasExtraM3 ?? opts.gas_extra_m3 ?? 0));
+  const gasM3Total = round2(gasM3Itens + gasExtra);
+  const custoGas = round2(gasM3Total * custoM3);
+
+  const minutos = Math.max(0, num(opts.minutos ?? opts.minutos_mao_obra ?? 0));
+  const blocos = minutos > 0 ? Math.ceil(minutos / blocoMin) : 0;
+  const custoMaoObra = round2(blocos * valorHora * (blocoMin / 60));
+  const valorEntrega = round2(Math.max(0, num(opts.entrega ?? opts.valor_entrega ?? 0)));
+
+  const custoBase = round2(custoMateriais + custoPerda + custoGas + custoMaoObra + valorEntrega);
+  const bruto = custoBase * (1 + margemAlvoPct);
+  const precoCalculado = bruto > 0 ? round2(Math.ceil(round2(bruto) / arred - 1e-9) * arred) : 0;
+
+  const desconto = round2(Math.max(0, num(opts.desconto ?? 0)));
+  const temManual = opts.valorManual != null && opts.valorManual !== '' && Number.isFinite(Number(opts.valorManual));
+  const precoFinal = temManual
+    ? round2(Math.max(0, num(opts.valorManual)))
+    : round2(Math.max(0, precoCalculado - desconto));
+
+  const semaforo = resumoMargem(custoBase, precoCalculado, precoFinal);
+  return {
+    linhas,
+    custo_materiais: round2(custoMateriais),
+    custo_perda: round2(custoPerda),
+    gas_m3_total: gasM3Total,
+    custo_gas: custoGas,
+    blocos_mao_obra: blocos,
+    custo_mao_obra: custoMaoObra,
+    valor_entrega: valorEntrega,
+    custo_base: custoBase,
+    margem_alvo_pct: round2(margemAlvoPct * 100),
+    preco_calculado: precoCalculado,
+    desconto,
+    preco_final: precoFinal,
+    margem_pct: semaforo.margemPct,
+    lucro_reais: semaforo.lucroReais,
+    semaforo,
+  };
+}
+
 export function num(v) {
   const n = typeof v === 'string' ? Number(v.replace(',', '.')) : Number(v);
   return Number.isFinite(n) ? n : 0;

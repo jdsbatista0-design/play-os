@@ -47,6 +47,7 @@ export const CATALOGO_PERMISSOES = [
   { chave: 'clientes', nome: 'Cadastrar e Editar Clientes', grupo: 'Clientes e Contratos' },
   { chave: 'contratos', nome: 'Criar e Enviar Contratos p/ Assinatura', grupo: 'Clientes e Contratos' },
   { chave: 'cobranca_diarias', nome: 'Cobrar Diárias em Atraso (sem abonar)', grupo: 'Clientes e Contratos' },
+  { chave: 'cotacoes', nome: 'Criar e Enviar Orçamentos de Decoração com Balões', grupo: 'Decoração' },
   { chave: 'exportar', nome: 'Exportar Planilhas CSV', grupo: 'Auditoria' },
   { chave: 'auditoria', nome: 'Visualizar Trilha de Auditoria', grupo: 'Auditoria' },
 ];
@@ -58,9 +59,9 @@ export const PERMISSOES = {
   operacao: ['visao', 'cilindros', 'cilindros_criar', 'operacoes', 'clientes', 'contratos', 'logistica', 'inventario'],
   motorista: ['logistica', 'operacoes_externas', 'cilindros'],
   entrega: ['logistica', 'operacoes_externas', 'cilindros'],
-  coordenacao: ['visao', 'cilindros', 'clientes', 'contratos', 'cobranca_diarias', 'logistica_solicitar'],
-  comercial: ['visao', 'cilindros', 'clientes', 'contratos', 'logistica_solicitar'],
-  vendas: ['visao', 'cilindros', 'clientes', 'contratos', 'logistica_solicitar'],
+  coordenacao: ['visao', 'cilindros', 'clientes', 'contratos', 'cobranca_diarias', 'logistica_solicitar', 'cotacoes'],
+  comercial: ['visao', 'cilindros', 'clientes', 'contratos', 'logistica_solicitar', 'cotacoes'],
+  vendas: ['visao', 'cilindros', 'clientes', 'contratos', 'logistica_solicitar', 'cotacoes'],
   financeiro: ['visao', 'cilindros', 'clientes', 'contratos', 'cobranca_diarias', 'exportar', 'auditoria'],
 };
 

@@ -13,6 +13,7 @@ import * as Intel from './inteligencia.js';
 import * as Ctr from './contratos.js';
 import * as Usr from './usuarios.js';
 import * as OS from './os.js';
+import * as Decor from './decoracao.js';
 import { Erro, json, params, paramsPublicos, limparCacheParams } from './util.js';
 import { escolherAmbiente } from './ambiente.js';
 import { num } from './regras.js';
@@ -101,6 +102,13 @@ async function rotear(req, env) {
     return json(await Ctr.aceitarPublico(env, m[1], await corpo(req), ip));
   }
 
+  // Orçamento comercial público de decoração com balões (/orcamento/:token)
+  m = caminho.match(/^\/orcamento\/([a-f0-9]{32})$/);
+  if (m && metodo === 'GET') {
+    const html = await Decor.paginaPublicaOrcamento(env, m[1]);
+    return new Response(html || 'Orçamento não encontrado.', { status: html ? 200 : 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', ...seguranca() } });
+  }
+
   // Termo de comodato (retrocompatível para links já enviados)
   m = caminho.match(/^\/t\/([a-f0-9]{32})$/);
   if (m && metodo === 'GET') return paginaTermo(env, m[1]);
@@ -111,6 +119,12 @@ async function rotear(req, env) {
 
   if (!caminho.startsWith('/api/')) return new Response('Não encontrado', { status: 404 });
   if (metodo !== 'GET') exigirCabecalho(req);
+
+  // Aprovação pública de orçamento de decoração pelo cliente (sem login)
+  m = caminho.match(/^\/api\/publico\/orcamento\/([a-f0-9]{32})\/aprovar$/);
+  if (m && metodo === 'POST') {
+    return json(await Decor.aprovarPublicoOrcamento(env, m[1], await corpo(req), ip));
+  }
 
   if (caminho === '/api/entrar' && metodo === 'POST') {
     const b = await corpo(req);
@@ -226,7 +240,19 @@ async function rotear(req, env) {
     ['POST', /^\/api\/prorrogacoes\/pedir$/, () => Ctr.pedirProrrogacao(env, u, b)],
     ['POST', /^\/api\/prorrogacoes\/(\d+)\/decidir$/, (id) => Ctr.decidirPedidoProrrogacao(env, u, id, b, url.origin)],
 
-    // 6. Indicadores de utilização dos ativos, OS/SLA, Caça-cilindros, Central Hoje, equipe e auditoria
+    // 6. Cotação de Decoração com Balões (Escopo B — insumos, composição, gás m³, margem e orçamento comercial)
+    ['GET', /^\/api\/decoracao\/insumos$/, () => Decor.listarInsumos(env, u, q)],
+    ['POST', /^\/api\/decoracao\/insumos$/, () => Decor.salvarInsumo(env, u, null, b)],
+    ['POST', /^\/api\/decoracao\/insumos\/(\d+)$/, (id) => Decor.salvarInsumo(env, u, id, b)],
+    ['GET', /^\/api\/decoracao\/cotacoes$/, () => Decor.listarCotacoes(env, u, q)],
+    ['POST', /^\/api\/decoracao\/cotacoes$/, () => Decor.salvarCotacao(env, u, null, b)],
+    ['POST', /^\/api\/decoracao\/simular$/, () => Decor.simularCotacao(env, u, b)],
+    ['GET', /^\/api\/decoracao\/cotacoes\/(\d+)$/, (id) => Decor.detalheCotacao(env, u, id)],
+    ['POST', /^\/api\/decoracao\/cotacoes\/(\d+)$/, (id) => Decor.salvarCotacao(env, u, id, b)],
+    ['POST', /^\/api\/decoracao\/cotacoes\/(\d+)\/duplicar$/, (id) => Decor.duplicarCotacao(env, u, id)],
+    ['POST', /^\/api\/decoracao\/cotacoes\/(\d+)\/status$/, (id) => Decor.atualizarStatusCotacao(env, u, id, b)],
+
+    // 7. Indicadores de utilização dos ativos, OS/SLA, Caça-cilindros, Central Hoje, equipe e auditoria
     ['GET', /^\/api\/os$/, () => OS.listarOS(env, u, q)],
     ['GET', /^\/api\/os\/indicadores$/, () => OS.indicadoresOS(env, u, q)],
     ['GET', /^\/api\/caca$/, () => OS.cacaCilindros(env, u, q)],
@@ -261,6 +287,8 @@ const CAMPOS_CUSTO_GESTAO = new Set([
   'custo_m3', 'preco_m3', 'custo_total', 'custo_perda', 'valor_aquisicao',
   'custo_m3_referencia', 'valor_notas_reais', 'custo_perda_enchimento_reais',
   'custo_diferenca_reais', 'perda_total_reais', 'custo',
+  'pacote_preco', 'preco_unit', 'custo_materiais', 'custo_gas', 'custo_mao_obra',
+  'custo_base', 'custo_gas_item', 'subtotal_custo', 'lucro_reais', 'lucroReais', 'custoBase',
 ]);
 export function sanitizarCustosHttp(u, caminho, dado) {
   if (u?.gestao || dado == null || typeof dado !== 'object') return dado;
@@ -331,7 +359,10 @@ async function trocarSenha(env, u, b) {
   return { ok: true };
 }
 
-const NUMERICOS = ['dias_livres', 'diaria', 'aviso_teste_dias', 'custo_m3', 'sla_entrega_horas', 'sla_retirada_horas'];
+const NUMERICOS = [
+  'dias_livres', 'diaria', 'aviso_teste_dias', 'custo_m3', 'sla_entrega_horas', 'sla_retirada_horas',
+  'decor_perda_pct', 'decor_valor_hora', 'decor_bloco_min', 'decor_margem_pct', 'decor_arredondar', 'decor_validade_dias',
+];
 async function salvarParametros(env, u, b) {
   const ops = [];
   for (const [k, v] of Object.entries(b)) {

@@ -1,7 +1,7 @@
 // Esquema do banco D1 do Play OS — v20 (Gestão à Vista, Controle Real de Gás e Blindagem de Custódia).
 // 100% independente de ERP/Olist · Migrações estritamente aditivas (nunca apaga tabelas ou dados existentes).
 
-const VERSAO = '27';
+const VERSAO = '28';
 
 const SQL = `
 CREATE TABLE IF NOT EXISTS meta (chave TEXT PRIMARY KEY, valor TEXT);
@@ -351,6 +351,77 @@ CREATE TABLE IF NOT EXISTS auditoria (
   motivo TEXT,
   em TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS decor_insumos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  nome TEXT NOT NULL,
+  categoria TEXT NOT NULL DEFAULT 'latex' CHECK (categoria IN ('latex','bubble','foil','acessorio','estrutura','personalizacao','outro')),
+  unidade TEXT NOT NULL DEFAULT 'un',
+  pacote_qtd REAL NOT NULL DEFAULT 1,
+  pacote_preco REAL NOT NULL DEFAULT 0,
+  gas_litros_un REAL NOT NULL DEFAULT 0,
+  aplica_perda INTEGER NOT NULL DEFAULT 0,
+  ativo INTEGER NOT NULL DEFAULT 1,
+  criado_em TEXT NOT NULL DEFAULT (datetime('now')),
+  atualizado_em TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_decor_insumos_cat ON decor_insumos(ativo, categoria, nome);
+
+CREATE TABLE IF NOT EXISTS decor_cotacoes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  codigo TEXT UNIQUE NOT NULL,
+  titulo TEXT NOT NULL,
+  cliente_id INTEGER REFERENCES clientes(id),
+  cliente_nome TEXT,
+  cliente_telefone TEXT,
+  data_evento TEXT,
+  local_evento TEXT,
+  minutos_mao_obra INTEGER NOT NULL DEFAULT 0,
+  valor_entrega REAL NOT NULL DEFAULT 0,
+  gas_extra_m3 REAL NOT NULL DEFAULT 0,
+  desconto REAL NOT NULL DEFAULT 0,
+  valor_manual REAL,
+  custo_materiais REAL NOT NULL DEFAULT 0,
+  custo_perda REAL NOT NULL DEFAULT 0,
+  gas_m3_total REAL NOT NULL DEFAULT 0,
+  custo_gas REAL NOT NULL DEFAULT 0,
+  custo_mao_obra REAL NOT NULL DEFAULT 0,
+  custo_base REAL NOT NULL DEFAULT 0,
+  margem_pct REAL NOT NULL DEFAULT 0,
+  preco_calculado REAL NOT NULL DEFAULT 0,
+  preco_final REAL NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'rascunho' CHECK (status IN ('rascunho','enviada','aprovada','perdida','cancelada')),
+  validade TEXT,
+  observacoes TEXT,
+  observacoes_internas TEXT,
+  token TEXT UNIQUE NOT NULL,
+  aprovado_em TEXT,
+  aprovado_nome TEXT,
+  aprovado_tel TEXT,
+  aprovado_ip TEXT,
+  criado_por INTEGER REFERENCES usuarios(id),
+  criado_em TEXT NOT NULL DEFAULT (datetime('now')),
+  atualizado_em TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_decor_cot_status ON decor_cotacoes(status, atualizado_em);
+CREATE INDEX IF NOT EXISTS idx_decor_cot_cli ON decor_cotacoes(cliente_id);
+
+CREATE TABLE IF NOT EXISTS decor_cotacao_itens (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  cotacao_id INTEGER NOT NULL REFERENCES decor_cotacoes(id) ON DELETE CASCADE,
+  insumo_id INTEGER REFERENCES decor_insumos(id),
+  descricao TEXT NOT NULL,
+  categoria TEXT NOT NULL DEFAULT 'latex',
+  quantidade REAL NOT NULL DEFAULT 1,
+  usa_gas INTEGER NOT NULL DEFAULT 0,
+  gas_litros_un REAL NOT NULL DEFAULT 0,
+  pacote_qtd REAL NOT NULL DEFAULT 1,
+  pacote_preco REAL NOT NULL DEFAULT 0,
+  aplica_perda INTEGER NOT NULL DEFAULT 0,
+  cor TEXT,
+  ordem INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_decor_it_cot ON decor_cotacao_itens(cotacao_id, ordem);
 `;
 
 const TERMO_COMODATO_PADRAO = `CONTRATO DE COMODATO DE CILINDRO DE GÁS E REGULADOR
@@ -397,6 +468,12 @@ const PARAMETROS_PADRAO = {
   prefixo_cilindro: 'PB',
   termo_texto: TERMO_COMODATO_PADRAO,
   empresa_whatsapp: '',
+  decor_perda_pct: '10',
+  decor_valor_hora: '80',
+  decor_bloco_min: '15',
+  decor_margem_pct: '50',
+  decor_arredondar: '5',
+  decor_validade_dias: '7',
 };
 
 // As 7 capacidades oficiais da Play Balão (m³)
@@ -719,6 +796,32 @@ async function semear(db) {
     ops.push(db.prepare(`INSERT OR IGNORE INTO contrato_modelos (tipo, versao, titulo, texto, validado_juridico) VALUES (?, 1, ?, ?, 1)`).bind(tipo, titulo, texto));
   }
   await db.batch(ops);
+
+  // Seed inicial do catálogo de insumos de decoração com balões (só se a tabela estiver vazia)
+  try {
+    const qtdIns = await db.prepare(`SELECT count(*) n FROM decor_insumos`).first('n');
+    if (!qtdIns) {
+      const insumosBase = [
+        // [nome, categoria, unidade, pacote_qtd, pacote_preco, gas_litros_un, aplica_perda]
+        ['Balão Látex 5"', 'latex', 'un', 50, 14, 0, 1],
+        ['Balão Látex 9"', 'latex', 'un', 50, 24, 9, 1],
+        ['Balão Látex 11"', 'latex', 'un', 50, 38, 14, 1],
+        ['Balão Látex 16"', 'latex', 'un', 25, 48, 42, 1],
+        ['Balão Látex Big 24"', 'latex', 'un', 10, 85, 115, 1],
+        ['Balão Bubble 18"', 'bubble', 'un', 1, 9.5, 28, 0],
+        ['Balão Bubble 24"', 'bubble', 'un', 1, 16, 65, 0],
+        ['Balão Metalizado 18" (Estrela/Coração)', 'foil', 'un', 1, 5.5, 14, 0],
+        ['Número Metalizado 40"', 'foil', 'un', 1, 14, 55, 0],
+        ['Fitilho + Peso de Mesa', 'acessorio', 'un', 1, 4, 0, 0],
+        ['Personalização em Vinil (Adesivo)', 'personalizacao', 'un', 1, 15, 0, 0],
+        ['Estrutura / Suporte de Arco (Locação)', 'estrutura', 'un', 1, 45, 0, 0],
+      ];
+      await db.batch(insumosBase.map((r) => db.prepare(`
+        INSERT INTO decor_insumos (nome, categoria, unidade, pacote_qtd, pacote_preco, gas_litros_un, aplica_perda)
+        VALUES (?,?,?,?,?,?,?)
+      `).bind(...r)));
+    }
+  } catch {}
 }
 
 function dividir(sql) {
