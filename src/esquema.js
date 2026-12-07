@@ -1,7 +1,7 @@
 // Esquema do banco D1 do Play OS — v20 (Gestão à Vista, Controle Real de Gás e Blindagem de Custódia).
 // 100% independente de ERP/Olist · Migrações estritamente aditivas (nunca apaga tabelas ou dados existentes).
 
-const VERSAO = '28';
+const VERSAO = '29';
 
 const SQL = `
 CREATE TABLE IF NOT EXISTS meta (chave TEXT PRIMARY KEY, valor TEXT);
@@ -293,6 +293,7 @@ CREATE TABLE IF NOT EXISTS contratos (
   assinado_doc TEXT,
   assinado_ip TEXT,
   assinado_ua TEXT,
+  assinado_hash TEXT,
   assinatura_img TEXT,
   conferencia_devolucao TEXT,
   conferencia_obs TEXT,
@@ -543,6 +544,8 @@ export async function garantirEsquema(env) {
     ['arquivado_motivo', 'TEXT'],
     ['contrato_mae', 'INTEGER NOT NULL DEFAULT 0'],
     ['aceite_entrega_tecnica', 'INTEGER NOT NULL DEFAULT 0'],
+    ['assinado_ua', 'TEXT'],
+    ['assinado_hash', 'TEXT'],
   ]);
   await addCols('contrato_modelos', [
     ['validado_por', 'INTEGER'],

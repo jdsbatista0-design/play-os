@@ -301,7 +301,11 @@ textarea.input{min-height:76px;resize:vertical}
 /* Esteira 3 colunas */
 .esteira3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
 .ecol{background:var(--subtle);border:1px solid var(--line);border-radius:14px;padding:10px;min-height:180px}
-.ecol-h{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:13px;margin-bottom:9px;padding:0 4px}
+.ecol-h{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:13px;margin-bottom:2px;padding:0 4px}
+.ecol-sub{font-size:11.5px;color:var(--ink-3);padding:0 4px;margin-bottom:9px;line-height:1.35}
+.ecol-div{display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#9a3412;margin:12px 2px 7px;padding-top:10px;border-top:1px dashed #fdba74}
+.ctr-qr-box{display:flex;gap:12px;align-items:center;background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:12px}
+.ctr-qr-box .qr-pad{background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px;flex:0 0 auto;line-height:0}
 .ecard{background:#fff;border:1px solid var(--line);border-radius:11px;padding:11px;margin-bottom:8px;box-shadow:var(--sh)}
 
 /* Step indicator do fluxo de 3 cliques */
@@ -532,19 +536,25 @@ const somarDiasIso = (iso, dias) => { const [a, m, d] = iso.split('-').map(Numbe
 const uuidIdem = () => 'm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
 
 const LBL = {
-  na_play: 'Na Play', no_cliente: 'No cliente', em_transporte: 'Na rua', no_fornecedor: 'No fornecedor', em_manutencao: 'Manutenção', desconhecida: 'Extraviado',
+  na_play: 'Na Play', no_cliente: 'No cliente', em_transporte: 'Em rota', no_fornecedor: 'No fornecedor', em_manutencao: 'Manutenção', desconhecida: 'Extraviado',
   cheio: 'Pronto', parcial: 'Parcial', vazio: 'Vazio', aguardando_envase: 'Vazio', bloqueado_inspecao: 'Bloqueado', inapto: 'Inapto', extraviado: 'Extraviado', baixado: 'Baixado',
   entrega: 'Entrega', troca: 'Troca', retirada: 'Retirada', devolucao: 'Devolução', recebimento: 'Recebimento', preparacao: 'Enchimento / Pronto',
   uso_interno: 'Uso interno (Decoração)', encerrar_uso_interno: 'Fim uso interno',
   envio_fornecedor: 'Fornecedor', retorno_fornecedor: 'Voltou fornec.', manutencao: 'Manutenção', inspecao: 'Inspeção', extravio: 'Extravio', ajuste_inventario: 'Ajuste', baixa: 'Baixa', estorno: 'Estorno',
-  pendente: 'A separar', programado: 'Separado', em_rota: 'Na rua', concluido: 'Feito', frustrado: 'Ocorrência',
+  pendente: 'Aguardando saída', programado: 'Agendada', em_rota: 'Em rota', concluido: 'Atendida', frustrado: 'Não atendida', reagendado: 'Reagendada',
   falta: 'Não encontrado', sobra: 'Fora do local', condicao_diferente: 'Condição diferente', aberta: 'Aberta', fechada: 'Encerrada',
   ok: 'Em dia', vencido: 'Vencido', a_vencer: 'Vence em breve', sem_registro: 'Sem data',
   admin: 'Administrador', gestao: 'Gestão', estoque: 'Estoque', motorista: 'Motorista',
-  coordenacao: 'Coordenação', vendas: 'Vendas', operacao: 'Operação', entrega: 'Motorista',
+  coordenacao: 'Coordenação', vendas: 'Vendas', operacao: 'Operação',
+  comercial: 'Comercial', financeiro: 'Financeiro',
+};
+const LBL_FUNCAO = {
+  admin: 'Administrador', gestao: 'Gestão', estoque: 'Estoque', motorista: 'Motorista',
+  entrega: 'Motorista', coordenacao: 'Coordenação', vendas: 'Vendas', operacao: 'Operação',
   comercial: 'Comercial', financeiro: 'Financeiro',
 };
 const lbl = (k) => LBL[k] || String(k || '—').replace(/_/g, ' ');
+const lblFuncao = (k) => LBL_FUNCAO[k] || lbl(k);
 
 function toast(msg, tipo = '') {
   const el = document.createElement('div'); el.className = 'toast ' + tipo; el.textContent = msg;
@@ -949,7 +959,7 @@ function render() {
           <div class="sb-av">${esc(String(S.eu.nome || 'U').trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase())}</div>
           <div class="sb-uinfo">
             <div class="sb-uname">${esc(S.eu.nome)}</div>
-            <div class="sb-urole">${esc(lbl(S.eu.funcao))}</div>
+            <div class="sb-urole">${esc(lblFuncao(S.eu.funcao))}</div>
           </div>
           <svg class="sb-uchev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
         </button>
@@ -3232,97 +3242,169 @@ function telaRotasUnificada() {
     ${S.rotasSub === 'os' ? telaOrdensServico() : telaRotasDia()}`;
 }
 
+function rotaTipoInfo(tipo) {
+  if (tipo === 'troca') {
+    return { nome: 'Troca', emRota: 'Em troca', iniciar: 'Iniciar troca →', confirmar: 'Confirmar troca ✓', concluido: 'Trocado ✓', cor: 'brand' };
+  }
+  if (tipo === 'retirada' || tipo === 'devolucao') {
+    return { nome: 'Coleta / Retirada', emRota: 'Em coleta', iniciar: 'Iniciar coleta →', confirmar: 'Confirmar coleta ✓', concluido: 'Recolhido ✓', cor: 'warn' };
+  }
+  return { nome: 'Entrega', emRota: 'Em entrega', iniciar: 'Iniciar entrega →', confirmar: 'Confirmar entrega ✓', concluido: 'Entregue ✓', cor: 'brand' };
+}
+
 function telaRotasDia() {
   const d = S.gvData || { paradas: [], avisos_recolhimento: [] };
   const paradas = d.paradas || [];
   const avisos = (d.avisos_recolhimento || []).filter((a) => !a.ja_na_esteira);
   const c1 = paradas.filter((p) => ['pendente', 'programado', 'reagendado', 'frustrado'].includes(p.status));
   const c2 = paradas.filter((p) => p.status === 'em_rota');
-  const c3 = paradas.filter((p) => p.status === 'concluido').slice(0, 10);
+  const c3 = paradas.filter((p) => p.status === 'concluido').slice(0, 12);
 
   if (S.modoMotorista) {
     const lista = [...c2, ...c1];
     return `
       <div class="between" style="margin-bottom:12px">
-        <span class="badge brand">Modo Motorista (${lista.length})</span>
-        <button class="btn sm" onclick="S.modoMotorista=false;render()">Ver quadro</button>
+        <span class="badge brand">Modo Motorista · ${lista.length} parada(s)</span>
+        <button class="btn sm" onclick="S.modoMotorista=false;render()">Ver quadro completo</button>
       </div>
-      ${lista.map((p) => `<div class="card" style="border-left:4px solid ${p.status === 'em_rota' ? 'var(--acc)' : 'var(--brand)'}">
-        <div class="between"><div class="row" style="gap:5px"><span class="badge brand">${esc(lbl(p.tipo))}</span>${p.os_numero ? `<span class="badge mono">${esc(p.os_numero)}</span>` : ''}${p.pedido_gestor ? `<span class="badge mono">Ped. ${esc(p.pedido_gestor)}</span>` : ''}</div><span class="small">${dataBR(p.data_programada)}</span></div>
-        <h3 style="margin:6px 0 2px">${esc(p.cliente_nome)}</h3>
-        <div class="sub">${esc([p.endereco || p.cliente_endereco, p.bairro || p.cliente_bairro].filter(Boolean).join(', ') || 'Sem endereço')}</div>
-        <div class="small mono" style="margin-top:4px">${p.cil_entrega_codigo ? `Levar: <b>${esc(p.cil_entrega_codigo)}</b> ` : ''}${p.cil_recolha_codigo ? `Recolher: <b>${esc(p.cil_recolha_codigo)}</b>` : ''}</div>
-        <div class="row" style="margin-top:12px">
-          ${p.status !== 'em_rota' ? `<button class="btn pri" onclick="mudarStatusParada(${p.id},'em_rota')">Saiu p/ Rua →</button>` : ''}
-          <button class="btn ok" onclick="abrirConcluirParada(${p.id})">Confirmar ✓</button>
-          <button class="btn danger" onclick="marcarOcorrencia(${p.id})">Não consegui</button>
-        </div>
-      </div>`).join('') || `<div class="card empty"><b>Nenhuma parada ativa</b></div>`}`;
+      ${lista.map((p) => {
+        const ti = rotaTipoInfo(p.tipo);
+        const emRota = p.status === 'em_rota';
+        return `<div class="card" style="border-left:4px solid ${emRota ? 'var(--acc)' : 'var(--brand)'}">
+          <div class="between" style="gap:6px;flex-wrap:wrap">
+            <div class="row" style="gap:5px;flex-wrap:wrap">
+              <span class="badge ${emRota ? 'acc' : ti.cor}">${esc(emRota ? `A caminho · ${ti.emRota}` : `Aguardando saída · ${ti.nome}`)}</span>
+              ${p.os_numero ? `<span class="badge mono">${esc(p.os_numero)}</span>` : ''}
+              ${p.pedido_gestor ? `<span class="badge mono">Ped. ${esc(p.pedido_gestor)}</span>` : ''}
+            </div>
+            <span class="small">${dataBR(p.data_programada)}</span>
+          </div>
+          <h3 style="margin:6px 0 2px">${esc(p.cliente_nome)}</h3>
+          <div class="sub">${esc([p.endereco || p.cliente_endereco, p.bairro || p.cliente_bairro].filter(Boolean).join(', ') || 'Sem endereço cadastrado')}</div>
+          <div class="small mono" style="margin-top:6px">
+            ${p.cil_entrega_codigo ? `<span>Levar cheio: <b>${esc(p.cil_entrega_codigo)}</b></span> ` : ''}
+            ${p.cil_recolha_codigo ? `<span>Recolher do cliente: <b>${esc(p.cil_recolha_codigo)}</b></span>` : ''}
+          </div>
+          ${p.obs ? `<div class="small" style="margin-top:4px;color:var(--ink-2)">Obs.: ${esc(p.obs)}</div>` : ''}
+          ${p.ocorrencia ? `<div class="small" style="margin-top:4px;color:var(--err);font-weight:600">Tentativa anterior: ${esc(p.ocorrencia)}</div>` : ''}
+          <div class="row" style="margin-top:12px;flex-wrap:wrap">
+            ${!emRota ? `<button class="btn pri" onclick="mudarStatusParada(${p.id},'em_rota')">${ti.iniciar}</button>` : ''}
+            <button class="btn ok" onclick="abrirConcluirParada(${p.id})">${ti.confirmar}</button>
+            <button class="btn danger" onclick="marcarOcorrencia(${p.id})">Não consegui atender</button>
+          </div>
+        </div>`;
+      }).join('') || `<div class="card empty"><b>Nenhuma parada ativa na rota</b></div>`}`;
   }
 
   return `
     <div class="esteira3">
       <div class="ecol">
-        <div class="ecol-h"><span>1. Para Fazer & Recolher</span><span class="badge warn">${c1.length + avisos.length}</span></div>
-        ${avisos.map((a) => `<div class="ecard" style="border-left:3px solid var(--acc);background:#fffdf9">
-          <div class="between"><span class="badge ${a.urgencia === 'atrasado' ? 'err' : 'acc'}">${a.urgencia === 'atrasado' ? `Atrasado ${a.dias_atraso}d` : a.urgencia === 'hoje' ? 'Vence hoje' : `Parado ${a.dias_no_cliente}d`}</span><b class="mono small">${esc(a.codigo)}</b></div>
-          <div style="font-weight:700;margin-top:4px">${esc(a.cliente_nome)}</div>
-          <div class="small">${esc(a.tipo_nome)} · ${esc(a.bairro || '')}</div>
-          <div class="row" style="margin-top:8px">
-            <button class="btn sm pri" style="flex:1" onclick="mandarRecolhimentoParaEsteira(${a.cliente_id},'${esc(a.codigo)}','retirada')">+ Retirar</button>
-            <button class="btn sm" style="flex:1" onclick="mandarRecolhimentoParaEsteira(${a.cliente_id},'${esc(a.codigo)}','troca')">+ Trocar</button>
-          </div>
-        </div>`).join('')}
-        ${c1.map((p) => `<div class="ecard" style="border-left:3px solid var(--brand)">
-          <div class="between"><div class="row" style="gap:4px"><span class="badge brand">${esc(lbl(p.tipo))}</span>${p.os_numero ? `<span class="badge mono">${esc(p.os_numero)}</span>` : ''}</div><span class="small">${dataBR(p.data_programada)}</span></div>
-          <div style="font-weight:700;margin-top:4px">${esc(p.cliente_nome)}</div>
-          <div class="small">${p.pedido_gestor ? `Ped. <b class="mono">${esc(p.pedido_gestor)}</b> · ` : ''}${esc(p.bairro || p.cliente_bairro || '')} ${p.cil_entrega_codigo ? `· <b class="mono">${esc(p.cil_entrega_codigo)}</b>` : ''} ${p.cil_recolha_codigo ? `← <b class="mono">${esc(p.cil_recolha_codigo)}</b>` : ''}</div>
-          ${p.ocorrencia ? `<div class="small" style="color:var(--err)">${esc(p.ocorrencia)}</div>` : ''}
-          <div class="row" style="margin-top:8px">
-            <button class="btn sm acc" style="flex:1" onclick="mudarStatusParada(${p.id},'em_rota')">Saiu p/ Rua →</button>
-            <button class="btn sm ok" onclick="abrirConcluirParada(${p.id})">✓</button>
-            <button class="btn sm ghost" onclick="mudarStatusParada(${p.id},'cancelado')">×</button>
-          </div>
-        </div>`).join('')}
-        ${!c1.length && !avisos.length ? `<div class="small" style="text-align:center;padding:18px">Nada pendente</div>` : ''}
+        <div class="ecol-h"><span>1. Aguardando saída</span><span class="badge warn">${c1.length}</span></div>
+        <div class="ecol-sub">OS abertas na fila para o motorista sair</div>
+        ${c1.map((p) => {
+          const ti = rotaTipoInfo(p.tipo);
+          return `<div class="ecard" style="border-left:3px solid ${p.status === 'frustrado' ? 'var(--err)' : p.tipo === 'retirada' || p.tipo === 'devolucao' ? 'var(--warn)' : 'var(--brand)'}">
+            <div class="between" style="gap:4px">
+              <div class="row" style="gap:4px;flex-wrap:wrap">
+                <span class="badge ${ti.cor}">${esc(ti.nome)}</span>
+                ${p.os_numero ? `<span class="badge mono">${esc(p.os_numero)}</span>` : ''}
+                ${p.status === 'frustrado' ? `<span class="badge err">Reagendar</span>` : ''}
+              </div>
+              <span class="small">${dataBR(p.data_programada)}</span>
+            </div>
+            <div style="font-weight:700;margin-top:5px">${esc(p.cliente_nome)}</div>
+            <div class="small">${p.pedido_gestor ? `Ped. <b class="mono">${esc(p.pedido_gestor)}</b> · ` : ''}${esc(p.bairro || p.cliente_bairro || p.endereco || p.cliente_endereco || 'Sem bairro')}</div>
+            ${(p.cil_entrega_codigo || p.cil_recolha_codigo) ? `<div class="small mono" style="margin-top:4px">${p.cil_entrega_codigo ? `Levar: <b>${esc(p.cil_entrega_codigo)}</b> ` : ''}${p.cil_recolha_codigo ? `Recolher: <b>${esc(p.cil_recolha_codigo)}</b>` : ''}</div>` : ''}
+            ${p.ocorrencia ? `<div class="small" style="color:var(--err);margin-top:3px">Não atendida: ${esc(p.ocorrencia)}</div>` : ''}
+            <div class="row" style="margin-top:8px;gap:5px">
+              <button class="btn sm acc" style="flex:1" onclick="mudarStatusParada(${p.id},'em_rota')">Iniciar rota →</button>
+              <button class="btn sm ok" onclick="abrirConcluirParada(${p.id})" title="${esc(ti.confirmar)}">Concluir ✓</button>
+              <button class="btn sm ghost" onclick="cancelarParadaRota(${p.id},'${esc(p.os_numero || p.cliente_nome).replace(/'/g, '')}')" title="Cancelar parada">×</button>
+            </div>
+          </div>`;
+        }).join('')}
+        ${!c1.length && !avisos.length ? `<div class="small" style="text-align:center;padding:18px">Nenhuma OS aguardando saída</div>` : ''}
+        ${avisos.length ? `
+          <div class="ecol-div"><span>Sugestões de coleta · sem OS ainda</span><span>${avisos.length}</span></div>
+          ${avisos.map((a) => `<div class="ecard" style="border-left:3px solid var(--acc);background:#fffdf9">
+            <div class="between"><span class="badge ${a.urgencia === 'atrasado' ? 'err' : 'acc'}">${a.urgencia === 'atrasado' ? `Vencido ${a.dias_atraso}d` : a.urgencia === 'hoje' ? 'Vence hoje' : `Parado ${a.dias_no_cliente}d`}</span><b class="mono small">${esc(a.codigo)}</b></div>
+            <div style="font-weight:700;margin-top:4px">${esc(a.cliente_nome)}</div>
+            <div class="small">${esc(a.tipo_nome)} · ${esc(a.bairro || 'Sem bairro')}</div>
+            <div class="row" style="margin-top:8px">
+              <button class="btn sm pri" style="flex:1" onclick="mandarRecolhimentoParaEsteira(${a.cliente_id},'${esc(a.codigo)}','retirada')">+ Gerar OS coleta</button>
+              <button class="btn sm" style="flex:1" onclick="mandarRecolhimentoParaEsteira(${a.cliente_id},'${esc(a.codigo)}','troca')">+ Gerar OS troca</button>
+            </div>
+          </div>`).join('')}` : ''}
       </div>
       <div class="ecol">
-        <div class="ecol-h"><span>2. Na Rua</span><span class="badge acc">${c2.length}</span></div>
-        ${c2.map((p) => `<div class="ecard" style="border-left:3px solid var(--acc)">
-          <div class="between"><div class="row" style="gap:4px"><span class="badge acc">${esc(lbl(p.tipo))}</span>${p.os_numero ? `<span class="badge mono">${esc(p.os_numero)}</span>` : ''}</div><span class="small">${esc(p.motorista_nome || 'Em rota')}</span></div>
-          <div style="font-weight:700;margin-top:4px">${esc(p.cliente_nome)}</div>
-          <div class="small">${p.pedido_gestor ? `Ped. <b class="mono">${esc(p.pedido_gestor)}</b> · ` : ''}${esc(p.endereco || p.cliente_endereco || p.bairro || '—')}</div>
-          <div class="small mono">${p.cil_entrega_codigo ? `Levar: ${esc(p.cil_entrega_codigo)} ` : ''}${p.cil_recolha_codigo ? `Trazer: ${esc(p.cil_recolha_codigo)}` : ''}</div>
-          <div class="row" style="margin-top:8px">
-            <button class="btn sm ok" style="flex:1" onclick="abrirConcluirParada(${p.id})">Confirmar ✓</button>
-            <button class="btn sm danger" onclick="marcarOcorrencia(${p.id})">Falhou</button>
-          </div>
-        </div>`).join('') || `<div class="small" style="text-align:center;padding:18px">Ninguém na rua</div>`}
+        <div class="ecol-h"><span>2. Em rota · A caminho</span><span class="badge acc">${c2.length}</span></div>
+        <div class="ecol-sub">Motorista na rua entregando ou recolhendo</div>
+        ${c2.map((p) => {
+          const ti = rotaTipoInfo(p.tipo);
+          return `<div class="ecard" style="border-left:3px solid var(--acc)">
+            <div class="between" style="gap:4px">
+              <div class="row" style="gap:4px;flex-wrap:wrap">
+                <span class="badge acc">${esc(ti.emRota)}</span>
+                ${p.os_numero ? `<span class="badge mono">${esc(p.os_numero)}</span>` : ''}
+              </div>
+              <span class="small">${esc(p.motorista_nome || 'Motorista')}</span>
+            </div>
+            <div style="font-weight:700;margin-top:5px">${esc(p.cliente_nome)}</div>
+            <div class="small">${p.pedido_gestor ? `Ped. <b class="mono">${esc(p.pedido_gestor)}</b> · ` : ''}${esc(p.endereco || p.cliente_endereco || p.bairro || '—')}</div>
+            <div class="small mono" style="margin-top:4px">${p.cil_entrega_codigo ? `Levar: <b>${esc(p.cil_entrega_codigo)}</b> ` : ''}${p.cil_recolha_codigo ? `Recolher: <b>${esc(p.cil_recolha_codigo)}</b>` : ''}</div>
+            <div class="row" style="margin-top:8px;gap:5px">
+              <button class="btn sm ok" style="flex:1" onclick="abrirConcluirParada(${p.id})">${ti.confirmar}</button>
+              <button class="btn sm danger" onclick="marcarOcorrencia(${p.id})">Não atendida</button>
+            </div>
+          </div>`;
+        }).join('') || `<div class="small" style="text-align:center;padding:18px">Nenhuma entrega ou coleta em andamento</div>`}
       </div>
       <div class="ecol">
-        <div class="ecol-h"><span>3. Feito</span><span class="badge ok">${c3.length}</span></div>
-        ${c3.map((p) => `<div class="ecard" style="opacity:.86;border-left:3px solid var(--ok)">
-          <div class="between"><div class="row" style="gap:4px"><span class="badge ok">${esc(lbl(p.tipo))} ✓</span>${p.os_numero ? `<span class="badge mono">${esc(p.os_numero)}</span>` : ''}</div><span class="small num">${esc(String(p.concluido_em || '').slice(11, 16))}</span></div>
-          <div style="font-weight:600;margin-top:3px">${esc(p.cliente_nome)}</div>
-          <div class="small mono">${p.pedido_gestor ? `Ped. ${esc(p.pedido_gestor)} · ` : ''}${p.cil_entrega_codigo || ''} ${p.cil_recolha_codigo ? '← ' + p.cil_recolha_codigo : ''}</div>
-        </div>`).join('') || `<div class="small" style="text-align:center;padding:18px">Nenhuma conclusão ainda</div>`}
+        <div class="ecol-h"><span>3. Entregues e recolhidos</span><span class="badge ok">${c3.length}</span></div>
+        <div class="ecol-sub">OS atendidas e concluídas</div>
+        ${c3.map((p) => {
+          const ti = rotaTipoInfo(p.tipo);
+          return `<div class="ecard" style="opacity:.92;border-left:3px solid var(--ok)">
+            <div class="between" style="gap:4px">
+              <div class="row" style="gap:4px;flex-wrap:wrap">
+                <span class="badge ok">${esc(ti.concluido)}</span>
+                ${p.os_numero ? `<span class="badge mono">${esc(p.os_numero)}</span>` : ''}
+              </div>
+              <span class="small num">${esc(String(p.concluido_em || '').slice(11, 16))}</span>
+            </div>
+            <div style="font-weight:600;margin-top:4px">${esc(p.cliente_nome)}</div>
+            <div class="small mono">${p.pedido_gestor ? `Ped. ${esc(p.pedido_gestor)} · ` : ''}${p.cil_entrega_codigo ? `Entregue: ${esc(p.cil_entrega_codigo)} ` : ''}${p.cil_recolha_codigo ? `Recolhido: ${esc(p.cil_recolha_codigo)}` : ''}</div>
+          </div>`;
+        }).join('') || `<div class="small" style="text-align:center;padding:18px">Nenhuma OS concluída hoje</div>`}
       </div>
     </div>`;
 }
-async function mudarStatusParada(id, status) { try { await api(`/api/logistica/${id}`, { method: 'POST', body: { status } }); await carregar('rotas'); toast('Atualizado!', 'ok'); } catch (e) { toast(e.message, 'err'); } }
+async function mudarStatusParada(id, status) {
+  try {
+    await api(`/api/logistica/${id}`, { method: 'POST', body: { status } });
+    await carregar('rotas');
+    toast(status === 'em_rota' ? 'Motorista marcado em rota!' : status === 'cancelado' ? 'Parada cancelada.' : 'Status atualizado!', 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function cancelarParadaRota(id, ref) {
+  const ok = await pedirConfirmacao({ titulo: `Cancelar parada ${ref || ''}?`, descricao: 'Remove esta parada da fila de rotas do dia.', botao: 'Sim, cancelar' });
+  if (!ok) return;
+  await mudarStatusParada(id, 'cancelado');
+}
 async function marcarOcorrencia(id) {
-  const m = await pedirConfirmacao({ titulo: 'O que aconteceu?', botao: 'Registrar', campo: { label: 'Motivo', obrigatorio: true, placeholder: 'Ex.: Local fechado' } });
+  const m = await pedirConfirmacao({ titulo: 'Por que não foi atendida?', botao: 'Registrar ocorrência', campo: { label: 'Motivo (volta para Aguardando saída como Reagendar)', obrigatorio: true, placeholder: 'Ex.: Local fechado, cliente ausente' } });
   if (!m) return;
-  try { await api(`/api/logistica/${id}`, { method: 'POST', body: { status: 'frustrado', ocorrencia: m } }); await carregar('rotas'); toast('Ocorrência registrada.', 'ok'); } catch (e) { toast(e.message, 'err'); }
+  try { await api(`/api/logistica/${id}`, { method: 'POST', body: { status: 'frustrado', ocorrencia: m } }); await carregar('rotas'); toast('Marcada como não atendida para reagendamento.', 'ok'); } catch (e) { toast(e.message, 'err'); }
 }
 function abrirConcluirParada(id) {
   const p = (S.gvData?.paradas || []).find((x) => x.id === id); if (!p) return;
+  const ti = rotaTipoInfo(p.tipo);
   const cils = S.cilData?.cilindros || [];
   const prontos = cils.filter((c) => ['na_play', 'em_transporte'].includes(c.localizacao) && ['cheio', 'parcial'].includes(c.condicao_op) && !c.bloqueado);
   const cilsCli = cils.filter((c) => c.localizacao === 'no_cliente' && (!p.cliente_id || Number(c.cliente_id) === Number(p.cliente_id)));
   const faltaPedido = ['entrega', 'troca'].includes(p.tipo) && !String(p.pedido_gestor || '').trim();
   abrirModal(`
-    <div class="dh"><h3>Confirmar ${esc(lbl(p.tipo))}${p.os_numero ? ' · ' + esc(p.os_numero) : ''} · ${esc(p.cliente_nome)}</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <div class="dh"><h3>${esc(ti.confirmar.replace(' ✓', ''))}${p.os_numero ? ' · ' + esc(p.os_numero) : ''} · ${esc(p.cliente_nome)}</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <form class="db" id="f-cpar" onsubmit="event.preventDefault();confirmarParadaSub(${id},this)">
       ${faltaPedido ? `<div class="field"><label style="color:var(--err)">Nº do pedido no Gestor *</label><input class="input mono err-inp" name="pedido_gestor" maxlength="40" required placeholder="Informe o nº do pedido no Gestor"></div>` : (p.pedido_gestor ? `<div class="small" style="margin-bottom:8px">Pedido no Gestor: <b class="mono">${esc(p.pedido_gestor)}</b></div>` : '')}
       ${['entrega', 'troca'].includes(p.tipo) ? `<div class="field"><label>Cilindro entregue *</label><select class="input" name="cilindro_entrega" required>
@@ -3339,9 +3421,9 @@ function abrirConcluirParada(id) {
       <label class="row small" style="margin-bottom:8px;cursor:pointer"><input type="checkbox" name="avaria"> Com avaria / bloquear para inspeção</label>
       <label class="row small" style="margin-bottom:8px;cursor:pointer"><input type="checkbox" name="nao_aferido" onchange="document.getElementById('cpar-bar-w').style.display=this.checked?'none':'block';document.getElementById('cpar-mot-w').style.display=this.checked?'block':'none'"> Não medi (vira pendência da gestão)</label>
       <div class="field" id="cpar-mot-w" style="display:none"><label>Motivo de não medir *</label><input class="input" name="motivo" placeholder="Ex.: Sem manômetro no caminhão"></div>` : ''}
-      <div class="field"><label>Quem recebeu (opcional)</label><input class="input" name="evidencia" placeholder="Nome"></div>
+      <div class="field"><label>Quem recebeu / entregou no local (opcional)</label><input class="input" name="evidencia" placeholder="Nome"></div>
     </form>
-    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn ok" onclick="document.getElementById('f-cpar').requestSubmit()">Confirmar ✓</button></div>`);
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn ok" onclick="document.getElementById('f-cpar').requestSubmit()">${esc(ti.confirmar)}</button></div>`);
 }
 async function confirmarParadaSub(id, f) {
   const b = Object.fromEntries(new FormData(f).entries());
@@ -3350,12 +3432,19 @@ async function confirmarParadaSub(id, f) {
   if (b.bar !== undefined && b.bar !== '') b.bar = Number(b.bar);
   else delete b.bar;
   try {
-    const r = await api(`/api/logistica/${id}/concluir`, { method: 'POST', body: b });
-    fecharModal(); await carregar('rotas'); toast('Rota concluída e localização atualizada!', 'ok');
+    await api(`/api/logistica/${id}/concluir`, { method: 'POST', body: b });
+    fecharModal(); await carregar('rotas'); toast('Atendimento confirmado e cilindro atualizado!', 'ok');
   } catch (e) { toast(e.message, 'err'); }
 }
 
 // ======================== 2.2 ORDENS DE SERVIÇO (OS-00001) ========================
+function osStatusLabel(o) {
+  const ti = rotaTipoInfo(o.tipo);
+  if (o.status === 'concluida') return ti.concluido;
+  if (o.status === 'em_rota') return ti.emRota;
+  if (o.status === 'cancelada') return 'Cancelada';
+  return o.canal === 'rota' ? 'Aguardando saída' : 'Aguardando balcão';
+}
 function telaOrdensServico() {
   const d = S.osData || { itens: [], contadores: { abertas: 0, concluidas: 0, canceladas: 0, total: 0 } };
   const c = d.contadores || {};
@@ -3364,12 +3453,10 @@ function telaOrdensServico() {
     if (!q) return true;
     return `${o.numero} ${o.pedido_gestor || ''} ${o.cliente_nome || ''} ${(o.cilindros || []).join(' ')} ${o.obs || ''}`.toLowerCase().includes(q);
   });
-  const stCor = (st) => st === 'concluida' ? 'ok' : st === 'cancelada' ? 'err' : st === 'em_rota' ? 'acc' : 'warn';
-  const stLbl = (st) => ({ aberta: 'Aberta', em_rota: 'Em rota', concluida: 'Concluída', cancelada: 'Cancelada' }[st] || st);
   return `
     <div class="between" style="margin-bottom:10px;gap:8px;flex-wrap:wrap">
       <div class="pills">
-        ${[['abertas', `Abertas (${c.abertas || 0})`], ['concluidas', `Concluídas (${c.concluidas || 0})`], ['canceladas', `Canceladas (${c.canceladas || 0})`], ['todas', `Todas (${c.total || 0})`]].map(([k, l]) => `<button class="${S.osStatus === k ? 'on' : ''}" onclick="mudarFiltroOS('${k}')">${l}</button>`).join('')}
+        ${[['abertas', `Em andamento (${c.abertas || 0})`], ['concluidas', `Atendidas (${c.concluidas || 0})`], ['canceladas', `Canceladas (${c.canceladas || 0})`], ['todas', `Todas (${c.total || 0})`]].map(([k, l]) => `<button class="${S.osStatus === k ? 'on' : ''}" onclick="mudarFiltroOS('${k}')">${l}</button>`).join('')}
       </div>
       <div class="row" style="gap:6px">
         <input class="input" style="min-width:240px;padding:7px 10px" placeholder="Buscar OS, pedido, cliente ou cilindro..." value="${esc(S.osBusca)}" oninput="S.osBusca=this.value;atualizarListaOS()">
@@ -3379,24 +3466,26 @@ function telaOrdensServico() {
 }
 function renderRowsOS(itens) {
   const stCor = (st) => st === 'concluida' ? 'ok' : st === 'cancelada' ? 'err' : st === 'em_rota' ? 'acc' : 'warn';
-  const stLbl = (st) => ({ aberta: 'Aberta', em_rota: 'Em rota', concluida: 'Concluída', cancelada: 'Cancelada' }[st] || st);
-  return itens.map((o) => `<div class="item-row">
-    <div style="flex:1;min-width:220px">
-      <div class="row" style="gap:6px;flex-wrap:wrap">
-        <b class="mono">${esc(o.numero)}</b>
-        <span class="badge brand">${esc(lbl(o.tipo))}</span>
-        <span class="badge">${o.canal === 'rota' ? 'Rota' : 'Balcão'}</span>
-        <span class="badge ${stCor(o.status)}">${esc(stLbl(o.status))}</span>
-        ${o.pedido_gestor ? `<span class="badge mono">Ped. ${esc(o.pedido_gestor)}</span>` : ''}
+  return itens.map((o) => {
+    const ti = rotaTipoInfo(o.tipo);
+    return `<div class="item-row">
+      <div style="flex:1;min-width:220px">
+        <div class="row" style="gap:6px;flex-wrap:wrap">
+          <b class="mono">${esc(o.numero)}</b>
+          <span class="badge ${ti.cor}">${esc(ti.nome)}</span>
+          <span class="badge">${o.canal === 'rota' ? 'Rota' : 'Balcão'}</span>
+          <span class="badge ${stCor(o.status)}">${esc(osStatusLabel(o))}</span>
+          ${o.pedido_gestor ? `<span class="badge mono">Ped. ${esc(o.pedido_gestor)}</span>` : ''}
+        </div>
+        <div style="margin-top:4px;font-weight:600">${esc(o.cliente_nome || 'Cliente não informado')}</div>
+        <div class="small">${(o.cilindros || []).length ? `Cilindros: <b class="mono">${esc(o.cilindros.join(', '))}</b> · ` : ''}Aberta ${esc(String(o.aberta_em || '').slice(0, 16))}${o.concluida_em ? ` · Atendida ${esc(String(o.concluida_em).slice(0, 16))}` : ''}</div>
       </div>
-      <div style="margin-top:4px;font-weight:600">${esc(o.cliente_nome || 'Cliente não informado')}</div>
-      <div class="small">${(o.cilindros || []).length ? `Cilindros: <b class="mono">${esc(o.cilindros.join(', '))}</b> · ` : ''}Aberta ${esc(String(o.aberta_em || '').slice(0, 16))}${o.concluida_em ? ` · Concluída ${esc(String(o.concluida_em).slice(0, 16))}` : ''}</div>
-    </div>
-    <div class="row" style="gap:6px">
-      ${o.parada_id && ['aberta', 'em_rota'].includes(o.status) ? `<button class="btn xs pri" onclick="ir('rotas','dia')">Abrir rota</button>` : ''}
-      ${(o.cilindros || [])[0] ? `<button class="btn xs ghost" onclick="abrirCilindro('${esc(o.cilindros[0])}')">${esc(o.cilindros[0])}</button>` : ''}
-    </div>
-  </div>`).join('') || `<div class="empty"><b>Nenhuma ordem de serviço neste filtro</b></div>`;
+      <div class="row" style="gap:6px">
+        ${o.parada_id && ['aberta', 'em_rota'].includes(o.status) ? `<button class="btn xs pri" onclick="ir('rotas','dia')">Ver na rota</button>` : ''}
+        ${(o.cilindros || [])[0] ? `<button class="btn xs ghost" onclick="abrirCilindro('${esc(o.cilindros[0])}')">${esc(o.cilindros[0])}</button>` : ''}
+      </div>
+    </div>`;
+  }).join('') || `<div class="empty"><b>Nenhuma ordem de serviço neste filtro</b></div>`;
 }
 function atualizarListaOS() {
   const d = S.osData || { itens: [] };
@@ -4297,7 +4386,14 @@ function renderContratoCriado(ctr, cli, cilsSel = []) {
     </div>
     <div class="db">
       <div class="notice ok" style="margin-bottom:12px">
-        <span><b>Contrato criado com sucesso!</b> Agora escolha o que fazer:</span>
+        <span><b>Contrato criado com sucesso!</b> Agora colete a assinatura do cliente:</span>
+      </div>
+      <div class="ctr-qr-box">
+        <div class="qr-pad"><div id="ctr-qr-sign"></div></div>
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:700;font-size:13.5px;margin-bottom:3px">Cliente no balcão? Assine pelo celular dele</div>
+          <div class="small" style="line-height:1.4">Peça para o cliente apontar a câmera para este QR Code. A assinatura fica registrada com o <b>IP, aparelho e código SHA-256</b> do próprio cliente.</div>
+        </div>
       </div>
       <div class="card" style="padding:12px;background:#fafbfd;margin-bottom:12px">
         <div class="small" style="margin-bottom:4px"><b>Etapa atual:</b> Aguardando assinatura do cliente (devolução ${dataBR(ctr.data_devolucao)})</div>
@@ -4314,6 +4410,7 @@ function renderContratoCriado(ctr, cli, cilsSel = []) {
       <button class="btn" onclick="fecharModal()">Concluir</button>
       <button class="btn ok" onclick="fecharModal();iniciarFluxo('entrega',{cliente_id:${Number(cli?.id || ctr.cliente_id || 0)},cliente_nome:'${cliNomeEsc}'${cilCod ? `,cilindro_saida:'${esc(cilCod)}'` : ''}})">Próxima etapa: Criar OS (Entrega) →</button>
     </div>`);
+  setTimeout(() => desenharQR('ctr-qr-sign', link, 108), 20);
 }
 
 async function abrirContrato(id) {
@@ -4324,13 +4421,26 @@ async function abrirContrato(id) {
     abrirModal(`<div class="dh"><div><h3>${esc(c.codigo)} · ${esc(c.cliente_nome)}</h3><div class="small">${esc(c.titulo)}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
       <div class="db">
         ${c.assinado_em
-          ? `<div class="notice ok"><span><b>Assinado eletronicamente</b> por ${esc(c.assinado_nome)} em ${dataBR(c.assinado_em)}</span><button class="btn xs" onclick="window.open('/contrato/${esc(c.token)}','_blank')">Abrir PDF</button></div>`
+          ? `<div class="notice ok" style="align-items:flex-start">
+              <div>
+                <div><b>Assinado eletronicamente</b> por ${esc(c.assinado_nome)} em ${dataBR(c.assinado_em)}</div>
+                <div class="small" style="margin-top:3px">IP ${esc(c.assinado_ip || '—')}${c.assinado_hash ? ` · SHA-256 <span class="mono">${esc(c.assinado_hash.slice(0, 16))}…</span>` : ''}</div>
+              </div>
+              <button class="btn xs" onclick="window.open('/contrato/${esc(c.token)}','_blank')">PDF / Certificado</button>
+            </div>`
           : `<div class="notice warn"><span><b>Aguardando assinatura do cliente</b> · Devolução ${dataBR(c.data_devolucao)}</span>
               <div class="row">
-                <button class="btn xs pri" onclick="window.open('/contrato/${esc(c.token)}','_blank')">Assinar no Balcão</button>
+                <button class="btn xs pri" onclick="window.open('/contrato/${esc(c.token)}','_blank')">Abrir contrato</button>
                 <button class="btn xs" onclick="copiar('${esc(link)}','Link copiado!')">Copiar link</button>
               </div>
-            </div>`}
+            </div>
+            ${aberto ? `<div class="ctr-qr-box">
+              <div class="qr-pad"><div id="ctr-qr-ficha"></div></div>
+              <div style="flex:1;min-width:0">
+                <div style="font-weight:700;font-size:13px;margin-bottom:2px">QR Code para o cliente assinar no celular</div>
+                <div class="small" style="line-height:1.4">No balcão, peça para o cliente escanear com o próprio celular (grava IP, aparelho e hash SHA-256).</div>
+              </div>
+            </div>` : ''}`}
 
         <div class="grid g2" style="margin-bottom:12px">
           <div class="stat"><div class="stat-l">Retirada</div><div style="font-weight:700;font-size:15px">${dataBR(c.data_retirada)}</div></div>
@@ -4363,6 +4473,7 @@ async function abrirContrato(id) {
             : `<button class="btn sm pri" onclick="fecharModal()">Concluir</button>`}
         </div>` : `<button class="btn sm pri" onclick="fecharModal()">Concluir</button>`}
       </div>`, { side: true });
+    if (aberto && !c.assinado_em) setTimeout(() => desenharQR('ctr-qr-ficha', link, 96), 20);
   } catch (e) { toast(e.message, 'err'); }
 }
 async function devolverParcialCtr(ctrId, cilId, cod) {

@@ -99,7 +99,7 @@ async function rotear(req, env) {
   }
   if (m && metodo === 'POST') {
     exigirCabecalho(req);
-    return json(await Ctr.aceitarPublico(env, m[1], await corpo(req), ip));
+    return json(await Ctr.aceitarPublico(env, m[1], await corpo(req), ip, req.headers.get('User-Agent') || ''));
   }
 
   // Orçamento comercial público de decoração com balões (/orcamento/:token)

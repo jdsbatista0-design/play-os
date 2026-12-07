@@ -7,6 +7,7 @@ import { garantirEsquema } from '../src/esquema.js';
 import { calcularCotacaoDecoracao } from '../src/regras.js';
 import { permissoesEfetivas, pode } from '../src/acesso.js';
 import * as Decor from '../src/decoracao.js';
+import * as Ctr from '../src/contratos.js';
 
 function criarEnvMemoria() {
   const raw = new DatabaseSync(':memory:');
@@ -162,4 +163,55 @@ test('Ciclo 3.3: Fluxo de UI claro (Novo cilindro, Nova OS, Encher cilindro e se
   assert.ok(!html.includes('Encher Pequenos') && html.includes('Encher cilindro'), 'Termo Encher Pequenos deve ser substituído por Encher cilindro');
   assert.ok(html.includes('Novo cilindro'), 'Botão dentro de Cilindros deve dizer Novo cilindro');
   assert.ok(html.includes('Nova OS') && html.includes('Nova Ordem de Serviço'), 'Criação de Ordem de Serviço deve ser explícita em Rotas/OS e no modal');
+});
+
+test('Ciclo 3.4: Assinatura eletrônica grava SHA-256 + User-Agent e imprime Certificado MP 2.200-2/2001 + QR Code na UI', async () => {
+  const { env, jow } = await setup();
+  const rCli = await env.DB.prepare(`INSERT INTO clientes (nome, documento, documento_limpo, whatsapp, bairro) VALUES (?,?,?,?,?)`)
+    .bind('Eventos Aurora', '12.345.678/0001-99', '12345678000199', '41999998888', 'Batel').run();
+  const criado = await Ctr.criar(env, jow, {
+    tipo: 'comodato_cilindro',
+    cliente_id: rCli.meta.last_row_id,
+    data_retirada: '2026-12-07',
+    data_devolucao: '2026-12-12',
+  });
+  const ctr = criado.contrato;
+  assert.ok(ctr?.token, 'Contrato criado deve gerar token público');
+
+  const ua = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1';
+  const res = await Ctr.aceitarPublico(env, ctr.token, {
+    nome: 'Carlos Eduardo Aurora',
+    documento: '12.345.678/0001-99',
+    aceito: true,
+    aceite_entrega_tecnica: true,
+  }, '189.40.10.22', ua);
+
+  assert.equal(res.ok, true);
+  assert.match(res.hash, /^[a-f0-9]{64}$/, 'Deve retornar hash SHA-256 de 64 caracteres hex');
+
+  const salvo = await env.DB.prepare(`SELECT assinado_em, assinado_ip, assinado_ua, assinado_hash FROM contratos WHERE id = ?`).bind(ctr.id).first();
+  assert.ok(salvo.assinado_em);
+  assert.equal(salvo.assinado_ip, '189.40.10.22');
+  assert.equal(salvo.assinado_ua, ua);
+  assert.equal(salvo.assinado_hash, res.hash);
+
+  const htmlPub = await Ctr.paginaPublica(env, ctr.token);
+  assert.ok(htmlPub.includes('Certificado de Assinatura Eletrônica'), 'Página pública assinada deve exibir Certificado de Assinatura Eletrônica');
+  assert.ok(htmlPub.includes('MP nº 2.200-2/2001'), 'Certificado deve referenciar MP 2.200-2/2001');
+  assert.ok(htmlPub.includes(res.hash), 'Certificado deve imprimir o hash SHA-256 completo');
+  assert.ok(htmlPub.includes('iOS (iPhone/iPad)'), 'Certificado deve mostrar resumo legível do dispositivo');
+
+  const html = fs.readFileSync(new URL('../src/pagina.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('ctr-qr-sign') && html.includes('ctr-qr-ficha'), 'UI deve exibir QR Code para assinatura no celular do cliente');
+});
+
+test('Ciclo 3.5: Etapas da rota e status de OS claros para quem gera e quem entrega/recolhe', () => {
+  const html = fs.readFileSync(new URL('../src/pagina.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('1. Aguardando saída'), 'Etapa 1 deve se chamar 1. Aguardando saída');
+  assert.ok(html.includes('2. Em rota · A caminho'), 'Etapa 2 deve se chamar 2. Em rota · A caminho');
+  assert.ok(html.includes('3. Entregues e recolhidos'), 'Etapa 3 deve se chamar 3. Entregues e recolhidos');
+  assert.ok(html.includes('Sugestões de coleta · sem OS ainda'), 'Sugestões sem OS devem ficar visualmente separadas das OS na fila');
+  assert.ok(html.includes('Confirmar entrega ✓') && html.includes('Confirmar coleta ✓') && html.includes('Confirmar troca ✓'), 'Ações de conclusão devem especificar entrega, coleta ou troca');
+  assert.ok(html.includes('Entregue ✓') && html.includes('Recolhido ✓') && html.includes('Trocado ✓'), 'Status concluído deve deixar explícito se foi entregue, recolhido ou trocado');
+  assert.ok(!html.includes("operacao: 'Operação', entrega: 'Motorista'"), 'Chave entrega em LBL não deve ser sobrescrita por Motorista');
 });

@@ -856,12 +856,32 @@ export async function buscarContratoAssinadoCliente(env, clienteId, contratoId =
   return null;
 }
 
+async function sha256Hex(texto) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(texto || '')));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function resumoDispositivo(ua) {
+  const s = String(ua || '').trim();
+  if (!s) return 'Não informado';
+  const sist = /iPhone|iPad/i.test(s) ? 'iOS (iPhone/iPad)'
+    : /Android/i.test(s) ? 'Android'
+    : /Windows/i.test(s) ? 'Windows'
+    : /Mac OS X|Macintosh/i.test(s) ? 'macOS'
+    : /Linux/i.test(s) ? 'Linux' : 'Navegador';
+  const nav = /Edg\//i.test(s) ? 'Edge'
+    : /Chrome\//i.test(s) ? 'Chrome'
+    : /Safari\//i.test(s) && !/Chrome/i.test(s) ? 'Safari'
+    : /Firefox\//i.test(s) ? 'Firefox' : '';
+  return nav ? `${sist} · ${nav}` : sist;
+}
+
 // Aceite eletrônico público do cliente (/contrato/:token).
-export async function aceitarPublico(env, token, b, ip) {
+export async function aceitarPublico(env, token, b, ip, userAgent = '') {
   const c = await env.DB.prepare(`SELECT * FROM contratos WHERE token = ?`).bind(token).first();
   if (!c) throw new Erro(404, 'Contrato não encontrado.');
   if (c.status === 'cancelado') throw new Erro(400, 'Este contrato foi cancelado.');
-  if (c.assinado_em) return { ok: true, ja: true };
+  if (c.assinado_em) return { ok: true, ja: true, hash: c.assinado_hash || null };
   const nome = String(b.nome || '').trim();
   const doc = String(b.documento || '').trim() || c.cliente_doc || null;
   if (nome.length < 3 || !b.aceito) throw new Erro(400, 'Informe seu nome completo e marque que concorda com os termos.');
@@ -871,33 +891,38 @@ export async function aceitarPublico(env, token, b, ip) {
     assinaturaImg = b.assinatura_img;
   }
 
+  const assinadoEm = new Date().toISOString().replace('T', ' ').slice(0, 19);
+  const uaLimpo = String(userAgent || '').trim().slice(0, 240) || null;
+  const hashIntegridade = await sha256Hex(`${c.codigo}|${c.texto}|${nome}|${doc || ''}|${assinadoEm}|${ip || ''}`);
+
   const ops = [
     env.DB.prepare(`
       UPDATE contratos
       SET status = CASE WHEN status IN ('arquivado','cancelado') THEN status ELSE 'ativo' END,
-          assinado_em = datetime('now'), assinado_nome = ?, assinado_doc = ?, assinado_ip = ?,
+          assinado_em = ?, assinado_nome = ?, assinado_doc = ?, assinado_ip = ?,
+          assinado_ua = ?, assinado_hash = ?,
           assinatura_img = ?, aceite_entrega_tecnica = 1, atualizado_em = datetime('now')
       WHERE id = ?
-    `).bind(nome, doc, ip || null, assinaturaImg, c.id),
+    `).bind(assinadoEm, nome, doc, ip || null, uaLimpo, hashIntegridade, assinaturaImg, c.id),
   ];
   // Sincroniza o aceite também no comodato do cilindro!
   if (c.comodato_id) {
     ops.push(
       env.DB.prepare(`
         UPDATE comodatos
-        SET termo_aceite_em = COALESCE(termo_aceite_em, datetime('now')),
+        SET termo_aceite_em = COALESCE(termo_aceite_em, ?),
             termo_aceite_nome = COALESCE(termo_aceite_nome, ?),
             termo_aceite_doc = COALESCE(termo_aceite_doc, ?),
             termo_aceite_ip = COALESCE(termo_aceite_ip, ?),
             termo_texto = COALESCE(termo_texto, ?)
         WHERE id = ?
-      `).bind(nome, doc, ip || null, c.texto, c.comodato_id)
+      `).bind(assinadoEm, nome, doc, ip || null, c.texto, c.comodato_id)
     );
   }
   await env.DB.batch(ops);
-  await registrarEvento(env, c.id, 'assinado', `Assinado eletronicamente por ${nome}${doc ? ` (${doc})` : ''} · entrega técnica e manual de uso aceitos · IP ${ip || 'local'}`, null);
+  await registrarEvento(env, c.id, 'assinado', `Assinado eletronicamente por ${nome}${doc ? ` (${doc})` : ''} · entrega técnica e manual de uso aceitos · IP ${ip || 'local'} · SHA-256 ${hashIntegridade.slice(0, 16)}…`, null);
   await registrar(env, null, 'contrato_assinado', c.codigo, nome);
-  return { ok: true };
+  return { ok: true, hash: hashIntegridade };
 }
 
 // Página pública do contrato com assinatura desenhada no dedo/mouse e impressão PDF limpa.
@@ -926,9 +951,19 @@ export async function paginaPublica(env, token) {
 
   const blocoAceite = c.assinado_em
     ? `<div class="ok-box">
-        <div class="ok-tit">Contrato assinado eletronicamente</div>
-        <div>Assinado por <b>${esc(c.assinado_nome)}</b>${c.assinado_doc ? ` · CPF/CNPJ ${esc(c.assinado_doc)}` : ''}</div>
-        <div class="meta">Registrado em ${esc(c.assinado_em)} (UTC) · IP ${esc(c.assinado_ip || '—')}${c.aceite_entrega_tecnica ? ' · Entrega técnica e manual de uso aceitos ✓' : ''}${c.renovacoes ? ` · ${c.renovacoes} renovação(ões)` : ''}</div>
+        <div class="ok-tit">Certificado de Assinatura Eletrônica & Integridade</div>
+        <div class="meta" style="margin-top:0;margin-bottom:10px">Assinatura eletrônica simples com trilha de auditoria e hash criptográfico (MP nº 2.200-2/2001, Art. 10, § 2º).</div>
+        <div class="cert-grid">
+          <div><span>Signatário</span><b>${esc(c.assinado_nome)}</b></div>
+          <div><span>CPF / CNPJ</span><b>${esc(c.assinado_doc || '—')}</b></div>
+          <div><span>Data e hora (UTC)</span><b>${esc(c.assinado_em)}</b></div>
+          <div><span>Endereço IP</span><b>${esc(c.assinado_ip || '—')}</b></div>
+          <div><span>Dispositivo / Navegador</span><b>${esc(resumoDispositivo(c.assinado_ua))}</b></div>
+          <div><span>Aceites obrigatórios</span><b>Cláusulas${c.aceite_entrega_tecnica ? ' + Entrega técnica e manual ✓' : ' ✓'}</b></div>
+        </div>
+        ${c.assinado_hash ? `<div class="hash-box"><span>Código de integridade (SHA-256)</span><code>${esc(c.assinado_hash)}</code></div>` : ''}
+        ${c.assinado_ua ? `<div class="meta" style="font-size:11px;margin-top:6px;word-break:break-all">Agente: ${esc(c.assinado_ua)}</div>` : ''}
+        ${c.renovacoes ? `<div class="meta">${c.renovacoes} renovação(ões) registrada(s) no histórico contratual.</div>` : ''}
         ${c.assinatura_img ? `<img class="assinatura-img" src="${esc(c.assinatura_img)}" alt="Assinatura">` : ''}
         <button class="btn sec" onclick="window.print()">Salvar em PDF / Imprimir</button>
       </div>`
@@ -1000,6 +1035,13 @@ export async function paginaPublica(env, token) {
     .btn.sec{background:#fff;color:#0E4C64;border:1.5px solid #0E4C64}
     .ok-box{background:#ecfdf3;border:1.5px solid #86efac;border-radius:16px;padding:18px;color:#065f46}
     .ok-tit{font-size:17px;font-weight:800;margin-bottom:4px}.meta{font-size:12.5px;opacity:.85;margin-top:4px}
+    .cert-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin:10px 0}
+    .cert-grid>div{background:rgba(255,255,255,.78);border:1px solid #bbf7d0;border-radius:10px;padding:8px 10px}
+    .cert-grid span{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:#047857;font-weight:700}
+    .cert-grid b{font-size:13.5px;color:#064e3b}
+    .hash-box{background:#fff;border:1px solid #bbf7d0;border-radius:10px;padding:8px 10px;margin-top:8px}
+    .hash-box span{display:block;font-size:10.5px;text-transform:uppercase;color:#047857;font-weight:700;margin-bottom:2px}
+    .hash-box code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;color:#064e3b;word-break:break-all}
     .assinatura-img{display:block;max-height:90px;margin:12px 0;background:#fff;border:1px solid #bbf7d0;border-radius:10px;padding:6px}
     #msg{color:#b42318;font-weight:600;margin-top:10px}
     @media print{body{background:#fff}header{background:#fff;color:#000;border:1px solid #ccc}.btn,form{display:none}.card,.kv{border:1px solid #ddd}}
