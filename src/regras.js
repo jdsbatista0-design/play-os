@@ -78,8 +78,9 @@ export function m3PeloManometro(capacidadeM3, barLido, barCheio) {
 export function situacaoComodato(c, hoje = hojeBR()) {
   const limite = prazoComodato(c);
   const fim = c.recolhido_em || c.devolvido_em || hoje;
-  const diasAtraso = Math.max(0, diasEntre(limite, fim));
-  const valorDiarias = round2(diasAtraso * (c.diaria || 0));
+  const trocaLivre = c.regime === 'troca_livre';
+  const diasAtraso = trocaLivre ? 0 : Math.max(0, diasEntre(limite, fim));
+  const valorDiarias = trocaLivre ? 0 : round2(diasAtraso * (c.diaria || 0));
   const lancado = round2(c.diarias_lancadas || 0);
   const encerrado = !!(c.recolhido_em || c.devolvido_em || c.status === 'encerrado');
   let situacao;

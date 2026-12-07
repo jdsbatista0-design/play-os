@@ -195,11 +195,13 @@ export async function registrarOperacao(env, u, b, opc = {}) {
       await encerrarCustodiaAberta(env, u, cil.id, hoje, 'Saneamento automático antes de nova entrega');
     }
     const ops = [];
+    const regimeCom = cliente.regime_cilindros === 'troca_livre' ? 'troca_livre' : 'comodato';
+    const diariaCom = regimeCom === 'troca_livre' ? 0 : num(p.diaria || 30);
     if (!emTransito && cil.propriedade === 'play') {
       ops.push(
-        env.DB.prepare(`INSERT INTO comodatos (cilindro_id, cliente_id, entregue_em, dias_livres, diaria, termo_token, termo_aceite_em, entregue_por, obs)
-          SELECT ?,?,?,?,?,?,?,?,? FROM cilindros WHERE id = ? AND localizacao IN ('na_play','em_transporte')`)
-          .bind(cil.id, cliente.id, hoje, dias, num(p.diaria || 30), token, ctrAssinado?.assinado_em || null, u.id, obs, cil.id),
+        env.DB.prepare(`INSERT INTO comodatos (cilindro_id, cliente_id, entregue_em, dias_livres, diaria, regime, termo_token, termo_aceite_em, entregue_por, obs)
+          SELECT ?,?,?,?,?,?,?,?,?,? FROM cilindros WHERE id = ? AND localizacao IN ('na_play','em_transporte')`)
+          .bind(cil.id, cliente.id, hoje, dias, diariaCom, regimeCom, token, ctrAssinado?.assinado_em || null, u.id, obs, cil.id),
       );
     }
     ops.push(
@@ -333,12 +335,14 @@ export async function registrarOperacao(env, u, b, opc = {}) {
         WHERE id = ? AND localizacao IN ('no_cliente','em_transporte')`).bind(legRet.local, legRet.gas, volRet, condRet, sitRet, ret.id),
     );
     let idxNovoKom = -1;
+    const regimeTroca = cliente.regime_cilindros === 'troca_livre' ? 'troca_livre' : 'comodato';
+    const diariaTroca = regimeTroca === 'troca_livre' ? 0 : num(p.diaria || 30);
     if (sai.propriedade === 'play') {
       idxNovoKom = batchOps.length;
       batchOps.push(
-        env.DB.prepare(`INSERT INTO comodatos (cilindro_id, cliente_id, entregue_em, dias_livres, diaria, termo_token, troca_de, entregue_por, obs)
-          SELECT ?,?,?,?,?,?,?,?,? FROM cilindros WHERE id = ? AND localizacao IN ('na_play','em_transporte')`)
-          .bind(sai.id, clienteId, hoje, dias, num(p.diaria || 30), token, kAberto?.id || null, u.id, obs, sai.id),
+        env.DB.prepare(`INSERT INTO comodatos (cilindro_id, cliente_id, entregue_em, dias_livres, diaria, regime, termo_token, troca_de, entregue_por, obs)
+          SELECT ?,?,?,?,?,?,?,?,?,? FROM cilindros WHERE id = ? AND localizacao IN ('na_play','em_transporte')`)
+          .bind(sai.id, clienteId, hoje, dias, diariaTroca, regimeTroca, token, kAberto?.id || null, u.id, obs, sai.id),
       );
     }
     const idxSaiUpd = batchOps.length;

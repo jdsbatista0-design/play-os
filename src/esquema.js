@@ -1,7 +1,7 @@
 // Esquema do banco D1 do Play OS — v20 (Gestão à Vista, Controle Real de Gás e Blindagem de Custódia).
 // 100% independente de ERP/Olist · Migrações estritamente aditivas (nunca apaga tabelas ou dados existentes).
 
-const VERSAO = '26';
+const VERSAO = '27';
 
 const SQL = `
 CREATE TABLE IF NOT EXISTS meta (chave TEXT PRIMARY KEY, valor TEXT);
@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS clientes (
   responsavel_compras TEXT,
   vendedor_id INTEGER,
   tipo TEXT NOT NULL DEFAULT 'empresa',
+  regime_cilindros TEXT NOT NULL DEFAULT 'comodato',
   tabela TEXT NOT NULL DEFAULT 'final',
   obs TEXT,
   criado_em TEXT NOT NULL DEFAULT (datetime('now'))
@@ -432,7 +433,7 @@ export async function garantirEsquema(env) {
     try { await db.prepare(sql).run(); } catch {}
   }
 
-  // Migrações aditivas (v14–v25). Regra 06/12/2026: nenhuma migração altera a diária já salva.
+  // Migrações aditivas (v14–v27). Regra 06/12/2026: nenhuma migração altera a diária já salva.
   await addCols('clientes', [
     ['rua', 'TEXT'],
     ['numero', 'TEXT'],
@@ -440,6 +441,7 @@ export async function garantirEsquema(env) {
     ['cep', 'TEXT'],
     ['estado', 'TEXT'],
     ['pais', "TEXT DEFAULT 'Brasil'"],
+    ['regime_cilindros', "TEXT NOT NULL DEFAULT 'comodato'"],
   ]);
   await addCols('cilindro_tipos', [['ativo', 'INTEGER NOT NULL DEFAULT 1'], ['bar_cheio', 'REAL']]);
   await addCols('cilindros', [
@@ -472,6 +474,7 @@ export async function garantirEsquema(env) {
   await addCols('comodatos', [
     ['termo_texto', 'TEXT'],
     ['recolhido_em', 'TEXT'],
+    ['regime', "TEXT NOT NULL DEFAULT 'comodato'"],
     ['diarias_lancadas', 'REAL NOT NULL DEFAULT 0'],
     ['diaria_status', "TEXT NOT NULL DEFAULT 'aberta'"],
     ['diaria_cobrada_em', 'TEXT'],

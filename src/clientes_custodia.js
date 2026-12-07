@@ -11,7 +11,7 @@ const soDigitos = (v) => String(v || '').replace(/\D+/g, '') || null;
 // Carrega base de clientes e custódia em 1 batch (ZERO N+1)
 async function carregarCustodia(env) {
   const [cls, cils, ops, ctrs] = await env.DB.batch([
-    env.DB.prepare(`SELECT id, nome, nome_fantasia, documento, documento_limpo, telefone, whatsapp, endereco, rua, numero, complemento, cep, bairro, cidade, estado, pais, regiao, rota, segmento, responsavel_compras, obs, criado_em FROM clientes ORDER BY nome`),
+    env.DB.prepare(`SELECT id, nome, nome_fantasia, documento, documento_limpo, telefone, whatsapp, endereco, rua, numero, complemento, cep, bairro, cidade, estado, pais, regiao, rota, segmento, responsavel_compras, regime_cilindros, obs, criado_em FROM clientes ORDER BY nome`),
     env.DB.prepare(`
       SELECT c.id, c.codigo, c.tipo, c.numero_gravado, c.cliente_id, c.localizacao, c.condicao_op, c.situacao_com,
         c.ultima_mov_em, c.contrato_ativo_id, t.m3, t.nome tipo_nome, ct.data_devolucao contrato_devolucao
@@ -83,6 +83,7 @@ export async function listarClientesSimples(env, q) {
   const rows = (await env.DB.prepare(`
     SELECT c.id, c.nome, c.nome_fantasia, c.documento, c.documento_limpo, c.telefone, c.whatsapp,
       c.endereco, c.rua, c.numero, c.complemento, c.cep, c.bairro, c.cidade, c.estado, c.pais,
+      COALESCE(c.regime_cilindros, 'comodato') regime_cilindros,
       (SELECT count(*) FROM cilindros x WHERE x.cliente_id = c.id AND x.localizacao = 'no_cliente' AND x.condicao_op != 'baixado') cilindros_posse,
       (SELECT max(op.em) FROM cilindro_operacoes op WHERE op.cliente_id = c.id AND op.status != 'cancelado') ultima_mov
     FROM clientes c
@@ -130,10 +131,23 @@ export async function listarClientesCustodia(env, u, q) {
 }
 
 export async function detalheClienteCustodia(env, u, id) {
-  const { clientes } = await carregarCustodia(env);
-  const cliente = clientes.find((c) => c.id === Number(id));
-  if (!cliente) throw new Erro(404, 'Cliente não encontrado.');
-  const [ops, ctrs] = await env.DB.batch([
+  const cliId = Number(id);
+  const hoje = hojeBR();
+  const [clRes, cilsRes, opsRes, ctrsRes, movAggRes] = await env.DB.batch([
+    env.DB.prepare(`
+      SELECT id, nome, nome_fantasia, documento, documento_limpo, telefone, whatsapp,
+        endereco, rua, numero, complemento, cep, bairro, cidade, estado, pais,
+        regiao, rota, segmento, responsavel_compras, COALESCE(regime_cilindros, 'comodato') regime_cilindros, obs, criado_em
+      FROM clientes WHERE id = ?
+    `).bind(cliId),
+    env.DB.prepare(`
+      SELECT c.id, c.codigo, c.tipo, c.numero_gravado, c.cliente_id, c.localizacao, c.condicao_op, c.situacao_com,
+        c.ultima_mov_em, c.contrato_ativo_id, t.m3, t.nome tipo_nome, ct.data_devolucao contrato_devolucao
+      FROM cilindros c
+      JOIN cilindro_tipos t ON t.codigo = c.tipo
+      LEFT JOIN contratos ct ON ct.id = c.contrato_ativo_id
+      WHERE c.cliente_id = ? AND c.localizacao = 'no_cliente' AND c.condicao_op != 'baixado'
+    `).bind(cliId),
     env.DB.prepare(`
       SELECT op.id, op.tipo, op.status, op.obs, op.evidencia, op.em,
         cs.codigo cil_saida_codigo, cr.codigo cil_retorno_codigo, us.nome usuario_nome
@@ -142,13 +156,39 @@ export async function detalheClienteCustodia(env, u, id) {
       LEFT JOIN cilindros cr ON cr.id = op.cilindro_retorno_id
       LEFT JOIN usuarios us ON us.id = op.usuario_id
       WHERE op.cliente_id = ? ORDER BY op.id DESC LIMIT 80
-    `).bind(cliente.id),
-    env.DB.prepare(`SELECT id, codigo, tipo, titulo, status, data_retirada, data_devolucao, assinado_em, token FROM contratos WHERE cliente_id = ? ORDER BY id DESC LIMIT 40`).bind(cliente.id),
+    `).bind(cliId),
+    env.DB.prepare(`SELECT id, codigo, tipo, titulo, status, data_retirada, data_devolucao, assinado_em, token FROM contratos WHERE cliente_id = ? ORDER BY id DESC LIMIT 40`).bind(cliId),
+    env.DB.prepare(`SELECT count(*) total_movs, max(substr(em,1,10)) ultima_mov FROM cilindro_operacoes WHERE cliente_id = ? AND status != 'cancelado'`).bind(cliId),
   ]);
+  const cl = clRes.results?.[0];
+  if (!cl) throw new Erro(404, 'Cliente não encontrado.');
+  const meusCils = (cilsRes.results || []).map((c) => ({
+    ...c,
+    dias_posse: c.ultima_mov_em ? Math.max(0, diasEntre(String(c.ultima_mov_em).slice(0, 10), hoje)) : 0,
+    vencido: !!(c.contrato_devolucao && c.contrato_devolucao < hoje),
+  }));
+  const ctrsAbertos = (ctrsRes.results || []).filter((ct) => !['arquivado', 'cancelado'].includes(ct.status));
+  const ctrsVencidos = ctrsAbertos.filter((ct) => ct.data_devolucao && ct.data_devolucao < hoje).length;
+  const cilsVencidos = meusCils.filter((c) => c.vencido).length;
+  const mov = movAggRes.results?.[0];
+  const cliente = {
+    ...cl,
+    representante: cl.responsavel_compras || null,
+    cilindros_posse: meusCils.length,
+    cilindros_lista: meusCils,
+    capacidade_posse_m3: round2(meusCils.reduce((s, c) => s + num(c.m3), 0)),
+    contratos_ativos: ctrsAbertos.length,
+    contratos_sem_assinatura: ctrsAbertos.filter((ct) => !ct.assinado_em).length,
+    contratos_vencidos: Math.max(ctrsVencidos, cilsVencidos),
+    devolucoes_abertas: meusCils.length,
+    max_dias_posse: meusCils.reduce((m, c) => Math.max(m, c.dias_posse || 0), 0),
+    total_movimentacoes: mov?.total_movs || 0,
+    ultima_movimentacao: mov?.ultima_mov || null,
+  };
   return {
     cliente,
-    movimentacoes: ops.results,
-    contratos: ctrs.results,
+    movimentacoes: opsRes.results || [],
+    contratos: ctrsRes.results || [],
   };
 }
 
@@ -195,13 +235,28 @@ export async function salvarClienteCustodia(env, u, id, b) {
   const end = validarEnderecoCliente(b);
   if (!end.ok) throw new Erro(400, end.erro);
 
+  const REGIMES_VALIDOS = new Set(['comodato', 'troca_livre', 'casco_cliente']);
+  let regimeCli = 'comodato';
+  if (b.regime_cilindros != null && String(b.regime_cilindros).trim() !== '') {
+    const rInf = String(b.regime_cilindros).trim();
+    if (!REGIMES_VALIDOS.has(rInf)) throw new Erro(400, 'Regime de cilindros inválido.');
+    if (rInf === 'troca_livre' && !u?.gestao) {
+      await registrar(env, u?.id, 'acesso_negado', `cliente_troca_livre`, `Tentativa de definir regime troca_livre sem perfil de gestão (${u?.funcao || ''})`);
+      throw new Erro(403, 'Somente a gestão pode liberar o regime de Troca Livre (isento de diária).');
+    }
+    regimeCli = rInf;
+  } else if (id) {
+    const atualReg = await env.DB.prepare(`SELECT COALESCE(regime_cilindros, 'comodato') reg FROM clientes WHERE id = ?`).bind(Number(id)).first('reg');
+    if (atualReg) regimeCli = atualReg;
+  }
+
   const tipoCli = b.tipo || (docLimpo?.length === 11 ? 'pessoa_fisica' : 'empresa');
   const resp = limpo(b.representante) || limpo(b.responsavel_compras);
   const vals = [
     nome, limpo(b.nome_fantasia), doc, docLimpo, tel, wa,
     end.endereco, end.rua, end.numero, end.complemento, end.cep,
     end.bairro, end.cidade, end.estado, end.pais,
-    limpo(b.regiao), limpo(b.rota), resp, limpo(b.obs),
+    limpo(b.regiao), limpo(b.rota), resp, regimeCli, limpo(b.obs),
   ];
 
   if (id) {
@@ -209,15 +264,15 @@ export async function salvarClienteCustodia(env, u, id, b) {
       UPDATE clientes SET
         nome=?, nome_fantasia=?, documento=?, documento_limpo=?, telefone=?, whatsapp=?,
         endereco=?, rua=?, numero=?, complemento=?, cep=?, bairro=?, cidade=?, estado=?, pais=?,
-        regiao=?, rota=?, responsavel_compras=?, obs=?, tipo=?
+        regiao=?, rota=?, responsavel_compras=?, regime_cilindros=?, obs=?, tipo=?
       WHERE id = ?
     `).bind(...vals, tipoCli, Number(id)).run();
-    await registrar(env, u.id, 'cliente_atualizado', `cliente #${id}`, nome);
+    await registrar(env, u.id, 'cliente_atualizado', `cliente #${id}`, `${nome}${regimeCli !== 'comodato' ? ' · ' + regimeCli : ''}`);
     return { id: Number(id) };
   }
   const r = await env.DB.prepare(`
-    INSERT INTO clientes (nome, nome_fantasia, documento, documento_limpo, telefone, whatsapp, endereco, rua, numero, complemento, cep, bairro, cidade, estado, pais, regiao, rota, responsavel_compras, obs, tipo)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    INSERT INTO clientes (nome, nome_fantasia, documento, documento_limpo, telefone, whatsapp, endereco, rua, numero, complemento, cep, bairro, cidade, estado, pais, regiao, rota, responsavel_compras, regime_cilindros, obs, tipo)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
   `).bind(...vals, tipoCli).run();
   await registrar(env, u.id, 'cliente_criado', `cliente #${r.meta.last_row_id}`, nome);
   return { id: r.meta.last_row_id };
