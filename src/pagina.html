@@ -555,6 +555,31 @@ const LBL_FUNCAO = {
 };
 const lbl = (k) => LBL[k] || String(k || '—').replace(/_/g, ' ');
 const lblFuncao = (k) => LBL_FUNCAO[k] || lbl(k);
+const fmtM3 = (m3) => {
+  if (m3 == null || m3 === '') return '';
+  const n = Number(m3);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  return `${String(Number(n.toFixed(2))).replace('.', ',')} m³`;
+};
+const tipoLabel = (it) => {
+  if (!it) return '—';
+  const m = fmtM3(it.m3);
+  const nm = String(it.nome || it.tipo_nome || it.codigo || it.tipo || '').trim();
+  if (m && nm && !nm.toLowerCase().includes('m³')) return `${m} (${nm})`;
+  return m || nm || '—';
+};
+const tipoLabelCurto = (it) => {
+  if (!it) return '—';
+  const m = fmtM3(it.m3);
+  const nm = String(it.nome || it.tipo_nome || it.codigo || it.tipo || '').trim();
+  if (m && nm && !nm.toLowerCase().includes('m³')) return `${m} · ${nm}`;
+  return m || nm || '—';
+};
+const buscaCilMatch = (c, q) => {
+  if (!q) return true;
+  const m = c.m3 != null ? `${c.m3} ${String(c.m3).replace('.', ',')} ${fmtM3(c.m3)}` : '';
+  return `${c.codigo || ''} ${c.numero_gravado || ''} ${c.tipo_nome || ''} ${c.tipo || ''} ${m} ${c.cliente_nome || ''} ${c.localizacao_label || ''} ${c.estado_atual_label || ''}`.toLowerCase().includes(q);
+};
 
 function toast(msg, tipo = '') {
   const el = document.createElement('div'); el.className = 'toast ' + tipo; el.textContent = msg;
@@ -1006,7 +1031,7 @@ function renderResultadosBusca(res, qTexto, modoModal = false) {
   }
   return `
     ${cils.length ? `<div class="gsearch-grp">Cilindros</div>${cils.map((c) => `<button class="gsearch-it" onclick="${limpar}abrirCilindro('${esc(c.codigo)}')">
-      <span><b class="mono">${esc(c.codigo)}</b> · ${esc(c.tipo_nome || c.tipo)}${c.cliente_nome ? ` · <span class="small">${esc(c.cliente_nome)}</span>` : ''}</span>
+      <span><b class="mono">${esc(c.codigo)}</b> · ${esc(tipoLabel(c))}${c.cliente_nome ? ` · <span class="small">${esc(c.cliente_nome)}</span>` : ''}</span>
       <span class="badge ${c.etapa ? badgeCorEtapa(c.etapa) : 'brand'}">${esc(c.estado_atual_label || lbl(c.condicao_op || c.localizacao || ''))}</span>
     </button>`).join('')}` : ''}
     ${clis.length ? `<div class="gsearch-grp">Clientes</div>${clis.map((c) => `<button class="gsearch-it" onclick="${limpar}abrirCliente(${c.id})">
@@ -1028,7 +1053,7 @@ function atualizarBuscaGlobal(val) {
   if (!q) { clearTimeout(_gBuscaTimer); box.innerHTML = ''; return; }
   const ql = q.toLowerCase();
   const cilsLoc = (S.cilData?.cilindros || S.gvData?.cilindros || [])
-    .filter((c) => c.condicao_op !== 'baixado' && `${c.codigo} ${c.numero_gravado || ''} ${c.tipo_nome} ${c.cliente_nome || ''}`.toLowerCase().includes(ql))
+    .filter((c) => c.condicao_op !== 'baixado' && buscaCilMatch(c, ql))
     .slice(0, 6);
   const clisLoc = (S.clientesBase || [])
     .filter((c) => `${c.nome} ${c.bairro || ''} ${c.whatsapp || ''}`.toLowerCase().includes(ql))
@@ -1290,11 +1315,11 @@ function renderListaElegivelFluxo(lado) {
   if (lado === 'saida') {
     const q = (w.buscaSai || '').trim().toLowerCase();
     const sel = new Set(w.saidas.map((x) => x.codigo));
-    const list = cils.filter((c) => elegivelFluxo(c, 'saida') && !sel.has(c.codigo) && (!w.capSai || c.tipo === w.capSai) && (!q || `${c.codigo} ${c.numero_gravado || ''} ${c.tipo_nome}`.toLowerCase().includes(q)));
-    if (!list.length) return `<div class="small" style="padding:10px;text-align:center">Nenhum cilindro pronto elegível neste filtro (${w.capSai ? 'tente limpar a capacidade' : 'verifique os cilindros na Play'}).</div>`;
+    const list = cils.filter((c) => elegivelFluxo(c, 'saida') && !sel.has(c.codigo) && (!w.capSai || c.tipo === w.capSai) && buscaCilMatch(c, q));
+    if (!list.length) return `<div class="small" style="padding:10px;text-align:center">Nenhum cilindro pronto elegível neste filtro (${w.capSai ? 'tente limpar o tamanho' : 'verifique os cilindros na Play'}).</div>`;
     return list.slice(0, 25).map((c) => `<button type="button" class="tap-item" onclick="addSaidaFluxo('${esc(c.codigo)}')">
       <div class="tap-item-main">
-        <div class="tap-item-top"><b class="mono">${esc(c.codigo)}</b><span>·</span><b>${esc(c.tipo_nome)}</b><span class="small">(${numBR(c.m3)} m³)${c.numero_gravado ? ' · Série ' + esc(c.numero_gravado) : ''}</span></div>
+        <div class="tap-item-top"><b class="mono">${esc(c.codigo)}</b><span>·</span><b>${esc(tipoLabel(c))}</b>${c.numero_gravado ? `<span class="small">· Série ${esc(c.numero_gravado)}</span>` : ''}</div>
         <div class="tap-item-sub">Gás aferido: ${esc(c.gas_info?.gas_label || numBR(c.m3) + ' m³')}</div>
       </div>
       <span class="badge ok">+ Selecionar</span>
@@ -1302,14 +1327,14 @@ function renderListaElegivelFluxo(lado) {
   }
   const q = (w.buscaEnt || '').trim().toLowerCase();
   const sel = new Set(w.entradas.filter((x) => !x.sem_identificacao).map((x) => x.codigo));
-  const list = cils.filter((c) => elegivelFluxo(c, 'entrada') && !sel.has(c.codigo) && (!w.capEnt || c.tipo === w.capEnt) && (!w.cliente_id || !c.cliente_id || Number(c.cliente_id) === Number(w.cliente_id) || q) && (!q || `${c.codigo} ${c.numero_gravado || ''} ${c.cliente_nome || ''} ${c.tipo_nome}`.toLowerCase().includes(q)));
-  if (!list.length) return `<div class="small" style="padding:10px;text-align:center">Nenhum cilindro cadastrado fora da Play neste filtro. Use <b>+ Sem etiqueta</b> acima se precisar receber sem código.</div>`;
+  const list = cils.filter((c) => elegivelFluxo(c, 'entrada') && !sel.has(c.codigo) && (!w.capEnt || c.tipo === w.capEnt) && (!w.cliente_id || Number(c.cliente_id) === Number(w.cliente_id) || (q && w.modo !== 'retirada')) && buscaCilMatch(c, q));
+  if (!list.length) return `<div class="small" style="padding:10px;text-align:center">${w.cliente_id && w.modo === 'retirada' ? 'Este cliente não possui cilindros fora da Play neste filtro.' : 'Nenhum cilindro fora da Play neste filtro.'}</div>`;
   return list.slice(0, 25).map((c) => `<button type="button" class="tap-item" onclick="addEntradaFluxo('${esc(c.codigo)}')">
     <div class="tap-item-main">
-      <div class="tap-item-top"><b class="mono">${esc(c.codigo)}</b><span>·</span><b>${esc(c.tipo_nome)}</b><span class="small">(${numBR(c.m3)} m³)</span></div>
+      <div class="tap-item-top"><b class="mono">${esc(c.codigo)}</b><span>·</span><b>${esc(tipoLabel(c))}</b></div>
       <div class="tap-item-sub">${esc(c.cliente_nome || 'Fora da Play')} · há ${c.dias_na_situacao || 0}d${c.diasAtraso ? ` · <b style="color:var(--err)">${c.diasAtraso}d atraso</b>` : ''}</div>
     </div>
-    <span class="badge brand">+ Receber</span>
+    <span class="badge brand">+ Retirar</span>
   </button>`).join('');
 }
 
@@ -1318,19 +1343,35 @@ function renderListaCliFluxo(baseArg = null) {
   const normTxt = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const qCli = normTxt(w.buscaCli || '');
   const qCliDig = String(w.buscaCli || '').replace(/\D+/g, '');
+  const foraPorCli = new Map();
+  for (const c of (S.cilData?.cilindros || [])) {
+    if (c.cliente_id && elegivelFluxo(c, 'entrada')) {
+      foraPorCli.set(Number(c.cliente_id), (foraPorCli.get(Number(c.cliente_id)) || 0) + 1);
+    }
+  }
+  const soComFora = w.modo === 'retirada';
   const list = (baseArg || S.clientesBase || []).filter((c) => {
+    if (soComFora && !(foraPorCli.get(Number(c.id)) > 0)) return false;
     if (!qCli) return true;
     if (qCliDig.length >= 3 && `${c.documento || ''}${c.whatsapp || ''}${c.telefone || ''}`.replace(/\D+/g, '').includes(qCliDig)) return true;
     return normTxt(`${c.nome} ${c.nome_fantasia || ''} ${c.bairro || ''} ${c.documento || ''}`).includes(qCli);
   });
-  if (!list.length) return `<div class="small" style="padding:10px;text-align:center">Nenhum cliente encontrado. Clique em <b>+ Novo cliente</b> acima.</div>`;
-  return list.slice(0, 25).map((c) => `<button type="button" class="cli-pick-it" onclick="selecionarClienteFluxo(${c.id},'${esc(c.nome).replace(/'/g, '')}')">
-    <div style="min-width:0">
-      <div style="font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.nome)}</div>
-      <div class="small">${esc([c.documento, c.bairro, c.whatsapp || c.telefone].filter(Boolean).join(' · ') || 'Sem detalhes')}</div>
-    </div>
-    <span class="small" style="color:var(--brand);font-weight:600;flex-shrink:0">Escolher →</span>
-  </button>`).join('');
+  if (!list.length) {
+    return `<div class="small" style="padding:10px;text-align:center">${soComFora ? 'Nenhum cliente com cilindro fora da Play neste filtro.' : 'Nenhum cliente encontrado. Clique em <b>+ Novo cliente</b> acima.'}</div>`;
+  }
+  return list.slice(0, 25).map((c) => {
+    const qFora = foraPorCli.get(Number(c.id)) || 0;
+    return `<button type="button" class="cli-pick-it" onclick="selecionarClienteFluxo(${c.id},'${esc(c.nome).replace(/'/g, '')}')">
+      <div style="min-width:0">
+        <div style="font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.nome)}</div>
+        <div class="small">${esc([c.documento, c.bairro, c.whatsapp || c.telefone].filter(Boolean).join(' · ') || 'Sem detalhes')}</div>
+      </div>
+      <div class="row" style="gap:5px;flex-shrink:0">
+        ${qFora ? `<span class="badge warn">${qFora} fora</span>` : ''}
+        <span class="small" style="color:var(--brand);font-weight:600">Escolher →</span>
+      </div>
+    </button>`;
+  }).join('');
 }
 
 async function cadastrarCascoClienteNoFluxo(f) {
@@ -1510,7 +1551,7 @@ function renderFluxo() {
           ${w.novoCascoAberto ? `<form style="background:#fff;border:1px solid var(--brand);border-radius:10px;padding:10px;margin-bottom:10px" onsubmit="event.preventDefault();cadastrarCascoClienteNoFluxo(this)">
             <b style="font-size:13px;display:block;margin-bottom:6px">Novo casco próprio de ${esc(w.cliente_nome)}</b>
             <div class="grid g2" style="gap:8px">
-              <div class="field" style="margin:0"><label>Tamanho *</label><select class="input" name="tipo" required>${tipos.map((t) => `<option value="${esc(t.codigo)}">${esc(t.nome)} (${numBR(t.m3)} m³)</option>`).join('')}</select></div>
+              <div class="field" style="margin:0"><label>Tamanho *</label><select class="input" name="tipo" required>${tipos.map((t) => `<option value="${esc(t.codigo)}">${esc(tipoLabel(t))}</option>`).join('')}</select></div>
               <div class="field" style="margin:0"><label>Nº de série gravado</label><input class="input mono" name="numero_gravado" placeholder="Opcional"></div>
               <div class="field" style="margin:0"><label>Validade teste</label><input class="input" name="validade_teste" type="date"></div>
               <div class="field" style="margin:0"><label>Observação</label><input class="input" name="obs" placeholder="Ex.: Cor/identificação"></div>
@@ -1525,7 +1566,7 @@ function renderFluxo() {
             <div class="small" style="font-weight:700;color:var(--brand);margin-bottom:5px">Já na Play aguardando enchimento (${cascosNaPlayVazios.length}):</div>
             <div class="tap-list" style="max-height:160px">${cascosNaPlayVazios.map((c) => `<div class="tap-item" style="cursor:default">
               <div class="tap-item-main">
-                <div class="tap-item-top"><b class="mono">${esc(c.codigo)}</b><span>·</span><b>${esc(c.tipo_nome)}</b><span class="small">(${numBR(c.m3)} m³)</span></div>
+                <div class="tap-item-top"><b class="mono">${esc(c.codigo)}</b><span>·</span><b>${esc(tipoLabel(c))}</b></div>
                 <div class="tap-item-sub">Na Play · ${esc(lbl(c.condicao_op))}${c.numero_gravado ? ' · Série ' + esc(c.numero_gravado) : ''}</div>
               </div>
               <button type="button" class="btn xs pri" onclick="fecharModal();abrirModalEncherPequenos({destino:'${esc(c.codigo)}'})">Encher agora →</button>
@@ -1535,7 +1576,7 @@ function renderFluxo() {
           ${w.entradas.length ? `<div style="margin-bottom:8px;display:flex;flex-direction:column;gap:6px">${w.entradas.map((it, idx) => `
             <div style="background:#fff;border:1px solid var(--brand);border-radius:9px;padding:8px 10px">
               <div class="between">
-                <span><b class="mono">${esc(it.codigo)}</b> · ${esc(it.tipo_nome)} <span class="badge">Casco do cliente</span></span>
+                <span><b class="mono">${esc(it.codigo)}</b> · ${esc(tipoLabel(it))} <span class="badge">Casco do cliente</span></span>
                 <button type="button" class="btn xs ghost" onclick="_W.entradas.splice(${idx},1);renderFluxo()">Remover</button>
               </div>
               ${canal === 'balcao' ? `<div class="row" style="margin-top:6px;gap:6px">
@@ -1549,7 +1590,7 @@ function renderFluxo() {
             <div class="small" style="font-weight:600;margin-bottom:5px;color:var(--muted)">Cascos cadastrados com o cliente (toque para ${canal === 'rota' ? 'agendar coleta' : 'receber no balcão'}):</div>
             <div class="tap-list" style="max-height:170px">${cascosFora.map((c) => `<button type="button" class="tap-item" onclick="addEntradaFluxo('${esc(c.codigo)}')">
               <div class="tap-item-main">
-                <div class="tap-item-top"><b class="mono">${esc(c.codigo)}</b><span>·</span><b>${esc(c.tipo_nome)}</b><span class="small">(${numBR(c.m3)} m³)</span></div>
+                <div class="tap-item-top"><b class="mono">${esc(c.codigo)}</b><span>·</span><b>${esc(tipoLabel(c))}</b></div>
                 <div class="tap-item-sub">Com cliente${c.numero_gravado ? ' · Série ' + esc(c.numero_gravado) : ''}</div>
               </div>
               <span class="badge brand">+ ${canal === 'rota' ? 'Coletar' : 'Receber'}</span>
@@ -1564,12 +1605,12 @@ function renderFluxo() {
           </div>
           ${w.saidas.length ? `<div style="margin-bottom:8px;display:flex;flex-direction:column;gap:5px">${w.saidas.map((it, idx) => `
             <div class="between" style="background:var(--brand-soft);border:1px solid #c6e2ee;border-radius:9px;padding:7px 10px">
-              <span><b class="mono">${esc(it.codigo)}</b> · ${esc(it.tipo_nome)} <span class="small">(${numBR(it.gas_aferido_m3)} m³ · Casco próprio)</span></span>
+              <span><b class="mono">${esc(it.codigo)}</b> · ${esc(tipoLabel(it))} <span class="small">(gás ${numBR(it.gas_aferido_m3)} m³ · Casco próprio)</span></span>
               <button type="button" class="btn xs ghost" onclick="_W.saidas.splice(${idx},1);renderFluxo()">Remover</button>
             </div>`).join('')}</div>` : ''}
           ${cascosNaPlayCheios.length ? `<div class="tap-list" style="max-height:200px">${cascosNaPlayCheios.map((c) => `<button type="button" class="tap-item" onclick="addSaidaFluxo('${esc(c.codigo)}')">
             <div class="tap-item-main">
-              <div class="tap-item-top"><b class="mono">${esc(c.codigo)}</b><span>·</span><b>${esc(c.tipo_nome)}</b><span class="small">(${numBR(c.m3)} m³)</span></div>
+              <div class="tap-item-top"><b class="mono">${esc(c.codigo)}</b><span>·</span><b>${esc(tipoLabel(c))}</b></div>
               <div class="tap-item-sub">Gás aferido: ${esc(c.gas_info?.gas_label || numBR(c.m3) + ' m³')} · Casco próprio</div>
             </div>
             <span class="badge ok">+ Devolver cheio</span>
@@ -1588,23 +1629,24 @@ function renderFluxo() {
 
   const blocoEntrada = (w.modo === 'retirada' || w.modo === 'troca') ? `
     <div class="card" style="padding:12px;margin-bottom:0;background:#fafbfc">
-      <div class="between" style="margin-bottom:8px">
-        <b style="font-size:13px">${w.modo === 'troca' ? 'Volta do cliente' : 'Cilindro(s) para recolher'} (${w.entradas.length})</b>
+      <div class="between" style="margin-bottom:4px">
+        <b style="font-size:13px">${w.modo === 'troca' ? 'Volta do cliente (fora da Play)' : 'Cilindro(s) fora da Play para retirar'} (${w.entradas.length})</b>
         <div class="row" style="gap:5px">
           <button type="button" class="btn xs" onclick="abrirLeitorQR((cod)=>{addEntradaFluxo(cod);renderFluxo()})">${IC.qr} Bipar</button>
           ${canal === 'balcao' ? `<button type="button" class="btn xs" onclick="_W.provFormAberto=!_W.provFormAberto;renderFluxo()">+ Sem etiqueta</button>` : ''}
         </div>
       </div>
+      ${w.modo === 'retirada' ? `<div class="small" style="margin-bottom:8px;color:var(--muted)">Apenas cilindros que estão fora da Play (com clientes ou em trânsito)</div>` : ''}
 
       ${cilsDoCli.length ? `<div style="margin-bottom:8px">
         <div class="small" style="font-weight:600;margin-bottom:4px;color:var(--brand)">Com ${esc(w.cliente_nome)} agora (toque para adicionar):</div>
-        <div class="row" style="gap:5px;flex-wrap:wrap">${cilsDoCli.map((c) => `<button type="button" class="btn xs" style="border-color:var(--brand);color:var(--brand)" onclick="addEntradaFluxo('${esc(c.codigo)}')">+ <b class="mono">${esc(c.codigo)}</b> ${esc(c.tipo_nome)}</button>`).join('')}</div>
-      </div>` : ''}
+        <div class="row" style="gap:5px;flex-wrap:wrap">${cilsDoCli.map((c) => `<button type="button" class="btn xs" style="border-color:var(--brand);color:var(--brand)" onclick="addEntradaFluxo('${esc(c.codigo)}')">+ <b class="mono">${esc(c.codigo)}</b> · ${esc(tipoLabel(c))}</button>`).join('')}</div>
+      </div>` : (w.modo === 'retirada' && w.cliente_id && !w.entradas.length ? `<div class="small" style="padding:8px 10px;border-radius:8px;background:var(--warn-bg);color:var(--warn);font-weight:600;margin-bottom:8px">Este cliente não tem cilindros fora da Play no momento.</div>` : '')}
 
       ${w.provFormAberto ? `<form style="background:#fff;border:1px solid var(--line-2);border-radius:10px;padding:10px;margin-bottom:10px" onsubmit="event.preventDefault();addProvisorioFluxo(this)">
         <b style="font-size:13px;display:block;margin-bottom:6px">Receber sem etiqueta (Aguardando identificação)</b>
         <div class="grid g2" style="gap:8px">
-          <div class="field" style="margin:0"><label>Tamanho estimado</label><select class="input" name="tipo_estimado"><option value="">Indefinido</option>${tipos.map((t) => `<option value="${esc(t.codigo)}">${esc(t.nome)} (${numBR(t.m3)} m³)</option>`).join('')}</select></div>
+          <div class="field" style="margin:0"><label>Tamanho estimado</label><select class="input" name="tipo_estimado"><option value="">Indefinido</option>${tipos.map((t) => `<option value="${esc(t.codigo)}">${esc(tipoLabel(t))}</option>`).join('')}</select></div>
           <div class="field" style="margin:0"><label>Série gravada</label><input class="input mono" name="numero_serie" placeholder="Opcional"></div>
           <div class="field" style="margin:0"><label>Condição</label><select class="input" name="condicao_fisica"><option value="boa">Boa</option><option value="avaria">Avaria</option><option value="manutencao">Manutenção</option></select></div>
           <div class="field" style="margin:0"><label>Gás</label><select class="input" name="gas_situacao" onchange="this.closest('form').querySelector('.prov-m3').style.display=this.value==='residual'?'block':'none'"><option value="nao_aferido">Não aferido</option><option value="vazio">Vazio</option><option value="residual">Residual (m³)</option><option value="cheio">Cheio</option></select></div>
@@ -1617,13 +1659,13 @@ function renderFluxo() {
       ${w.entradas.length ? `<div style="margin-bottom:8px;display:flex;flex-direction:column;gap:6px">${w.entradas.map((it, idx) => it.sem_identificacao ? `
         <div style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:9px;padding:8px 10px">
           <div class="between">
-            <div><span class="badge" style="background:#ede9fe;color:#6d28d9">SEM ID</span> <b>${esc(it.tipo_nome)}</b></div>
+            <div><span class="badge" style="background:#ede9fe;color:#6d28d9">SEM ID</span> <b>${esc(tipoLabel(it))}</b></div>
             <button type="button" class="btn xs ghost" onclick="_W.entradas.splice(${idx},1);renderFluxo()">Remover</button>
           </div>
         </div>` : `
         <div style="background:#fff;border:1px solid var(--line);border-radius:9px;padding:8px 10px">
           <div class="between">
-            <div><b class="mono">${esc(it.codigo)}</b> · ${esc(it.tipo_nome)} <span class="small">(${numBR(it.m3)} m³)</span></div>
+            <div><b class="mono">${esc(it.codigo)}</b> · <b>${esc(tipoLabel(it))}</b></div>
             <button type="button" class="btn xs ghost" onclick="_W.entradas.splice(${idx},1);renderFluxo()">Remover</button>
           </div>
           ${canal === 'balcao' ? `<div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap">
@@ -1635,11 +1677,12 @@ function renderFluxo() {
           ${it.nao_aferido ? `<div style="margin-top:6px"><input class="input" style="padding:5px 8px;min-height:34px;font-size:13px" value="${esc(it.motivo || '')}" placeholder="Motivo de não medir *" oninput="_W.entradas[${idx}].motivo=this.value"></div>` : ''}` : `<div class="small" style="margin-top:3px">Motorista medirá o manômetro na coleta</div>`}
         </div>`).join('')}</div>` : ''}
 
-      <details ${!cilsDoCli.length && !w.entradas.length ? 'open' : ''}>
-        <summary class="small" style="cursor:pointer;font-weight:600;color:var(--muted);margin-bottom:6px">Buscar outro cilindro fora da Play</summary>
-        <input class="input" style="margin-bottom:6px;padding:7px 10px;font-size:13.5px" placeholder="Código, série ou cliente..." value="${esc(w.buscaEnt)}" oninput="_W.buscaEnt=this.value;document.getElementById('fl-ent-l').innerHTML=renderListaElegivelFluxo('entrada')">
-        <div id="fl-ent-l" class="tap-list" style="max-height:170px">${renderListaElegivelFluxo('entrada')}</div>
-      </details>
+      <div class="cap-pills">
+        <button type="button" class="${!w.capEnt ? 'on' : ''}" onclick="_W.capEnt='';renderFluxo()">Todos</button>
+        ${tipos.map((t) => `<button type="button" class="${w.capEnt === t.codigo ? 'on' : ''}" onclick="_W.capEnt='${esc(t.codigo)}';renderFluxo()">${esc(tipoLabelCurto(t))}</button>`).join('')}
+      </div>
+      <input class="input" style="margin-bottom:6px;padding:7px 10px;font-size:13.5px" placeholder="Filtrar código, tamanho (2,2 / 7,8) ou cliente..." value="${esc(w.buscaEnt)}" oninput="_W.buscaEnt=this.value;document.getElementById('fl-ent-l').innerHTML=renderListaElegivelFluxo('entrada')">
+      <div id="fl-ent-l" class="tap-list" style="max-height:${w.modo === 'retirada' ? '230px' : '150px'}">${renderListaElegivelFluxo('entrada')}</div>
     </div>` : '';
 
   const blocoSaida = (w.modo === 'entrega' || w.modo === 'troca') ? `
@@ -1651,15 +1694,15 @@ function renderFluxo() {
 
       ${w.saidas.length ? `<div style="margin-bottom:8px;display:flex;flex-direction:column;gap:5px">${w.saidas.map((it, idx) => `
         <div class="between" style="background:var(--brand-soft);border:1px solid #c6e2ee;border-radius:9px;padding:7px 10px">
-          <span><b class="mono">${esc(it.codigo)}</b> · ${esc(it.tipo_nome)} <span class="small">(${numBR(it.gas_aferido_m3)} m³)</span></span>
+          <span><b class="mono">${esc(it.codigo)}</b> · <b>${esc(tipoLabel(it))}</b> <span class="small">(gás ${numBR(it.gas_aferido_m3)} m³)</span></span>
           <button type="button" class="btn xs ghost" onclick="_W.saidas.splice(${idx},1);renderFluxo()">Remover</button>
         </div>`).join('')}</div>` : ''}
 
       <div class="cap-pills">
         <button type="button" class="${!w.capSai ? 'on' : ''}" onclick="_W.capSai='';renderFluxo()">Todos</button>
-        ${tipos.map((t) => `<button type="button" class="${w.capSai === t.codigo ? 'on' : ''}" onclick="_W.capSai='${esc(t.codigo)}';renderFluxo()">${esc(t.nome)}</button>`).join('')}
+        ${tipos.map((t) => `<button type="button" class="${w.capSai === t.codigo ? 'on' : ''}" onclick="_W.capSai='${esc(t.codigo)}';renderFluxo()">${esc(tipoLabelCurto(t))}</button>`).join('')}
       </div>
-      <input class="input" style="margin-bottom:8px;padding:7px 10px;font-size:13.5px" placeholder="Filtrar código ou série..." value="${esc(w.buscaSai)}" oninput="_W.buscaSai=this.value;document.getElementById('fl-sai-l').innerHTML=renderListaElegivelFluxo('saida')">
+      <input class="input" style="margin-bottom:8px;padding:7px 10px;font-size:13.5px" placeholder="Filtrar código, tamanho (1 / 2,2 / 5,3 / 7,8) ou série..." value="${esc(w.buscaSai)}" oninput="_W.buscaSai=this.value;document.getElementById('fl-sai-l').innerHTML=renderListaElegivelFluxo('saida')">
       <div id="fl-sai-l" class="tap-list" style="max-height:${w.modo === 'troca' ? '160px' : '260px'}">${renderListaElegivelFluxo('saida')}</div>
     </div>` : '';
 
@@ -1679,9 +1722,9 @@ function renderFluxo() {
           <div>
             <div class="os-sec-h"><label>Tipo de atendimento</label></div>
             <div class="seg-bar">
-              <button type="button" class="${w.modo === 'entrega' ? 'on' : ''}" onclick="_W.modo='entrega';renderFluxo()">Entrega</button>
+              <button type="button" class="${w.modo === 'entrega' ? 'on' : ''}" onclick="_W.modo='entrega';_W.entradas=[];renderFluxo()">Entrega</button>
               <button type="button" class="${w.modo === 'troca' ? 'on' : ''}" onclick="_W.modo='troca';renderFluxo()">Troca</button>
-              <button type="button" class="${w.modo === 'retirada' ? 'on' : ''}" onclick="_W.modo='retirada';renderFluxo()">Retirada</button>
+              <button type="button" class="${w.modo === 'retirada' ? 'on' : ''}" onclick="_W.modo='retirada';_W.saidas=[];renderFluxo()">Retirada</button>
               <button type="button" class="${w.modo === 'enchimento' ? 'on' : ''}" onclick="_W.modo='enchimento';renderFluxo()">Enchimento</button>
             </div>
           </div>
@@ -2091,7 +2134,7 @@ function linhaCilindro(c) {
       <input type="checkbox" ${sel ? 'checked' : ''} onchange="toggleSelCil('${esc(c.codigo)}',this.checked)">
     </label>
     <div class="crow-id" onclick="abrirCilindro('${esc(c.codigo)}')">
-      <div><b class="mono">${esc(c.codigo)}</b> <span style="font-weight:600">${esc(c.tipo_nome)}</span> <span class="small num">(${numBR(c.m3)} m³)</span></div>
+      <div><b class="mono">${esc(c.codigo)}</b> <span style="font-weight:600">${esc(tipoLabel(c))}</span></div>
       <div class="small num">há ${c.dias_na_situacao || 0}d</div>
     </div>
     <div onclick="abrirCilindro('${esc(c.codigo)}')" style="cursor:pointer">
@@ -2229,8 +2272,7 @@ function cardCilindro(c, { draggable = false, inColumn = false } = {}) {
     <div class="ccard-top" onclick="abrirCilindro('${esc(c.codigo)}')">
       <div class="row" style="gap:6px">
         <span class="ccard-code">${esc(c.codigo)}</span>
-        <span style="font-weight:700;font-size:13.5px">${esc(c.tipo_nome)}</span>
-        <span class="small num">(${numBR(c.m3)} m³)</span>
+        <span style="font-weight:700;font-size:13.5px">${esc(tipoLabel(c))}</span>
         ${!inColumn ? `<span class="badge ${badgeCorEtapa(c.etapa)}">${esc(c.estado_atual_label || c.etapa_nome || lbl(c.condicao_op))}</span>` : ''}
       </div>
       <span class="small num">há ${c.dias_na_situacao || 0}d</span>
@@ -2724,8 +2766,8 @@ function renderEncherPequenos() {
         <b style="font-size:13px;display:block;margin-bottom:6px">1. Cilindro de origem (de onde sai o gás)</b>
         <div class="field">
           <select class="input" onchange="_EP.origem=this.value;const o=(S.cilData?.cilindros||[]).find(x=>x.codigo===this.value);if(o&&o.m3>0&&o.gas_info?.gas_aferido_m3!=null)_EP.bar_origem_antes=Math.round((Number(o.gas_info.gas_aferido_m3)/Number(o.m3))*barCheioTipo(o.tipo));renderEncherPequenos()">
-            <option value="">Selecione a origem (ex.: T ou R cheio)...</option>
-            ${origens.map((o) => `<option value="${esc(o.codigo)}" ${ep.origem === o.codigo ? 'selected' : ''}>${esc(o.codigo)} · ${esc(o.tipo_nome)} (${numBR(o.gas_info?.gas_aferido_m3 ?? o.m3)} m³)</option>`).join('')}
+            <option value="">Selecione a origem (ex.: 7,8 m³ (T) ou 10 m³ cheio)...</option>
+            ${origens.map((o) => `<option value="${esc(o.codigo)}" ${ep.origem === o.codigo ? 'selected' : ''}>${esc(o.codigo)} · ${esc(tipoLabel(o))} · gás ${numBR(o.gas_info?.gas_aferido_m3 ?? o.m3)} m³</option>`).join('')}
           </select>
         </div>
         <div class="grid g2">
@@ -2742,7 +2784,7 @@ function renderEncherPequenos() {
         <div class="field">
           <select class="input" onchange="_EP.destino=this.value;const d=(S.cilData?.cilindros||[]).find(x=>x.codigo===this.value);if(d)_EP.bar_destino=barCheioTipo(d.tipo);renderEncherPequenos()">
             <option value="">Selecione o cilindro vazio/parcial...</option>
-            ${destinos.map((d) => `<option value="${esc(d.codigo)}" ${ep.destino === d.codigo ? 'selected' : ''}>${esc(d.codigo)} · ${esc(d.tipo_nome)} (${numBR(d.m3)} m³ · ${esc(lbl(d.condicao_op))})${d.propriedade !== 'play' ? ` · [CASCO DE ${esc(d.dono_nome || 'CLIENTE')}]` : ''}</option>`).join('')}
+            ${destinos.map((d) => `<option value="${esc(d.codigo)}" ${ep.destino === d.codigo ? 'selected' : ''}>${esc(d.codigo)} · ${esc(tipoLabel(d))} · ${esc(lbl(d.condicao_op))}${d.propriedade !== 'play' ? ` · [CASCO DE ${esc(d.dono_nome || 'CLIENTE')}]` : ''}</option>`).join('')}
           </select>
         </div>
         <div class="field" style="margin:0"><label>Manômetro no destino DEPOIS (bar) *</label><input class="input num" type="number" step="1" min="0" value="${ep.bar_destino}" placeholder="Ex.: 200" oninput="_EP.bar_destino=this.value;atualizarPrevEP()"></div>
@@ -2847,7 +2889,7 @@ function filtrarGestaoVista() {
     if (dMin > 0 && Number(c.dias_na_situacao || 0) < dMin) return false;
     if (f.atrasados && !(c.diasAtraso > 0)) return false;
     if (f.pendencias && !c.tem_pendencia) return false;
-    if (q && !`${c.codigo} ${c.numero_gravado || ''} ${c.tipo_nome} ${c.cliente_nome || ''} ${c.localizacao_label || ''}`.toLowerCase().includes(q)) return false;
+    if (q && !buscaCilMatch(c, q)) return false;
     return true;
   });
 }
@@ -2946,10 +2988,10 @@ function telaGestaoVista() {
   const topo = `
     <div class="between" style="margin-bottom:10px;gap:8px;flex-wrap:wrap">
       <div class="row" style="flex:1;min-width:220px">
-        <input class="input" style="flex:1;min-width:160px;max-width:300px" placeholder="Buscar código, série ou cliente..." value="${esc(S.gvF.q)}" oninput="S.gvF.q=this.value;atualizarGVCorpo()">
+        <input class="input" style="flex:1;min-width:160px;max-width:300px" placeholder="Buscar código, tamanho (2,2 / 7,8), série ou cliente..." value="${esc(S.gvF.q)}" oninput="S.gvF.q=this.value;atualizarGVCorpo()">
         <select class="input" style="width:auto" onchange="S.gvF.cap=this.value;render()">
           <option value="">Todos tamanhos</option>
-          ${tipos.map((t) => `<option value="${esc(t.codigo)}" ${S.gvF.cap === t.codigo ? 'selected' : ''}>${esc(t.nome)} (${numBR(t.m3)} m³)</option>`).join('')}
+          ${tipos.map((t) => `<option value="${esc(t.codigo)}" ${S.gvF.cap === t.codigo ? 'selected' : ''}>${esc(tipoLabel(t))}</option>`).join('')}
         </select>
       </div>
       <div class="row" style="gap:6px">
@@ -3060,7 +3102,7 @@ function renderGVCorpo() {
           </tr></thead>
           <tbody>
             ${linhas.map((l) => `<tr>
-              <td>${esc(l.nome)} <span class="small">(${numBR(l.m3)} m³)</span></td>
+              <td><b>${esc(fmtM3(l.m3))}</b> <span class="small">(${esc(l.nome)})</span></td>
               ${etapasMtx.map((e) => {
                 const cel = l.celulas[e.id];
                 return `<td><button class="mtx-cell ${cel.qtd ? '' : 'z'}" onclick="abrirCelulaMatriz('${esc(l.codigo)}','${esc(e.id)}')">${fmt(cel)}</button></td>`;
@@ -3108,7 +3150,7 @@ function renderGVCorpo() {
     if (dMin > 0 && Number(c.dias_na_situacao || 0) < dMin) return false;
     if (f.atrasados && !(c.diasAtraso > 0)) return false;
     if (f.pendencias && !c.tem_pendencia) return false;
-    if (q && !`${c.codigo} ${c.numero_gravado || ''} ${c.tipo_nome} ${c.cliente_nome || ''} ${c.localizacao_label || ''}`.toLowerCase().includes(q)) return false;
+    if (q && !buscaCilMatch(c, q)) return false;
     return true;
   });
   const pipeAll = calcularMatrizLocal(tipos, semEtapa, etapasMeta, provs);
@@ -3410,12 +3452,12 @@ function abrirConcluirParada(id) {
       ${['entrega', 'troca'].includes(p.tipo) ? `<div class="field"><label>Cilindro entregue *</label><select class="input" name="cilindro_entrega" required>
         <option value="">Selecione...</option>
         ${p.cil_entrega_codigo && !prontos.some((x) => x.codigo === p.cil_entrega_codigo) ? `<option value="${esc(p.cil_entrega_codigo)}" selected>${esc(p.cil_entrega_codigo)}</option>` : ''}
-        ${prontos.map((c) => `<option value="${esc(c.codigo)}" ${p.cil_entrega_codigo === c.codigo ? 'selected' : ''}>${esc(c.codigo)} · ${esc(c.tipo_nome)} (${numBR(c.m3)} m³)</option>`).join('')}
+        ${prontos.map((c) => `<option value="${esc(c.codigo)}" ${p.cil_entrega_codigo === c.codigo ? 'selected' : ''}>${esc(c.codigo)} · ${esc(tipoLabel(c))}</option>`).join('')}
       </select></div>` : ''}
       ${['retirada', 'devolucao', 'troca'].includes(p.tipo) ? `<div class="field"><label>Cilindro recolhido *</label><select class="input" name="cilindro_recolha" required>
         <option value="">Selecione...</option>
         ${p.cil_recolha_codigo && !cilsCli.some((x) => x.codigo === p.cil_recolha_codigo) ? `<option value="${esc(p.cil_recolha_codigo)}" selected>${esc(p.cil_recolha_codigo)}</option>` : ''}
-        ${cilsCli.map((c) => `<option value="${esc(c.codigo)}" ${p.cil_recolha_codigo === c.codigo ? 'selected' : ''}>${esc(c.codigo)} · ${esc(c.tipo_nome)}</option>`).join('')}
+        ${cilsCli.map((c) => `<option value="${esc(c.codigo)}" ${p.cil_recolha_codigo === c.codigo ? 'selected' : ''}>${esc(c.codigo)} · ${esc(tipoLabel(c))}</option>`).join('')}
       </select></div>
       <div class="field" id="cpar-bar-w"><label>Leitura do manômetro no retorno (bar) — 0 = vazio *</label><input class="input num" name="bar" type="number" step="1" min="0" placeholder="Ex.: 0, 50, 120..."></div>
       <label class="row small" style="margin-bottom:8px;cursor:pointer"><input type="checkbox" name="avaria"> Com avaria / bloquear para inspeção</label>
@@ -3551,7 +3593,7 @@ function telaCacaCilindros() {
         <div style="flex:1;min-width:220px">
           <div class="row" style="gap:6px;flex-wrap:wrap">
             <b class="mono" style="cursor:pointer" onclick="abrirCilindro('${esc(v.codigo)}')">${esc(v.codigo)}</b>
-            <span class="badge">${esc(v.tipo_nome)} (${numBR(v.m3)} m³)</span>
+            <span class="badge">${esc(tipoLabel(v))}</span>
             <span class="badge err">${v.dias_atraso}d atraso</span>
             ${v.os_retirada_agendada ? `<span class="badge ok">Retirada ${esc(v.os_retirada_agendada)}</span>` : ''}
           </div>
@@ -3569,7 +3611,7 @@ function telaCacaCilindros() {
         <div style="flex:1;min-width:220px">
           <div class="row" style="gap:6px;flex-wrap:wrap">
             <b class="mono" style="cursor:pointer" onclick="abrirCilindro('${esc(p.codigo)}')">${esc(p.codigo)}</b>
-            <span class="badge">${esc(p.tipo_nome)} (${numBR(p.m3)} m³)</span>
+            <span class="badge">${esc(tipoLabel(p))}</span>
             <span class="badge err">${p.dias_sem_noticia}d sem notícia</span>
           </div>
           <div style="margin-top:4px;font-weight:600">${p.ultimo_cliente_nome ? `Último cliente: ${esc(p.ultimo_cliente_nome)}` : 'Sem cliente vinculado'}${p.saldo_diarias > 0 ? ` <span class="small">· diárias até extravio: <b>${brl(p.saldo_diarias)}</b></span>` : ''}</div>
@@ -3670,7 +3712,7 @@ function filtrarCils() {
     if (S.cilFiltro === 'extraviados' && c.etapa !== 'extraviados') return false;
     if (S.cilFiltro === 'pendencia' && !c.tem_pendencia) return false;
     if (S.cilFiltro === 'atencao' && !(c.extraviado || c.em_manutencao || c.tem_pendencia)) return false;
-    if (q && !`${c.codigo} ${c.numero_gravado || ''} ${c.tipo_nome} ${c.cliente_nome || ''} ${c.estado_atual_label || ''}`.toLowerCase().includes(q)) return false;
+    if (q && !buscaCilMatch(c, q)) return false;
     return true;
   });
 }
@@ -3748,7 +3790,7 @@ async function abrirCilindro(codigo) {
 
     abrirModal(`
       <div class="dh">
-        <div><h3><span class="mono">${esc(c.codigo)}</span> · ${esc(c.tipo_nome)} (${numBR(c.m3)} m³)</h3><div class="small">${c.numero_gravado ? 'Série: ' + esc(c.numero_gravado) : 'Sem nº série'} · Estado: <b>${esc(lbl(c.condicao_op))}</b></div></div>
+        <div><h3><span class="mono">${esc(c.codigo)}</span> · ${esc(tipoLabel(c))}</h3><div class="small">${c.numero_gravado ? 'Série: ' + esc(c.numero_gravado) : 'Sem nº série'} · Estado: <b>${esc(lbl(c.condicao_op))}</b></div></div>
         <button class="btn xs ghost" onclick="fecharModal()">Fechar</button>
       </div>
       <div class="db">
@@ -3801,7 +3843,7 @@ function abrirModalNovoCilindro() {
   abrirModal(`<div class="dh"><div><h3>Cadastrar Cilindro</h3><div class="small">Informe capacidade e situação real do cilindro</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <form class="db" id="f-nc" onsubmit="event.preventDefault();salvarNovoCilindroForm(this)">
       <div class="grid g2">
-        <div class="field"><label>Capacidade *</label><select class="input" name="tipo" required>${(S.tipos || []).map((t) => `<option value="${esc(t.codigo)}">${esc(t.nome)} (${numBR(t.m3)} m³)</option>`).join('')}</select></div>
+        <div class="field"><label>Tamanho / Capacidade *</label><select class="input" name="tipo" required>${(S.tipos || []).map((t) => `<option value="${esc(t.codigo)}">${esc(tipoLabel(t))}</option>`).join('')}</select></div>
         <div class="field"><label>Situação inicial *</label>
           <select class="input" name="situacao_inicial" onchange="const b=document.getElementById('nc-bar-w');if(b)b.style.display=this.value==='parcial'?'block':'none'">
             <option value="cheio" selected>Cheio (pronto na Play / White Martins)</option>
@@ -4269,9 +4311,9 @@ function abrirNovoContrato(preCliId = null) {
 function renderCilsNovoContrato() {
   const n = _nc; if (!n) return '';
   const q = n.buscaCil.trim().toLowerCase();
-  const cils = (S.cilData?.cilindros || []).filter((c) => c.condicao_op !== 'baixado' && (!q || `${c.codigo} ${c.tipo_nome} ${c.numero_gravado || ''}`.toLowerCase().includes(q)));
+  const cils = (S.cilData?.cilindros || []).filter((c) => c.condicao_op !== 'baixado' && buscaCilMatch(c, q));
   return cils.slice(0, 40).map((c) => `<label style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 8px;font-size:13px;cursor:pointer;border-bottom:1px solid #f1f5f9">
-    <span style="display:flex;align-items:center;gap:7px"><input type="checkbox" style="width:15px;height:15px;accent-color:var(--brand)" ${n.cils.includes(c.id) ? 'checked' : ''} onchange="if(this.checked)_nc.cils.push(${c.id});else _nc.cils=_nc.cils.filter(x=>x!==${c.id});const e=document.getElementById('nc-cnt');if(e)e.textContent=_nc.cils.length+' selecionado'+(_nc.cils.length===1?'':'s')"> <b class="mono">${esc(c.codigo)}</b> · ${esc(c.tipo_nome)} <span class="small">(${numBR(c.m3)} m³)</span></span>
+    <span style="display:flex;align-items:center;gap:7px"><input type="checkbox" style="width:15px;height:15px;accent-color:var(--brand)" ${n.cils.includes(c.id) ? 'checked' : ''} onchange="if(this.checked)_nc.cils.push(${c.id});else _nc.cils=_nc.cils.filter(x=>x!==${c.id});const e=document.getElementById('nc-cnt');if(e)e.textContent=_nc.cils.length+' selecionado'+(_nc.cils.length===1?'':'s')"> <b class="mono">${esc(c.codigo)}</b> · ${esc(tipoLabel(c))}</span>
     <span class="badge">${esc(lbl(c.localizacao))}</span>
   </label>`).join('') || `<div class="small" style="padding:10px;text-align:center">Nenhum cilindro encontrado.</div>`;
 }
@@ -6023,8 +6065,8 @@ async function abrirLeitorQR(cb = null) {
       <div id="qr-cam" style="text-align:center;margin-bottom:8px"></div>
       <div class="between" style="margin-bottom:8px">
         <select class="input" style="width:auto;padding:7px 10px" onchange="_idCap=this.value;_idLim=30;atualizarListaIdentificar()">
-          <option value="">Todas capacidades</option>
-          ${tipos.map((t) => `<option value="${esc(t.codigo)}">${esc(t.nome)} (${numBR(t.m3)} m³)</option>`).join('')}
+          <option value="">Todos tamanhos</option>
+          ${tipos.map((t) => `<option value="${esc(t.codigo)}">${esc(tipoLabel(t))}</option>`).join('')}
         </select>
         <span id="id-cnt" class="small" style="font-weight:600"></span>
       </div>
@@ -6037,7 +6079,7 @@ function atualizarListaIdentificar() {
   const q = (_idQ || '').trim().toLowerCase();
   const cils = (S.cilData?.cilindros || []).filter((c) => {
     if (_idCap && c.tipo !== _idCap) return false;
-    if (q && !`${c.codigo} ${c.numero_gravado || ''} ${c.tipo_nome} ${c.cliente_nome || ''} ${c.estado_atual_label || ''}`.toLowerCase().includes(q)) return false;
+    if (q && !buscaCilMatch(c, q)) return false;
     return true;
   });
   const cnt = document.getElementById('id-cnt');
@@ -6047,7 +6089,7 @@ function atualizarListaIdentificar() {
   box.innerHTML = cils.slice(0, _idLim).map((c) => `
     <button type="button" class="tap-item" onclick="procQR('${esc(c.codigo)}')">
       <div class="tap-item-main">
-        <div class="tap-item-top"><b class="mono">${esc(c.codigo)}</b><span>·</span><b>${esc(c.tipo_nome)}</b><span class="small">(${numBR(c.m3)} m³)${c.numero_gravado ? ' · Série ' + esc(c.numero_gravado) : ''}</span></div>
+        <div class="tap-item-top"><b class="mono">${esc(c.codigo)}</b><span>·</span><b>${esc(tipoLabel(c))}</b>${c.numero_gravado ? `<span class="small">· Série ${esc(c.numero_gravado)}</span>` : ''}</div>
         <div class="tap-item-sub">${esc(c.localizacao_label || lbl(c.localizacao))} · Gás: ${esc(c.gas_info?.gas_label || 'Não aferido')}</div>
       </div>
       <span class="badge ${badgeCorEtapa(c.etapa)}">${esc(c.estado_atual_label || lbl(c.condicao_op))}</span>

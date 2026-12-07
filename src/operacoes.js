@@ -1076,6 +1076,12 @@ export async function criarParada(env, u, b) {
     throw new Erro(400, `O cilindro ${cilEnt.codigo} pertence a outro cliente e só pode ser entregue ao próprio dono.`);
   }
   const cilRec = b.cilindro_recolha ? await buscarCilindro(env, b.cilindro_recolha) : null;
+  if (cilRec && ['retirada', 'devolucao', 'troca'].includes(tipo)) {
+    const locRec = derivarEstado3D(cilRec).localizacao;
+    if (!['no_cliente', 'em_transporte'].includes(locRec)) {
+      throw new Erro(400, `O cilindro ${cilRec.codigo} não está fora da Play. A OS de retirada só aceita cilindros que estão fora (em cliente ou em rota).`);
+    }
+  }
   // B4: não agendar rota de entrega/troca para cliente sem contrato assinado (evita motorista descobrir na porta do cliente)
   let contratoId = b.contrato_id ? Number(b.contrato_id) : null;
   if ((tipo === 'entrega' || tipo === 'troca') && (!cilEnt || cilEnt.propriedade === 'play')) {

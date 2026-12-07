@@ -8,6 +8,7 @@ import { calcularCotacaoDecoracao } from '../src/regras.js';
 import { permissoesEfetivas, pode } from '../src/acesso.js';
 import * as Decor from '../src/decoracao.js';
 import * as Ctr from '../src/contratos.js';
+import * as Ops from '../src/operacoes.js';
 
 function criarEnvMemoria() {
   const raw = new DatabaseSync(':memory:');
@@ -214,4 +215,27 @@ test('Ciclo 3.5: Etapas da rota e status de OS claros para quem gera e quem entr
   assert.ok(html.includes('Confirmar entrega ✓') && html.includes('Confirmar coleta ✓') && html.includes('Confirmar troca ✓'), 'Ações de conclusão devem especificar entrega, coleta ou troca');
   assert.ok(html.includes('Entregue ✓') && html.includes('Recolhido ✓') && html.includes('Trocado ✓'), 'Status concluído deve deixar explícito se foi entregue, recolhido ou trocado');
   assert.ok(!html.includes("operacao: 'Operação', entrega: 'Motorista'"), 'Chave entrega em LBL não deve ser sobrescrita por Motorista');
+});
+
+test('Ciclo 3.6: OS de retirada só aceita cilindros fora da Play e UI exibe tamanho (m³) junto com sigla', async () => {
+  const { env, jow } = await setup();
+  const rCli = await env.DB.prepare(`INSERT INTO clientes (nome, documento, documento_limpo, bairro) VALUES (?,?,?,?)`)
+    .bind('Festas Pinheiros', '98.765.432/0001-10', '98765432000110', 'Centro').run();
+  await env.DB.prepare(`INSERT INTO cilindros (codigo, tipo, local, gas, localizacao, condicao_op, situacao_com, propriedade) VALUES ('PB-9001','G','loja','cheio','na_play','cheio','disponivel','play')`).run();
+  await env.DB.prepare(`INSERT INTO cilindros (codigo, tipo, local, gas, localizacao, condicao_op, situacao_com, cliente_id, propriedade) VALUES ('PB-9002','PC','cliente','cheio','no_cliente','cheio','em_comodato',?,'play')`).bind(rCli.meta.last_row_id).run();
+
+  // Cilindro na Play NÃO pode entrar em OS de retirada
+  await assert.rejects(
+    () => Ops.criarParada(env, jow, { tipo: 'retirada', cliente_id: rCli.meta.last_row_id, cilindro_recolha: 'PB-9001' }),
+    (e) => e.status === 400 && e.message.includes('não está fora da Play'),
+  );
+
+  // Cilindro no cliente PODE entrar em OS de retirada
+  const okRet = await Ops.criarParada(env, jow, { tipo: 'retirada', cliente_id: rCli.meta.last_row_id, cilindro_recolha: 'PB-9002' });
+  assert.ok(okRet.id && okRet.os_numero);
+
+  // UI exibe tamanho (m³) junto com sigla e restringe Nova OS de Retirada a cilindros fora
+  const html = fs.readFileSync(new URL('../src/pagina.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('const tipoLabel =') && html.includes('const tipoLabelCurto ='), 'UI deve formatar tamanho em m³ junto com sigla');
+  assert.ok(html.includes('Cilindro(s) fora da Play para retirar') && html.includes("const soComFora = w.modo === 'retirada'"), 'Nova OS de Retirada deve restringir a cilindros e clientes com cilindros fora da Play');
 });
