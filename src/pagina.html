@@ -1388,17 +1388,32 @@ function renderFluxo() {
       <span class="small">${esc(w.cliente_nome || '')}</span>
     </div>` : '';
 
+  const podeBalcao = S.eu?.gestao || ['estoque', 'operacao'].includes(S.eu?.funcao);
+  const proxEtapaOS = podeBalcao ? 'Concluir OS no balcão' : 'Enviar OS para Rota';
+
+  const renderPainelCtrGerado = (cg) => `
+    <div style="margin-top:8px;padding:10px;border-radius:10px;background:#ecfdf5;border:1px solid #a7f3d0">
+      <div class="between" style="gap:6px;flex-wrap:wrap;margin-bottom:6px">
+        <span style="font-size:13px;font-weight:700;color:#065f46">Contrato <span class="mono">${esc(cg.codigo)}</span> gerado</span>
+        <span class="badge warn">Etapa atual: assinatura do cliente</span>
+      </div>
+      <div class="small" style="color:#065f46;margin-bottom:8px"><b>Próxima etapa:</b> após a assinatura do cliente, clique em <b>${proxEtapaOS}</b>.</div>
+      <div class="row" style="gap:6px;flex-wrap:wrap">
+        <button type="button" class="btn xs pri" onclick="window.open('${esc(cg.link)}','_blank')">Ver contrato / Assinar</button>
+        <button type="button" class="btn xs" onclick="enviarCtr(${cg.id})">${IC.send} WhatsApp</button>
+        <button type="button" class="btn xs" onclick="copiar('${esc(cg.link)}','Link do contrato copiado!')">Copiar link</button>
+        <button type="button" class="btn xs ok" onclick="concluirFluxo('${podeBalcao ? 'agora' : 'rota'}')">Próxima etapa: ${proxEtapaOS} →</button>
+      </div>
+    </div>`;
+
   const alertaCtr = w.precisaContrato ? `
     <div class="card" style="padding:12px;margin-top:10px;border-left:4px solid var(--err);background:#fef2f2">
       <div style="font-weight:700;color:var(--err);font-size:13.5px;margin-bottom:4px">Contrato assinado necessário para liberar a saída</div>
-      <div class="small" style="margin-bottom:8px">${esc(w.erroContrato || 'Gere o contrato agora e peça ao cliente para assinar pelo celular ou aqui no balcão.')}</div>
-      ${w.ctrGerado ? `<div class="small" style="margin-bottom:8px">Contrato <b class="mono">${esc(w.ctrGerado.codigo)}</b> pronto: <a href="${esc(w.ctrGerado.link)}" target="_blank" style="color:var(--brand);font-weight:700">Abrir página de assinatura ↗</a></div>` : ''}
-      <div class="row" style="gap:6px;flex-wrap:wrap">
-        <button type="button" class="btn sm pri" onclick="gerarContratoNoFluxo('whatsapp',false)">${IC.send} Gerar contrato e enviar no WhatsApp</button>
-        <button type="button" class="btn sm ok" onclick="gerarContratoNoFluxo('balcao',false)">Cliente assina aqui agora</button>
-        <button type="button" class="btn sm" onclick="gerarContratoNoFluxo('whatsapp',true)">Gerar Contrato-Mãe (recorrente)</button>
-        ${w.ctrGerado ? `<button type="button" class="btn sm ghost" onclick="copiar('${esc(w.ctrGerado.link)}','Link de assinatura copiado!')">Copiar link</button>` : ''}
-      </div>
+      <div class="small" style="margin-bottom:8px">${esc(w.erroContrato || 'Gere o contrato agora para colher a assinatura do cliente antes de liberar o cilindro.')}</div>
+      ${w.ctrGerado ? renderPainelCtrGerado(w.ctrGerado) : `<div class="row" style="gap:6px;flex-wrap:wrap">
+        <button type="button" class="btn sm pri" onclick="gerarContratoNoFluxo(false)">Gerar Contrato (Comodato)</button>
+        <button type="button" class="btn sm" onclick="gerarContratoNoFluxo(true)">Gerar Contrato-Mãe (Anual)</button>
+      </div>`}
     </div>` : '';
 
   const podeRota = (w.modo === 'entrega' && w.cliente_id) || (w.modo === 'troca' && w.cliente_id) || (w.modo === 'retirada' && w.cliente_id && !w.entradas.some((e) => e.sem_identificacao));
@@ -1408,17 +1423,16 @@ function renderFluxo() {
       <div class="between" style="gap:6px;flex-wrap:wrap">
         <div>
           <b style="font-size:13px">Contrato do cliente</b>
-          <div class="small">${w.ctrGerado ? `Contrato <b class="mono">${esc(w.ctrGerado.codigo)}</b> gerado — <a href="${esc(w.ctrGerado.link)}" target="_blank" style="color:var(--brand);font-weight:700">abrir assinatura ↗</a>` : 'Sem contrato assinado ainda? Gere e envie agora antes de liberar a saída.'}</div>
+          <div class="small">${w.ctrGerado ? `Contrato <b class="mono">${esc(w.ctrGerado.codigo)}</b> pronto para assinatura` : 'Sem contrato assinado ainda? Gere agora antes de liberar a saída.'}</div>
         </div>
-        <div class="row" style="gap:5px;flex-wrap:wrap">
-          <button type="button" class="btn xs pri" onclick="gerarContratoNoFluxo('whatsapp',false)">${IC.send} Contrato + WhatsApp</button>
-          <button type="button" class="btn xs ok" onclick="gerarContratoNoFluxo('balcao',false)">Assinar no balcão</button>
-          <button type="button" class="btn xs" onclick="gerarContratoNoFluxo('whatsapp',true)">Contrato-Mãe</button>
-        </div>
+        ${!w.ctrGerado ? `<div class="row" style="gap:5px;flex-wrap:wrap">
+          <button type="button" class="btn xs pri" onclick="gerarContratoNoFluxo(false)">Gerar Comodato</button>
+          <button type="button" class="btn xs" onclick="gerarContratoNoFluxo(true)">Gerar Contrato-Mãe</button>
+        </div>` : ''}
       </div>
+      ${w.ctrGerado ? renderPainelCtrGerado(w.ctrGerado) : ''}
     </div>` : '';
 
-  const podeBalcao = S.eu?.gestao || ['estoque', 'operacao'].includes(S.eu?.funcao);
   const tabsModo = `<div class="pills" style="margin-bottom:10px">
     <button type="button" class="${w.modo === 'entrega' ? 'on' : ''}" onclick="_W.modo='entrega';renderFluxo()">Entrega</button>
     <button type="button" class="${w.modo === 'troca' ? 'on' : ''}" onclick="_W.modo='troca';renderFluxo()">Troca</button>
@@ -1560,7 +1574,7 @@ async function concluirFluxo(acao) {
     const msgOs = r.os_numero ? ` (${r.os_numero})` : '';
     toast(`Operação ${r.lote_id}${msgOs} concluída!${msgProv}`, 'ok');
     await carregar(S.aba);
-    if (r.contrato_id) enviarCtr(r.contrato_id);
+    if (r.contrato_id) abrirContrato(r.contrato_id);
   } catch (e) {
     w.salvando = false;
     if (/contrato assinado/i.test(String(e.message || ''))) {
@@ -1574,13 +1588,14 @@ async function concluirFluxo(acao) {
   }
 }
 
-async function gerarContratoNoFluxo(destino, mae = false) {
+async function gerarContratoNoFluxo(mae = false) {
   const w = _W; if (!w || !w.cliente_id) return toast('Selecione o cliente primeiro.', 'err');
   const cli = (S.clientesBase || []).find((x) => Number(x.id) === Number(w.cliente_id));
   const cilsAll = S.cilData?.cilindros || [];
   const cilsSel = w.saidas.map((s) => cilsAll.find((c) => c.codigo === s.codigo)).filter(Boolean);
   const itens = cilsSel.map((c) => ({ codigo: c.codigo, nome: `Cilindro ${c.codigo} (${c.tipo_nome} · ${numBR(c.m3)} m³)`, qtd: 1, valor_reposicao: 2500 }));
   const dr = hojeIso();
+  const diasPadrao = Number(S.ref?.dias_livres) || 5;
   try {
     const r = await api('/api/contratos', {
       method: 'POST',
@@ -1591,7 +1606,7 @@ async function gerarContratoNoFluxo(destino, mae = false) {
         cliente_nome: cli?.nome || w.cliente_nome,
         cliente_telefone: cli?.whatsapp || cli?.telefone || '',
         data_retirada: dr,
-        data_devolucao: somarDiasIso(dr, mae ? 365 : 5),
+        data_devolucao: somarDiasIso(dr, mae ? 365 : diasPadrao),
         cilindro_ids: cilsSel.map((c) => c.id),
         itens,
       },
@@ -1599,16 +1614,7 @@ async function gerarContratoNoFluxo(destino, mae = false) {
     const link = `${location.origin}/contrato/${r.contrato.token}`;
     w.ctrGerado = { id: r.contrato.id, codigo: r.contrato.codigo, token: r.contrato.token, link };
     renderFluxo();
-    if (destino === 'balcao') {
-      window.open(link, '_blank');
-      toast(`Contrato ${r.contrato.codigo} aberto para assinatura! Após assinar, clique em Concluir agora ✓.`, 'ok');
-    } else {
-      const telDig = String(cli?.whatsapp || cli?.telefone || '').replace(/\D+/g, '');
-      const tel55 = telDig ? (telDig.length <= 11 ? '55' + telDig : telDig) : '';
-      const msg = `Olá ${cli?.nome || w.cliente_nome}! Para liberar a entrega do seu cilindro, confira e assine o contrato (${r.contrato.codigo}) da Play Balão pelo celular:\n${link}`;
-      if (tel55) window.open(`https://wa.me/${tel55}?text=${encodeURIComponent(msg)}`, '_blank');
-      copiar(link, `Contrato ${r.contrato.codigo} criado e link copiado!`);
-    }
+    toast(`Contrato ${r.contrato.codigo} gerado! Escolha abaixo: ver contrato, enviar no WhatsApp ou seguir para a próxima etapa.`, 'ok');
   } catch (e) { toast(e.message, 'err'); }
 }
 
@@ -3092,7 +3098,7 @@ async function confirmarParadaSub(id, f) {
   try {
     const r = await api(`/api/logistica/${id}/concluir`, { method: 'POST', body: b });
     fecharModal(); await carregar('rotas'); toast('Rota concluída e localização atualizada!', 'ok');
-    if (r.contrato_id) enviarCtr(r.contrato_id);
+    if (r.contrato_id) abrirContrato(r.contrato_id);
   } catch (e) { toast(e.message, 'err'); }
 }
 
@@ -3902,7 +3908,7 @@ function renderCtrRows(arg = null) {
         ${cils.length ? `<div class="row" style="margin-top:5px;gap:4px">${cils.map((x) => `<span class="badge brand mono">${esc(x.codigo)} · ${esc(x.tipo)}</span>`).join('')}</div>` : ''}
       </div>
       <div class="row" onclick="event.stopPropagation()">
-        ${aberto && !c.assinado_em ? `<button class="btn xs pri" onclick="enviarCtr(${c.id})">Enviar p/ Assinar</button><button class="btn xs" onclick="copiar('${esc(link)}','Link de assinatura copiado!')">Copiar link</button>` : ''}
+        ${aberto && !c.assinado_em ? `<button class="btn xs pri" onclick="window.open('/contrato/${esc(c.token)}','_blank')">Ver contrato</button><button class="btn xs" onclick="enviarCtr(${c.id})">WhatsApp</button><button class="btn xs ghost" onclick="copiar('${esc(link)}','Link de assinatura copiado!')">Copiar link</button>` : ''}
         ${aberto && c.vencido ? `<button class="btn xs danger" onclick="cobrarCtrVencido(${c.id})">Cobrar</button><button class="btn xs" onclick="abrirProrrogarCtr(${c.id})">Renovar / Prorrogar</button>` : ''}
         ${aberto && c.assinado_em && !c.vencido ? `<button class="btn xs" onclick="abrirProrrogarCtr(${c.id})">Renovar / Prorrogar</button><button class="btn xs" onclick="window.open('/contrato/${esc(c.token)}','_blank')">PDF</button>` : ''}
         ${!aberto ? `<button class="btn xs" onclick="window.open('/contrato/${esc(c.token)}','_blank')">PDF</button>` : ''}
@@ -3983,10 +3989,7 @@ function renderNovoContrato() {
     </div>
     <div class="df">
       <button class="btn" onclick="fecharModal()">Cancelar</button>
-      <div class="row">
-        <button class="btn" onclick="criarCtrSub('balcao')">Gerar e Assinar Aqui</button>
-        <button class="btn pri" onclick="criarCtrSub('whatsapp')">${IC.send} Gerar e Enviar</button>
-      </div>
+      <button class="btn pri" onclick="criarCtrSub()">Gerar contrato ✓</button>
     </div>`);
 }
 let _ncBuscTimer = null;
@@ -4014,7 +4017,7 @@ function filtrarSelectCliCtr() {
     }, 180);
   }
 }
-async function criarCtrSub(acao) {
+async function criarCtrSub() {
   const n = _nc; if (!n?.cliente_id) return toast('Selecione o cliente.', 'err');
   const cli = (S.clientesBase || []).find((x) => String(x.id) === String(n.cliente_id));
   const cilsSel = (S.cilData?.cilindros || []).filter((c) => n.cils.includes(c.id));
@@ -4024,10 +4027,40 @@ async function criarCtrSub(acao) {
       method: 'POST',
       body: { tipo: n.tipo, contrato_mae: n.tipo === 'contrato_mae' ? 1 : 0, cliente_id: cli.id, cliente_nome: cli.nome, cliente_telefone: cli.whatsapp || cli.telefone, data_retirada: n.data_retirada, data_devolucao: n.data_devolucao, cilindro_ids: n.cils, itens },
     });
-    fecharModal(); await carregar('clientes'); toast(`Contrato ${r.contrato.codigo} criado!`, 'ok');
-    if (acao === 'balcao') window.open(`/contrato/${r.contrato.token}`, '_blank');
-    else enviarCtr(r.contrato.id);
+    await carregar(S.aba);
+    toast(`Contrato ${r.contrato.codigo} gerado!`, 'ok');
+    renderContratoCriado(r.contrato, cli, cilsSel);
   } catch (e) { toast(e.message, 'err'); }
+}
+
+function renderContratoCriado(ctr, cli, cilsSel = []) {
+  const link = `${location.origin}/contrato/${ctr.token}`;
+  const cilCod = cilsSel[0]?.codigo || '';
+  const cliNomeEsc = esc(cli?.nome || ctr.cliente_nome || '').replace(/'/g, '');
+  abrirModal(`
+    <div class="dh">
+      <div><h3>Contrato ${esc(ctr.codigo)} gerado</h3><div class="small">${esc(cli?.nome || ctr.cliente_nome || '')} · ${esc(ctr.titulo || 'Comodato')}</div></div>
+      <button class="btn xs ghost" onclick="fecharModal()">Fechar</button>
+    </div>
+    <div class="db">
+      <div class="notice ok" style="margin-bottom:12px">
+        <span><b>Contrato criado com sucesso!</b> Agora escolha o que fazer:</span>
+      </div>
+      <div class="card" style="padding:12px;background:#fafbfd;margin-bottom:12px">
+        <div class="small" style="margin-bottom:4px"><b>Etapa atual:</b> Aguardando assinatura do cliente (devolução ${dataBR(ctr.data_devolucao)})</div>
+        <div class="small"><b>Próxima etapa:</b> Após a assinatura, criar a <b>Ordem de Serviço (Entrega / Rota)</b> para liberar o cilindro.</div>
+      </div>
+      <div class="grid g2" style="gap:8px">
+        <button type="button" class="btn pri" onclick="window.open('${esc(link)}','_blank')">Ver contrato / Assinar</button>
+        <button type="button" class="btn" onclick="abrirContrato(${ctr.id})">Abrir ficha do contrato</button>
+        <button type="button" class="btn" onclick="enviarCtr(${ctr.id})">${IC.send} Enviar no WhatsApp</button>
+        <button type="button" class="btn" onclick="copiar('${esc(link)}','Link do contrato copiado!')">Copiar link</button>
+      </div>
+    </div>
+    <div class="df">
+      <button class="btn" onclick="fecharModal()">Concluir</button>
+      <button class="btn ok" onclick="fecharModal();iniciarFluxo('entrega',{cliente_id:${Number(cli?.id || ctr.cliente_id || 0)},cliente_nome:'${cliNomeEsc}'${cilCod ? `,cilindro_saida:'${esc(cilCod)}'` : ''}})">Próxima etapa: Criar OS (Entrega) →</button>
+    </div>`);
 }
 
 async function abrirContrato(id) {
@@ -4065,12 +4098,17 @@ async function abrirContrato(id) {
           ${d.eventos.slice(0, 10).map((e) => `<div class="between small" style="padding:5px 0;border-bottom:1px solid #f1f5f9"><span><b>${esc(lbl(e.acao))}</b> — ${esc(e.detalhe || '')}</span><span>${dataBR(e.em)}</span></div>`).join('')}` : ''}
       </div>
       <div class="df">
-        <button class="btn sm" onclick="window.open('/contrato/${esc(c.token)}','_blank')">Assinar / PDF</button>
-        ${aberto ? `<div class="row">
-          <button class="btn sm" onclick="abrirProrrogarCtr(${c.id})">Prorrogar</button>
-          <button class="btn sm" onclick="abrirEncerrarCtr(${c.id})">Encerrar</button>
-          <button class="btn sm pri" onclick="enviarCtr(${c.id})">${IC.send} Enviar</button>
-        </div>` : ''}
+        <div class="row" style="gap:6px">
+          <button class="btn sm" onclick="window.open('/contrato/${esc(c.token)}','_blank')">Ver contrato / PDF</button>
+          ${aberto && !c.assinado_em ? `<button class="btn sm" onclick="enviarCtr(${c.id})">${IC.send} WhatsApp</button>` : ''}
+        </div>
+        ${aberto ? `<div class="row" style="gap:6px">
+          <button class="btn sm" onclick="abrirProrrogarCtr(${c.id})">Renovar / Prorrogar</button>
+          <button class="btn sm ghost" onclick="abrirEncerrarCtr(${c.id})">Encerrar</button>
+          ${c.assinado_em
+            ? `<button class="btn sm ok" onclick="fecharModal();iniciarFluxo('entrega',{cliente_id:${Number(c.cliente_id || 0)},cliente_nome:'${esc(c.cliente_nome || '').replace(/'/g, '')}'})">Próxima etapa: Criar OS →</button>`
+            : `<button class="btn sm pri" onclick="fecharModal()">Concluir</button>`}
+        </div>` : `<button class="btn sm pri" onclick="fecharModal()">Concluir</button>`}
       </div>`, { side: true });
   } catch (e) { toast(e.message, 'err'); }
 }

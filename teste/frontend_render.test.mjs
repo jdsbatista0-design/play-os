@@ -249,6 +249,9 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
   vm.runInContext(`S.ref = { ...S.ref, dias_livres: 7, diaria: 45 }; abrirNovoContrato(null);`, ctx);
   const modalNovoCtr = els.get('modal-root').innerHTML;
   assert.ok(modalNovoCtr.includes('7 dias livres') && modalNovoCtr.includes('45,00/dia'), 'Novo contrato deve refletir dinamicamente dias livres e diária das configurações');
+  vm.runInContext(`renderContratoCriado({ id: 1, codigo: 'CTR-00001', token: 'abc', cliente_id: 1, cliente_nome: 'Cliente Teste', titulo: 'Comodato', data_devolucao: '2026-12-12' }, { id: 1, nome: 'Cliente Teste' }, []);`, ctx);
+  const modalCtrCriado = els.get('modal-root').innerHTML;
+  assert.ok(modalCtrCriado.includes('Ver contrato') && modalCtrCriado.includes('Concluir') && modalCtrCriado.includes('Próxima etapa: Criar OS'), 'Tela pós-criação de contrato deve oferecer Ver contrato, Concluir, WhatsApp opcional e Próxima etapa explícita');
   vm.runInContext(`_W.novoCliAberto = true; renderFluxo();`, ctx);
   const modalFluxoCli = els.get('modal-root').innerHTML;
   for (const nm of ['name="cep"', 'name="rua"', 'name="numero"', 'name="bairro"', 'name="cidade"', 'name="estado"', 'name="pais"']) {
