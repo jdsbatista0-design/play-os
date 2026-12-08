@@ -82,4 +82,5 @@ test('Ciclo 4.3: UI corrige botões de Equipe (Enviar acesso / Redefinir acesso)
   assert.ok(html.includes('S.modoMotorista=this.checked;render()'), 'Checkbox Modo Motorista deve refletir S.modoMotorista corretamente');
   assert.ok(html.includes("c.status === 'cancelado' ? 'Cancelado'"), 'Lista de contratos deve exibir status Cancelado em vez de Assinado/Vencido');
   assert.ok(!html.includes('Saiu p/ Rua'), 'Texto antigo Saiu p/ Rua não deve mais existir');
+  assert.ok(!/\((Jow|Álvaro|Wagner|Alzira)\)/i.test(html), 'UI não deve conter nomes fixos de pessoas em cargos ou mensagens');
 });

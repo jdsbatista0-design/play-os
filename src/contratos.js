@@ -570,7 +570,7 @@ export async function criarDaCotacao(env, u, cotacaoId, b = {}, origin = '') {
 // Renovar contrato: estende data_devolucao, gera termo aditivo no texto, atualiza comodato se for cilindro,
 // e permite disparar aviso/link atualizado automaticamente ao cliente.
 export async function renovar(env, u, id, b, origin = '') {
-  if (!u?.gestao) throw new Erro(403, 'Só a gestão (Jow) prorroga prazo de contrato.');
+  if (!u?.gestao) throw new Erro(403, 'Só a gestão prorroga prazo de contrato.');
   const c = await env.DB.prepare(`SELECT * FROM contratos WHERE id = ?`).bind(id).first();
   if (!c) throw new Erro(404, 'Contrato não encontrado.');
   if (c.status === 'cancelado') throw new Erro(400, 'Contrato cancelado não pode ser renovado.');
@@ -1125,7 +1125,7 @@ export async function listarPedidosProrrogacao(env, u, q = null) {
 export async function decidirPedidoProrrogacao(env, u, id, b = {}, origin = '') {
   if (!u?.gestao) {
     await registrar(env, u?.id, 'acesso_negado', `prorrogacao_pedido #${id}`, 'Tentativa de aprovar/recusar pedido de prorrogação sem permissão de gestão');
-    throw new Erro(403, 'Só a gestão (Jow) aprova ou recusa pedidos de prorrogação.');
+    throw new Erro(403, 'Só a gestão aprova ou recusa pedidos de prorrogação.');
   }
   const ped = await env.DB.prepare(`SELECT * FROM prorrogacao_pedidos WHERE id = ?`).bind(id).first();
   if (!ped) throw new Erro(404, 'Pedido de prorrogação não encontrado.');

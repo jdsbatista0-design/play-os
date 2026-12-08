@@ -1372,7 +1372,7 @@ export async function escanearInventario(env, u, sessId, b) {
 export async function editarInventario(env, u, sessId, b) {
   if (!u?.gestao) {
     await registrar(env, u?.id, 'acesso_negado', `inventario #${sessId}`, 'Tentativa de editar inventário sem permissão de gestão');
-    throw new Erro(403, 'Só a gestão (Jow) pode editar inventário.');
+    throw new Erro(403, 'Só a gestão pode editar inventário.');
   }
   const motivo = String(b?.motivo || '').trim();
   if (motivo.length < 4) throw new Erro(400, 'Informe o motivo obrigatório para editar o inventário (mínimo 4 caracteres).');
@@ -1404,7 +1404,7 @@ export async function editarInventario(env, u, sessId, b) {
 export async function excluirInventario(env, u, sessId, b) {
   if (!u?.gestao) {
     await registrar(env, u?.id, 'acesso_negado', `inventario #${sessId}`, 'Tentativa de excluir inventário sem permissão de gestão');
-    throw new Erro(403, 'Só a gestão (Jow) pode excluir (anular) inventário.');
+    throw new Erro(403, 'Só a gestão pode excluir (anular) inventário.');
   }
   const motivo = String(b?.motivo || '').trim();
   if (motivo.length < 4) throw new Erro(400, 'Informe o motivo obrigatório para excluir o inventário (mínimo 4 caracteres).');
@@ -1430,7 +1430,7 @@ export async function excluirInventario(env, u, sessId, b) {
 export async function editarItemInventario(env, u, itemId, b) {
   if (!u?.gestao) {
     await registrar(env, u?.id, 'acesso_negado', `inventario_item #${itemId}`, 'Tentativa de editar item de inventário sem permissão de gestão');
-    throw new Erro(403, 'Só a gestão (Jow) pode editar itens de inventário.');
+    throw new Erro(403, 'Só a gestão pode editar itens de inventário.');
   }
   const motivo = String(b?.motivo || '').trim();
   if (motivo.length < 4) throw new Erro(400, 'Informe o motivo obrigatório para editar o item (mínimo 4 caracteres).');
@@ -1479,7 +1479,7 @@ export async function editarItemInventario(env, u, itemId, b) {
 export async function excluirItemInventario(env, u, itemId, b) {
   if (!u?.gestao) {
     await registrar(env, u?.id, 'acesso_negado', `inventario_item #${itemId}`, 'Tentativa de excluir item de inventário sem permissão de gestão');
-    throw new Erro(403, 'Só a gestão (Jow) pode excluir item de inventário.');
+    throw new Erro(403, 'Só a gestão pode excluir item de inventário.');
   }
   const motivo = String(b?.motivo || '').trim();
   if (motivo.length < 4) throw new Erro(400, 'Informe o motivo obrigatório para excluir o item (mínimo 4 caracteres).');

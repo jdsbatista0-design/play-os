@@ -601,13 +601,8 @@ export async function centralHoje(env, u, q = null, opc = {}) {
     ]),
   ]);
 
-  // Mapa de nomes de dono (mostra o nome quando só 1 pessoa ativa tem a função)
-  const porPapel = { gestao: [], estoque: [], motorista: [], coordenacao: [], vendas: [] };
-  for (const usr of (lote[0].results || [])) {
-    const p = papelDaFuncao(usr.funcao, usr.perfil === 'gestao');
-    porPapel[p].push(usr.nome);
-  }
-  const nomeDono = (papel) => (porPapel[papel]?.length === 1 ? porPapel[papel][0] : ROTULO_PAPEL[papel] || papel);
+  // Exibe sempre a função (Gestão, Estoque, Motorista, Coordenação, Vendas) — nunca nomes de pessoas na fila operacional
+  const nomeDono = (papel) => ROTULO_PAPEL[papel] || papel;
 
   const cils = lote[1].results || [];
   const tiposVendidos30d = new Set((lote[2].results || []).map((x) => x.tipo));

@@ -4715,10 +4715,10 @@ function telaFilaDoDia() {
   if (!f) return `<div class="card"><div class="sub">Carregando fila do dia...</div></div>`;
   const fl = f.fila || {};
   const pessoas = [
-    ['jow', 'Jow'],
-    ['alvaro', 'Álvaro'],
-    ['wagner', 'Wagner'],
-    ['alzira', 'Alzira'],
+    ['jow', 'Gestão'],
+    ['alvaro', 'Estoque'],
+    ['wagner', 'Motorista'],
+    ['alzira', 'Coordenação'],
     ['vendedoras', 'Vendedoras'],
   ];
   const rz = f.regras_zero || [];
@@ -6176,11 +6176,11 @@ function abrirConvite() {
     <form class="db" id="f-us" onsubmit="event.preventDefault();api('/api/usuarios/convite',{method:'POST',body:Object.fromEntries(new FormData(this))}).then(r=>{fecharModal();copiar(location.origin+'/convite/'+r.convite,'Link de convite copiado!');carregar('config')}).catch(e=>toast(e.message,'err'))">
       <div class="field"><label>Nome</label><input class="input" name="nome" required></div>
       <div class="field"><label>Função</label><select class="input" name="funcao">
-        <option value="estoque">Estoque (Álvaro)</option>
-        <option value="motorista">Motorista (Wagner)</option>
-        <option value="coordenacao">Coordenação / Cobrança (Alzira)</option>
+        <option value="estoque">Estoque</option>
+        <option value="motorista">Motorista</option>
+        <option value="coordenacao">Coordenação / Cobrança</option>
         <option value="vendas">Vendas / Balcão</option>
-        <option value="gestao">Gestão / Sócio (Jow)</option>
+        <option value="gestao">Gestão / Sócio</option>
         <option value="admin">Administrador</option>
       </select></div>
     </form><div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-us').requestSubmit()">Gerar Link</button></div>`);

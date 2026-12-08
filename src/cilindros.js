@@ -431,7 +431,7 @@ export async function mudarLocal(env, u, codigo, b) {
 }
 
 export async function prorrogar(env, u, id, b) {
-  if (!u?.gestao) throw new Erro(403, 'Só a gestão (Jow) prorroga prazo. Registre o pedido para aprovação.');
+  if (!u?.gestao) throw new Erro(403, 'Só a gestão prorroga prazo. Registre o pedido para aprovação.');
   const dias = parseInt(b.dias, 10);
   if (!(dias >= 1 && dias <= 60)) throw new Erro(400, 'Prorrogue de 1 a 60 dias.');
   if (!b.motivo || String(b.motivo).trim().length < 3) throw new Erro(400, 'Escreva o motivo da prorrogação.');
@@ -565,7 +565,7 @@ export async function atualizarDiaria(env, u, comodatoId, b = {}) {
   if (acao === 'abonar') {
     if (!u?.gestao) {
       await registrar(env, u?.id, 'acesso_negado', `diaria #${comodatoId}`, 'Tentativa de abonar diária sem permissão de gestão (quem cobra não abona)');
-      throw new Erro(403, 'Só a gestão (Jow) pode abonar diária de atraso. Quem cobra não pode abonar.');
+      throw new Erro(403, 'Só a gestão pode abonar diária de atraso. Quem cobra não pode abonar.');
     }
     const motivo = String(b.motivo || '').trim();
     if (motivo.length < 4) throw new Erro(400, 'Informe o motivo obrigatório para abonar a diária (mínimo 4 caracteres).');

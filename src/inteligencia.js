@@ -988,8 +988,8 @@ export async function balancoGas(env, u, q = null) {
     periodo_dias: dias,
     desde,
     ate: hoje,
-    dono: 'Álvaro (Estoque)',
-    quem_decide: 'Jow (Gestão)',
+    dono: 'Estoque',
+    quem_decide: 'Gestão',
     meta_perda_pct: metaPerdaPct,
     saldo_inicial_m3: saldoInicialM3,
     saldo_inicial_estimado: saldoInicialEstimado,
@@ -1124,10 +1124,10 @@ export async function filaDoDia(env, u, q = null) {
   ]);
 
   const regrasZero = [
-    { chave: 'entregas_atrasadas', titulo: 'Entregas/retiradas atrasadas', dono: 'Wagner', valor: entAtrasRes.results[0]?.n || 0, meta: 0 },
-    { chave: 'saidas_sem_contrato_assinado', titulo: 'Saídas sem contrato assinado', dono: 'Wagner / Alzira', valor: semAssRes.results[0]?.n || 0, meta: 0 },
-    { chave: 'devolucoes_sem_manometro', titulo: 'Devoluções sem leitura do manômetro', dono: 'Álvaro', valor: semManoRes.results[0]?.n || 0, meta: 0 },
-    { chave: 'divergencias_inventario', titulo: 'Divergências de inventário sem decisão', dono: 'Álvaro / Jow', valor: divInvRes.results[0]?.n || 0, meta: 0 },
+    { chave: 'entregas_atrasadas', titulo: 'Entregas/retiradas atrasadas', dono: 'Motorista', valor: entAtrasRes.results[0]?.n || 0, meta: 0 },
+    { chave: 'saidas_sem_contrato_assinado', titulo: 'Saídas sem contrato assinado', dono: 'Motorista / Coordenação', valor: semAssRes.results[0]?.n || 0, meta: 0 },
+    { chave: 'devolucoes_sem_manometro', titulo: 'Devoluções sem leitura do manômetro', dono: 'Estoque', valor: semManoRes.results[0]?.n || 0, meta: 0 },
+    { chave: 'divergencias_inventario', titulo: 'Divergências de inventário sem decisão', dono: 'Estoque / Gestão', valor: divInvRes.results[0]?.n || 0, meta: 0 },
   ];
 
   const cils = cilsRes.results;

@@ -236,9 +236,9 @@ test('5.3 e 5.4 Caça-cilindros + Central Hoje: níveis, donos, validação de t
   assert.ok(centralJow.itens.some((i) => i.nivel === 'agora' && i.dono_papel === 'coordenacao' && i.tipo === 'vencido_critico'));
   assert.ok(centralJow.itens.some((i) => i.dono_papel === 'gestao' && i.tipo === 'extraviado_cliente' && i.valor_reais > 0));
   assert.ok(!centralJow.itens.some((i) => i.tipo === 'diaria_devolvido' && i.cilindro_codigo === cExt), 'Extraviado nunca aparece como devolveu com atraso');
-  // Mostra nome da pessoa quando só 1 pessoa tem a função (Álvaro, Alzira, Wagner)
+  // Exibe sempre a função (Gestão, Estoque, Motorista, Coordenação, Vendas) — nunca nomes de pessoas na fila operacional
   const itemAlvaro = centralJow.itens.find((i) => i.dono_papel === 'estoque');
-  assert.equal(itemAlvaro.dono_nome, 'Álvaro');
+  assert.equal(itemAlvaro.dono_nome, 'Estoque');
 
   // Cada pessoa vê só o que é dela
   const centralAlvaro = await OS.centralHoje(env, alvaro, new URLSearchParams());
