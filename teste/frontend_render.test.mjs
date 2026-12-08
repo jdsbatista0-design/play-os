@@ -46,7 +46,7 @@ function criarDOMFake() {
     appendChild() {}, remove() {}, focus() {},
     querySelector: () => makeEl('q'), querySelectorAll: () => [],
   });
-  for (const id of ['root', 'modal-root', 'confirm-root', 'toasts', 'g-drop', 'gv-corpo']) els.set(id, makeEl(id));
+  for (const id of ['root', 'modal-root', 'submodal-root', 'confirm-root', 'toasts', 'g-drop', 'gv-corpo']) els.set(id, makeEl(id));
   const document = {
     getElementById: (id) => els.get(id) || makeEl(id),
     createElement: (tag) => makeEl(tag),
@@ -254,9 +254,25 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
   vm.runInContext(`abrirModalNovoCilindro();`, ctx);
   const modalNovoCil = els.get('modal-root').innerHTML;
   assert.ok(modalNovoCil.includes('no_fornecedor') && modalNovoCil.includes('em_manutencao') && !modalNovoCil.includes('só gestão'), 'Cadastro de cilindro deve oferecer situações reais sem trava de só gestão');
-  vm.runInContext(`S.ref = { ...S.ref, dias_livres: 7, diaria: 45 }; abrirNovoContrato(null);`, ctx);
+  await vm.runInContext(`S.ref = { ...S.ref, dias_livres: 7, diaria: 45 }; abrirNovoContrato(null);`, ctx);
   const modalNovoCtr = els.get('modal-root').innerHTML;
-  assert.ok(modalNovoCtr.includes('7 dias livres') && modalNovoCtr.includes('45,00/dia'), 'Novo contrato deve refletir dinamicamente dias livres e diária das configurações');
+  assert.ok(modalNovoCtr.includes('7 dias livres'), 'Novo contrato deve refletir dinamicamente os dias livres das configurações');
+  assert.ok(!modalNovoCtr.includes('Contrato-Mãe') && !modalNovoCtr.includes('45,00/dia'), 'Novo contrato não deve exibir Contrato-Mãe nem diária de atraso em botões');
+
+  // Valida pilha de modais em 2 camadas: fechar sub-modal (QR / Bipar) mantém o modal pai (Nova OS) aberto
+  vm.runInContext(`
+    _W = { modo: 'retirada', cliente_id: 1, cliente_nome: 'Cliente Teste', pedido_gestor: '', erroPedido: '', buscaCli: '', buscaEnt: '', capEnt: '', buscaSai: '', capSai: '', entradas: [], saidas: [], novoCliAberto: false, provFormAberto: false, salvando: false };
+    renderFluxo();
+  `, ctx);
+  assert.ok(els.get('modal-root').innerHTML.includes('Nova Ordem de Serviço'), 'Modal pai (Nova OS) deve estar aberto');
+  await vm.runInContext(`abrirLeitorQR((cod)=>{addEntradaFluxo(cod);renderFluxo();}, { filtro: 'entrada' });`, ctx);
+  assert.ok(els.get('submodal-root').innerHTML.includes('Bipar cilindro fora da Play'), 'Leitor QR deve abrir na camada #submodal-root');
+  assert.ok(els.get('modal-root').innerHTML.includes('Nova Ordem de Serviço'), 'Modal pai deve continuar intacto abaixo do sub-modal');
+  vm.runInContext(`fecharModal();`, ctx);
+  assert.equal(els.get('submodal-root').innerHTML, '', 'fecharModal() deve fechar apenas o sub-modal quando há sub-modal aberto');
+  assert.ok(els.get('modal-root').innerHTML.includes('Nova Ordem de Serviço'), 'Modal pai (Nova OS) deve permanecer aberto após fechar o QR');
+  vm.runInContext(`fecharModal();`, ctx);
+  assert.equal(els.get('modal-root').innerHTML, '', 'Segundo fecharModal() deve fechar o modal pai');
   vm.runInContext(`renderContratoCriado({ id: 1, codigo: 'CTR-00001', token: 'abc', cliente_id: 1, cliente_nome: 'Cliente Teste', titulo: 'Comodato', data_devolucao: '2026-12-12' }, { id: 1, nome: 'Cliente Teste' }, []);`, ctx);
   const modalCtrCriado = els.get('modal-root').innerHTML;
   assert.ok(modalCtrCriado.includes('Ver contrato') && modalCtrCriado.includes('Concluir') && modalCtrCriado.includes('Próxima etapa: Criar OS'), 'Tela pós-criação de contrato deve oferecer Ver contrato, Concluir, WhatsApp opcional e Próxima etapa explícita');

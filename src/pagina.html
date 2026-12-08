@@ -381,6 +381,8 @@ details.more[open] > summary{margin-bottom:10px;padding-bottom:8px;border-bottom
 @keyframes sheetIn{from{transform:translateY(100%)}to{transform:translateY(0)}}
 .backdrop{position:fixed;inset:0;background:rgba(15,23,42,.48);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);z-index:90;display:flex;justify-content:center;align-items:center;padding:18px}
 .backdrop.side{justify-content:center;align-items:center;padding:18px}
+#submodal-root .backdrop{z-index:100;background:rgba(15,23,42,.56)}
+#confirm-root .backdrop{z-index:120;background:rgba(15,23,42,.58)}
 .modal,.drawer{width:min(620px,100%);max-height:88vh;background:#fff;border:1px solid var(--line);border-radius:18px;display:flex;flex-direction:column;box-shadow:var(--sh-md);overflow:hidden;animation:modalIn .16s ease-out}
 .dh{padding:15px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff;position:relative}
 .dh h3{margin:0;font-size:16px;font-weight:700;letter-spacing:-.02em}
@@ -493,6 +495,7 @@ details.more[open] > summary{margin-bottom:10px;padding-bottom:8px;border-bottom
 <body>
 <div id="root"></div>
 <div id="modal-root"></div>
+<div id="submodal-root"></div>
 <div id="confirm-root"></div>
 <div class="toasts" id="toasts"></div>
 
@@ -650,13 +653,57 @@ async function api(url, opts = {}) {
 }
 function copiar(t, msg = 'Copiado!') { navigator.clipboard?.writeText(t).then(() => toast(msg, 'ok')).catch(() => toast(msg, 'ok')); }
 
+function temModalAberto() {
+  const m = document.getElementById('modal-root');
+  return Boolean(m && m.innerHTML.trim());
+}
+function temSubModalAberto() {
+  const s = document.getElementById('submodal-root');
+  return Boolean(s && s.innerHTML.trim());
+}
 function abrirModal(html, opts = {}) {
-  document.getElementById('modal-root').innerHTML = `<div class="backdrop" id="md-bg">
+  if (opts?.sub && temModalAberto()) return abrirSubModal(html, opts);
+  if (temSubModalAberto()) fecharSubModal();
+  const root = document.getElementById('modal-root');
+  if (!root) return;
+  root.innerHTML = `<div class="backdrop" id="md-bg">
     <div class="modal ${opts?.wide ? 'wide' : ''}" onclick="event.stopPropagation()">${html}</div>
   </div>`;
-  document.getElementById('md-bg').onclick = fecharModal;
+  const bg = document.getElementById('md-bg');
+  if (bg) bg.onclick = () => fecharModal(false);
 }
-function fecharModal() { document.getElementById('modal-root').innerHTML = ''; }
+function abrirSubModal(html, opts = {}) {
+  const root = document.getElementById('submodal-root') || document.getElementById('modal-root');
+  if (!root) return;
+  root.innerHTML = `<div class="backdrop" id="sub-bg">
+    <div class="modal ${opts?.wide ? 'wide' : ''}" onclick="event.stopPropagation()">${html}</div>
+  </div>`;
+  const bg = document.getElementById('sub-bg');
+  if (bg) bg.onclick = () => { pararQR(); fecharSubModal(); };
+}
+function fecharSubModal() {
+  pararQR();
+  window._qrCb = null;
+  window._qrFiltro = null;
+  const s = document.getElementById('submodal-root');
+  if (s) s.innerHTML = '';
+}
+function fecharTodosModais() {
+  pararQR();
+  window._qrCb = null;
+  window._qrFiltro = null;
+  const s = document.getElementById('submodal-root');
+  if (s) s.innerHTML = '';
+  const m = document.getElementById('modal-root');
+  if (m) m.innerHTML = '';
+}
+function fecharModal(forcarTodos = false) {
+  if (forcarTodos) return fecharTodosModais();
+  if (temSubModalAberto()) return fecharSubModal();
+  pararQR();
+  const m = document.getElementById('modal-root');
+  if (m) m.innerHTML = '';
+}
 function pedirConfirmacao({ titulo, descricao = '', subtitulo = '', botao = 'Confirmar', perigo = false, campo = null }) {
   const desc = descricao || subtitulo;
   return new Promise((resolve) => {
@@ -689,13 +736,14 @@ function abrirWhatsApp(tel, msg, nome = '') {
     <div class="df">
       <button class="btn" onclick="copiar(document.getElementById('wa-m').value,'Copiado!')">Copiar</button>
       <button class="btn ok" onclick="const t=document.getElementById('wa-t').value.replace(/\\D+/g,'');const d=t?(t.length<=11?'55'+t:t):'';window.open(d?'https://wa.me/'+d+'?text='+encodeURIComponent(document.getElementById('wa-m').value):'https://wa.me/?text='+encodeURIComponent(document.getElementById('wa-m').value),'_blank','noopener');fecharModal()">${IC.send} Abrir WhatsApp</button>
-    </div>`);
+    </div>`, { sub: true });
 }
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     const c = document.getElementById('confirm-root');
-    if (c.innerHTML) c.innerHTML = '';
-    else if (document.getElementById('modal-root').innerHTML) fecharModal();
+    if (c && c.innerHTML) c.innerHTML = '';
+    else if (temSubModalAberto()) fecharSubModal();
+    else if (temModalAberto()) fecharModal(true);
     else if (S.userMenuAberto) { S.userMenuAberto = false; render(); }
     else if (S.sbMob) { S.sbMob = false; render(); }
   }
@@ -703,7 +751,7 @@ document.addEventListener('keydown', (e) => {
 
 // ======================== NAVEGAÇÃO (5 ÁREAS DIRETAS: INÍCIO · ROTAS · CILINDROS · CLIENTES · GESTÃO) ========================
 function ir(aba, sub = '') {
-  fecharModal();
+  fecharTodosModais();
   // Compatibilidade com atalhos e hashes legados
   if (aba === 'rotas' && sub === 'caca') { aba = 'cilindros'; sub = 'caca'; }
   if (aba === 'clientes' && sub === 'diarias') { aba = 'clientes'; sub = 'contratos'; S.ctrSit = 'atrasado'; }
@@ -1478,8 +1526,8 @@ function renderFluxo() {
       statusContratoHtml = `<div class="small" style="color:var(--muted)">Verificando contrato assinado...</div>`;
     } else if (ctrAtivo) {
       statusContratoHtml = `<div class="between" style="padding:7px 9px;border-radius:8px;background:var(--ok-bg);color:var(--ok);font-size:12.5px;font-weight:600">
-        <span>✓ Contrato ${esc(ctrAtivo.codigo)} assinado${ctrAtivo.contrato_mae ? ' (Anual)' : ''}</span>
-        <button type="button" class="btn xs ghost" style="color:var(--ok);padding:2px 6px" onclick="abrirContrato(${ctrAtivo.id})">Ver</button>
+        <span>✓ Contrato ${esc(ctrAtivo.codigo)} assinado</span>
+        <button type="button" class="btn xs ghost" style="color:var(--ok);padding:2px 6px" onclick="abrirContrato(${ctrAtivo.id},{sub:true})">Ver</button>
       </div>`;
     } else if (ctrPend) {
       statusContratoHtml = `<div style="padding:8px 10px;border-radius:8px;background:var(--warn-bg);border:1px solid var(--warn-bd)">
@@ -1491,27 +1539,28 @@ function renderFluxo() {
           <button type="button" class="btn xs pri" onclick="window.open('${esc(ctrPend.link)}','_blank')">Ver / Assinar</button>
           <button type="button" class="btn xs" onclick="enviarCtr(${ctrPend.id})">${IC.send} WhatsApp</button>
           <button type="button" class="btn xs" onclick="copiar('${esc(ctrPend.link)}','Link copiado!')">Copiar link</button>
+          <button type="button" class="btn xs" onclick="gerarContratoNoFluxo()">+ Novo comodato</button>
+          <button type="button" class="btn xs danger" onclick="excluirContratoNoFluxo(${ctrPend.id},'${esc(ctrPend.codigo)}')">Excluir este</button>
         </div>
       </div>`;
     } else {
       statusContratoHtml = `<div style="padding:8px 10px;border-radius:8px;background:${w.precisaContrato ? 'var(--err-bg)' : '#fffbeb'};border:1px solid ${w.precisaContrato ? 'var(--err-bd)' : '#fde68a'}">
         <div style="font-size:12.5px;font-weight:700;color:${w.precisaContrato ? 'var(--err)' : '#92400e'};margin-bottom:6px">Sem contrato assinado — gere para liberar a saída</div>
         <div class="row" style="gap:6px;flex-wrap:wrap">
-          <button type="button" class="btn xs pri" onclick="gerarContratoNoFluxo(false)">Gerar Comodato</button>
-          <button type="button" class="btn xs" onclick="gerarContratoNoFluxo(true)">Gerar Contrato-Mãe</button>
+          <button type="button" class="btn xs pri" onclick="gerarContratoNoFluxo()">Gerar Comodato</button>
         </div>
       </div>`;
     }
   } else if (ehEnch && w.cliente_id) {
-    statusContratoHtml = `<div class="small" style="padding:6px 9px;border-radius:8px;background:#f0f9ff;color:var(--brand);font-weight:600">Casco próprio do cliente · sem contrato de comodato e sem diária</div>`;
+    statusContratoHtml = `<div class="small" style="padding:6px 9px;border-radius:8px;background:#f0f9ff;color:var(--brand);font-weight:600">Casco próprio do cliente · sem contrato de comodato</div>`;
   }
 
   const blocoRegime = (exigeCtrPlay && w.cliente_id) ? `
     <div>
       <div class="os-sec-h"><label>Regime do cilindro Play</label></div>
       <div class="seg-bar">
-        <button type="button" class="${regimeAtual === 'comodato' ? 'on' : ''}" onclick="_W.regime='comodato';renderFluxo()">Comodato (${diasPadrao}d · ${brl(diariaCfg)}/d)</button>
-        <button type="button" class="${regimeAtual === 'troca_livre' ? 'on' : ''}" ${!S.eu?.gestao && cliObj?.regime_cilindros !== 'troca_livre' ? 'disabled title="Somente Gestão pode liberar Troca livre"' : ''} onclick="_W.regime='troca_livre';renderFluxo()">Troca livre (sem diária)</button>
+        <button type="button" class="${regimeAtual === 'comodato' ? 'on' : ''}" onclick="_W.regime='comodato';renderFluxo()">Comodato (${diasPadrao} dias livres)</button>
+        <button type="button" class="${regimeAtual === 'troca_livre' ? 'on' : ''}" ${!S.eu?.gestao && cliObj?.regime_cilindros !== 'troca_livre' ? 'disabled title="Somente Gestão pode liberar Troca livre"' : ''} onclick="_W.regime='troca_livre';renderFluxo()">Troca livre</button>
       </div>
     </div>` : '';
 
@@ -1685,7 +1734,7 @@ function renderFluxo() {
       <div class="between" style="margin-bottom:4px">
         <b style="font-size:13px">${w.modo === 'troca' ? 'Volta do cliente (fora da Play)' : 'Cilindro(s) fora da Play para retirar'} (${w.entradas.length})</b>
         <div class="row" style="gap:5px">
-          <button type="button" class="btn xs" onclick="abrirLeitorQR((cod)=>{addEntradaFluxo(cod);renderFluxo()})">${IC.qr} Bipar</button>
+          <button type="button" class="btn xs" onclick="abrirLeitorQR((cod)=>{addEntradaFluxo(cod);renderFluxo()},{filtro:'entrada'})">${IC.qr} Bipar</button>
           ${canal === 'balcao' ? `<button type="button" class="btn xs" onclick="_W.provFormAberto=!_W.provFormAberto;renderFluxo()">+ Sem etiqueta</button>` : ''}
         </div>
       </div>
@@ -1742,7 +1791,7 @@ function renderFluxo() {
     <div class="card" style="padding:12px;margin-bottom:0;background:#fafbfc">
       <div class="between" style="margin-bottom:8px">
         <b style="font-size:13px">${w.modo === 'troca' ? 'Sai da Play (pronto)' : 'Cilindro(s) para entrega'} (${w.saidas.length})</b>
-        <button type="button" class="btn xs" onclick="abrirLeitorQR((cod)=>{addSaidaFluxo(cod);renderFluxo()})">${IC.qr} Bipar</button>
+        <button type="button" class="btn xs" onclick="abrirLeitorQR((cod)=>{addSaidaFluxo(cod);renderFluxo()},{filtro:'saida'})">${IC.qr} Bipar</button>
       </div>
 
       ${w.saidas.length ? `<div style="margin-bottom:8px;display:flex;flex-direction:column;gap:5px">${w.saidas.map((it, idx) => `
@@ -1948,25 +1997,25 @@ async function concluirFluxo(acao) {
   }
 }
 
-async function gerarContratoNoFluxo(mae = false) {
+async function gerarContratoNoFluxo() {
   const w = _W; if (!w || !w.cliente_id) return toast('Selecione o cliente primeiro.', 'err');
   const cli = (S.clientesBase || []).find((x) => Number(x.id) === Number(w.cliente_id));
   const cilsAll = S.cilData?.cilindros || [];
   const cilsSel = w.saidas.map((s) => cilsAll.find((c) => c.codigo === s.codigo)).filter(Boolean);
-  const itens = cilsSel.map((c) => ({ codigo: c.codigo, nome: `Cilindro ${c.codigo} (${c.tipo_nome} · ${numBR(c.m3)} m³)`, qtd: 1, valor_reposicao: 2500 }));
+  const itens = cilsSel.map((c) => ({ codigo: c.codigo, nome: `Cilindro ${c.codigo} (${tipoLabel(c)})`, qtd: 1, valor_reposicao: 2500 }));
   const dr = hojeIso();
   const diasPadrao = Number(S.ref?.dias_livres) || 5;
   try {
     const r = await api('/api/contratos', {
       method: 'POST',
       body: {
-        tipo: mae ? 'contrato_mae' : 'cilindro',
-        contrato_mae: mae ? 1 : 0,
+        tipo: 'cilindro',
+        contrato_mae: 0,
         cliente_id: w.cliente_id,
         cliente_nome: cli?.nome || w.cliente_nome,
         cliente_telefone: cli?.whatsapp || cli?.telefone || '',
         data_retirada: dr,
-        data_devolucao: somarDiasIso(dr, mae ? 365 : diasPadrao),
+        data_devolucao: somarDiasIso(dr, diasPadrao),
         cilindro_ids: cilsSel.map((c) => c.id),
         itens,
       },
@@ -1974,7 +2023,16 @@ async function gerarContratoNoFluxo(mae = false) {
     const link = `${location.origin}/contrato/${r.contrato.token}`;
     w.ctrGerado = { id: r.contrato.id, codigo: r.contrato.codigo, token: r.contrato.token, link };
     renderFluxo();
-    toast(`Contrato ${r.contrato.codigo} gerado! Escolha abaixo: ver contrato, enviar no WhatsApp ou seguir para a próxima etapa.`, 'ok');
+    toast(`Contrato de comodato ${r.contrato.codigo} gerado!`, 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function excluirContratoNoFluxo(id, codigo) {
+  const ok = await pedirConfirmacao({ titulo: `Excluir contrato ${codigo}?`, descricao: 'Remove este contrato ainda não assinado para que você possa gerar um novo.', botao: 'Excluir contrato', perigo: true });
+  if (!ok) return;
+  try {
+    await api(`/api/contratos/${id}`, { method: 'DELETE' });
+    if (_W) { _W.ctrGerado = null; await verificarContratoClienteOS(_W.cliente_id); }
+    toast(`Contrato ${codigo} excluído!`, 'ok');
   } catch (e) { toast(e.message, 'err'); }
 }
 
@@ -3863,7 +3921,7 @@ async function acaoRapidaCil(tipo, codigo, condicao_op = 'cheio') {
 }
 
 // Ficha do Cilindro (limpa, com Estado Atual separado da Próxima Ação)
-async function abrirCilindro(codigo) {
+async function abrirCilindro(codigo, opts = {}) {
   try {
     const d = await api(`/api/cilindros/${encodeURIComponent(codigo)}`), c = d.cilindro;
     const podeEstoque = S.eu?.gestao || ['estoque', 'operacao'].includes(S.eu?.funcao);
@@ -3904,9 +3962,9 @@ async function abrirCilindro(codigo) {
               <div><b>Localização:</b> ${esc(c.localizacao_nome)}${c.cliente_nome ? ` (${esc(c.cliente_nome)})` : ''} · há ${c.dias_na_situacao}d</div>
               <div><b>Gás aferido:</b> ${gasAferidoHtml}</div>
               <div><b>Teste hidrostático:</b> ${dataBR(c.validade_teste)} <span class="badge ${c.teste === 'ok' ? 'ok' : c.teste === 'vencido' ? 'err' : 'warn'}">${esc(lbl(c.teste))}</span></div>
-              ${d.contrato_ativo ? `<div><b>Contrato:</b> <a href="javascript:void(0)" onclick="fecharModal();abrirContrato(${d.contrato_ativo.id})">${esc(d.contrato_ativo.codigo)}</a> (dev. ${dataBR(d.contrato_ativo.data_devolucao)})</div>` : ''}
+              ${d.contrato_ativo ? `<div><b>Contrato:</b> <a href="javascript:void(0)" onclick="abrirContrato(${d.contrato_ativo.id},{sub:true})">${esc(d.contrato_ativo.codigo)}</a> (dev. ${dataBR(d.contrato_ativo.data_devolucao)})</div>` : ''}
             </div>
-            <div id="cil-qr"></div>
+            <div id="cil-qr-${opts?.sub ? 'sub' : 'main'}"></div>
           </div>
         </div>
         ${acaoPrincipal ? `<div style="margin-bottom:14px"><div class="small" style="font-weight:700;margin-bottom:6px;text-transform:uppercase">Ação disponível</div>${acaoPrincipal}</div>` : ''}
@@ -3921,20 +3979,20 @@ async function abrirCilindro(codigo) {
           <div class="between"><b>${esc(lbl(m.tipo))}</b><span class="small">${esc(String(m.em || '').slice(0, 16))}</span></div>
           <div class="small">${m.cliente_nome ? esc(m.cliente_nome) + ' · ' : ''}${esc(m.obs || `${lbl(m.local_antes)} → ${lbl(m.local_depois)}`)}</div>
         </div>`).join('') || `<div class="sub">Sem movimentações.</div>`}
-      </div>`, { side: true });
-    setTimeout(() => desenharQR('cil-qr', `${location.origin}/c/${c.codigo}`, 74), 20);
+      </div>`, { side: true, sub: Boolean(opts?.sub) });
+    setTimeout(() => desenharQR(`cil-qr-${opts?.sub ? 'sub' : 'main'}`, `${location.origin}/c/${c.codigo}`, 74), 20);
   } catch (e) { toast(e.message, 'err'); }
 }
 
 function abrirModalInspecao(codigo) {
   abrirModal(`<div class="dh"><h3>Inspeção / Manutenção · ${esc(codigo)}</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
-    <form class="db" id="f-ins" onsubmit="event.preventDefault();api('/api/operacoes',{method:'POST',body:{idempotency_key:uuidIdem(),tipo:this.resultado.value==='em_andamento'?'manutencao':'inspecao',cilindro_id:'${esc(codigo)}',subtipo:this.subtipo.value,resultado:this.resultado.value,validade_nova:this.validade_nova.value,obs:this.obs.value}}).then(()=>{fecharModal();carregar(S.aba);toast('Registrado!','ok')}).catch(e=>toast(e.message,'err'))">
+    <form class="db" id="f-ins" onsubmit="event.preventDefault();api('/api/operacoes',{method:'POST',body:{idempotency_key:uuidIdem(),tipo:this.resultado.value==='em_andamento'?'manutencao':'inspecao',cilindro_id:'${esc(codigo)}',subtipo:this.subtipo.value,resultado:this.resultado.value,validade_nova:this.validade_nova.value,obs:this.obs.value}}).then(()=>{fecharTodosModais();carregar(S.aba);toast('Registrado!','ok')}).catch(e=>toast(e.message,'err'))">
       <div class="field"><label>Serviço</label><select class="input" name="subtipo"><option value="hidrostatico">Teste Hidrostático</option><option value="valvula">Válvula / Reparo</option><option value="visual">Inspeção Visual</option></select></div>
       <div class="field"><label>Resultado</label><select class="input" name="resultado"><option value="aprovado">Aprovado (liberar p/ uso)</option><option value="em_andamento">Enviado p/ manutenção</option><option value="reprovado">Reprovado (inapto)</option></select></div>
       <div class="field"><label>Nova validade do teste</label><input class="input" name="validade_nova" type="date"></div>
       <div class="field"><label>Observação</label><input class="input" name="obs"></div>
     </form>
-    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-ins').requestSubmit()">Salvar</button></div>`);
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-ins').requestSubmit()">Salvar</button></div>`, { sub: true });
 }
 async function registrarExtravioRapido(codigo) {
   const m = await pedirConfirmacao({ titulo: `Marcar ${codigo} como Extraviado?`, botao: 'Confirmar Extravio', perigo: true, campo: { label: 'O que aconteceu?', obrigatorio: true, placeholder: 'Ex.: Não devolvido / sumiu na conferência' } });
@@ -3996,7 +4054,7 @@ async function abrirModalEditarCil(cod) {
       <div class="field"><label>Fabricante</label><input class="input" name="fabricante" value="${esc(c.fabricante || '')}"></div>
       <div class="field"><label>Observações</label><input class="input" name="obs" value="${esc(c.obs || '')}"></div>
     </form>
-    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-ec').requestSubmit()">Salvar</button></div>`);
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-ec').requestSubmit()">Salvar</button></div>`, { sub: true });
 }
 
 // ======================== 4. CLIENTES (MINIMALISTA — APOIO A CONTRATO/CUSTÓDIA, ZERO CRM) & CONTRATOS ========================
@@ -4160,13 +4218,13 @@ async function abrirCliente(id) {
           <button class="btn sm ghost" onclick="abrirModalNovoCliente(${c.id})">Editar</button>
         </div>
         <div class="small" style="font-weight:700;text-transform:uppercase;margin-bottom:6px">Cilindros em custódia (${(c.cilindros_lista || []).length})</div>
-        ${(c.cilindros_lista || []).map((x) => `<div class="item-row click" style="padding:8px 0" onclick="abrirCilindro('${esc(x.codigo)}')">
+        ${(c.cilindros_lista || []).map((x) => `<div class="item-row click" style="padding:8px 0" onclick="abrirCilindro('${esc(x.codigo)}',{sub:true})">
           <span><b class="mono">${esc(x.codigo)}</b> · ${esc(x.tipo_nome)} (${x.dias_posse}d)</span>
           <span class="badge ${c.regime_cilindros === 'troca_livre' ? 'ok' : x.vencido ? 'err' : 'brand'}">${c.regime_cilindros === 'troca_livre' ? 'Troca livre' : x.contrato_devolucao ? 'até ' + dataBR(x.contrato_devolucao) : 'Em custódia'}</span>
         </div>`).join('') || `<div class="sub" style="margin-bottom:12px">Nenhum cilindro sob custódia.</div>`}
         <div class="sep"></div>
         <div class="small" style="font-weight:700;text-transform:uppercase;margin-bottom:6px">Contratos (${(d.contratos || []).length})</div>
-        ${(d.contratos || []).slice(0, 8).map((ct) => `<div class="item-row click" style="padding:7px 0" onclick="fecharModal();abrirContrato(${ct.id})">
+        ${(d.contratos || []).slice(0, 8).map((ct) => `<div class="item-row click" style="padding:7px 0" onclick="abrirContrato(${ct.id},{sub:true})">
           <span><b class="mono">${esc(ct.codigo)}</b> · ${esc(ct.titulo)}</span>
           <span class="badge ${ct.status === 'cancelado' ? 'err' : ct.status === 'arquivado' ? '' : ct.assinado_em ? 'ok' : 'warn'}">${ct.status === 'cancelado' ? 'Cancelado' : ct.status === 'arquivado' ? 'Encerrado' : ct.assinado_em ? 'Assinado' : 'Sem assinatura'}</span>
         </div>`).join('') || `<div class="sub" style="margin-bottom:12px">Nenhum contrato emitido.</div>`}
@@ -4250,7 +4308,7 @@ async function abrirModalNovoCliente(id = null, onSalvo = null) {
       </div>
       <div class="field" style="margin:0"><label>Observação curta (opcional)</label><input class="input" name="obs" value="${esc(c.obs || '')}" placeholder="Ex.: Portaria nos fundos"></div>
     </form>
-    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-cli').requestSubmit()">Salvar Cliente</button></div>`);
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-cli').requestSubmit()">Salvar Cliente</button></div>`, { sub: Boolean(onSalvo || id) });
 }
 async function salvarCliForm(id, f, ignorarDup = false) {
   const b = Object.fromEntries(new FormData(f).entries()); if (ignorarDup) b.ignorar_duplicidade = true;
@@ -4259,11 +4317,15 @@ async function salvarCliForm(id, f, ignorarDup = false) {
     const cb = window._onCliSalvo; window._onCliSalvo = null;
     if (cb) {
       S.clientesBase = await api('/api/clientes').catch(() => S.clientesBase);
+      fecharSubModal();
       toast('Cliente cadastrado!', 'ok');
       cb(r.id);
       return;
     }
-    fecharModal(); await carregar(S.aba); toast('Cliente salvo!', 'ok');
+    fecharModal();
+    await carregar(S.aba);
+    if (id && temModalAberto()) await abrirCliente(id);
+    toast('Cliente salvo!', 'ok');
   } catch (e) {
     if (!id && String(e.message).includes('Possível cliente duplicado')) {
       const ok = await pedirConfirmacao({ titulo: 'Possível duplicidade', descricao: e.message, botao: 'Cadastrar assim mesmo' });
@@ -4413,10 +4475,20 @@ function renderCtrRows(arg = null) {
 }
 
 let _nc = null;
-function abrirNovoContrato(preCliId = null) {
+async function abrirNovoContrato(preCliId = null) {
+  if (!S.clientesBase?.length || !S.cilData?.cilindros?.length) {
+    try {
+      const [cl, ci] = await Promise.all([
+        S.clientesBase?.length ? Promise.resolve(S.clientesBase) : api('/api/clientes'),
+        S.cilData?.cilindros?.length ? Promise.resolve(S.cilData) : api('/api/cilindros/matriz'),
+      ]);
+      if (Array.isArray(cl)) S.clientesBase = cl;
+      if (ci?.cilindros) { S.cilData = ci; S.tipos = ci.tipos || S.tipos; }
+    } catch {}
+  }
   const dr = hojeIso();
   const diasPadrao = Number(S.ref?.dias_livres) || 5;
-  _nc = { tipo: 'cilindro', cliente_id: preCliId || '', dias: diasPadrao, data_retirada: dr, data_devolucao: somarDiasIso(dr, diasPadrao), cils: [], buscaCil: '', buscaCli: '' };
+  _nc = { tipo: 'cilindro', cliente_id: preCliId ? String(preCliId) : '', dias: diasPadrao, data_retirada: dr, data_devolucao: somarDiasIso(dr, diasPadrao), cils: [], buscaCil: '', buscaCli: '', clientesExtra: [] };
   renderNovoContrato();
 }
 function renderCilsNovoContrato() {
@@ -4438,26 +4510,36 @@ function renderCilsNovoContrato() {
 function renderNovoContrato() {
   const n = _nc; if (!n) return;
   const diasPadrao = Number(S.ref?.dias_livres) || 5;
-  const diariaCfg = Number(S.ref?.diaria ?? 30);
   const prazosRapidos = [...new Set([diasPadrao, 3, 10, 15, 30])].sort((a, b) => a - b);
-  const maeExistente = n.cliente_id ? (S.ctrDados?.itens || []).find((ct) => Number(ct.cliente_id) === Number(n.cliente_id) && !['arquivado', 'cancelado'].includes(ct.status) && ct.assinado_em && (ct.contrato_mae || ct.tipo === 'contrato_mae')) : null;
   const subCtr = n.tipo === 'custodia'
-    ? 'Casco próprio do cliente · Sem cobrança de diária'
-    : `Prazo padrão: ${diasPadrao} dias livres · Diária configurada: ${brl(diariaCfg)}/dia`;
+    ? 'Termo de Custódia · Casco próprio do cliente'
+    : `Contrato de Comodato · Prazo padrão: ${diasPadrao} dias livres`;
+  const todosClis = [...(S.clientesBase || []), ...(n.clientesExtra || [])].filter((c, i, arr) => arr.findIndex((x) => Number(x.id) === Number(c.id)) === i);
   abrirModal(`
-    <div class="dh"><div><h3>Novo Contrato de Cilindro</h3><div class="small">${subCtr}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <div class="dh"><div><h3>Novo Contrato de Comodato</h3><div class="small">${subCtr}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <div class="db">
-      ${maeExistente ? `<div class="notice ok" style="margin-bottom:10px"><span>Este cliente já possui <b>Contrato-Mãe assinado (${esc(maeExistente.codigo)})</b> válido até ${dataBR(maeExistente.data_devolucao)}. Você não precisa emitir outro para liberar entregas!</span></div>` : ''}
-      <div class="grid g2" style="margin-bottom:10px">
-        <button type="button" class="seg-card ${n.tipo === 'cilindro' ? 'on' : ''}" onclick="_nc.tipo='cilindro';_nc.dias=${diasPadrao};_nc.data_devolucao=somarDiasIso(_nc.data_retirada,${diasPadrao});renderNovoContrato()">
-          <b>Comodato padrão</b>
-          <span>${diasPadrao} dias livres · diária ${brl(diariaCfg)}/dia após prazo</span>
-        </button>
-        <button type="button" class="seg-card ${n.tipo === 'contrato_mae' ? 'on' : ''}" onclick="_nc.tipo='contrato_mae';_nc.dias=365;_nc.data_devolucao=somarDiasIso(_nc.data_retirada,365);renderNovoContrato()">
-          <b>Contrato-Mãe (Anual)</b>
-          <span>Cliente recorrente · 1 assinatura cobre o ano todo</span>
-        </button>
+      <div class="field">
+        <div class="between" style="margin-bottom:4px">
+          <label style="margin:0">Cliente *</label>
+          <button type="button" class="btn xs ghost" onclick="abrirModalNovoCliente(null,(novoId)=>{_nc.cliente_id=String(novoId);renderNovoContrato()})">+ Cadastrar cliente rápido</button>
+        </div>
+        <input class="input" style="margin-bottom:6px;padding:8px 10px" placeholder="Buscar cliente por nome, CPF/CNPJ..." value="${esc(n.buscaCli || '')}" oninput="_nc.buscaCli=this.value;filtrarSelectCliCtr()">
+        <select id="nc-cli-sel" class="input" onchange="_nc.cliente_id=this.value;document.getElementById('nc-cils').innerHTML=renderCilsNovoContrato()">
+          <option value="">Selecione o cliente...</option>
+          ${todosClis.slice(0, 200).map((c) => `<option value="${c.id}" ${String(n.cliente_id) === String(c.id) ? 'selected' : ''}>${esc(c.nome)}${c.documento ? ' · ' + esc(c.documento) : ''}${c.bairro ? ' — ' + esc(c.bairro) : ''}</option>`).join('')}
+        </select>
       </div>
+
+      <div class="field"><label>Prazo de devolução</label>
+        <div class="pills" style="margin-bottom:8px">
+          ${prazosRapidos.map((d) => `<button type="button" class="${n.dias === d ? 'on' : ''}" onclick="_nc.dias=${d};_nc.data_devolucao=somarDiasIso(_nc.data_retirada,${d});renderNovoContrato()">${d} dias${d === diasPadrao ? ' (padrão)' : ''}</button>`).join('')}
+        </div>
+      </div>
+      <div class="grid g2" style="margin-bottom:10px">
+        <div class="field" style="margin:0"><label>Data de retirada</label><input class="input" type="date" value="${n.data_retirada}" onchange="_nc.data_retirada=this.value;_nc.data_devolucao=somarDiasIso(this.value,_nc.dias||${diasPadrao});renderNovoContrato()"></div>
+        <div class="field" style="margin:0"><label>Data de devolução</label><input class="input" type="date" value="${n.data_devolucao}" onchange="_nc.data_devolucao=this.value;_nc.dias=0"></div>
+      </div>
+
       <div style="margin-bottom:12px">
         <label class="row small" style="cursor:pointer;color:var(--muted)">
           <input type="checkbox" ${n.tipo === 'custodia' ? 'checked' : ''} onchange="_nc.tipo=this.checked?'custodia':'cilindro';const d=this.checked?15:${diasPadrao};_nc.dias=d;_nc.data_devolucao=somarDiasIso(_nc.data_retirada,d);renderNovoContrato()">
@@ -4465,30 +4547,8 @@ function renderNovoContrato() {
         </label>
       </div>
 
-      <div class="field">
-        <div class="between" style="margin-bottom:4px">
-          <label style="margin:0">Cliente *</label>
-          <button type="button" class="btn xs ghost" onclick="abrirModalNovoCliente(null,(novoId)=>{_nc.cliente_id=novoId;renderNovoContrato()})">+ Cadastrar cliente rápido</button>
-        </div>
-        <input class="input" style="margin-bottom:6px;padding:8px 10px" placeholder="Buscar cliente por nome, CPF/CNPJ..." value="${esc(n.buscaCli || '')}" oninput="_nc.buscaCli=this.value;filtrarSelectCliCtr()">
-        <select id="nc-cli-sel" class="input" onchange="_nc.cliente_id=this.value;renderNovoContrato()">
-          <option value="">Selecione o cliente...</option>
-          ${(S.clientesBase || []).slice(0, 200).map((c) => `<option value="${c.id}" ${String(n.cliente_id) === String(c.id) ? 'selected' : ''}>${esc(c.nome)}${c.documento ? ' · ' + esc(c.documento) : ''}${c.bairro ? ' — ' + esc(c.bairro) : ''}</option>`).join('')}
-        </select>
-      </div>
-
-      ${n.tipo !== 'contrato_mae' ? `<div class="field"><label>Prazo de devolução</label>
-        <div class="pills" style="margin-bottom:8px">
-          ${prazosRapidos.map((d) => `<button type="button" class="${n.dias === d ? 'on' : ''}" onclick="_nc.dias=${d};_nc.data_devolucao=somarDiasIso(_nc.data_retirada,${d});renderNovoContrato()">${d} dias${d === diasPadrao ? ' (padrão)' : ''}</button>`).join('')}
-        </div>
-      </div>` : ''}
-      <div class="grid g2" style="margin-bottom:10px">
-        <div class="field" style="margin:0"><label>Data de retirada</label><input class="input" type="date" value="${n.data_retirada}" onchange="_nc.data_retirada=this.value;_nc.data_devolucao=somarDiasIso(this.value,_nc.dias||${diasPadrao});renderNovoContrato()"></div>
-        <div class="field" style="margin:0"><label>${n.tipo === 'contrato_mae' ? 'Vigência até' : 'Data de devolução'}</label><input class="input" type="date" value="${n.data_devolucao}" onchange="_nc.data_devolucao=this.value;_nc.dias=0"></div>
-      </div>
-
       <div class="field" style="margin:0"><label>Vincular cilindro(s) (<span id="nc-cnt">${n.cils.length} selecionado${n.cils.length === 1 ? '' : 's'}</span>)</label>
-        <input class="input" style="margin-bottom:6px;padding:8px 10px" placeholder="Filtrar código ou tamanho..." value="${esc(n.buscaCil)}" oninput="_nc.buscaCil=this.value;document.getElementById('nc-cils').innerHTML=renderCilsNovoContrato()">
+        <input class="input" style="margin-bottom:6px;padding:8px 10px" placeholder="Filtrar código ou tamanho (1 / 2,2 / 5,3 / 7,8)..." value="${esc(n.buscaCil)}" oninput="_nc.buscaCil=this.value;document.getElementById('nc-cils').innerHTML=renderCilsNovoContrato()">
         <div id="nc-cils" style="max-height:160px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px">
           ${renderCilsNovoContrato()}
         </div>
@@ -4520,23 +4580,28 @@ function filtrarSelectCliCtr() {
   clearTimeout(_ncBuscTimer);
   if ((n.buscaCli || '').trim().length >= 2) {
     _ncBuscTimer = setTimeout(async () => {
-      try { pintar(await api('/api/clientes?q=' + encodeURIComponent(n.buscaCli.trim()))); } catch {}
+      try {
+        const res = await api('/api/clientes?q=' + encodeURIComponent(n.buscaCli.trim()));
+        if (Array.isArray(res) && _nc) _nc.clientesExtra = res;
+        pintar(res);
+      } catch {}
     }, 180);
   }
 }
 async function criarCtrSub() {
   const n = _nc; if (!n?.cliente_id) return toast('Selecione o cliente.', 'err');
-  const cli = (S.clientesBase || []).find((x) => String(x.id) === String(n.cliente_id));
+  const poolClis = [...(S.clientesBase || []), ...(n.clientesExtra || [])];
+  const cli = poolClis.find((x) => String(x.id) === String(n.cliente_id)) || { id: Number(n.cliente_id), nome: '' };
   const cilsSel = (S.cilData?.cilindros || []).filter((c) => n.cils.includes(c.id));
-  const itens = cilsSel.map((c) => ({ codigo: c.codigo, nome: `Cilindro ${c.codigo} (${c.tipo_nome} · ${numBR(c.m3)} m³${c.numero_gravado ? ' · Série ' + c.numero_gravado : ''})`, qtd: 1, valor_reposicao: 2500 }));
+  const itens = cilsSel.map((c) => ({ codigo: c.codigo, nome: `Cilindro ${c.codigo} (${tipoLabel(c)}${c.numero_gravado ? ' · Série ' + c.numero_gravado : ''})`, qtd: 1, valor_reposicao: 2500 }));
   try {
     const r = await api('/api/contratos', {
       method: 'POST',
-      body: { tipo: n.tipo, contrato_mae: n.tipo === 'contrato_mae' ? 1 : 0, cliente_id: cli.id, cliente_nome: cli.nome, cliente_telefone: cli.whatsapp || cli.telefone, data_retirada: n.data_retirada, data_devolucao: n.data_devolucao, cilindro_ids: n.cils, itens },
+      body: { tipo: n.tipo === 'custodia' ? 'custodia' : 'cilindro', contrato_mae: 0, cliente_id: Number(cli.id), cliente_nome: cli.nome || undefined, cliente_telefone: cli.whatsapp || cli.telefone || undefined, data_retirada: n.data_retirada, data_devolucao: n.data_devolucao, cilindro_ids: n.cils, itens },
     });
     await carregar(S.aba);
     toast(`Contrato ${r.contrato.codigo} gerado!`, 'ok');
-    renderContratoCriado(r.contrato, cli, cilsSel);
+    renderContratoCriado(r.contrato, cli.nome ? cli : { id: r.contrato.cliente_id, nome: r.contrato.cliente_nome }, cilsSel);
   } catch (e) { toast(e.message, 'err'); }
 }
 
@@ -4578,7 +4643,7 @@ function renderContratoCriado(ctr, cli, cilsSel = []) {
   setTimeout(() => desenharQR('ctr-qr-sign', link, 108), 20);
 }
 
-async function abrirContrato(id) {
+async function abrirContrato(id, opts = {}) {
   try {
     const d = await api(`/api/contratos/${id}`), c = d.contrato, cils = d.cilindros || [];
     const aberto = !['arquivado', 'cancelado'].includes(c.status);
@@ -4614,7 +4679,7 @@ async function abrirContrato(id) {
 
         ${cils.length ? `<div class="small" style="font-weight:700;text-transform:uppercase;margin-bottom:6px">Cilindros vinculados (${cils.length})</div>
           <div class="card flush" style="margin-bottom:12px">${cils.map((x) => `<div class="item-row" style="padding:9px 12px">
-            <div><b class="mono" style="cursor:pointer" onclick="abrirCilindro('${esc(x.codigo)}')">${esc(x.codigo)}</b> · ${esc(x.tipo_nome)} <span class="badge ${x.papel === 'ativo' ? 'ok' : ''}">${esc(lbl(x.papel))}</span>${x.substituido_por_codigo ? `<span class="small"> → ${esc(x.substituido_por_codigo)}</span>` : ''}</div>
+            <div><b class="mono" style="cursor:pointer" onclick="abrirCilindro('${esc(x.codigo)}',{sub:true})">${esc(x.codigo)}</b> · ${esc(x.tipo_nome)} <span class="badge ${x.papel === 'ativo' ? 'ok' : ''}">${esc(lbl(x.papel))}</span>${x.substituido_por_codigo ? `<span class="small"> → ${esc(x.substituido_por_codigo)}</span>` : ''}</div>
             ${aberto && x.papel === 'ativo' && (S.eu?.gestao || ['estoque', 'operacao'].includes(S.eu?.funcao)) ? `<button class="btn xs" onclick="devolverParcialCtr(${c.id},${x.cilindro_id},'${esc(x.codigo)}')">Devolver este</button>` : `<span class="small">${dataBR(x.devolvido_em)}</span>`}
           </div>`).join('')}</div>` : ''}
 
@@ -4632,13 +4697,25 @@ async function abrirContrato(id) {
         </div>
         ${aberto ? `<div class="row" style="gap:6px">
           ${c.assinado_em ? `<button class="btn sm" onclick="abrirProrrogarCtr(${c.id})">Renovar / Prorrogar</button>` : ''}
-          ${(S.eu?.gestao || !cils.some((x) => x.papel === 'ativo')) ? `<button class="btn sm ghost" onclick="abrirEncerrarCtr(${c.id})">Encerrar</button>` : `<span class="small" title="Devolva os cilindros antes de encerrar">Com cilindro ativo</span>`}
+          ${!c.assinado_em && (S.eu?.gestao || ['vendas', 'coordenacao', 'comercial'].includes(S.eu?.funcao))
+            ? `<button class="btn sm danger" onclick="excluirCtrSub(${c.id},'${esc(c.codigo)}')">Excluir contrato</button>`
+            : ((S.eu?.gestao || !cils.some((x) => x.papel === 'ativo')) ? `<button class="btn sm ghost" onclick="abrirEncerrarCtr(${c.id})">Encerrar</button>` : `<span class="small" title="Devolva os cilindros antes de encerrar">Com cilindro ativo</span>`)}
           ${c.assinado_em && !cils.some((x) => x.papel === 'ativo')
-            ? `<button class="btn sm ok" onclick="fecharModal();iniciarFluxo('entrega',{cliente_id:${Number(c.cliente_id || 0)},cliente_nome:'${esc(c.cliente_nome || '').replace(/'/g, '')}'})">Próxima etapa: Criar OS →</button>`
+            ? `<button class="btn sm ok" onclick="fecharTodosModais();iniciarFluxo('entrega',{cliente_id:${Number(c.cliente_id || 0)},cliente_nome:'${esc(c.cliente_nome || '').replace(/'/g, '')}'})">Próxima etapa: Criar OS →</button>`
             : `<button class="btn sm pri" onclick="fecharModal()">Concluir</button>`}
         </div>` : `<button class="btn sm pri" onclick="fecharModal()">Concluir</button>`}
-      </div>`, { side: true });
+      </div>`, { side: true, sub: Boolean(opts?.sub) });
     if (aberto && !c.assinado_em) setTimeout(() => desenharQR('ctr-qr-ficha', link, 96), 20);
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function excluirCtrSub(id, codigo) {
+  const ok = await pedirConfirmacao({ titulo: `Excluir contrato ${codigo}?`, descricao: 'Este contrato ainda não foi assinado e será removido definitivamente.', botao: 'Excluir contrato', perigo: true });
+  if (!ok) return;
+  try {
+    await api(`/api/contratos/${id}`, { method: 'DELETE' });
+    fecharModal();
+    await carregar(S.aba);
+    toast(`Contrato ${codigo} excluído!`, 'ok');
   } catch (e) { toast(e.message, 'err'); }
 }
 async function devolverParcialCtr(ctrId, cilId, cod) {
@@ -4668,16 +4745,16 @@ function abrirProrrogarCtr(id) {
         ? `<label class="row small" style="cursor:pointer"><input type="checkbox" name="exigir_novo_aceite"> Exigir novo aceite/assinatura do cliente pelo link (opcional — por padrão gera Termo Aditivo sem precisar assinar de novo)</label>`
         : `<div class="small" style="color:var(--warn)">Este pedido vai para a fila da Gestão aprovar. Enquanto pendente, a diária continua correndo normalmente.</div>`}
     </form>
-    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-pr').requestSubmit()">${ehGestao ? 'Confirmar Prorrogação' : 'Enviar Pedido p/ Gestão'}</button></div>`);
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-pr').requestSubmit()">${ehGestao ? 'Confirmar Prorrogação' : 'Enviar Pedido p/ Gestão'}</button></div>`, { sub: true });
 }
 function abrirEncerrarCtr(id) {
   abrirModal(`<div class="dh"><h3>Encerrar Contrato</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
-    <form class="db" id="f-en" onsubmit="event.preventDefault();api('/api/contratos/${id}/arquivar',{method:'POST',body:Object.fromEntries(new FormData(this))}).then(()=>{fecharModal();carregar('clientes');toast('Contrato encerrado!','ok')}).catch(e=>toast(e.message,'err'))">
+    <form class="db" id="f-en" onsubmit="event.preventDefault();api('/api/contratos/${id}/arquivar',{method:'POST',body:Object.fromEntries(new FormData(this))}).then(()=>{fecharTodosModais();carregar('clientes');toast('Contrato encerrado!','ok')}).catch(e=>toast(e.message,'err'))">
       <div class="field"><label>Data da devolução</label><input class="input" name="devolvido_em" type="date" value="${hojeIso()}"></div>
       <div class="field"><label>Conferência física do(s) cilindro(s)</label><select class="input" name="conferencia_devolucao"><option value="ok">Tudo OK — sem avarias</option><option value="avaria">Com avaria / divergência</option></select></div>
       <div class="field"><label>Observação / motivo (obrigatório p/ gestão se houver cilindro no cliente)</label><input class="input" name="motivo" placeholder="Ex.: Válvula conferida ou motivo do encerramento antecipado"></div>
     </form>
-    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-en').requestSubmit()">Encerrar & Arquivar</button></div>`);
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-en').requestSubmit()">Encerrar & Arquivar</button></div>`, { sub: true });
 }
 function abrirModelosContrato() {
   const mods = (Array.isArray(S.ctrModelos) ? S.ctrModelos : []).filter((m) => ['cilindro', 'locacao_cilindro', 'custodia'].includes(m.tipo));
@@ -6226,18 +6303,22 @@ function abrirConvite() {
 // ======================== SELETOR UNIVERSAL / IDENTIFICAR CILINDRO (QR + BUSCA + LISTA IMEDIATA) ========================
 let _qrStream = null;
 let _idQ = '', _idCap = '', _idLim = 30;
-async function abrirLeitorQR(cb = null) {
+async function abrirLeitorQR(cb = null, opts = {}) {
   window._qrCb = cb;
+  window._qrFiltro = opts?.filtro || null;
   _idQ = ''; _idCap = ''; _idLim = 30;
   if (!S.cilData?.cilindros?.length) {
     try { S.cilData = await api('/api/cilindros/matriz'); S.tipos = S.cilData.tipos || S.tipos; } catch {}
   }
   const tipos = S.tipos || [];
-  abrirModal(`<div class="dh"><div><h3>Identificar / Consultar Cilindro</h3><div class="small">Escaneie o QR, digite código/série ou toque na lista abaixo</div></div><button class="btn xs ghost" onclick="pararQR();fecharModal()">Fechar</button></div>
+  const titQR = opts?.filtro === 'entrada' ? 'Bipar cilindro fora da Play'
+    : opts?.filtro === 'saida' ? 'Bipar cilindro cheio para saída'
+    : 'Identificar / Consultar Cilindro';
+  abrirModal(`<div class="dh"><div><h3>${titQR}</h3><div class="small">Escaneie o QR, digite código/série ou toque na lista abaixo</div></div><button class="btn xs ghost" onclick="pararQR();fecharModal()">Fechar</button></div>
     <div class="db">
       <div class="row" style="margin-bottom:8px">
         <input class="input mono" id="qr-inp" style="flex:1;min-width:160px" placeholder="Bipe QR, código PB-..., série ou cliente..." oninput="_idQ=this.value;_idLim=30;atualizarListaIdentificar()" onkeydown="if(event.key==='Enter'){event.preventDefault();procQR(this.value)}">
-        <button class="btn pri" onclick="procQR(document.getElementById('qr-inp').value)">Abrir</button>
+        <button class="btn pri" onclick="procQR(document.getElementById('qr-inp').value)">${cb ? 'Selecionar' : 'Abrir'}</button>
         <button class="btn" onclick="ligarCamQR()" title="Usar câmera">${IC.qr} Câmera</button>
       </div>
       <div id="qr-cam" style="text-align:center;margin-bottom:8px"></div>
@@ -6249,13 +6330,16 @@ async function abrirLeitorQR(cb = null) {
         <span id="id-cnt" class="small" style="font-weight:600"></span>
       </div>
       <div id="id-lista" class="tap-list" style="max-height:46vh"></div>
-    </div>`, { side: true });
+    </div>`, { side: true, sub: Boolean(cb || temModalAberto()) });
   atualizarListaIdentificar();
   setTimeout(() => document.getElementById('qr-inp')?.focus(), 20);
 }
 function atualizarListaIdentificar() {
   const q = (_idQ || '').trim().toLowerCase();
+  const flt = window._qrFiltro;
   const cils = (S.cilData?.cilindros || []).filter((c) => {
+    if (flt === 'entrada' && !elegivelFluxo(c, 'entrada')) return false;
+    if (flt === 'saida' && !elegivelFluxo(c, 'saida')) return false;
     if (_idCap && c.tipo !== _idCap) return false;
     if (q && !buscaCilMatch(c, q)) return false;
     return true;
@@ -6276,8 +6360,10 @@ function atualizarListaIdentificar() {
 function pararQR() { if (_qrStream) { _qrStream.getTracks().forEach((t) => t.stop()); _qrStream = null; } }
 function procQR(val) {
   let c = String(val || '').trim(); const m = c.match(/\/c\/([A-Za-z0-9-]+)$/i); if (m) c = m[1]; if (!c) return;
-  pararQR(); fecharModal();
-  if (window._qrCb) { const f = window._qrCb; window._qrCb = null; f(c); } else abrirCilindro(c);
+  const f = window._qrCb;
+  pararQR();
+  fecharModal();
+  if (f) f(c); else abrirCilindro(c);
 }
 async function ligarCamQR() {
   const w = document.getElementById('qr-cam');

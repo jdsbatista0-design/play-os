@@ -367,15 +367,29 @@ export async function detalhe(env, u, id) {
   return { contrato: enriquecer(c), eventos: evRes.results, cilindros: cilRes.results };
 }
 
+const TEXTO_FALLBACK_COMODATO = `TERMO DE COMODATO E RESPONSABILIDADE DE CILINDRO
+
+Comodante: Fly Balão Gás Hélio Ltda. (Play Balão) — Curitiba/PR.
+Comodatário(a): {cliente} · CPF/CNPJ: {documento}
+Contrato nº {codigo} · Retirada/Entrega: {data_retirada} · Prazo de devolução: {data_devolucao}.
+
+Equipamento(s):
+{itens}
+
+1. O(s) cilindro(s) são cedidos em regime de comodato gratuito durante o prazo acordado, devendo ser devolvidos em perfeito estado até {data_devolucao}.
+2. Após o prazo estipulado, incidirá diária de atraso de {diaria_atraso}/dia por cilindro até a efetiva devolução.
+3. Em caso de extravio ou dano irreparável, o comodatário arcará com o valor de reposição do equipamento.
+4. O comodatário declara ter recebido a entrega técnica e as orientações de uso seguro do equipamento.`;
+
 function modeloPorTipo(p, tipo) {
-  if (tipo === 'cilindro') return p.termo_texto || '';
-  if (tipo === 'pegue_monte') return p.modelo_contrato_pegue_monte || '';
-  if (tipo === 'cubo_acrilico') return p.modelo_contrato_cubo_acrilico || p.modelo_contrato_estrutura || '';
-  if (tipo === 'tubo_biruta') return p.modelo_contrato_tubo_biruta || p.modelo_contrato_estrutura || '';
-  if (tipo === 'caixa_revelacao') return p.modelo_contrato_caixa_revelacao || p.modelo_contrato_estrutura || '';
-  if (tipo === 'equipamento') return p.modelo_contrato_equipamento || p.modelo_contrato_estrutura || '';
-  if (tipo === 'estrutura') return p.modelo_contrato_estrutura || '';
-  return p.modelo_contrato_decoracao || p.modelo_contrato_estrutura || '';
+  if (tipo === 'cilindro' || tipo === 'contrato_mae') return p.termo_texto || TEXTO_FALLBACK_COMODATO;
+  if (tipo === 'pegue_monte') return p.modelo_contrato_pegue_monte || p.termo_texto || TEXTO_FALLBACK_COMODATO;
+  if (tipo === 'cubo_acrilico') return p.modelo_contrato_cubo_acrilico || p.modelo_contrato_estrutura || p.termo_texto || TEXTO_FALLBACK_COMODATO;
+  if (tipo === 'tubo_biruta') return p.modelo_contrato_tubo_biruta || p.modelo_contrato_estrutura || p.termo_texto || TEXTO_FALLBACK_COMODATO;
+  if (tipo === 'caixa_revelacao') return p.modelo_contrato_caixa_revelacao || p.modelo_contrato_estrutura || p.termo_texto || TEXTO_FALLBACK_COMODATO;
+  if (tipo === 'equipamento') return p.modelo_contrato_equipamento || p.modelo_contrato_estrutura || p.termo_texto || TEXTO_FALLBACK_COMODATO;
+  if (tipo === 'estrutura') return p.modelo_contrato_estrutura || p.termo_texto || TEXTO_FALLBACK_COMODATO;
+  return p.termo_texto || TEXTO_FALLBACK_COMODATO;
 }
 
 export async function criar(env, u, b, origin = '') {
@@ -425,8 +439,12 @@ export async function criar(env, u, b, origin = '') {
   const codigo = await proximoCodigo(env);
   const token = b.token || tokenAleatorio(16);
 
-  const modDb = await env.DB.prepare(`SELECT texto FROM contrato_modelos WHERE tipo = ? AND ativo = 1 AND validado_juridico = 1 ORDER BY versao DESC LIMIT 1`).bind(tipo).first('texto').catch(() => null);
-  const texto = String(b.texto || '').trim() || montarTextoContrato(modDb || modeloPorTipo(p, tipo), {
+  const tipoMod = tipo === 'contrato_mae' ? 'cilindro' : tipo;
+  let modDb = await env.DB.prepare(`SELECT texto FROM contrato_modelos WHERE tipo = ? AND ativo = 1 AND validado_juridico = 1 ORDER BY versao DESC LIMIT 1`).bind(tipoMod).first('texto').catch(() => null);
+  if (!modDb && tipoMod !== 'cilindro') {
+    modDb = await env.DB.prepare(`SELECT texto FROM contrato_modelos WHERE tipo = 'cilindro' AND ativo = 1 AND validado_juridico = 1 ORDER BY versao DESC LIMIT 1`).first('texto').catch(() => null);
+  }
+  const texto = String(b.texto || '').trim() || montarTextoContrato(modDb || modeloPorTipo(p, tipoMod), {
     codigo,
     tipo,
     cliente_nome: clienteNome,

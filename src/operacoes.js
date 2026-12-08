@@ -185,7 +185,7 @@ export async function registrarOperacao(env, u, b, opc = {}) {
       ? await Ctr.buscarContratoAssinadoCliente(env, cliente.id, b.contrato_id || null)
       : null;
     if (cil.propriedade === 'play' && !ctrAssinado && (!u.gestao || b.exigir_assinatura === true)) {
-      throw new Erro(400, 'Cilindro não pode sair sem contrato assinado (ou contrato-mãe assinado para cliente recorrente).');
+      throw new Erro(400, 'Cilindro não pode sair sem contrato assinado (comodato).');
     }
 
     let comodatoId = null;
@@ -306,7 +306,7 @@ export async function registrarOperacao(env, u, b, opc = {}) {
       ? await Ctr.buscarContratoAssinadoCliente(env, cliente.id, b.contrato_id || null)
       : null;
     if (sai.propriedade === 'play' && !ctrAssinadoSai && (!u.gestao || b.exigir_assinatura === true)) {
-      throw new Erro(400, 'Cilindro não pode sair na troca sem contrato assinado (ou contrato-mãe assinado para cliente recorrente).');
+      throw new Erro(400, 'Cilindro não pode sair na troca sem contrato assinado (comodato).');
     }
 
     const leituraRet = await lerManometro(env, ret, b);
@@ -1098,7 +1098,7 @@ export async function criarParada(env, u, b) {
     }
     const ctrAss = await Ctr.buscarContratoAssinadoCliente(env, cl.id, contratoId);
     if (!ctrAss) {
-      throw new Erro(400, 'Cliente sem contrato assinado (ou contrato-mãe). Gere e colha a assinatura do contrato antes de agendar a entrega na rota.');
+      throw new Erro(400, 'Cliente sem contrato assinado. Gere e colha a assinatura do comodato antes de agendar a entrega na rota.');
     }
     contratoId = ctrAss.id;
   }
@@ -1838,7 +1838,7 @@ export async function registrarOperacaoLote(env, u, b, opc = {}) {
       }
       const ctrAss = await Ctr.buscarContratoAssinadoCliente(env, cliente.id, b.contrato_id || null);
       if (!ctrAss && (!u.gestao || b.exigir_assinatura === true)) {
-        throw new Erro(400, 'Cilindro não pode sair sem contrato assinado (ou contrato-mãe assinado para cliente recorrente).');
+        throw new Erro(400, 'Cilindro não pode sair sem contrato assinado (comodato).');
       }
     }
   }
