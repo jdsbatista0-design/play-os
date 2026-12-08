@@ -681,8 +681,29 @@ function abrirSubModal(html, opts = {}) {
   const bg = document.getElementById('sub-bg');
   if (bg) bg.onclick = () => { pararQR(); fecharSubModal(); };
 }
+let _pollAssTimer = null;
+let _pollAssCamada = null;
+function pararPollAssinatura(camada = null) {
+  if (camada && _pollAssCamada && _pollAssCamada !== camada) return;
+  if (_pollAssTimer && typeof clearInterval === 'function') clearInterval(_pollAssTimer);
+  _pollAssTimer = null;
+  _pollAssCamada = null;
+}
+function iniciarPollAssinatura(camada, fn, ms = 3000) {
+  pararPollAssinatura();
+  if (typeof setInterval !== 'function') return;
+  _pollAssCamada = camada;
+  let rodando = false;
+  _pollAssTimer = setInterval(async () => {
+    if (rodando) return;
+    if (camada === 'sub' ? !temSubModalAberto() : !temModalAberto()) { pararPollAssinatura(); return; }
+    rodando = true;
+    try { await fn(); } catch {} finally { rodando = false; }
+  }, ms);
+}
 function fecharSubModal() {
   pararQR();
+  pararPollAssinatura('sub');
   window._qrCb = null;
   window._qrFiltro = null;
   const s = document.getElementById('submodal-root');
@@ -690,6 +711,7 @@ function fecharSubModal() {
 }
 function fecharTodosModais() {
   pararQR();
+  pararPollAssinatura();
   window._qrCb = null;
   window._qrFiltro = null;
   const s = document.getElementById('submodal-root');
@@ -701,6 +723,7 @@ function fecharModal(forcarTodos = false) {
   if (forcarTodos) return fecharTodosModais();
   if (temSubModalAberto()) return fecharSubModal();
   pararQR();
+  pararPollAssinatura();
   const m = document.getElementById('modal-root');
   if (m) m.innerHTML = '';
 }
@@ -1532,7 +1555,7 @@ function renderFluxo() {
     } else if (ctrPend) {
       statusContratoHtml = `<div style="padding:8px 10px;border-radius:8px;background:var(--warn-bg);border:1px solid var(--warn-bd)">
         <div class="between" style="gap:6px;margin-bottom:6px">
-          <span style="font-size:12.5px;font-weight:700;color:var(--warn)">Contrato ${esc(ctrPend.codigo)} aguarda assinatura</span>
+          <span style="font-size:12.5px;font-weight:700;color:var(--warn)">Contrato ${esc(ctrPend.codigo)} aguarda assinatura · <span style="font-weight:500">libera automático</span></span>
           <button type="button" class="btn xs ghost" style="padding:2px 6px" onclick="verificarContratoClienteOS(${w.cliente_id})">↻ Atualizar</button>
         </div>
         <div class="row" style="gap:5px;flex-wrap:wrap">
@@ -1847,6 +1870,29 @@ function renderFluxo() {
         <button class="btn sm pri" ${w.salvando ? 'disabled' : ''} onclick="concluirFluxo('${canal === 'rota' ? 'rota' : 'agora'}')">${btnTexto}</button>
       </div>
     </div>`, { wide: true });
+
+  if (exigeCtrPlay && w.cliente_id && !ctrAtivo && ctrPend?.id) {
+    const cliAlvo = Number(w.cliente_id);
+    const ctrAlvo = Number(ctrPend.id);
+    iniciarPollAssinatura('main', async () => {
+      if (!_W || Number(_W.cliente_id) !== cliAlvo) { pararPollAssinatura('main'); return; }
+      const d = await api(`/api/contratos/${ctrAlvo}`);
+      const c = d?.contrato;
+      if (c && c.assinado_em) {
+        pararPollAssinatura('main');
+        if (_W && Number(_W.cliente_id) === cliAlvo) {
+          _W.contrato_status = { carregando: false, assinado: { id: c.id, codigo: c.codigo, contrato_mae: !!c.contrato_mae }, pendente: null };
+          _W.ctrGerado = null;
+          _W.precisaContrato = false;
+          _W.erroContrato = '';
+          renderFluxo();
+          toast(`Contrato ${c.codigo} assinado! Saída liberada ✓`, 'ok');
+        }
+      }
+    });
+  } else {
+    pararPollAssinatura('main');
+  }
 }
 
 function textoRodapeFluxo() {
@@ -3440,6 +3486,52 @@ function rotaTipoInfo(tipo) {
   return { nome: 'Entrega', emRota: 'Em entrega', iniciar: 'Iniciar entrega →', confirmar: 'Confirmar entrega ✓', concluido: 'Entregue ✓', cor: 'brand' };
 }
 
+function montarEnderecoRota(p) {
+  const ruaNum = p.cliente_rua ? [p.cliente_rua, p.cliente_numero].filter(Boolean).join(', ') : '';
+  const log = p.endereco || ruaNum || p.cliente_endereco || '';
+  const bairro = p.bairro || p.cliente_bairro || '';
+  const cidadeUf = [p.municipio || p.cliente_cidade || '', p.cliente_estado || ''].filter(Boolean).join(' - ');
+  const cep = p.cliente_cep || '';
+  return [log, bairro, cidadeUf, cep].filter(Boolean).join(', ');
+}
+function linksNavegacaoRota(p, compacto = false) {
+  const end = montarEnderecoRota(p);
+  if (!end) return '';
+  const q = encodeURIComponent(end);
+  const cls = compacto ? 'btn xs ghost' : 'btn sm';
+  return `<a class="${cls}" href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Abrir rota no Google Maps">Maps</a>
+    <a class="${cls}" href="https://waze.com/ul?q=${q}&navigate=yes" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Abrir rota no Waze">Waze</a>`;
+}
+function telaRotasModoMotoristaCard(p, ti, emRota, podeExecutarRota) {
+  const endExibir = montarEnderecoRota(p) || 'Sem endereço cadastrado';
+  const navHtml = linksNavegacaoRota(p, false);
+  return `<div class="card" style="border-left:4px solid ${emRota ? 'var(--acc)' : 'var(--brand)'}">
+    <div class="between" style="gap:6px;flex-wrap:wrap">
+      <div class="row" style="gap:5px;flex-wrap:wrap">
+        <span class="badge ${emRota ? 'acc' : ti.cor}">${esc(emRota ? `A caminho · ${ti.emRota}` : `Aguardando saída · ${ti.nome}`)}</span>
+        ${p.os_numero ? `<span class="badge mono">${esc(p.os_numero)}</span>` : ''}
+        ${p.pedido_gestor ? `<span class="badge mono">Ped. ${esc(p.pedido_gestor)}</span>` : ''}
+      </div>
+      <span class="small">${dataBR(p.data_programada)}</span>
+    </div>
+    <h3 style="margin:6px 0 2px">${esc(p.cliente_nome)}</h3>
+    <div class="sub">${esc(endExibir)}</div>
+    ${navHtml ? `<div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap">${navHtml}</div>` : ''}
+    <div class="small mono" style="margin-top:6px">
+      ${p.cil_entrega_codigo ? `<span>Levar cheio: <b>${esc(p.cil_entrega_codigo)}</b></span> ` : ''}
+      ${p.cil_recolha_codigo ? `<span>Recolher do cliente: <b>${esc(p.cil_recolha_codigo)}</b></span>` : ''}
+    </div>
+    ${p.obs ? `<div class="small" style="margin-top:4px;color:var(--ink-2)">Obs.: ${esc(p.obs)}</div>` : ''}
+    ${p.ocorrencia ? `<div class="small" style="margin-top:4px;color:var(--err);font-weight:600">Tentativa anterior: ${esc(p.ocorrencia)}</div>` : ''}
+    ${podeExecutarRota ? `<div class="row" style="margin-top:12px;flex-wrap:wrap">
+      ${!emRota
+        ? `<button class="btn pri" onclick="mudarStatusParada(${p.id},'em_rota')">${ti.iniciar}</button>`
+        : `<button class="btn ok" onclick="abrirConcluirParada(${p.id})">${ti.confirmar}</button>
+           <button class="btn danger" onclick="marcarOcorrencia(${p.id})">Não consegui atender</button>`}
+    </div>` : ''}
+  </div>`;
+}
+
 function telaRotasDia() {
   const d = S.gvData || { paradas: [], avisos_recolhimento: [] };
   const paradas = d.paradas || [];
@@ -3457,34 +3549,7 @@ function telaRotasDia() {
         <span class="badge brand">Modo Motorista · ${lista.length} parada(s)</span>
         <button class="btn sm" onclick="S.modoMotorista=false;render()">Ver quadro completo</button>
       </div>
-      ${lista.map((p) => {
-        const ti = rotaTipoInfo(p.tipo);
-        const emRota = p.status === 'em_rota';
-        return `<div class="card" style="border-left:4px solid ${emRota ? 'var(--acc)' : 'var(--brand)'}">
-          <div class="between" style="gap:6px;flex-wrap:wrap">
-            <div class="row" style="gap:5px;flex-wrap:wrap">
-              <span class="badge ${emRota ? 'acc' : ti.cor}">${esc(emRota ? `A caminho · ${ti.emRota}` : `Aguardando saída · ${ti.nome}`)}</span>
-              ${p.os_numero ? `<span class="badge mono">${esc(p.os_numero)}</span>` : ''}
-              ${p.pedido_gestor ? `<span class="badge mono">Ped. ${esc(p.pedido_gestor)}</span>` : ''}
-            </div>
-            <span class="small">${dataBR(p.data_programada)}</span>
-          </div>
-          <h3 style="margin:6px 0 2px">${esc(p.cliente_nome)}</h3>
-          <div class="sub">${esc([p.endereco || p.cliente_endereco, p.bairro || p.cliente_bairro].filter(Boolean).join(', ') || 'Sem endereço cadastrado')}</div>
-          <div class="small mono" style="margin-top:6px">
-            ${p.cil_entrega_codigo ? `<span>Levar cheio: <b>${esc(p.cil_entrega_codigo)}</b></span> ` : ''}
-            ${p.cil_recolha_codigo ? `<span>Recolher do cliente: <b>${esc(p.cil_recolha_codigo)}</b></span>` : ''}
-          </div>
-          ${p.obs ? `<div class="small" style="margin-top:4px;color:var(--ink-2)">Obs.: ${esc(p.obs)}</div>` : ''}
-          ${p.ocorrencia ? `<div class="small" style="margin-top:4px;color:var(--err);font-weight:600">Tentativa anterior: ${esc(p.ocorrencia)}</div>` : ''}
-          ${podeExecutarRota ? `<div class="row" style="margin-top:12px;flex-wrap:wrap">
-            ${!emRota
-              ? `<button class="btn pri" onclick="mudarStatusParada(${p.id},'em_rota')">${ti.iniciar}</button>`
-              : `<button class="btn ok" onclick="abrirConcluirParada(${p.id})">${ti.confirmar}</button>
-                 <button class="btn danger" onclick="marcarOcorrencia(${p.id})">Não consegui atender</button>`}
-          </div>` : ''}
-        </div>`;
-      }).join('') || `<div class="card empty"><b>Nenhuma parada ativa na rota</b></div>`}`;
+      ${lista.map((p) => telaRotasModoMotoristaCard(p, rotaTipoInfo(p.tipo), p.status === 'em_rota', podeExecutarRota)).join('') || `<div class="card empty"><b>Nenhuma parada ativa na rota</b></div>`}`;
   }
 
   return `
@@ -3505,6 +3570,7 @@ function telaRotasDia() {
             </div>
             <div style="font-weight:700;margin-top:5px">${esc(p.cliente_nome)}</div>
             <div class="small">${p.pedido_gestor ? `Ped. <b class="mono">${esc(p.pedido_gestor)}</b> · ` : ''}${esc(p.bairro || p.cliente_bairro || p.endereco || p.cliente_endereco || 'Sem bairro')}</div>
+            ${linksNavegacaoRota(p, true) ? `<div class="row" style="margin-top:5px;gap:4px">${linksNavegacaoRota(p, true)}</div>` : ''}
             ${(p.cil_entrega_codigo || p.cil_recolha_codigo) ? `<div class="small mono" style="margin-top:4px">${p.cil_entrega_codigo ? `Levar: <b>${esc(p.cil_entrega_codigo)}</b> ` : ''}${p.cil_recolha_codigo ? `Recolher: <b>${esc(p.cil_recolha_codigo)}</b>` : ''}</div>` : ''}
             ${p.ocorrencia ? `<div class="small" style="color:var(--err);margin-top:3px">Não atendida: ${esc(p.ocorrencia)}</div>` : ''}
             ${podeExecutarRota || podeCancelarRota ? `<div class="row" style="margin-top:8px;gap:5px">
@@ -3542,6 +3608,7 @@ function telaRotasDia() {
             </div>
             <div style="font-weight:700;margin-top:5px">${esc(p.cliente_nome)}</div>
             <div class="small">${p.pedido_gestor ? `Ped. <b class="mono">${esc(p.pedido_gestor)}</b> · ` : ''}${esc(p.endereco || p.cliente_endereco || p.bairro || '—')}</div>
+            ${linksNavegacaoRota(p, true) ? `<div class="row" style="margin-top:5px;gap:4px">${linksNavegacaoRota(p, true)}</div>` : ''}
             <div class="small mono" style="margin-top:4px">${p.cil_entrega_codigo ? `Levar: <b>${esc(p.cil_entrega_codigo)}</b> ` : ''}${p.cil_recolha_codigo ? `Recolher: <b>${esc(p.cil_recolha_codigo)}</b>` : ''}</div>
             ${podeExecutarRota ? `<div class="row" style="margin-top:8px;gap:5px">
               <button class="btn sm ok" style="flex:1" onclick="abrirConcluirParada(${p.id})">${ti.confirmar}</button>
@@ -3565,6 +3632,7 @@ function telaRotasDia() {
             </div>
             <div style="font-weight:600;margin-top:4px">${esc(p.cliente_nome)}</div>
             <div class="small mono">${p.pedido_gestor ? `Ped. ${esc(p.pedido_gestor)} · ` : ''}${p.cil_entrega_codigo ? `Entregue: ${esc(p.cil_entrega_codigo)} ` : ''}${p.cil_recolha_codigo ? `Recolhido: ${esc(p.cil_recolha_codigo)}` : ''}</div>
+            ${p.tem_foto_comprovante ? `<div style="margin-top:6px"><button type="button" class="btn xs" onclick="verFotoParada(${p.id})">Ver foto comprovante</button></div>` : ''}
           </div>`;
         }).join('') || `<div class="small" style="text-align:center;padding:18px">Nenhuma OS concluída hoje</div>`}
       </div>
@@ -3587,17 +3655,73 @@ async function marcarOcorrencia(id) {
   if (!m) return;
   try { await api(`/api/logistica/${id}`, { method: 'POST', body: { status: 'frustrado', ocorrencia: m } }); await carregar('rotas'); toast('Marcada como não atendida para reagendamento.', 'ok'); } catch (e) { toast(e.message, 'err'); }
 }
+function comprimirFotoComprovante(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Não foi possível ler a imagem.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Imagem inválida.'));
+      img.onload = () => {
+        const maxLado = 960;
+        const escala = Math.min(1, maxLado / Math.max(img.width || 1, img.height || 1));
+        const w = Math.max(1, Math.round((img.width || maxLado) * escala));
+        const h = Math.max(1, Math.round((img.height || maxLado) * escala));
+        const cv = document.createElement('canvas');
+        cv.width = w; cv.height = h;
+        const ctx2 = cv.getContext('2d');
+        ctx2.drawImage(img, 0, 0, w, h);
+        const dataUrl = cv.toDataURL('image/jpeg', 0.68);
+        resolve(dataUrl);
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+async function selecionarFotoParada(inp) {
+  const file = inp?.files?.[0];
+  if (!file) return;
+  try {
+    const dataUrl = await comprimirFotoComprovante(file);
+    window._fotoParadaTmp = dataUrl;
+    const prev = document.getElementById('cpar-foto-prev');
+    if (prev) {
+      prev.innerHTML = `<div class="row" style="gap:10px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:10px;background:#fafbfd">
+        <img src="${dataUrl}" alt="Comprovante" style="width:68px;height:68px;object-fit:cover;border-radius:8px;border:1px solid var(--line)">
+        <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:13px">Foto anexada ✓</div><div class="small">Compactada para envio rápido</div></div>
+        <button type="button" class="btn xs danger" onclick="window._fotoParadaTmp='';const p=document.getElementById('cpar-foto-prev');if(p)p.innerHTML='';const i=document.getElementById('cpar-foto-inp');if(i)i.value=''">Remover</button>
+      </div>`;
+    }
+  } catch (e) { toast(e.message || 'Erro ao processar foto.', 'err'); }
+}
+async function verFotoParada(paradaId) {
+  try {
+    const d = await api(`/api/logistica/${paradaId}/foto`);
+    if (!d?.foto_comprovante) return toast('Nenhuma foto registrada nesta parada.', 'err');
+    abrirModal(`
+      <div class="dh"><div><h3>Comprovante fotográfico${d.os_numero ? ' · ' + esc(d.os_numero) : ''}</h3><div class="small">${esc(d.cliente_nome || '')}${d.concluido_em ? ' · ' + dataBR(d.concluido_em) : ''}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+      <div class="db" style="text-align:center">
+        <img src="${d.foto_comprovante}" alt="Foto comprovante da parada" style="max-width:100%;max-height:65vh;border-radius:10px;border:1px solid var(--line)">
+        ${d.evidencia ? `<div class="small" style="margin-top:10px"><b>Registro:</b> ${esc(d.evidencia)}</div>` : ''}
+      </div>
+      <div class="df"><button class="btn pri" onclick="fecharModal()">Fechar</button></div>`, { sub: temModalAberto() });
+  } catch (e) { toast(e.message, 'err'); }
+}
 function abrirConcluirParada(id) {
   const p = (S.gvData?.paradas || []).find((x) => x.id === id); if (!p) return;
+  window._fotoParadaTmp = '';
   const ti = rotaTipoInfo(p.tipo);
   const ehMotorista = !S.eu?.gestao && ['motorista', 'entrega'].includes(S.eu?.funcao);
   const cils = S.cilData?.cilindros || [];
   const prontos = cils.filter((c) => ['na_play', 'em_transporte'].includes(c.localizacao) && (c.propriedade && c.propriedade !== 'play' ? ['cheio', 'parcial'].includes(c.condicao_op) : c.condicao_op === 'cheio') && !c.bloqueado);
   const cilsCli = cils.filter((c) => c.localizacao === 'no_cliente' && (!p.cliente_id || Number(c.cliente_id) === Number(p.cliente_id)));
   const faltaPedido = ['entrega', 'troca'].includes(p.tipo) && !String(p.pedido_gestor || '').trim();
+  const navLinks = linksNavegacaoRota(p, true);
   abrirModal(`
     <div class="dh"><h3>${esc(ti.confirmar.replace(' ✓', ''))}${p.os_numero ? ' · ' + esc(p.os_numero) : ''} · ${esc(p.cliente_nome)}</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <form class="db" id="f-cpar" onsubmit="event.preventDefault();confirmarParadaSub(${id},this)">
+      ${navLinks ? `<div class="between" style="margin-bottom:10px;padding:7px 10px;border-radius:9px;background:#f8fafc;border:1px solid var(--line)"><span class="small" style="min-width:0">${esc(montarEnderecoRota(p))}</span><div class="row" style="gap:4px;flex-shrink:0">${navLinks}</div></div>` : ''}
       ${faltaPedido ? `<div class="field"><label style="color:var(--err)">Nº do pedido no Gestor *</label><input class="input mono err-inp" name="pedido_gestor" maxlength="40" required placeholder="Informe o nº do pedido no Gestor"></div>` : (p.pedido_gestor ? `<div class="small" style="margin-bottom:8px">Pedido no Gestor: <b class="mono">${esc(p.pedido_gestor)}</b></div>` : '')}
       ${['entrega', 'troca'].includes(p.tipo) ? `<div class="field"><label>Cilindro entregue *</label><select class="input" name="cilindro_entrega" required>
         <option value="">Selecione...</option>
@@ -3616,6 +3740,12 @@ function abrirConcluirParada(id) {
            <label class="row small" style="margin-bottom:8px;cursor:pointer"><input type="checkbox" name="nao_aferido" onchange="const w=document.getElementById('cpar-bar-w');const inp=w?.querySelector('input');if(w)w.style.display=this.checked?'none':'block';if(inp)inp.required=!this.checked;document.getElementById('cpar-mot-w').style.display=this.checked?'block':'none'"> Não medi (vira pendência da gestão)</label>
            <div class="field" id="cpar-mot-w" style="display:none"><label>Motivo de não medir *</label><input class="input" name="motivo" placeholder="Ex.: Sem manômetro no caminhão"></div>`}` : ''}
       <div class="field"><label>Quem recebeu / entregou no local (opcional)</label><input class="input" name="evidencia" placeholder="Nome"></div>
+      <div class="field" style="margin:0">
+        <label>Foto comprovante da entrega / coleta (opcional)</label>
+        <input type="file" id="cpar-foto-inp" accept="image/*" capture="environment" style="display:none" onchange="selecionarFotoParada(this)">
+        <button type="button" class="btn sm" onclick="document.getElementById('cpar-foto-inp').click()">Tirar foto / Anexar comprovante</button>
+        <div id="cpar-foto-prev" style="margin-top:8px"></div>
+      </div>
     </form>
     <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn ok" onclick="document.getElementById('f-cpar').requestSubmit()">${esc(ti.confirmar)}</button></div>`);
 }
@@ -3625,8 +3755,10 @@ async function confirmarParadaSub(id, f) {
   if (f.avaria?.checked) b.condicao_retorno = 'bloqueado_inspecao';
   if (b.bar !== undefined && b.bar !== '') b.bar = Number(b.bar);
   else delete b.bar;
+  if (window._fotoParadaTmp) b.foto_comprovante = window._fotoParadaTmp;
   try {
     await api(`/api/logistica/${id}/concluir`, { method: 'POST', body: b });
+    window._fotoParadaTmp = '';
     fecharModal(); await carregar('rotas'); toast('Atendimento confirmado e cilindro atualizado!', 'ok');
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -3675,6 +3807,7 @@ function renderRowsOS(itens) {
         <div class="small">${(o.cilindros || []).length ? `Cilindros: <b class="mono">${esc(o.cilindros.join(', '))}</b> · ` : ''}Aberta ${esc(String(o.aberta_em || '').slice(0, 16))}${o.concluida_em ? ` · Atendida ${esc(String(o.concluida_em).slice(0, 16))}` : ''}</div>
       </div>
       <div class="row" style="gap:6px">
+        ${o.parada_id && o.tem_foto_comprovante ? `<button class="btn xs" onclick="verFotoParada(${o.parada_id})">Ver foto</button>` : ''}
         ${o.parada_id && ['aberta', 'em_rota'].includes(o.status) ? `<button class="btn xs pri" onclick="ir('rotas','dia')">Ver na rota</button>` : ''}
         ${(o.cilindros || [])[0] ? `<button class="btn xs ghost" onclick="abrirCilindro('${esc(o.cilindros[0])}')">${esc(o.cilindros[0])}</button>` : ''}
       </div>
@@ -4618,15 +4751,15 @@ function renderContratoCriado(ctr, cli, cilsSel = []) {
       <div class="notice ok" style="margin-bottom:12px">
         <span><b>Contrato criado com sucesso!</b> Agora colete a assinatura do cliente:</span>
       </div>
-      <div class="ctr-qr-box">
+      <div id="ctr-criado-qr" class="ctr-qr-box">
         <div class="qr-pad"><div id="ctr-qr-sign"></div></div>
         <div style="flex:1;min-width:0">
           <div style="font-weight:700;font-size:13.5px;margin-bottom:3px">Cliente no balcão? Assine pelo celular dele</div>
-          <div class="small" style="line-height:1.4">Peça para o cliente apontar a câmera para este QR Code. A assinatura fica registrada com o <b>IP, aparelho e código SHA-256</b> do próprio cliente.</div>
+          <div class="small" style="line-height:1.4">Peça para o cliente apontar a câmera para este QR Code. A tela <b>libera automaticamente</b> assim que ele assinar (com IP, aparelho e SHA-256).</div>
         </div>
       </div>
-      <div class="card" style="padding:12px;background:#fafbfd;margin-bottom:12px">
-        <div class="small" style="margin-bottom:4px"><b>Etapa atual:</b> Aguardando assinatura do cliente (devolução ${dataBR(ctr.data_devolucao)})</div>
+      <div id="ctr-criado-status" class="card" style="padding:12px;background:#fafbfd;margin-bottom:12px">
+        <div class="small" style="margin-bottom:4px"><b>Etapa atual:</b> Aguardando assinatura do cliente (devolução ${dataBR(ctr.data_devolucao)}) · <i>verificando automático...</i></div>
         <div class="small"><b>Próxima etapa:</b> Após a assinatura, criar a <b>Ordem de Serviço (Entrega / Rota)</b> para liberar o cilindro.</div>
       </div>
       <div class="grid g2" style="gap:8px">
@@ -4638,9 +4771,34 @@ function renderContratoCriado(ctr, cli, cilsSel = []) {
     </div>
     <div class="df">
       <button class="btn pri" onclick="fecharModal()">Concluir</button>
-      <button class="btn" title="O cliente precisa assinar o contrato antes de liberar a entrega" onclick="fecharModal();iniciarFluxo('entrega',{cliente_id:${Number(cli?.id || ctr.cliente_id || 0)},cliente_nome:'${cliNomeEsc}'${cilCod ? `,cilindro_saida:'${esc(cilCod)}'` : ''}})">Próxima etapa: Criar OS (após assinar) →</button>
+      <button id="ctr-criado-os-btn" class="btn" title="O cliente precisa assinar o contrato antes de liberar a entrega" onclick="fecharModal();iniciarFluxo('entrega',{cliente_id:${Number(cli?.id || ctr.cliente_id || 0)},cliente_nome:'${cliNomeEsc}'${cilCod ? `,cilindro_saida:'${esc(cilCod)}'` : ''}})">Próxima etapa: Criar OS (após assinar) →</button>
     </div>`);
   setTimeout(() => desenharQR('ctr-qr-sign', link, 108), 20);
+  if (ctr?.id && !ctr.assinado_em) {
+    iniciarPollAssinatura('main', async () => {
+      const d = await api(`/api/contratos/${ctr.id}`);
+      const c = d?.contrato;
+      if (c && c.assinado_em) {
+        pararPollAssinatura('main');
+        const qrBox = document.getElementById('ctr-criado-qr');
+        if (qrBox) {
+          qrBox.outerHTML = `<div class="notice ok" style="margin-bottom:12px"><span><b>✓ Contrato assinado eletronicamente</b> por ${esc(c.assinado_nome || ctr.cliente_nome || 'Cliente')}! Já está liberado para criar a OS.</span></div>`;
+        }
+        const stBox = document.getElementById('ctr-criado-status');
+        if (stBox) {
+          stBox.innerHTML = `<div class="small" style="color:var(--ok);font-weight:700;margin-bottom:4px">Etapa concluída: Assinado em ${dataBR(c.assinado_em)} ✓</div>
+            <div class="small">Clique em <b>Próxima etapa: Criar OS →</b> abaixo para liberar o cilindro.</div>`;
+        }
+        const btnOs = document.getElementById('ctr-criado-os-btn');
+        if (btnOs) {
+          btnOs.className = 'btn ok';
+          btnOs.textContent = 'Próxima etapa: Criar OS →';
+        }
+        carregar(S.aba).catch(() => {});
+        toast(`Contrato ${c.codigo} assinado pelo cliente! ✓`, 'ok');
+      }
+    });
+  }
 }
 
 async function abrirContrato(id, opts = {}) {
@@ -4705,7 +4863,23 @@ async function abrirContrato(id, opts = {}) {
             : `<button class="btn sm pri" onclick="fecharModal()">Concluir</button>`}
         </div>` : `<button class="btn sm pri" onclick="fecharModal()">Concluir</button>`}
       </div>`, { side: true, sub: Boolean(opts?.sub) });
-    if (aberto && !c.assinado_em) setTimeout(() => desenharQR('ctr-qr-ficha', link, 96), 20);
+    if (aberto && !c.assinado_em) {
+      setTimeout(() => desenharQR('ctr-qr-ficha', link, 96), 20);
+      const cam = opts?.sub ? 'sub' : 'main';
+      iniciarPollAssinatura(cam, async () => {
+        const chk = await api(`/api/contratos/${c.id}`);
+        if (chk?.contrato?.assinado_em) {
+          pararPollAssinatura(cam);
+          if (_W && Number(_W.cliente_id) === Number(c.cliente_id)) {
+            _W.contrato_status = { carregando: false, assinado: { id: c.id, codigo: c.codigo, contrato_mae: !!c.contrato_mae }, pendente: null };
+            _W.ctrGerado = null; _W.precisaContrato = false; _W.erroContrato = '';
+          }
+          await abrirContrato(c.id, opts);
+          carregar(S.aba).catch(() => {});
+          toast(`Contrato ${c.codigo} assinado pelo cliente! ✓`, 'ok');
+        }
+      });
+    }
   } catch (e) { toast(e.message, 'err'); }
 }
 async function excluirCtrSub(id, codigo) {

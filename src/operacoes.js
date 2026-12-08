@@ -1223,6 +1223,18 @@ export async function concluirParada(env, u, id, b, opc = {}) {
     }
   }
 
+  let fotoComp = null;
+  if (b.foto_comprovante !== undefined && b.foto_comprovante !== null && String(b.foto_comprovante).trim() !== '') {
+    const rawFoto = String(b.foto_comprovante).trim();
+    if (!/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(rawFoto)) {
+      throw new Erro(400, 'Foto comprovante inválida. Envie uma imagem JPG, PNG ou WebP.');
+    }
+    if (rawFoto.length > 450000) {
+      throw new Erro(400, 'Foto comprovante muito grande (máximo ~300 KB após compactação).');
+    }
+    fotoComp = rawFoto;
+  }
+
   const cilSai = b.cilindro_entrega || p.cilindro_entrega_id;
   const cilRet = b.cilindro_recolha || p.cilindro_recolha_id;
   const condRet = b.condicao_retorno || b.condicao_op || 'vazio';
@@ -1247,12 +1259,25 @@ export async function concluirParada(env, u, id, b, opc = {}) {
   }, opc);
 
   await env.DB.batch([
-    env.DB.prepare(`UPDATE rotas_paradas SET status = 'concluido', operacao_id = ?, evidencia = ?, ocorrencia = COALESCE(?, ocorrencia), concluido_em = datetime('now'), concluido_por = ? WHERE id = ?`)
-      .bind(opRes?.operacao?.id || null, limpo(b.evidencia) || `Confirmado por ${u.nome}`, limpo(b.obs), u.id, id),
+    env.DB.prepare(`UPDATE rotas_paradas SET status = 'concluido', operacao_id = ?, evidencia = ?, foto_comprovante = COALESCE(?, foto_comprovante), ocorrencia = COALESCE(?, ocorrencia), concluido_em = datetime('now'), concluido_por = ? WHERE id = ?`)
+      .bind(opRes?.operacao?.id || null, limpo(b.evidencia) || `Confirmado por ${u.nome}`, fotoComp, limpo(b.obs), u.id, id),
     env.DB.prepare(`UPDATE ordens_servico SET status = 'concluida', concluida_em = datetime('now'), concluida_por = ? WHERE id = ?`)
       .bind(u.id, os.id),
   ]);
-  return { ok: true, operacao_id: opRes?.operacao?.id || null, contrato_id: opRes?.contrato_id || null, os_id: os.id, os_numero: os.numero };
+  return { ok: true, operacao_id: opRes?.operacao?.id || null, contrato_id: opRes?.contrato_id || null, os_id: os.id, os_numero: os.numero, tem_foto_comprovante: Boolean(fotoComp) };
+}
+
+export async function obterFotoParada(env, id) {
+  const row = await env.DB.prepare(`
+    SELECT p.id, p.foto_comprovante, p.evidencia, p.concluido_em, p.tipo, p.status,
+      cl.nome cliente_nome, o.numero os_numero
+    FROM rotas_paradas p
+    LEFT JOIN clientes cl ON cl.id = p.cliente_id
+    LEFT JOIN ordens_servico o ON o.id = p.os_id
+    WHERE p.id = ?
+  `).bind(Number(id)).first();
+  if (!row) throw new Erro(404, 'Parada não encontrada.');
+  return row;
 }
 
 // ---------- INVENTÁRIO E CONCILIAÇÃO FÍSICA POR QR CODE (AUDITÁVEL E ANTIFRAUDE) ----------

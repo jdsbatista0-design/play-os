@@ -99,7 +99,8 @@ export async function listarOS(env, u, q = null) {
   const rows = (await env.DB.prepare(`
     SELECT o.*, cl.nome cliente_nome, cl.whatsapp cliente_whatsapp, cl.telefone cliente_telefone,
       ua.nome aberta_por_nome, uc.nome concluida_por_nome,
-      rp.status parada_status, rp.data_programada,
+      rp.status parada_status, rp.data_programada, rp.evidencia parada_evidencia,
+      CASE WHEN rp.foto_comprovante IS NOT NULL AND rp.foto_comprovante != '' THEN 1 ELSE 0 END tem_foto_comprovante,
       ce.codigo parada_cil_entrega, cr.codigo parada_cil_recolha
     FROM ordens_servico o
     LEFT JOIN clientes cl ON cl.id = o.cliente_id

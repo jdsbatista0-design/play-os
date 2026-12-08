@@ -156,7 +156,9 @@ export async function gestaoVista(env, u, q) {
     matrizCilindros(env, u, q),
     env.DB.prepare(`
       SELECT p.*, o.numero os_numero, cl.nome cliente_nome, cl.telefone cliente_telefone, cl.whatsapp cliente_whatsapp,
-        cl.endereco cliente_endereco, cl.bairro cliente_bairro, cl.cidade cliente_cidade,
+        cl.endereco cliente_endereco, cl.rua cliente_rua, cl.numero cliente_numero, cl.bairro cliente_bairro,
+        cl.cidade cliente_cidade, cl.estado cliente_estado, cl.cep cliente_cep,
+        CASE WHEN p.foto_comprovante IS NOT NULL AND p.foto_comprovante != '' THEN 1 ELSE 0 END tem_foto_comprovante,
         ce.codigo cil_entrega_codigo, ce.tipo cil_entrega_tipo,
         cr.codigo cil_recolha_codigo, cr.tipo cil_recolha_tipo,
         mot.nome motorista_nome
@@ -171,7 +173,8 @@ export async function gestaoVista(env, u, q) {
     `).all().catch(() => ({ results: [] })),
   ]);
   const avisos = await calcularAvisosRecolhimento(env, mat.cilindros, hojeBR());
-  return { ...mat, paradas: parRes.results || [], avisos_recolhimento: avisos };
+  const paradas = (parRes.results || []).map(({ foto_comprovante: _omit, ...rest }) => rest);
+  return { ...mat, paradas, avisos_recolhimento: avisos };
 }
 
 // ---------- 2. AVISOS DE RECOLHIMENTO (PRAZOS VENCIDOS, HOJE, 3 DIAS OU PARADO >=30D) ----------
