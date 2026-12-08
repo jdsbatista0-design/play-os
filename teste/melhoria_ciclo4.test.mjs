@@ -83,4 +83,6 @@ test('Ciclo 4.3: UI corrige botões de Equipe (Enviar acesso / Redefinir acesso)
   assert.ok(html.includes("c.status === 'cancelado' ? 'Cancelado'"), 'Lista de contratos deve exibir status Cancelado em vez de Assinado/Vencido');
   assert.ok(!html.includes('Saiu p/ Rua'), 'Texto antigo Saiu p/ Rua não deve mais existir');
   assert.ok(!/\((Jow|Álvaro|Wagner|Alzira)\)/i.test(html), 'UI não deve conter nomes fixos de pessoas em cargos ou mensagens');
+  assert.ok(html.includes('.crow > :nth-child(3),.crow > :nth-child(4),.crow > :nth-child(5){grid-column:2'), 'Lista de cilindros mobile não deve espremer badge/gás na coluna de 28px do checkbox');
+  assert.ok(html.includes('.pills button{flex:0 0 auto;'), 'Pills com scroll horizontal devem usar flex:0 0 auto para não encavalar no celular');
 });
