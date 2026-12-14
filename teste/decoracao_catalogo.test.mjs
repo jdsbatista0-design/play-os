@@ -252,3 +252,21 @@ test('Catálogo inicial do Drive (14/12/2026): foto guardada como arquivo em /ca
     assert.equal(await Decor.fotoModelo(env, m.id, false), null, `não redireciona para ${ruim}`);
   }
 });
+
+test('Custo do insumo (14/12/2026): mudar o custo atualiza o preço dos modelos do catálogo; orçamento já feito guarda o preço do dia', async () => {
+  const { env, jow, karen, ins } = await setup();
+  const m = await criarArco(env, karen, ins);
+  const orc = await Decor.venderModelo(env, karen, m.id, { cliente_nome: 'Avulso', cliente_telefone: '41988887777' });
+  const antes = (await Decor.detalheModelo(env, jow, m.id)).preco_sugerido;
+  const idLatex = ins('Látex 9"');
+  const atual = await env.DB.prepare(`SELECT * FROM decor_insumos WHERE id = ?`).bind(idLatex).first();
+  await Decor.salvarInsumo(env, jow, idLatex, { ...atual, pacote_preco: atual.pacote_preco * 3 });
+  const depois = (await Decor.detalheModelo(env, jow, m.id)).preco_sugerido;
+  assert.ok(depois > antes, `o modelo passa a custar mais (${antes} → ${depois})`);
+  const item = await env.DB.prepare(`SELECT pacote_preco FROM decor_modelo_itens WHERE modelo_id = ? AND insumo_id = ?`).bind(m.id, idLatex).first();
+  assert.equal(item.pacote_preco, Math.round(atual.pacote_preco * 3 * 100) / 100, 'o item do modelo leva o custo novo');
+  const cot = await env.DB.prepare(`SELECT preco_final FROM decor_cotacoes WHERE id = ?`).bind(orc.id).first();
+  assert.equal(cot.preco_final, orc.preco_final, 'o orçamento já enviado não muda');
+  const itemCot = await env.DB.prepare(`SELECT pacote_preco FROM decor_cotacao_itens WHERE cotacao_id = ? AND insumo_id = ?`).bind(orc.id, idLatex).first();
+  assert.equal(itemCot.pacote_preco, atual.pacote_preco, 'o item do orçamento guarda o custo do dia');
+});

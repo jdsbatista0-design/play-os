@@ -111,6 +111,11 @@ export async function salvarInsumo(env, u, id, b) {
       SET nome=?, categoria=?, unidade=?, pacote_qtd=?, pacote_preco=?, gas_litros_un=?, aplica_perda=?, ativo=?, atualizado_em=datetime('now')
       WHERE id=?
     `).bind(nome, categoria, unidade, pacoteQtd, pacotePreco, gasLitros, aplicaPerda, ativo, Number(id)).run();
+    // O catálogo acompanha o custo atual do insumo (14/12/2026). Orçamento e venda já feitos guardam o preço do dia.
+    await env.DB.prepare(`
+      UPDATE decor_modelo_itens SET descricao=?, categoria=?, pacote_qtd=?, pacote_preco=?, gas_litros_un=?, aplica_perda=?
+      WHERE insumo_id=?
+    `).bind(nome, categoria, pacoteQtd, pacotePreco, gasLitros, aplicaPerda, Number(id)).run();
     await registrar(env, u.id, 'decor_insumo_editado', `insumo ${id}`, `${nome} · R$ ${pacotePreco}/${pacoteQtd}`);
     return env.DB.prepare(`SELECT * FROM decor_insumos WHERE id = ?`).bind(Number(id)).first();
   }

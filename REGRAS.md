@@ -119,6 +119,7 @@ Pedido do Jow: "usar as fotos de referência nossa como catálogo, podendo reapr
 - **Números:** decorações vendidas, faturado, ticket médio, tipos que mais vendem, modelos mais vendidos e % de orçamentos fechados. **Custo, margem e lucro só para a gestão** — a equipe nunca vê custo.
 - **Quem faz:** vendas, comercial e coordenação vendem e cadastram; só a gestão tira um modelo do catálogo e mexe em custo de insumo; o estoque vê só a separação; o motorista não vê decoração.
 - **Catálogo inicial (14/12/2026):** 28 modelos com fotos da pasta FOTOS do Drive da Play (23 com o preço de venda de 2024 na descrição). A composição de cada um foi estimada pela foto e **falta ser conferida por quem monta**. Os insumos usam o **custo de compra do Gestor** (mediana das cores lisas de cada linha e tamanho; cromados à parte). As fotos do catálogo inicial ficam em `public/catalogo` e o modelo guarda só o caminho; foto nova, pelo editor, vai para o banco.
+- **Custo do insumo (14/12/2026):** mudar o custo de um insumo atualiza na hora o preço dos modelos do catálogo que usam esse insumo. Orçamento e venda já feitos guardam o preço do dia em que foram feitos.
 - **Hélio na decoração:** entra pelo custo do m³ (`custo_m3`) mais a margem (`decor_margem_pct`), sem preço mínimo de balcão (decisão do Jow em 14/12/2026).
 - **A CONFIRMAR pelo Jow:** lista de tipos (arco, painel, coluna, buquê, centro de mesa, bubble, número/letra, teto, kit festa, outro), custo do vinil da personalização (hoje R$ 15 por peça, valor de exemplo) e quem confere a composição dos modelos.
 
