@@ -1,7 +1,8 @@
-// Esquema do banco D1 do Play OS — v31 (fluxo da rota em turnos com corte, catálogo de decoração com fotos).
+// Esquema do banco D1 do Play OS — v32 (v31 + carga única do catálogo do caderno de decoração).
+import { semearCaderno } from './semente_caderno.js';
 // 100% independente de ERP/Olist · Migrações estritamente aditivas (nunca apaga tabelas ou dados existentes).
 
-const VERSAO = '31';
+const VERSAO = '32';
 
 const SQL = `
 CREATE TABLE IF NOT EXISTS meta (chave TEXT PRIMARY KEY, valor TEXT);
@@ -881,6 +882,8 @@ export async function garantirEsquema(env) {
   }
 
   await semear(db);
+  // v32 (14/12/2026): catálogo do caderno — roda uma vez, só em banco que já existia.
+  try { await semearCaderno(db, versao); } catch (e) { console.error('semente do caderno', e?.message || e); }
   await db.prepare(`INSERT OR REPLACE INTO meta (chave, valor) VALUES ('versao', ?)`).bind(VERSAO).run();
   _esquemaProntoPorDb.add(db);
 }
