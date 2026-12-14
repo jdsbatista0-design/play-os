@@ -638,7 +638,11 @@ export async function listarModelos(env, u, q = null) {
         preco_sugerido: calc.preco_final,
         gas_m3: calc.gas_m3_total,
       };
-      if (ehGestao) { base.custo_base = calc.custo_base; base.margem_pct = calc.margem_pct; }
+      if (ehGestao) {
+        base.custo_base = calc.custo_base;
+        base.margem_pct = calc.margem_pct;
+        base.itens_sem_custo = its.filter((i) => !(Number(i.pacote_preco) > 0)).length;
+      }
       return base;
     }),
   };

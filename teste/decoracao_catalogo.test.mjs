@@ -270,3 +270,14 @@ test('Custo do insumo (14/12/2026): mudar o custo atualiza o preço dos modelos 
   const itemCot = await env.DB.prepare(`SELECT pacote_preco FROM decor_cotacao_itens WHERE cotacao_id = ? AND insumo_id = ?`).bind(orc.id, idLatex).first();
   assert.equal(itemCot.pacote_preco, atual.pacote_preco, 'o item do orçamento guarda o custo do dia');
 });
+
+test('gestão vê quantos itens do modelo estão sem custo, e o custo informado no insumo chega ao modelo', async () => {
+  const { env, jow, ins } = await setup();
+  const urso = await Decor.salvarInsumo(env, jow, null, { nome: 'Urso de pelúcia', categoria: 'acessorio', unidade: 'un', pacote_qtd: 1, pacote_preco: 0 });
+  const m = await Decor.salvarModelo(env, jow, null, { nome: 'Balão de ar com urso', tipo: 'outro',
+    itens: [{ insumo_id: urso.id, quantidade: 1 }, { insumo_id: ins('Látex 9"'), quantidade: 10 }] });
+  const achar = async () => (await Decor.listarModelos(env, jow, new URLSearchParams({ todos: '1' }))).modelos.find((x) => x.id === m.id);
+  assert.equal((await achar()).itens_sem_custo, 1);
+  await Decor.salvarInsumo(env, jow, urso.id, { nome: 'Urso de pelúcia', categoria: 'acessorio', unidade: 'un', pacote_qtd: 1, pacote_preco: 12 });
+  assert.equal((await achar()).itens_sem_custo, 0, 'custo informado no insumo chega ao modelo');
+});

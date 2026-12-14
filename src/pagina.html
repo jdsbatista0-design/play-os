@@ -6804,7 +6804,7 @@ function gradeDecor(lista) {
     </button>
     <div class="dc-info">
       <b class="dc-nome" onclick="abrirModeloDecor(${m.id})">${esc(m.nome)}</b>
-      <div class="small">${esc(m.tipo_nome || '')}${m.ativo ? '' : ' · fora do catálogo'}</div>
+      <div class="small">${esc(m.tipo_nome || '')}${m.ativo ? '' : ' · fora do catálogo'}${m.itens_sem_custo ? ` <span class="badge err">${m.itens_sem_custo} sem custo</span>` : ''}</div>
       <div class="dc-linha">
         <b class="num dc-preco">${brl(m.preco_sugerido || 0)}</b>
         ${m.ativo ? `<button type="button" class="btn xs pri" onclick="abrirVendaModelo(${m.id})">Vender</button>` : ''}
@@ -7346,11 +7346,13 @@ function renderDecorRows(lista) {
 function telaDecorInsumos() {
   const todos = S.decorInsumos || [];
   const cats = Object.keys(DECOR_CAT_LABELS);
-  const lista = todos.filter((i) => !S.decorCatIns || i.categoria === S.decorCatIns);
+  const semCusto = S.eu?.gestao ? todos.filter((i) => i.ativo && !(Number(i.pacote_preco) > 0)) : [];
+  const lista = S.decorCatIns === 'sem_custo' ? semCusto : todos.filter((i) => !S.decorCatIns || i.categoria === S.decorCatIns);
   return `
     <div class="pills" style="margin-bottom:10px">
       <button class="${!S.decorCatIns ? 'on' : ''}" onclick="S.decorCatIns='';render()">Todos (${todos.length})</button>
       ${cats.map((k) => `<button class="${S.decorCatIns === k ? 'on' : ''}" onclick="S.decorCatIns='${k}';render()">${DECOR_CAT_LABELS[k]}</button>`).join('')}
+      ${semCusto.length ? `<button class="${S.decorCatIns === 'sem_custo' ? 'on' : ''}" onclick="S.decorCatIns='sem_custo';render()">Sem custo (${semCusto.length})</button>` : ''}
     </div>
     <div class="card flush">
       ${lista.map((i) => `<div class="item-row ${S.eu?.gestao ? 'click' : ''}" ${S.eu?.gestao ? `onclick="abrirModalInsumo(${i.id})"` : ''}>
@@ -7360,6 +7362,7 @@ function telaDecorInsumos() {
             <span class="badge">${esc(DECOR_CAT_LABELS[i.categoria] || i.categoria)}</span>
             ${i.aplica_perda ? `<span class="badge warn">+ perda látex</span>` : ''}
             ${!i.ativo ? `<span class="badge err">Inativo</span>` : ''}
+            ${S.eu?.gestao && i.ativo && !(Number(i.pacote_preco) > 0) ? `<span class="badge err">Sem custo</span>` : ''}
           </div>
           <div class="small" style="margin-top:2px">
             Embalagem: ${i.pacote_qtd} ${esc(i.unidade)}${i.gas_litros_un > 0 ? ` · Consumo hélio: <b>${i.gas_litros_un} L/un</b> (${(i.gas_litros_un / 1000).toFixed(3)} m³)` : ' · Sem gás'}
