@@ -124,7 +124,7 @@ Pedido do Jow: colocar os insumos e o catálogo das decorações conforme as fot
 
 | O quê | Como ficou | Arquivos |
 |---|---|---|
-| Fotos do Drive sem caminho para o banco | 9 fotos escolhidas viram arquivo do próprio site (`public/catalogo`, 1100 px e miniatura de 360 px, sem dados de GPS). O modelo guarda só o caminho e a rota da foto redireciona para o arquivo. Foto nova, pelo editor, continua indo para o banco | `wrangler.jsonc`, `src/decoracao.js`, `src/index.js`, `scripts/demo_servidor.mjs` |
+| Fotos do Drive sem caminho para o banco | 28 fotos escolhidas viram arquivo do próprio site (`public/catalogo`, 1100 px e miniatura de 360 px, sem dados de GPS). O modelo guarda só o caminho e a rota da foto redireciona para o arquivo. Foto nova, pelo editor, continua indo para o banco | `wrangler.jsonc`, `src/decoracao.js`, `src/index.js`, `scripts/demo_servidor.mjs` |
 | Insumos de exemplo | Carga de dados (fora do código): 41 insumos com o custo de compra do Gestor; os de exemplo ficam desativados, menos a personalização em vinil | — |
 
-A composição de cada modelo foi estimada pela foto e precisa ser conferida por quem monta.
+A composição de cada modelo foi estimada pela foto e precisa ser conferida por quem monta. Comparando com o preço de 2024 (23 modelos): buquês e bubbles com hélio saem a 79% do preço de 2024 (mediana); arranjos de mesa e peças pequenas, a 156%.
