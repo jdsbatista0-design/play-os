@@ -12,6 +12,7 @@ import * as Ops from '../src/operacoes.js';
 import * as OS from '../src/os.js';
 import * as Decor from '../src/decoracao.js';
 import * as Fluxo from '../src/fluxo.js';
+import { fotoDecorDemo } from './demo_fotos.mjs';
 import { agoraLocal } from '../src/regras_rota.js';
 import { permissoesEfetivas, hashSenha } from '../src/acesso.js';
 
@@ -515,5 +516,60 @@ async function semearFluxoDemo(env, U, clientes, hoje) {
     await env.DB.prepare(`UPDATE ordens_servico SET data_prevista = ? WHERE id = ?`).bind(ontemData, ontem.id).run();
     await env.DB.prepare(`UPDATE rotas_paradas SET data_programada = ? WHERE os_id = ?`).bind(ontemData, ontem.id).run();
   }
+  await semearDecoracaoDemo(env, U, clientes, ag);
   await Fluxo.quadroLogistica(env, jow, new URLSearchParams(''), { agora: ag });
+}
+
+// Catálogo de decoração (14/12/2026): 6 modelos com fotos ilustrativas, vendas dos últimos 30 dias,
+// orçamentos em aberto e, hoje, um arco na rota da tarde e um buquê retirado no balcão.
+async function semearDecoracaoDemo(env, U, clientes, ag) {
+  const { jow, karen } = U;
+  const tenta = async (rot, fn) => { try { return await fn(); } catch (e) { console.warn('[demo decoração]', rot, e.message); return null; } };
+  const ins = (await env.DB.prepare(`SELECT id, nome FROM decor_insumos`).all()).results;
+  const id = (parte) => ins.find((i) => i.nome.includes(parte))?.id;
+  const modelos = [
+    { nome: 'Arco orgânico 3 m', tipo: 'arco', cena: 'arco', cores: ['rosa', 'dourado', 'branco'], desc: 'Arco desconstruído em 3 tons, montado no local da festa.', min: 120, entrega: 60, itens: [['Látex 9"', 140, 'rosa'], ['Látex 5"', 80, 'dourado'], ['Látex 11"', 30, 'branco'], ['Estrutura', 1]] },
+    { nome: 'Painel de balões 2 × 2 m', tipo: 'painel', cena: 'painel', cores: ['azul', 'branco', 'prata'], desc: 'Parede cheia de balões para fundo de foto.', min: 180, entrega: 80, itens: [['Látex 9"', 220, 'azul'], ['Látex 9"', 120, 'branco'], ['Látex 5"', 100, 'prata']] },
+    { nome: 'Coluna com topo 1,8 m', tipo: 'coluna', cena: 'coluna', cores: ['lilas', 'branco'], desc: 'Coluna em anéis com balão gigante no topo.', min: 60, entrega: 30, itens: [['Látex 11"', 39, 'lilás e branco'], ['Big 24"', 1, 'lilás'], ['Estrutura', 1]] },
+    { nome: 'Buquê de 7 balões com hélio', tipo: 'buque', cena: 'buque', cores: ['vermelho', 'dourado', 'branco'], desc: 'Sete balões 11" com hélio, fitilho e peso.', min: 15, entrega: 0, itens: [['Látex 11"', 7, 'vermelho, dourado e branco', true], ['Fitilho', 1]] },
+    { nome: 'Centro de mesa 5 balões', tipo: 'centro_mesa', cena: 'centro_mesa', cores: ['verde', 'branco', 'dourado'], desc: 'Cinco balões 9" com hélio sobre base.', min: 10, entrega: 0, itens: [['Látex 9"', 5, 'verde, branco e dourado', true], ['Fitilho', 1]] },
+    { nome: 'Bubble personalizado com confete', tipo: 'bubble', cena: 'bubble', cores: ['rosa', 'lilas', 'branco'], desc: 'Bubble 24" com balões dentro e nome em vinil.', min: 20, entrega: 0, itens: [['Bubble 24"', 1, 'transparente', true], ['Látex 5"', 9, 'rosa e lilás'], ['Personalização', 1]] },
+  ];
+  const criados = [];
+  for (const [k, m] of modelos.entries()) {
+    const f = fotoDecorDemo(m.cena, m.cores, 11 + k);
+    const r = await tenta(m.nome, () => Decor.salvarModelo(env, k % 2 ? karen : jow, null, {
+      nome: m.nome, tipo: m.tipo, descricao: m.desc, foto: f.foto, foto_mini: f.foto_mini, minutos_mao_obra: m.min, valor_entrega: m.entrega,
+      itens: m.itens.map(([parte, quantidade, cor, gas]) => ({ insumo_id: id(parte), quantidade, cor: cor || '', usa_gas: gas ? 1 : 0 })).filter((i) => i.insumo_id),
+    }));
+    if (r) criados.push(r);
+  }
+  if (criados.length < modelos.length) return;
+  // Vendas fechadas nos últimos 30 dias (aba Números)
+  const vendas = [[0, 2], [3, 1], [3, 1], [0, 1], [4, 3], [1, 1], [2, 2], [5, 1], [3, 2], [0, 1]];
+  for (const [n, [mi, quantidade]] of vendas.entries()) {
+    const dias = n * 3 + 1;
+    const v = await tenta('venda', () => Decor.venderModelo(env, karen, criados[mi].id, { quantidade, cliente_id: clientes[(n * 3 + 1) % clientes.length].id, data_evento: somarDias(ag.data, -dias), fechada: true }));
+    if (v) await env.DB.prepare(`UPDATE decor_cotacoes SET vendido_em = datetime('now', ?), criado_em = datetime('now', ?), atualizado_em = datetime('now', ?) WHERE id = ?`).bind(`-${dias} days`, `-${dias + 1} days`, `-${dias} days`, v.id).run();
+  }
+  // Orçamentos em aberto e um perdido
+  await tenta('orçamento enviado', async () => {
+    const o = await Decor.venderModelo(env, karen, criados[1].id, { cliente_nome: 'Escola Pequeno Príncipe', cliente_telefone: '41999990077', data_evento: somarDias(ag.data, 12) });
+    await Decor.atualizarStatusCotacao(env, karen, o.id, { status: 'enviada' });
+  });
+  await tenta('orçamento rascunho', () => Decor.venderModelo(env, karen, criados[5].id, { cliente_nome: 'Lia (aniversário 1 ano)', cliente_telefone: '41988887777', data_evento: somarDias(ag.data, 5) }));
+  await tenta('orçamento perdido', async () => {
+    const o = await Decor.venderModelo(env, karen, criados[0].id, { cliente_nome: 'Buffet concorrente', cliente_telefone: '41977776666' });
+    await Decor.atualizarStatusCotacao(env, karen, o.id, { status: 'perdida' });
+  });
+  // Hoje: arco na rota da tarde (falta separar) e buquê retirado no balcão
+  const arcoHoje = await tenta('arco hoje', () => Decor.venderModelo(env, karen, criados[0].id, { quantidade: 1, cliente_id: clientes[2].id, data_evento: ag.data, cores: 'rosa e dourado', fechada: true }));
+  if (arcoHoje) {
+    await tenta('OS arco', () => Fluxo.criarOSRota(env, karen, {
+      cliente_id: clientes[2].id, pedido_gestor: 'G-5110', nota_numero: '4824', data: ag.data, turno: 'tarde', decor_ids: [arcoHoje.id],
+      itens: [{ tipo: 'entrega', tamanho: 'PP' }], obs: 'Montar até 15h',
+    }, { agora: { data: ag.data, hora: '07:30' } }));
+  }
+  await tenta('buquê balcão', () => Decor.venderModelo(env, karen, criados[3].id, { quantidade: 2, cliente_nome: 'Marina (retira no balcão)', cliente_telefone: '41999990099', data_evento: ag.data, fechada: true }));
+  await tenta('aprovada sem OS', () => Decor.venderModelo(env, karen, criados[4].id, { quantidade: 6, cliente_id: clientes[9].id, data_evento: somarDias(ag.data, 2), cores: 'verde e branco', fechada: true }));
 }
