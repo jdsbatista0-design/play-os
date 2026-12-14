@@ -624,6 +624,18 @@ button.fx-chip.falta:hover{background:var(--err-bg)}
   .dc-venda-acoes{padding-left:0}
   .dc-sep-acao .btn{flex:1;padding:11px}
 }
+/* ===== Cores por área (14/12/2026) ===== */
+.sb-btn .sb-btn-l svg{color:var(--c,currentColor);opacity:1}
+.sb-btn.on{background:var(--c-soft,var(--brand-soft));color:var(--c,var(--brand));box-shadow:inset 3px 0 0 var(--c,var(--brand))}
+.sb-grp .sb-sub.on{color:var(--c,var(--brand));background:var(--c-soft,var(--brand-soft))}
+.sb-grp .sb-subs{border-left-color:var(--c-soft,var(--line))}
+.mnav button svg{color:var(--c,currentColor)}
+.mnav button.on{color:var(--c,var(--brand))}
+.mnav button.on::before{content:"";position:absolute;top:2px;left:50%;transform:translateX(-50%);width:46px;height:28px;border-radius:99px;background:var(--c-soft,var(--brand-soft));z-index:-1}
+.mnav button{isolation:isolate}
+.crumb-dot{width:10px;height:10px;border-radius:99px;background:var(--c,var(--brand));flex:none;display:inline-block}
+.crumb .crumb-area{color:var(--c,var(--muted));font-weight:700}
+.main-area .pills button.on{background:var(--c,var(--ink));border-color:var(--c,var(--ink));color:#fff}
 </style>
 </head>
 <body>
@@ -706,6 +718,20 @@ const IC = {
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dataBR = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—');
 const numBR = (v, dec = 2) => (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+// Cor de cada área (pedido do Jow, 14/12/2026): a pessoa reconhece onde está pela cor, no menu, na barra do celular e nas abas.
+const COR_AREA = {
+  inicio: ['#B45309', '#FDF0DF'],
+  rotas: ['#2563EB', '#E6EEFD'],
+  cilindros: ['#0F766E', '#E2F3F1'],
+  clientes: ['#15803D', '#E5F5EA'],
+  contratos: ['#7C3AED', '#EFE9FD'],
+  decoracao: ['#DB2777', '#FCE8F2'],
+  gestao: ['#475569', '#EDF0F4'],
+};
+function estiloCorArea(id) {
+  const [c, soft] = COR_AREA[id] || ['#0B3D52', '#E7EFF3'];
+  return `--c:${c};--c-soft:${soft}`;
+}
 const qtdBR = (v) => (Number(v) || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 }); // 120 · 1,5 (quantidade sem ,00)
 const brl = (v) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const hojeIso = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
@@ -1227,8 +1253,8 @@ function render() {
         ${menu.map((g) => {
           const temSubs = g.subs.length > 0;
           const open = temSubs && !!S.sbAbertos[g.id];
-          return `<div class="sb-grp ${open ? 'open' : ''}">
-            <button class="sb-btn ${itemAtivo(g) ? 'on' : ''}" onclick="${temSubs ? `toggleMenuGrp('${g.id}')` : `ir('${g.id}')`}">
+          return `<div class="sb-grp ${open ? 'open' : ''}" style="${estiloCorArea(g.id)}">
+            <button class="sb-btn ${itemAtivo(g) ? 'on' : ''}" style="${estiloCorArea(g.id)}" onclick="${temSubs ? `toggleMenuGrp('${g.id}')` : `ir('${g.id}')`}">
               <span class="sb-btn-l">${g.ic}<span>${g.label}</span></span>
               <span class="row" style="gap:5px">${g.badge ? `<span class="badge acc" style="padding:1px 6px;font-size:10.5px">${g.badge}</span>` : ''}${temSubs ? `<span class="sb-chev">▸</span>` : ''}</span>
             </button>
@@ -1266,12 +1292,12 @@ function render() {
         </button>
       </div>
     </aside>
-    <div class="main-area">
+    <div class="main-area" style="${estiloCorArea(grpAtivo?.id || S.aba)}">
       <header class="top">
         <div class="top-left">
           <button class="menu-toggle" aria-label="Abrir ou fechar menu" title="Abrir/fechar menu" onclick="alternarMenuLateral()">${IC.menu}</button>
           <div class="crumb">
-            <span>${esc(grpAtivo?.label || 'Play OS')}</span>
+            <i class="crumb-dot" aria-hidden="true"></i><span class="crumb-area">${esc(grpAtivo?.label || 'Play OS')}</span>
             ${subAtivo ? `<span style="opacity:.5">/</span><b>${esc(subAtivo.label)}</b>` : ''}
           </div>
         </div>
@@ -1291,7 +1317,7 @@ function render() {
     ${renderBarraLote()}
     ${podeNovaOSFx() && !(S.selCils || []).length && S.aba !== 'inicio' ? `<button class="fab" onclick="iniciarFluxo('entrega',{canal:'rota'})">${IC.plus} Nova OS</button>` : ''}
     <nav class="mnav">
-      ${mobTabs.map((a) => `<button class="${itemAtivo(a) ? 'on' : ''}" onclick="ir('${a.id}')">${a.ic}<span>${a.label}</span>${a.badge ? `<span class="mdot">${a.badge}</span>` : ''}</button>`).join('')}
+      ${mobTabs.map((a) => `<button class="${itemAtivo(a) ? 'on' : ''}" style="${estiloCorArea(a.id)}" onclick="ir('${a.id}')">${a.ic}<span>${a.label}</span>${a.badge ? `<span class="mdot">${a.badge}</span>` : ''}</button>`).join('')}
     </nav>
   </div>`;
 }

@@ -199,3 +199,21 @@ test('Tela Decoração (gestão): números com lucro; motorista não vê Decora�
   const r = await worker.fetch(new Request('http://localhost/api/decoracao/modelos'), env);
   assert.equal(r.status, 401);
 });
+
+test('Navegação colorida (14/12/2026): cada área tem a sua cor no menu, na barra do celular, no título e nas abas', async () => {
+  const { env } = await montarDados();
+  const j = await abrirPagina(env, 'jow@play.test');
+  j.rodar(`ir('rotas')`);
+  const html = j.tela();
+  const cores = { inicio: '#B45309', rotas: '#2563EB', cilindros: '#0F766E', clientes: '#15803D', contratos: '#7C3AED', gestao: '#475569', decoracao: '#DB2777' };
+  const usadas = new Set();
+  for (const [area, cor] of Object.entries(cores)) {
+    assert.match(html, new RegExp(`style="--c:${cor};--c-soft:#[0-9A-F]{6}" onclick="(toggleMenuGrp|ir)\\('${area}'`), `menu lateral: ${area} com a cor ${cor}`);
+    assert.ok(!usadas.has(cor), 'cada área tem uma cor diferente');
+    usadas.add(cor);
+  }
+  const barra = html.split('<nav class="mnav">')[1] || '';
+  assert.match(barra, /class="on" style="--c:#2563EB;/, 'na barra do celular, a aba ativa (Rotas) usa a cor de Rotas');
+  assert.match(html, /<div class="main-area" style="--c:#2563EB;/, 'a área aberta pinta o título e as abas com a sua cor');
+  assert.match(html, /class="crumb-dot"/);
+});
