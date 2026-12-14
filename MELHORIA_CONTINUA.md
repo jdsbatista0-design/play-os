@@ -128,3 +128,12 @@ Pedido do Jow: colocar os insumos e o catálogo das decorações conforme as fot
 | Insumos de exemplo | Carga de dados (fora do código): 41 insumos com o custo de compra do Gestor; os de exemplo ficam desativados, menos a personalização em vinil | — |
 
 A composição de cada modelo foi estimada pela foto e precisa ser conferida por quem monta. Comparando com o preço de 2024 (23 modelos): buquês e bubbles com hélio saem a 79% do preço de 2024 (mediana); arranjos de mesa e peças pequenas, a 156%.
+
+## Catálogo do caderno — Ramo `catalogo/fotos-drive` (14/12/2026)
+
+- **Origem:** 20 páginas fotografadas do caderno de decoração (pasta do Drive da Play), com 64 rabiscos, a lista de material de cada um, códigos do Gestor e, em 29 deles, o tempo de montagem.
+- **Imagem:** ilustração vetorial de cada rabisco (`public/catalogo/cad-*.jpg`), marcada "ilustração" no canto. Não desenha personagem de marca: o painel "cabeça de Mickey" virou "Painel de 3 aros 2 x 2 m".
+- **Custo:** cada linha do caderno foi ligada a um insumo do sistema ou ao custo de compra do código no Gestor. Quando o tamanho não existe no Gestor (bolha 13", balões 160 e 360, esqueleto 14", narval 14", astronauta 38", cristal 17"), usou-se o item mais parecido; a troca fica anotada na descrição do item.
+- **Preço:** os 64 foram recalculados com `calcularCotacaoDecoracao`, a mesma função do Play OS.
+- **Pendências:** 19 itens sem custo no Gestor (13 modelos desativados), 35 tempos estimados, hélio deduzido em 3 buquês, balão surpresa 36" sem dizer se vai com hélio, 2 códigos do caderno que não batem com o Gestor (197129 e 924118).
+
