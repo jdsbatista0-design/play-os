@@ -1,7 +1,7 @@
-// Esquema do banco D1 do Play OS — v20 (Gestão à Vista, Controle Real de Gás e Blindagem de Custódia).
+// Esquema do banco D1 do Play OS — v31 (fluxo da rota em turnos com corte, catálogo de decoração com fotos).
 // 100% independente de ERP/Olist · Migrações estritamente aditivas (nunca apaga tabelas ou dados existentes).
 
-const VERSAO = '30';
+const VERSAO = '31';
 
 const SQL = `
 CREATE TABLE IF NOT EXISTS meta (chave TEXT PRIMARY KEY, valor TEXT);
@@ -476,6 +476,13 @@ const PARAMETROS_PADRAO = {
   decor_margem_pct: '50',
   decor_arredondar: '5',
   decor_validade_dias: '7',
+  // Rota em turnos (pedido do Jow, 14/12/2026): pedido da manhã pronto até o corte; o que não estiver pronto vai para a próxima rota.
+  rota_manha_corte: '10:00',
+  rota_manha_fim: '12:00',
+  rota_tarde_corte: '14:00',
+  rota_tarde_fim: '18:00',
+  rota_sabado: 'nao',
+  nota_exige_retirada: '0',
 };
 
 // As 7 capacidades oficiais da Play Balão (m³)
@@ -744,6 +751,94 @@ export async function garantirEsquema(env) {
     `).run();
   } catch {}
 
+  // v31 (14/12/2026): fluxo da rota em turnos — 1 OS por pedido com nota, separação, turno e corte automático.
+  await addCols('ordens_servico', [
+    ['fluxo', 'INTEGER NOT NULL DEFAULT 0'],
+    ['data_prevista', 'TEXT'],
+    ['turno', 'TEXT'],
+    ['nota_status', "TEXT NOT NULL DEFAULT 'pendente'"],
+    ['nota_numero', 'TEXT'],
+    ['nota_em', 'TEXT'],
+    ['nota_por', 'INTEGER'],
+    ['separado_em', 'TEXT'],
+    ['separado_por', 'INTEGER'],
+    ['cortes_perdidos', 'INTEGER NOT NULL DEFAULT 0'],
+    ['ultimo_corte_em', 'TEXT'],
+    ['ultimo_corte_motivo', 'TEXT'],
+    ['excecao_janela', 'TEXT'],
+    ['excecao_motivo', 'TEXT'],
+    ['excecao_por', 'INTEGER'],
+    ['itens_texto', 'TEXT'],
+    ['motorista_id', 'INTEGER'],
+    ['recebedor', 'TEXT'],
+    ['foto_comprovante', 'TEXT'],
+  ]);
+  try {
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS os_eventos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        os_id INTEGER NOT NULL REFERENCES ordens_servico(id),
+        acao TEXT NOT NULL,
+        detalhe TEXT,
+        usuario_id INTEGER REFERENCES usuarios(id),
+        em TEXT NOT NULL DEFAULT (datetime('now'))
+      )
+    `).run();
+  } catch {}
+  // Catálogo de decorações com foto (modelos reaproveitáveis) e vínculo da venda com a OS de entrega
+  try {
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS decor_modelos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nome TEXT NOT NULL,
+        tipo TEXT NOT NULL DEFAULT 'outro',
+        descricao TEXT,
+        foto TEXT,
+        foto_mini TEXT,
+        minutos_mao_obra INTEGER NOT NULL DEFAULT 0,
+        valor_entrega REAL NOT NULL DEFAULT 0,
+        ativo INTEGER NOT NULL DEFAULT 1,
+        criado_por INTEGER REFERENCES usuarios(id),
+        criado_em TEXT NOT NULL DEFAULT (datetime('now')),
+        atualizado_em TEXT NOT NULL DEFAULT (datetime('now'))
+      )
+    `).run();
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS decor_modelo_itens (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        modelo_id INTEGER NOT NULL REFERENCES decor_modelos(id) ON DELETE CASCADE,
+        insumo_id INTEGER REFERENCES decor_insumos(id),
+        descricao TEXT NOT NULL,
+        categoria TEXT NOT NULL DEFAULT 'latex',
+        quantidade REAL NOT NULL DEFAULT 1,
+        usa_gas INTEGER NOT NULL DEFAULT 0,
+        gas_litros_un REAL NOT NULL DEFAULT 0,
+        pacote_qtd REAL NOT NULL DEFAULT 1,
+        pacote_preco REAL NOT NULL DEFAULT 0,
+        aplica_perda INTEGER NOT NULL DEFAULT 0,
+        cor TEXT,
+        ordem INTEGER NOT NULL DEFAULT 0
+      )
+    `).run();
+  } catch {}
+  await addCols('decor_cotacoes', [
+    ['modelo_id', 'INTEGER'],
+    ['tipo', 'TEXT'],
+    ['quantidade', 'INTEGER NOT NULL DEFAULT 1'],
+    ['os_id', 'INTEGER'],
+    ['separado_em', 'TEXT'],
+    ['separado_por', 'INTEGER'],
+    ['vendido_em', 'TEXT'],
+  ]);
+  for (const sqlV31 of [
+    // OS de rota antigas ganham a data da parada; as que já saíram ou fecharam não ficam com "falta nota".
+    `UPDATE ordens_servico SET data_prevista = (SELECT r.data_programada FROM rotas_paradas r WHERE r.id = ordens_servico.parada_id) WHERE canal = 'rota' AND data_prevista IS NULL AND parada_id IS NOT NULL`,
+    `UPDATE ordens_servico SET nota_status = 'dispensada' WHERE status IN ('em_rota','concluida','cancelada') AND nota_status = 'pendente' AND nota_em IS NULL AND fluxo = 0`,
+    `UPDATE decor_cotacoes SET vendido_em = COALESCE(aprovado_em, atualizado_em) WHERE status = 'aprovada' AND vendido_em IS NULL`,
+  ]) {
+    try { await db.prepare(sqlV31).run(); } catch {}
+  }
+
   // Normaliza 3D e documentos limpos sem sobrescrever estados já migrados (tolerante a dados legados)
   for (const sqlNorm of [
     `UPDATE clientes SET whatsapp = COALESCE(whatsapp, telefone) WHERE whatsapp IS NULL AND telefone IS NOT NULL`,
@@ -775,6 +870,12 @@ export async function garantirEsquema(env) {
     `CREATE INDEX IF NOT EXISTS idx_caca_cil_id ON caca_tentativas(cilindro_id, id)`,
     `CREATE INDEX IF NOT EXISTS idx_sessoes_usr ON sessoes(usuario_id)`,
     `CREATE INDEX IF NOT EXISTS idx_inv_it_div ON inventario_itens(divergencia, aprovado_em)`,
+    `CREATE INDEX IF NOT EXISTS idx_os_quadro ON ordens_servico(canal, status, data_prevista)`,
+    `CREATE INDEX IF NOT EXISTS idx_os_ev ON os_eventos(os_id, id)`,
+    `CREATE INDEX IF NOT EXISTS idx_os_ev_acao ON os_eventos(acao, em)`,
+    `CREATE INDEX IF NOT EXISTS idx_decor_cot_os ON decor_cotacoes(os_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_decor_cot_modelo ON decor_cotacoes(modelo_id, status)`,
+    `CREATE INDEX IF NOT EXISTS idx_decor_mod_it ON decor_modelo_itens(modelo_id, ordem)`,
   ]) {
     try { await db.prepare(idxSql).run(); } catch {}
   }

@@ -44,6 +44,8 @@ export const CATALOGO_PERMISSOES = [
   { chave: 'logistica', nome: 'Gerenciar Rotas do Dia e Concluir Paradas', grupo: 'Logística' },
   { chave: 'operacoes_externas', nome: 'Executar Entregas e Coletas em Rua (Motorista)', grupo: 'Logística' },
   { chave: 'logistica_solicitar', nome: 'Solicitar Entregas / Retiradas na Rota', grupo: 'Logística' },
+  { chave: 'nota_fiscal', nome: 'Marcar nota fiscal emitida no pedido da rota', grupo: 'Logística' },
+  { chave: 'separacao', nome: 'Separar pedidos da rota (cilindros e decoração)', grupo: 'Logística' },
   { chave: 'clientes', nome: 'Cadastrar e Editar Clientes', grupo: 'Clientes e Contratos' },
   { chave: 'contratos', nome: 'Criar e Enviar Contratos p/ Assinatura', grupo: 'Clientes e Contratos' },
   { chave: 'cobranca_diarias', nome: 'Cobrar Diárias em Atraso (sem abonar)', grupo: 'Clientes e Contratos' },
@@ -55,13 +57,13 @@ export const CATALOGO_PERMISSOES = [
 export const PERMISSOES = {
   admin: ['*'],
   gestao: ['*'],
-  estoque: ['visao', 'cilindros', 'cilindros_criar', 'operacoes', 'clientes', 'contratos', 'logistica', 'inventario'],
-  operacao: ['visao', 'cilindros', 'cilindros_criar', 'operacoes', 'clientes', 'contratos', 'logistica', 'inventario'],
+  estoque: ['visao', 'cilindros', 'cilindros_criar', 'operacoes', 'clientes', 'contratos', 'logistica', 'inventario', 'separacao', 'nota_fiscal'],
+  operacao: ['visao', 'cilindros', 'cilindros_criar', 'operacoes', 'clientes', 'contratos', 'logistica', 'inventario', 'separacao', 'nota_fiscal'],
   motorista: ['logistica', 'operacoes_externas', 'cilindros'],
   entrega: ['logistica', 'operacoes_externas', 'cilindros'],
-  coordenacao: ['visao', 'cilindros', 'clientes', 'contratos', 'cobranca_diarias', 'logistica_solicitar', 'cotacoes'],
-  comercial: ['visao', 'cilindros', 'clientes', 'contratos', 'logistica_solicitar', 'cotacoes'],
-  vendas: ['visao', 'cilindros', 'clientes', 'contratos', 'logistica_solicitar', 'cotacoes'],
+  coordenacao: ['visao', 'cilindros', 'clientes', 'contratos', 'cobranca_diarias', 'logistica_solicitar', 'cotacoes', 'nota_fiscal'],
+  comercial: ['visao', 'cilindros', 'clientes', 'contratos', 'logistica_solicitar', 'cotacoes', 'nota_fiscal'],
+  vendas: ['visao', 'cilindros', 'clientes', 'contratos', 'logistica_solicitar', 'cotacoes', 'nota_fiscal'],
   financeiro: ['visao', 'cilindros', 'clientes', 'contratos', 'cobranca_diarias', 'exportar', 'auditoria'],
 };
 

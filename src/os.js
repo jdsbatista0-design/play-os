@@ -6,6 +6,8 @@ import {
   prazoComodato, contaCorrenteDiaria, horasUteisEntre, parseTsUtc, situacaoTeste,
   SQL_FILTRO_COMODATOS_PENDENTES,
 } from './regras.js';
+import * as Ctr from './contratos.js';
+import { regrasRota, checklistOS, agoraLocal, proximaJanela, nomeJanela } from './regras_rota.js';
 
 export const CANAIS_TENTATIVA = ['whatsapp', 'ligacao', 'visita', 'outro'];
 export const RESULTADOS_TENTATIVA = [
@@ -30,6 +32,75 @@ function proximoDiaUtil(hoje) {
   if (dow === 6) d = somarDias(d, 2);
   else if (dow === 0) d = somarDias(d, 1);
   return d;
+}
+
+// ---------- 5.0 FLUXO DA ROTA (14/12/2026): eventos, prontidão e status da OS com vários itens ----------
+export async function registrarEventoOS(env, osId, acao, detalhe = null, usuarioId = null) {
+  const txt = detalhe == null ? null : (typeof detalhe === 'string' ? detalhe : JSON.stringify(detalhe));
+  await env.DB.prepare(`INSERT INTO os_eventos (os_id, acao, detalhe, usuario_id) VALUES (?,?,?,?)`)
+    .bind(Number(osId), acao, txt, usuarioId || null).run();
+}
+
+// O pedido está pronto para sair? (nota, separação e contrato — REGRAS.md, seção 10)
+export async function prontidaoOS(env, os, regras = null) {
+  const r = regras || regrasRota(await params(env));
+  const [parRes, decorRes] = await env.DB.batch([
+    env.DB.prepare(`
+      SELECT p.id, p.tipo, p.status, p.cilindro_entrega_id, p.cilindro_recolha_id, p.capacidade_solicitada, c.propriedade
+      FROM rotas_paradas p LEFT JOIN cilindros c ON c.id = p.cilindro_entrega_id
+      WHERE p.os_id = ?
+    `).bind(os.id),
+    env.DB.prepare(`SELECT count(*) n FROM decor_cotacoes WHERE os_id = ? AND status NOT IN ('cancelada','perdida')`).bind(os.id),
+  ]);
+  const paradas = (parRes.results || []).filter((x) => x.status !== 'cancelado');
+  const tipos = paradas.map((x) => (x.tipo === 'devolucao' ? 'retirada' : x.tipo));
+  const decorQtd = Number(decorRes.results?.[0]?.n || 0);
+  const temExtras = !!String(os.itens_texto || '').trim() || decorQtd > 0;
+  const exigeContrato = paradas.some((x) => (x.tipo === 'entrega' || x.tipo === 'troca') && (!x.cilindro_entrega_id || !x.propriedade || x.propriedade === 'play'));
+  const contratoOk = exigeContrato ? !!(await Ctr.buscarContratoAssinadoCliente(env, os.cliente_id)) : true;
+  const chk = checklistOS({
+    tipos, tem_extras: temExtras, exige_contrato: exigeContrato, contrato_ok: contratoOk,
+    nota_status: os.nota_status, separado_em: os.separado_em,
+  }, r);
+  return { ...chk, tipos, paradas, tem_extras: temExtras, decor_qtd: decorQtd };
+}
+
+// Status da OS a partir dos seus itens na rota (1 OS pode ter vários cilindros).
+export async function sincronizarStatusOS(env, osId, u = null, motivo = null) {
+  const ps = (await env.DB.prepare(`SELECT status FROM rotas_paradas WHERE os_id = ?`).bind(Number(osId)).all()).results || [];
+  if (!ps.length) return null;
+  const ativos = ps.filter((x) => x.status !== 'cancelado');
+  let novo;
+  if (!ativos.length) novo = 'cancelada';
+  else if (ativos.every((x) => x.status === 'concluido')) novo = 'concluida';
+  else if (ativos.some((x) => x.status === 'em_rota')) novo = 'em_rota';
+  else novo = 'aberta';
+  if (novo === 'em_rota') {
+    await env.DB.prepare(`UPDATE ordens_servico SET status = 'em_rota', saiu_em = COALESCE(saiu_em, datetime('now')) WHERE id = ?`).bind(osId).run();
+  } else if (novo === 'concluida') {
+    await env.DB.prepare(`UPDATE ordens_servico SET status = 'concluida', concluida_em = COALESCE(concluida_em, datetime('now')), concluida_por = COALESCE(concluida_por, ?) WHERE id = ?`).bind(u?.id || null, osId).run();
+  } else if (novo === 'cancelada') {
+    await env.DB.prepare(`UPDATE ordens_servico SET status = 'cancelada', cancelada_em = COALESCE(cancelada_em, datetime('now')), motivo_cancelamento = COALESCE(?, motivo_cancelamento) WHERE id = ?`).bind(motivo || null, osId).run();
+  } else {
+    await env.DB.prepare(`UPDATE ordens_servico SET status = 'aberta' WHERE id = ?`).bind(osId).run();
+  }
+  return novo;
+}
+
+// Pedido do fluxo que não foi atendido na rua volta para a próxima rota aberta, com o motivo.
+export async function reprogramarOSNaoAtendida(env, osId, motivo, u = null, opc = {}) {
+  const os = await env.DB.prepare(`SELECT * FROM ordens_servico WHERE id = ?`).bind(Number(osId)).first();
+  if (!os || !os.fluxo || os.status !== 'aberta') return null;
+  const regras = regrasRota(await params(env));
+  const agora = opc.agora || agoraLocal();
+  const prox = proximaJanela(agora, regras);
+  await env.DB.batch([
+    env.DB.prepare(`UPDATE ordens_servico SET data_prevista = ?, turno = ?, cortes_perdidos = cortes_perdidos + 1, ultimo_corte_em = datetime('now'), ultimo_corte_motivo = ? WHERE id = ?`)
+      .bind(prox.data, prox.turno, `não atendida: ${motivo || 'sem motivo'}`, os.id),
+    env.DB.prepare(`UPDATE rotas_paradas SET data_programada = ? WHERE os_id = ? AND status IN ('pendente','programado','reagendado','frustrado')`).bind(prox.data, os.id),
+  ]);
+  await registrarEventoOS(env, os.id, 'nao_atendida', { motivo, para: prox, de: { data: os.data_prevista, turno: os.turno } }, u?.id);
+  return { ...prox, nome: nomeJanela(prox.data, prox.turno, agora) };
 }
 
 // ---------- 5.1 ORDENS DE SERVIÇO ----------

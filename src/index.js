@@ -1,5 +1,5 @@
 // Play OS — Sistema Independente e Especialista em Gestão Patrimonial e Operacional de Cilindros.
-// Zero ERP/Olist · Zero CRM · Zero Decorações · Zero Faturamento Comercial.
+// Zero ERP/Olist · Zero CRM · Fluxo da rota em turnos e decoração por catálogo (14/12/2026).
 
 import pagina from './pagina.html';
 import qrcodeJs from './dab301aca62a102889f05980c3e91ace66a60192-qrcode.txt';
@@ -14,6 +14,8 @@ import * as Ctr from './contratos.js';
 import * as Usr from './usuarios.js';
 import * as OS from './os.js';
 import * as Decor from './decoracao.js';
+import * as Fluxo from './fluxo.js';
+import { regrasRota, validarRegrasRota, horaValida } from './regras_rota.js';
 import { Erro, json, params, paramsPublicos, limparCacheParams } from './util.js';
 import { escolherAmbiente } from './ambiente.js';
 import { num } from './regras.js';
@@ -211,6 +213,18 @@ async function rotear(req, env) {
     ['POST', /^\/api\/logistica\/(\d+)$/, (id) => Ops.atualizarParada(env, u, id, b)],
     ['POST', /^\/api\/logistica\/(\d+)\/concluir$/, (id) => Ops.concluirParada(env, u, id, b, { origin: url.origin })],
     ['GET', /^\/api\/logistica\/(\d+)\/foto$/, (id) => Ops.obterFotoParada(env, id)],
+    // 3b. Fluxo da rota em turnos (14/12/2026): quadro do dia, nota, separação, corte e saída em lote
+    ['GET', /^\/api\/logistica\/quadro$/, () => Fluxo.quadroLogistica(env, u, q)],
+    ['GET', /^\/api\/logistica\/indicadores$/, () => Fluxo.indicadoresFluxo(env, u, q)],
+    ['POST', /^\/api\/logistica\/sair$/, () => Fluxo.sairComProntos(env, u, b)],
+    ['POST', /^\/api\/os\/rota$/, () => Fluxo.criarOSRota(env, u, b)],
+    ['GET', /^\/api\/os\/(\d+)$/, (id) => Fluxo.detalheOSFluxo(env, u, id)],
+    ['GET', /^\/api\/os\/(\d+)\/foto$/, (id) => Fluxo.fotoOS(env, id)],
+    ['POST', /^\/api\/os\/(\d+)\/nota$/, (id) => Fluxo.marcarNotaOS(env, u, id, b)],
+    ['POST', /^\/api\/os\/(\d+)\/separacao$/, (id) => Fluxo.marcarSeparacaoOS(env, u, id, b)],
+    ['POST', /^\/api\/os\/(\d+)\/reagendar$/, (id) => Fluxo.reagendarOS(env, u, id, b)],
+    ['POST', /^\/api\/os\/(\d+)\/cancelar$/, (id) => Fluxo.cancelarOSRota(env, u, id, b)],
+    ['POST', /^\/api\/os\/(\d+)\/concluir$/, (id) => Fluxo.concluirOSSemCilindro(env, u, id, b)],
     ['GET', /^\/api\/inventarios$/, () => Ops.listarInventarios(env)],
     ['POST', /^\/api\/inventarios$/, () => Ops.iniciarInventario(env, u, b)],
     ['POST', /^\/api\/inventarios\/ciclico$/, () => Ops.iniciarInventarioCiclico(env, u, b)],
@@ -329,6 +343,7 @@ async function referencias(env) {
     diaria: num(p.diaria ?? 30),
     aviso_teste_dias: num(p.aviso_teste_dias ?? 90),
     prefixo: p.prefixo_cilindro || 'PB',
+    rota: regrasRota(p),
   };
 }
 
@@ -369,6 +384,7 @@ async function trocarSenha(env, u, b) {
   return { ok: true };
 }
 
+const HORAS_ROTA = ['rota_manha_corte', 'rota_manha_fim', 'rota_tarde_corte', 'rota_tarde_fim'];
 const NUMERICOS = [
   'dias_livres', 'diaria', 'aviso_teste_dias', 'custo_m3', 'sla_entrega_horas', 'sla_retirada_horas',
   'decor_perda_pct', 'decor_valor_hora', 'decor_bloco_min', 'decor_margem_pct', 'decor_arredondar', 'decor_validade_dias',
@@ -386,7 +402,22 @@ async function salvarParametros(env, u, b) {
       ops.push(env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES (?, ?)`).bind(k, k === 'prefixo_cilindro' ? s.toUpperCase().replace(/[^A-Z0-9]/g, '') : s));
     } else if (k === 'empresa_whatsapp') {
       ops.push(env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES (?, ?)`).bind(k, String(v ?? '').trim()));
+    } else if (HORAS_ROTA.includes(k)) {
+      const h = String(v ?? '').trim();
+      if (!horaValida(h)) throw new Erro(400, 'Horário da rota inválido. Use o formato 10:00.');
+      ops.push(env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES (?, ?)`).bind(k, h));
+    } else if (k === 'rota_sabado') {
+      ops.push(env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES (?, ?)`).bind(k, v === 'manha' ? 'manha' : 'nao'));
+    } else if (k === 'nota_exige_retirada') {
+      ops.push(env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES (?, ?)`).bind(k, v === true || v === '1' || v === 1 ? '1' : '0'));
     }
+  }
+  if (Object.keys(b).some((k) => HORAS_ROTA.includes(k))) {
+    const atual = await params(env, { forcar: true });
+    const novo = { ...atual };
+    for (const k of HORAS_ROTA) if (b[k] !== undefined) novo[k] = String(b[k]).trim();
+    const erroRegras = validarRegrasRota(regrasRota(novo));
+    if (erroRegras) throw new Erro(400, erroRegras);
   }
   if (ops.length) {
     await env.DB.batch(ops);
