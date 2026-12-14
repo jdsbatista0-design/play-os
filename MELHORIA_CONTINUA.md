@@ -133,7 +133,8 @@ A composição de cada modelo foi estimada pela foto e precisa ser conferida por
 
 - **Origem:** 20 páginas fotografadas do caderno de decoração (pasta do Drive da Play), com 64 rabiscos, a lista de material de cada um, códigos do Gestor e, em 29 deles, o tempo de montagem.
 - **Imagem:** ilustração vetorial de cada rabisco (`public/catalogo/cad-*.jpg`), marcada "ilustração" no canto. Não desenha personagem de marca: o painel "cabeça de Mickey" virou "Painel de 3 aros 2 x 2 m".
-- **Custo:** cada linha do caderno foi ligada a um insumo do sistema ou ao custo de compra do código no Gestor. Quando o tamanho não existe no Gestor (bolha 13", balões 160 e 360, esqueleto 14", narval 14", astronauta 38", cristal 17"), usou-se o item mais parecido; a troca fica anotada na descrição do item.
+- **Custo, tudo como insumo:** cada material do caderno virou insumo (109 novos, além dos 20 que já existiam). O código do Gestor vai no nome; quando o Gestor não tem o tamanho, o nome diz de qual item veio o "custo de referência". 19 insumos entraram sem custo e os 13 modelos que os usam ficam fora do catálogo até ter o custo.
+- **Carga:** única, na versão 32 do esquema (`src/semente_caderno.js` com os dados em `src/semente_caderno_dados.js`), só em banco que já existia e que tem os insumos de base; marca `semente_caderno_20261214` em `meta` para não rodar de novo.
 - **Preço:** os 64 foram recalculados com `calcularCotacaoDecoracao`, a mesma função do Play OS.
 - **Pendências:** 19 itens sem custo no Gestor (13 modelos desativados), 35 tempos estimados, hélio deduzido em 3 buquês, balão surpresa 36" sem dizer se vai com hélio, 2 códigos do caderno que não batem com o Gestor (197129 e 924118).
 
