@@ -565,6 +565,65 @@ button.fx-chip.falta:hover{background:var(--err-bg)}
   .fx-banner{flex-direction:column;align-items:stretch}
   .fx-banner .btn{width:100%;padding:12px}
 }
+/* ===== Decoração: catálogo com foto (14/12/2026) ===== */
+.dc-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:12px}
+.dc-card{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.dc-card.inativo{opacity:.55}
+.dc-foto{position:relative;display:block;width:100%;aspect-ratio:1/1;border:0;padding:0;background:#f7f2fb;cursor:pointer}
+.dc-foto img{width:100%;height:100%;object-fit:cover;display:block}
+.dc-sem-foto{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#a21caf;font-size:12px;font-weight:600;background:#f7f2fb}
+.dc-foto .dc-sem-foto{width:100%;height:100%}
+.dc-sem-foto svg{width:28px;height:28px}
+.dc-vendas{position:absolute;left:8px;top:8px;background:rgba(255,255,255,.94);color:var(--ink);font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px}
+.dc-info{padding:9px 11px 11px;display:flex;flex-direction:column;flex:1}
+.dc-nome{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13.5px;line-height:1.3;cursor:pointer}
+.dc-linha{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:auto;padding-top:8px}
+.dc-preco{color:var(--brand);font-size:15px}
+.dc-foto-grande{width:100%;max-height:58vh;object-fit:contain;border-radius:12px;background:#f7f2fb;display:block}
+.dc-foto-orc{width:100%;max-height:220px;object-fit:cover;border-radius:12px;margin-bottom:12px;display:block}
+.dc-resumo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.dc-resumo>div{background:var(--subtle);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.dc-thumb{width:64px;height:64px;border-radius:10px;object-fit:cover;flex:none;border:1px solid var(--line);background:#f7f2fb;cursor:pointer}
+.dc-ed-foto{display:flex;gap:12px;align-items:flex-start;margin-bottom:10px}
+.dc-foto-pick{width:128px;height:128px;flex:none;border:1.5px dashed var(--line-2);border-radius:12px;overflow:hidden;cursor:pointer;display:block}
+.dc-foto-pick img{width:100%;height:100%;object-fit:cover;display:block}
+.dc-foto-pick .dc-sem-foto{width:100%;height:100%;text-align:center;padding:6px}
+.dc-it{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.dc-it-nome{flex:1;padding:5px 8px;min-height:34px;font-size:13.5px;font-weight:600}
+.dc-it-qtd{width:80px;padding:5px 8px;min-height:34px;font-size:13px}
+.dc-it-cor{flex:1;min-width:90px;padding:5px 8px;min-height:34px;font-size:13px}
+.dc-cli{padding:8px 10px;border:1px solid var(--brand);background:var(--brand-soft);border-radius:10px}
+.dc-mat{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:6px}
+.dc-mat-it{display:flex;gap:10px;align-items:baseline;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.dc-mat-it>b{font-size:19px;min-width:48px;text-align:right;color:var(--brand)}
+.dc-sep{padding:10px 12px;margin-bottom:8px}
+.dc-sep-top{display:flex;gap:10px;align-items:flex-start}
+.dc-sep-acao{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:8px}
+.dc-venda{padding:11px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+.dc-venda:last-child{border-bottom:0}
+.dc-venda:hover{background:var(--subtle)}
+.dc-venda-top{display:flex;gap:10px;align-items:flex-start}
+.dc-venda-txt{flex:1;min-width:0}
+.dc-venda-preco{font-size:15px;white-space:nowrap}
+.dc-venda-acoes{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;padding-left:48px}
+.dc-sep.ok{background:#f6fbf8;border-color:#bfe5cf}
+.dc-sep-itens{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:5px;font-size:12.5px}
+.dc-barra{margin-top:10px}
+.dc-barra-f{height:8px;background:var(--subtle);border-radius:99px;overflow:hidden;margin-top:4px}
+.dc-barra-f span{display:block;height:100%;background:var(--brand);border-radius:99px}
+.dc-total{display:flex;justify-content:space-between;align-items:baseline;padding:12px 14px;background:var(--brand-soft);border-radius:12px;margin-bottom:12px}
+.dc-total b{font-size:22px;color:var(--brand)}
+.dc-prox{display:flex;flex-direction:column;gap:8px}
+.dc-vazio{text-align:center;padding:30px 18px}
+.dc-vazio-ic{color:#a21caf;margin-bottom:6px}
+.dc-vazio-ic svg{width:40px;height:40px}
+@media (max-width:560px){
+  .dc-grade{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .dc-resumo{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dc-foto-pick{width:104px;height:104px}
+  .dc-venda-acoes{padding-left:0}
+  .dc-sep-acao .btn{flex:1;padding:11px}
+}
 </style>
 </head>
 <body>
@@ -607,8 +666,9 @@ const S = {
   ctrDados: null, ctrSit: 'abertos', ctrBusca: '', ctrModelos: [], ctrProrrogacoes: [],
   diariasDados: null, diariaFiltro: 'pendentes',
   // Orçamentos de Decoração com Balões (Escopo B)
-  decorSub: 'cotacoes', // 'cotacoes' | 'insumos'
+  decorSub: 'catalogo', // 'catalogo' | 'vendas' | 'separar' | 'numeros' | 'insumos'
   decorCotacoes: null, decorInsumos: [], decorStatus: '', decorBusca: '', decorCatIns: '',
+  decorModelos: null, decorTipo: '', decorBuscaCat: '', decorSep: null, decorSepData: '', decorNum: null, decorNumDias: 30,
   // Indicadores & Configurações
   utilData: null, utilDias: 30, utilPeriodo: '30', utilTab: 'parados_em_clientes',
   histCat: 'todas', histTipo: '', histBusca: '',
@@ -646,6 +706,7 @@ const IC = {
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dataBR = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—');
 const numBR = (v, dec = 2) => (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+const qtdBR = (v) => (Number(v) || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 }); // 120 · 1,5 (quantidade sem ,00)
 const brl = (v) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const hojeIso = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
 const somarDiasIso = (iso, dias) => { const [a, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(a, m - 1, d + dias)).toISOString().slice(0, 10); };
@@ -884,7 +945,7 @@ function ir(aba, sub = '') {
   }
   if (aba === 'rotas' && ['dia', 'os'].includes(sub)) S.rotasSub = sub;
   if (aba === 'clientes' && ['clientes', 'contratos'].includes(sub)) S.cliSub = sub;
-  if (aba === 'decoracao' && ['cotacoes', 'insumos'].includes(sub)) S.decorSub = sub;
+  if (aba === 'decoracao') { sub = subDecorNormal(sub); if (DECOR_SUBS.includes(sub)) S.decorSub = sub; }
   if (aba === 'gestao') {
     if (sub === 'indicadores') S.cfgSub = 'indicadores';
     else if (sub === 'tma') S.cfgSub = 'tma';
@@ -938,7 +999,7 @@ async function aplicarHash() {
     aba = 'clientes'; S.cliSub = 'contratos'; S.ctrSit = 'atrasado';
   } else if (['decoracao', 'orcamentos', 'cotacoes'].includes(r0)) {
     aba = 'decoracao';
-    if (['cotacoes', 'insumos'].includes(r1)) S.decorSub = r1;
+    if (DECOR_SUBS.includes(subDecorNormal(r1))) S.decorSub = subDecorNormal(r1);
   } else if (r0 === 'indicadores') {
     aba = 'gestao'; S.cfgSub = 'indicadores'; S.indTab = 'giro';
   } else if (r0 === 'config' || r0 === 'gestao') {
@@ -957,7 +1018,9 @@ async function aplicarHash() {
     if (r1 === 'diarias') { S.cliSub = 'contratos'; S.ctrSit = 'atrasado'; }
     else if (['clientes', 'contratos'].includes(r1)) S.cliSub = r1;
   }
-  if (!['inicio', 'rotas', 'cilindros', 'clientes', 'gestao'].includes(aba)) aba = isMot ? 'rotas' : 'inicio';
+  const abasOk = ['inicio', 'rotas', 'cilindros', 'clientes', 'gestao'];
+  if (!isMot && podeDecorSepararUI()) abasOk.push('decoracao');
+  if (!abasOk.includes(aba)) aba = isMot ? 'rotas' : 'inicio';
   if (aba === 'gestao' && !podeBalanco) aba = isMot ? 'rotas' : 'inicio';
   if (aba === 'gestao' && !S.eu.gestao) S.cfgSub = S.eu.funcao === 'coordenacao' ? 'tma' : 'indicadores';
   if (isMot && aba === 'rotas') S.modoMotorista = true;
@@ -1036,14 +1099,7 @@ async function carregar(aba) {
       if (cl.status === 'fulfilled') S.clientesBase = cl.value;
       if (pr.status === 'fulfilled' && Array.isArray(pr.value)) S.ctrProrrogacoes = pr.value;
     } else if (aba === 'decoracao') {
-      const [cots, ins, cl] = await Promise.allSettled([
-        api('/api/decoracao/cotacoes'),
-        api('/api/decoracao/insumos' + (S.eu?.gestao ? '?todos=1' : '')),
-        api('/api/clientes'),
-      ]);
-      if (cots.status === 'fulfilled') S.decorCotacoes = cots.value;
-      if (ins.status === 'fulfilled') S.decorInsumos = ins.value || [];
-      if (cl.status === 'fulfilled') S.clientesBase = cl.value;
+      await carregarDecor();
     } else if (aba === 'gestao') {
       const ate = hojeIso();
       const de = somarDiasIso(ate, -(Number(S.osIndDias) || 30));
@@ -1131,6 +1187,11 @@ function render() {
         { id: 'auditoria', label: 'Auditoria', on: S.aba === 'gestao' && S.cfgSub === 'auditoria', go: () => "ir('gestao','auditoria')" },
       ] : [],
     },
+    {
+      // Decoração voltou ao escopo (pedido do Jow, 14/12/2026): catálogo com foto, vendas, separação e números.
+      id: 'decoracao', label: 'Decoração', ic: IC_BALAO, show: !isMot && podeDecorSepararUI(), badge: podeDecor ? (decorAb || '') : '',
+      subs: [],
+    },
   ].filter((x) => x.show);
 
   const itemAtivo = (m) => (m.on ?? (m.id === S.aba));
@@ -1144,6 +1205,7 @@ function render() {
     else if (S.aba === 'cilindros') corpo = telaCilindros();
     else if (S.aba === 'clientes') corpo = telaClientes();
     else if (S.aba === 'gestao') corpo = telaConfiguracoes();
+    else if (S.aba === 'decoracao') corpo = telaDecoracao();
   } catch (err) {
     console.error('Erro ao renderizar aba:', S.aba, err);
     corpo = `<div class="card"><b>Não foi possível exibir esta tela</b><p class="sub">${esc(err?.message || 'Erro inesperado')}</p><button class="btn sm pri" onclick="carregar(S.aba)">Tentar novamente</button></div>`;
@@ -4042,7 +4104,7 @@ function fotoModeloUrl(modeloId, versao, mini = true) {
 function decorResumoFx(c) {
   return (c.decoracoes || []).map((d) => `<div class="fx-decor">
     ${d.tem_foto && d.modelo_id ? `<img class="fx-mini" loading="lazy" src="${fotoModeloUrl(d.modelo_id, d.modelo_versao)}" alt="">` : `<span class="fx-mini" style="display:grid;place-items:center;color:#a21caf">${IC_BALAO}</span>`}
-    <div style="min-width:0"><b style="font-size:12.5px">${esc(d.titulo)}</b>${Number(d.quantidade) > 1 ? ` <span class="small">× ${d.quantidade}</span>` : ''}<div class="small">${esc(d.codigo)}${d.separado_em ? ' · separada ✓' : ''}</div></div>
+    <div style="min-width:0"><b style="font-size:12.5px">${esc(tituloDecorQtd(d.titulo, d.quantidade))}</b><div class="small">${esc(d.codigo)}${d.separado_em ? ' · separada ✓' : ''}</div></div>
   </div>`).join('');
 }
 function chipsFx(c) {
@@ -6598,24 +6660,604 @@ const DECOR_ST_LABELS = {
   rascunho: 'Rascunho', enviada: 'Enviado', aprovada: 'Aprovado ✓', perdida: 'Perdido', cancelada: 'Cancelado',
 };
 
+// ======================== DECORAÇÃO: CATÁLOGO COM FOTO (pedido do Jow, 14/12/2026) ========================
+// Fotos de referência viram o catálogo: a vendedora vende tocando na foto (o preço sai da composição),
+// o Álvaro vê o que separar (balões somados por cor) e a gestão vê quantas e quais decorações vendemos.
+const DECOR_TIPOS_UI = {
+  arco: 'Arco', painel: 'Painel / parede', coluna: 'Coluna / totem', buque: 'Buquê com hélio', centro_mesa: 'Centro de mesa',
+  bubble: 'Bubble personalizado', numero: 'Número / letra', teto: 'Teto / cascata', kit: 'Kit festa', outro: 'Outro',
+};
+const DECOR_SUBS = ['catalogo', 'vendas', 'separar', 'numeros', 'insumos'];
+function subDecorNormal(sub) { return sub === 'cotacoes' ? 'vendas' : sub; }
+function podeDecorVendasUI() {
+  const p = S.eu?.permissoes || [];
+  return !!(S.eu?.gestao || p.includes('*') || p.includes('cotacoes') || ['vendas', 'comercial', 'coordenacao'].includes(S.eu?.funcao));
+}
+function podeDecorSepararUI() {
+  const p = S.eu?.permissoes || [];
+  return podeDecorVendasUI() || p.includes('separacao') || ['estoque', 'operacao'].includes(S.eu?.funcao);
+}
+function abasDecorUI() {
+  const vende = podeDecorVendasUI();
+  const out = [];
+  if (vende) out.push(['catalogo', 'Catálogo'], ['vendas', 'Vendas']);
+  if (podeDecorSepararUI()) out.push(['separar', 'Separar']);
+  if (vende) out.push(['numeros', 'Números'], ['insumos', 'Insumos']);
+  return out;
+}
+function tiposDecorUI() { return S.decorModelos?.tipos || DECOR_TIPOS_UI; }
+function tituloDecorQtd(titulo, qtd) {
+  const t = String(titulo || '');
+  return Number(qtd) > 1 && !/×\s*\d+\s*$/.test(t) ? `${t} × ${qtd}` : t;
+}
+function fotoDecorHtml(modeloId, temFoto, versao, cls = 'fx-mini') {
+  return modeloId && temFoto
+    ? `<img class="${cls}" loading="lazy" src="${fotoModeloUrl(modeloId, versao)}" alt="">`
+    : `<span class="${cls} dc-sem-foto">${IC_BALAO}</span>`;
+}
+
+async function carregarDecor() {
+  const abas = abasDecorUI().map(([k]) => k);
+  if (!abas.includes(S.decorSub)) S.decorSub = abas[0] || 'separar';
+  const sub = S.decorSub;
+  const tarefas = [];
+  if (podeDecorVendasUI()) {
+    tarefas.push(api('/api/decoracao/modelos' + (S.eu?.gestao ? '?todos=1' : '')).then((r) => { S.decorModelos = r; }));
+    tarefas.push(api('/api/decoracao/cotacoes').then((r) => { S.decorCotacoes = r; }));
+    tarefas.push(api('/api/decoracao/insumos' + (S.eu?.gestao ? '?todos=1' : '')).then((r) => { S.decorInsumos = r || []; }));
+    if (sub === 'numeros') tarefas.push(api(`/api/decoracao/numeros?dias=${Number(S.decorNumDias) || 30}`).then((r) => { S.decorNum = r; }));
+    if (!(S.clientesBase || []).length) tarefas.push(api('/api/clientes').then((r) => { S.clientesBase = r; }));
+  }
+  if (sub === 'separar') tarefas.push(api(`/api/decoracao/separacao?data=${S.decorSepData || hojeIso()}`).then((r) => { S.decorSep = r; }));
+  const res = await Promise.allSettled(tarefas);
+  const falha = res.find((x) => x.status === 'rejected');
+  if (falha) toast('Decoração: ' + (falha.reason?.message || 'falha ao carregar'), 'err');
+}
+
 function telaDecoracao() {
-  const c = S.decorCotacoes?.contadores || { rascunho: 0, enviada: 0, aprovada: 0, perdida: 0, cancelada: 0, total: 0, valor_aprovado: 0, valor_em_aberto: 0 };
-  const tab = S.decorSub || 'cotacoes';
+  const abas = abasDecorUI();
+  if (!abas.length) return `<div class="empty"><b>Sem acesso à decoração</b>Peça à gestão para liberar.</div>`;
+  if (!abas.some(([k]) => k === S.decorSub)) S.decorSub = abas[0][0];
+  const tab = S.decorSub;
+  let acao = '';
+  if (tab === 'catalogo') acao = `<button class="btn sm pri" onclick="abrirEditorModelo(null)">${IC.plus} Nova decoração</button>`;
+  else if (tab === 'vendas') acao = `<button class="btn sm" onclick="abrirModalCotacao(null)">${IC.plus} Orçamento sob medida</button>`;
+  else if (tab === 'insumos' && S.eu?.gestao) acao = `<button class="btn sm pri" onclick="abrirModalInsumo(null)">${IC.plus} Novo insumo</button>`;
+  let corpo;
+  if (tab === 'catalogo') corpo = telaDecorCatalogo();
+  else if (tab === 'vendas') corpo = telaDecorCotacoes();
+  else if (tab === 'separar') corpo = telaDecorSeparar();
+  else if (tab === 'numeros') corpo = telaDecorNumeros();
+  else corpo = telaDecorInsumos();
   return `
-    <div class="between" style="margin-bottom:12px">
-      <div class="pills">
-        <button class="${tab === 'cotacoes' ? 'on' : ''}" onclick="S.decorSub='cotacoes';render()">Orçamentos (${c.total})</button>
-        <button class="${tab === 'insumos' ? 'on' : ''}" onclick="S.decorSub='insumos';render()">Insumos (${(S.decorInsumos || []).length})</button>
-      </div>
-      ${tab === 'cotacoes'
-        ? `<button class="btn sm pri" onclick="abrirModalCotacao(null)">${IC.plus} Novo Orçamento</button>`
-        : (S.eu?.gestao ? `<button class="btn sm pri" onclick="abrirModalInsumo(null)">${IC.plus} Novo Insumo</button>` : '')}
+    <div class="between" style="margin-bottom:12px;gap:8px;flex-wrap:wrap">
+      <div class="pills">${abas.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="ir('decoracao','${k}')">${l}</button>`).join('')}</div>
+      ${acao}
     </div>
-    ${tab === 'insumos' ? telaDecorInsumos() : telaDecorCotacoes()}`;
+    ${corpo}`;
+}
+
+// ---------- Catálogo ----------
+function filtrarModelosDecor() {
+  const q = (S.decorBuscaCat || '').trim().toLowerCase();
+  return (S.decorModelos?.modelos || []).filter((m) => (!S.decorTipo || m.tipo === S.decorTipo) && (!q || `${m.nome} ${m.descricao || ''}`.toLowerCase().includes(q)));
+}
+function telaDecorCatalogo() {
+  const d = S.decorModelos;
+  if (!d) return `<div class="card"><div class="sub">Carregando o catálogo...</div></div>`;
+  const todos = d.modelos || [];
+  if (!todos.length) {
+    return `<div class="card dc-vazio">
+      <div class="dc-vazio-ic">${IC_BALAO}</div>
+      <b>O catálogo ainda está vazio</b>
+      <p class="sub" style="max-width:440px;margin:6px auto 14px">Cadastre as decorações que a Play já faz, com a foto de referência. Depois é só tocar na foto para vender: o preço sai do que vai nela.</p>
+      <button class="btn pri" onclick="abrirEditorModelo(null)">${IC.plus} Cadastrar a primeira decoração</button>
+    </div>`;
+  }
+  const tipos = tiposDecorUI();
+  const porTipo = {};
+  for (const m of todos) porTipo[m.tipo] = (porTipo[m.tipo] || 0) + 1;
+  return `
+    <input class="input" style="width:100%;margin-bottom:10px" placeholder="Buscar decoração pelo nome..." value="${esc(S.decorBuscaCat || '')}" oninput="S.decorBuscaCat=this.value;atualizarGradeDecor()">
+    <div class="pills" style="margin-bottom:12px">
+      <button class="${!S.decorTipo ? 'on' : ''}" onclick="S.decorTipo='';render()">Todas (${todos.length})</button>
+      ${Object.entries(tipos).filter(([k]) => porTipo[k]).map(([k, l]) => `<button class="${S.decorTipo === k ? 'on' : ''}" onclick="S.decorTipo='${k}';render()">${esc(l)} (${porTipo[k]})</button>`).join('')}
+    </div>
+    <div id="dc-grade" class="dc-grade">${gradeDecor(filtrarModelosDecor())}</div>`;
+}
+function atualizarGradeDecor() {
+  const el = document.getElementById('dc-grade');
+  if (el) el.innerHTML = gradeDecor(filtrarModelosDecor());
+}
+function gradeDecor(lista) {
+  if (!lista.length) return `<div class="empty" style="grid-column:1/-1"><b>Nenhuma decoração com esse filtro</b>Limpe a busca ou escolha outro tipo.</div>`;
+  return lista.map((m) => `<div class="dc-card ${m.ativo ? '' : 'inativo'}">
+    <button type="button" class="dc-foto" onclick="abrirModeloDecor(${m.id})" aria-label="Ver ${esc(m.nome)}">
+      ${m.tem_foto ? `<img loading="lazy" src="${fotoModeloUrl(m.id, m.atualizado_em)}" alt="">` : `<span class="dc-sem-foto">${IC_BALAO}<span>Sem foto</span></span>`}
+      ${m.vendas_qtd ? `<span class="dc-vendas">${m.unidades_vendidas || m.vendas_qtd} vendida${(m.unidades_vendidas || m.vendas_qtd) > 1 ? 's' : ''}</span>` : ''}
+    </button>
+    <div class="dc-info">
+      <b class="dc-nome" onclick="abrirModeloDecor(${m.id})">${esc(m.nome)}</b>
+      <div class="small">${esc(m.tipo_nome || '')}${m.ativo ? '' : ' · fora do catálogo'}</div>
+      <div class="dc-linha">
+        <b class="num dc-preco">${brl(m.preco_sugerido || 0)}</b>
+        ${m.ativo ? `<button type="button" class="btn xs pri" onclick="abrirVendaModelo(${m.id})">Vender</button>` : ''}
+      </div>
+    </div>
+  </div>`).join('');
+}
+
+async function abrirModeloDecor(id) {
+  try {
+    const m = await api(`/api/decoracao/modelos/${id}`);
+    abrirModal(`
+      <div class="dh"><div><h3>${esc(m.nome)}</h3><div class="small">${esc(m.tipo_nome || '')} · ${m.vendas?.qtd ? `vendida ${m.vendas.unidades}× em ${m.vendas.qtd} venda(s)` : 'ainda não vendida'}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+      <div class="db">
+        ${m.tem_foto ? `<img class="dc-foto-grande" src="${fotoModeloUrl(m.id, m.atualizado_em, false)}" alt="Foto de ${esc(m.nome)}">` : ''}
+        ${m.descricao ? `<p style="margin:10px 0 0">${esc(m.descricao)}</p>` : ''}
+        <div class="os-sec-h" style="margin-top:12px"><label>O que vai nesta decoração</label></div>
+        <div class="card flush">${(m.itens || []).map((i) => `<div class="item-row">
+          <div style="flex:1;min-width:0"><b>${qtdBR(i.quantidade)}× ${esc(i.descricao)}</b>${i.cor ? ` <span class="small">· ${esc(i.cor)}</span>` : ''}</div>
+          ${i.usa_gas && Number(i.gas_litros_un) > 0 ? '<span class="badge brand">com hélio</span>' : ''}
+        </div>`).join('') || '<div class="empty">Nenhum item cadastrado</div>'}</div>
+        <div class="dc-resumo">
+          <div><span class="small">Mão de obra</span><b>${Number(m.minutos_mao_obra) || 0} min</b></div>
+          <div><span class="small">Entrega / montagem</span><b>${brl(m.valor_entrega || 0)}</b></div>
+          <div><span class="small">Hélio</span><b>${numBR(m.gas_m3 || 0)} m³</b></div>
+          <div><span class="small">Preço sugerido</span><b class="dc-preco">${brl(m.preco_sugerido || 0)}</b></div>
+        </div>
+        ${S.eu?.gestao && m.custo_base != null ? `<div class="small" style="margin-top:8px">Custo ${brl(m.custo_base)} · margem ${numBR(m.margem_pct || 0)}% · lucro ${brl(m.lucro_reais || 0)} por unidade</div>` : ''}
+      </div>
+      <div class="df">
+        ${S.eu?.gestao ? `<button class="btn ghost" onclick="alternarAtivoModelo(${m.id}, ${m.ativo ? 'false' : 'true'})">${m.ativo ? 'Tirar do catálogo' : 'Voltar ao catálogo'}</button>` : ''}
+        <button class="btn" onclick="abrirEditorModelo(${m.id})">Editar</button>
+        ${m.ativo ? `<button class="btn pri" onclick="abrirVendaModelo(${m.id})">Vender esta</button>` : ''}
+      </div>`);
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function alternarAtivoModelo(id, ativo) {
+  try {
+    const m = await api(`/api/decoracao/modelos/${id}`);
+    await api(`/api/decoracao/modelos/${id}`, { method: 'POST', body: { nome: m.nome, tipo: m.tipo, descricao: m.descricao, minutos_mao_obra: m.minutos_mao_obra, valor_entrega: m.valor_entrega, itens: m.itens, ativo } });
+    fecharModal();
+    toast(ativo ? `${m.nome} voltou ao catálogo` : `${m.nome} saiu do catálogo`, 'ok');
+    await carregar('decoracao');
+  } catch (e) { toast(e.message, 'err'); }
+}
+function verFotoModeloGrande(id, versao) {
+  abrirModal(`<div class="dh"><h3>Foto da decoração</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <div class="db"><img class="dc-foto-grande" src="${fotoModeloUrl(id, versao, false)}" alt=""></div>`);
+}
+
+// ---------- Cadastro / edição de decoração (com foto) ----------
+let _DM = null;
+let _dmSimTimer = null;
+async function abrirEditorModelo(id = null, base = null) {
+  if (!(S.decorInsumos || []).length) S.decorInsumos = await api('/api/decoracao/insumos' + (S.eu?.gestao ? '?todos=1' : '')).catch(() => []);
+  if (id) {
+    try {
+      const m = await api(`/api/decoracao/modelos/${id}`);
+      _DM = {
+        id: m.id, nome: m.nome, tipo: m.tipo, descricao: m.descricao || '', ativo: m.ativo,
+        minutos_mao_obra: Number(m.minutos_mao_obra) || 0, valor_entrega: Number(m.valor_entrega) || 0,
+        itens: (m.itens || []).map((i) => ({
+          insumo_id: i.insumo_id || null, descricao: i.descricao, categoria: i.categoria || 'outro', quantidade: Number(i.quantidade) || 1,
+          usa_gas: !!i.usa_gas, gas_litros_un: Number(i.gas_litros_un) || 0, pacote_qtd: Number(i.pacote_qtd) || 1,
+          pacote_preco: Number(i.pacote_preco) || 0, aplica_perda: !!i.aplica_perda, cor: i.cor || '',
+        })),
+        tem_foto: !!m.tem_foto, versao: m.atualizado_em, foto: null, foto_mini: null, remover_foto: false, buscaIns: '', sim: null,
+      };
+    } catch (e) { return toast(e.message, 'err'); }
+  } else {
+    _DM = {
+      id: null, cotacao_id: base?.cotacao_id || null, nome: base?.nome || '', tipo: base?.tipo || 'arco', descricao: base?.descricao || '', ativo: 1,
+      minutos_mao_obra: base?.minutos_mao_obra ?? 60, valor_entrega: base?.valor_entrega ?? 0, itens: base?.itens || [],
+      tem_foto: false, versao: '', foto: null, foto_mini: null, remover_foto: false, buscaIns: '', sim: null,
+    };
+  }
+  renderEditorModelo();
+  simularModeloAgora();
+}
+function fotoAtualEditorModelo() {
+  const dm = _DM;
+  if (!dm) return '';
+  if (dm.foto_mini) return dm.foto_mini;
+  return dm.tem_foto && !dm.remover_foto && dm.id ? fotoModeloUrl(dm.id, dm.versao) : '';
+}
+function renderEditorModelo() {
+  const dm = _DM; if (!dm) return;
+  const tipos = tiposDecorUI();
+  const foto = fotoAtualEditorModelo();
+  abrirModal(`
+    <div class="dh"><div><h3>${dm.id ? 'Editar decoração' : dm.cotacao_id ? 'Salvar no catálogo' : 'Nova decoração no catálogo'}</h3><div class="small">Foto de referência, o que vai nela e o preço sugerido</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <div class="db">
+      <div class="dc-ed-foto">
+        <label class="dc-foto-pick" title="Tirar ou escolher foto">
+          ${foto ? `<img src="${foto}" alt="">` : `<span class="dc-sem-foto">${IC_BALAO}<span>Tirar ou escolher foto</span></span>`}
+          <input type="file" accept="image/*" style="display:none" onchange="escolherFotoModelo(this)">
+        </label>
+        <div style="flex:1;min-width:0">
+          <div class="field"><label>Nome *</label><input class="input" maxlength="120" value="${esc(dm.nome)}" placeholder="Ex.: Arco orgânico 3 m" oninput="_DM.nome=this.value"></div>
+          <div class="field" style="margin-bottom:0"><label>Tipo</label><select class="input" onchange="_DM.tipo=this.value">${Object.entries(tipos).map(([k, l]) => `<option value="${k}" ${dm.tipo === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
+        </div>
+      </div>
+      ${foto ? `<div class="row" style="gap:6px;margin-bottom:10px"><label class="btn xs">Trocar foto<input type="file" accept="image/*" style="display:none" onchange="escolherFotoModelo(this)"></label><button type="button" class="btn xs ghost" onclick="_DM.foto=null;_DM.foto_mini=null;_DM.remover_foto=true;renderEditorModelo()">Tirar a foto</button></div>` : ''}
+      <div class="field"><label>Descrição (vai na proposta do cliente)</label><input class="input" maxlength="600" value="${esc(dm.descricao)}" placeholder="Ex.: Arco desconstruído em 3 tons, com 2 bubbles" oninput="_DM.descricao=this.value"></div>
+      <div class="card" style="padding:12px;margin-bottom:12px;background:#fafbfc">
+        <div class="between" style="margin-bottom:8px"><b style="font-size:13.5px">O que vai nesta decoração (${dm.itens.length})</b><button type="button" class="btn xs" onclick="addItemAvulsoModelo()">+ Item personalizado</button></div>
+        ${dm.itens.length ? `<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px">${dm.itens.map((it, idx) => `
+          <div class="dc-it">
+            <div class="between" style="gap:6px">
+              <input class="input dc-it-nome" value="${esc(it.descricao)}" aria-label="Item" oninput="_DM.itens[${idx}].descricao=this.value">
+              <button type="button" class="btn xs ghost" aria-label="Tirar item" onclick="_DM.itens.splice(${idx},1);renderEditorModelo();simularModeloAgora()">✕</button>
+            </div>
+            <div class="row" style="margin-top:6px;gap:6px">
+              <input class="input num dc-it-qtd" type="number" step="1" min="1" value="${it.quantidade}" aria-label="Quantidade" oninput="_DM.itens[${idx}].quantidade=Number(this.value)||0;agendarSimulacaoModelo()">
+              <input class="input dc-it-cor" value="${esc(it.cor || '')}" placeholder="Cor" aria-label="Cor" oninput="_DM.itens[${idx}].cor=this.value">
+              ${Number(it.gas_litros_un) > 0 || !it.insumo_id ? `<label class="row small" style="cursor:pointer;white-space:nowrap"><input type="checkbox" ${it.usa_gas ? 'checked' : ''} onchange="_DM.itens[${idx}].usa_gas=this.checked;agendarSimulacaoModelo()"> Com hélio</label>` : ''}
+              ${S.eu?.gestao && !it.insumo_id ? `<input class="input num dc-it-qtd" type="number" step="0.01" min="0" value="${it.pacote_preco || 0}" placeholder="Custo" aria-label="Custo unitário" oninput="_DM.itens[${idx}].pacote_preco=Number(this.value)||0;agendarSimulacaoModelo()">` : ''}
+            </div>
+          </div>`).join('')}</div>` : '<div class="small" style="margin-bottom:8px">Adicione os balões e materiais abaixo.</div>'}
+        <input class="input" style="width:100%;margin-bottom:6px" placeholder="Adicionar balão ou material..." value="${esc(dm.buscaIns)}" oninput="_DM.buscaIns=this.value;document.getElementById('dm-ins-l').innerHTML=listaInsumosModelo()">
+        <div id="dm-ins-l" class="tap-list" style="max-height:175px">${listaInsumosModelo()}</div>
+      </div>
+      <div class="grid g2">
+        <div class="field"><label>Mão de obra (min)</label><input class="input num" type="number" step="5" min="0" value="${dm.minutos_mao_obra}" oninput="_DM.minutos_mao_obra=this.value;agendarSimulacaoModelo()"></div>
+        <div class="field"><label>Entrega / montagem (R$)</label><input class="input num" type="number" step="5" min="0" value="${dm.valor_entrega}" oninput="_DM.valor_entrega=this.value;agendarSimulacaoModelo()"></div>
+      </div>
+      <div class="card" id="dm-resumo" style="padding:12px;background:#f0f9ff;border-color:#bae6fd">${renderResumoModelo(dm.sim)}</div>
+    </div>
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" id="dm-salvar" onclick="salvarModeloSub()">Salvar no catálogo</button></div>`);
+}
+function listaInsumosModelo() {
+  const dm = _DM; if (!dm) return '';
+  const q = (dm.buscaIns || '').trim().toLowerCase();
+  const lista = (S.decorInsumos || []).filter((i) => i.ativo !== 0 && (!q || i.nome.toLowerCase().includes(q)));
+  if (!lista.length) return `<div class="small" style="padding:10px;text-align:center">Nenhum material com esse nome. Use + Item personalizado.</div>`;
+  return lista.slice(0, 20).map((i) => `<button type="button" class="tap-item" onclick="addInsumoModelo(${i.id})">
+    <div class="tap-item-main"><div class="tap-item-top"><b>${esc(i.nome)}</b><span class="small">· ${esc(DECOR_CAT_LABELS[i.categoria] || i.categoria)}</span></div>
+    <div class="tap-item-sub">${Number(i.gas_litros_un) > 0 ? `Hélio: ${i.gas_litros_un} L cada` : 'Sem gás'}</div></div>
+    <span class="badge ok">+ Pôr</span>
+  </button>`).join('');
+}
+function addInsumoModelo(insId) {
+  const ins = (S.decorInsumos || []).find((x) => Number(x.id) === Number(insId));
+  if (!ins || !_DM) return;
+  _DM.itens.push({
+    insumo_id: ins.id, descricao: ins.nome, categoria: ins.categoria, quantidade: ins.categoria === 'latex' ? 50 : 1,
+    usa_gas: Number(ins.gas_litros_un) > 0 && ins.categoria !== 'latex', gas_litros_un: Number(ins.gas_litros_un) || 0,
+    pacote_qtd: ins.pacote_qtd || 1, pacote_preco: ins.pacote_preco || 0, aplica_perda: !!ins.aplica_perda, cor: '',
+  });
+  _DM.buscaIns = '';
+  renderEditorModelo();
+  simularModeloAgora();
+}
+function addItemAvulsoModelo() {
+  if (!_DM) return;
+  _DM.itens.push({ insumo_id: null, descricao: 'Item personalizado', categoria: 'outro', quantidade: 1, usa_gas: false, gas_litros_un: 0, pacote_qtd: 1, pacote_preco: 0, aplica_perda: false, cor: '' });
+  renderEditorModelo();
+  simularModeloAgora();
+}
+function agendarSimulacaoModelo() {
+  clearTimeout(_dmSimTimer);
+  _dmSimTimer = setTimeout(simularModeloAgora, 200);
+}
+async function simularModeloAgora() {
+  const dm = _DM; if (!dm) return;
+  try {
+    const r = await api('/api/decoracao/simular', { method: 'POST', body: { itens: dm.itens, minutos_mao_obra: Number(dm.minutos_mao_obra) || 0, valor_entrega: Number(dm.valor_entrega) || 0 } });
+    if (_DM === dm) {
+      dm.sim = r;
+      const el = document.getElementById('dm-resumo');
+      if (el) el.innerHTML = renderResumoModelo(r);
+    }
+  } catch {}
+}
+function renderResumoModelo(r) {
+  if (!r) return `<div class="small">Ponha os balões e materiais para calcular o preço.</div>`;
+  return `<div class="between" style="gap:8px;flex-wrap:wrap">
+      <div class="small">Hélio: <b class="num">${numBR(r.gas_m3_total || 0)} m³</b>${S.eu?.gestao && r.custo_base != null ? ` · custo ${brl(r.custo_base)} · margem ${numBR(r.margem_pct ?? 0)}%` : ''}</div>
+      <div style="text-align:right"><div class="small">Preço sugerido</div><div class="num dc-preco" style="font-size:22px;font-weight:800">${brl(r.preco_final || 0)}</div></div>
+    </div>`;
+}
+async function escolherFotoModelo(inp) {
+  const file = inp?.files?.[0];
+  if (!file || !_DM) return;
+  try {
+    const { foto, mini } = await comprimirFotoCatalogo(file);
+    _DM.foto = foto; _DM.foto_mini = mini; _DM.remover_foto = false;
+    renderEditorModelo();
+  } catch (e) { toast(e.message || 'Não deu para usar esta foto.', 'err'); }
+}
+// Foto do catálogo: grande (até 1100 px) para a proposta e miniatura (360 px) para a grade.
+function comprimirFotoCatalogo(file) {
+  return new Promise((resolve, reject) => {
+    const leitor = new FileReader();
+    leitor.onerror = () => reject(new Error('Não deu para ler a foto.'));
+    leitor.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Este arquivo não é uma foto.'));
+      img.onload = () => {
+        const gerar = (maxLado, limite, qualidades) => {
+          const fator = Math.min(1, maxLado / Math.max(img.width || 1, img.height || 1));
+          const w = Math.max(1, Math.round((img.width || maxLado) * fator));
+          const h = Math.max(1, Math.round((img.height || maxLado) * fator));
+          const cv = document.createElement('canvas');
+          cv.width = w; cv.height = h;
+          cv.getContext('2d').drawImage(img, 0, 0, w, h);
+          for (const q of qualidades) {
+            const d = cv.toDataURL('image/jpeg', q);
+            if (d.length <= limite) return d;
+          }
+          return null;
+        };
+        const foto = gerar(1100, 580000, [0.8, 0.7, 0.6, 0.5]) || gerar(800, 580000, [0.6, 0.45]);
+        const mini = gerar(360, 85000, [0.75, 0.65, 0.55, 0.45]);
+        if (!foto || !mini) return reject(new Error('Foto grande demais. Tente outra.'));
+        resolve({ foto, mini });
+      };
+      img.src = leitor.result;
+    };
+    leitor.readAsDataURL(file);
+  });
+}
+async function salvarModeloSub() {
+  const dm = _DM; if (!dm || dm.salvando) return;
+  if (!String(dm.nome || '').trim()) return toast('Dê um nome para a decoração.', 'err');
+  if (!dm.itens.length) return toast('Ponha o que vai na decoração (balões e materiais).', 'err');
+  dm.salvando = true;
+  const btn = document.getElementById('dm-salvar');
+  if (btn) { btn.disabled = true; btn.textContent = 'Salvando...'; }
+  try {
+    const body = {
+      nome: dm.nome, tipo: dm.tipo, descricao: dm.descricao, ativo: dm.ativo === undefined ? undefined : !!dm.ativo,
+      minutos_mao_obra: Number(dm.minutos_mao_obra) || 0, valor_entrega: Number(dm.valor_entrega) || 0, itens: dm.itens,
+    };
+    if (dm.foto) { body.foto = dm.foto; body.foto_mini = dm.foto_mini; } else if (dm.remover_foto) body.remover_foto = true;
+    const r = dm.cotacao_id
+      ? await api(`/api/decoracao/cotacoes/${dm.cotacao_id}/virar-modelo`, { method: 'POST', body })
+      : await api(dm.id ? `/api/decoracao/modelos/${dm.id}` : '/api/decoracao/modelos', { method: 'POST', body });
+    _DM = null;
+    fecharModal();
+    toast(`${r.nome} salva no catálogo`, 'ok');
+    if (S.aba === 'decoracao') { S.decorSub = 'catalogo'; await carregar('decoracao'); }
+  } catch (e) {
+    dm.salvando = false;
+    if (btn) { btn.disabled = false; btn.textContent = 'Salvar no catálogo'; }
+    toast(e.message, 'err');
+  }
+}
+function salvarCotacaoComoModelo() {
+  const dc = _DC; if (!dc?.id) return;
+  const div = Math.max(1, Number(dc.quantidade) || 1);
+  abrirEditorModelo(null, {
+    cotacao_id: dc.id, nome: dc.titulo, tipo: 'outro',
+    minutos_mao_obra: Math.round((Number(dc.minutos_mao_obra) || 0) / div), valor_entrega: Number(dc.valor_entrega) || 0,
+    itens: dc.itens.map((i) => ({ ...i, quantidade: Math.max(1, Math.round((Number(i.quantidade) || 0) / div)) })),
+  });
+}
+
+// ---------- Vender pelo catálogo ----------
+let _DV = null;
+async function abrirVendaModelo(id) {
+  let m = (S.decorModelos?.modelos || []).find((x) => Number(x.id) === Number(id));
+  if (!m) m = await api(`/api/decoracao/modelos/${id}`).catch(() => null);
+  if (!m) return toast('Decoração não encontrada no catálogo.', 'err');
+  if (!(S.clientesBase || []).length) S.clientesBase = await api('/api/clientes').catch(() => []);
+  _DV = {
+    modelo: m, quantidade: 1, cliente_id: null, cliente_nome: '', cliente_telefone: '', buscaCli: '', avulso: false,
+    data_evento: '', cores: '', valor_entrega: m.valor_entrega ?? '', observacoes: '', salvando: false,
+  };
+  renderVendaModelo();
+}
+function sugestoesClienteVenda() {
+  const v = _DV; if (!v) return '';
+  const q = (v.buscaCli || '').trim().toLowerCase();
+  if (q.length < 2) return '';
+  const lista = (S.clientesBase || []).filter((c) => `${c.nome} ${c.whatsapp || ''} ${c.telefone || ''} ${c.documento || ''}`.toLowerCase().includes(q)).slice(0, 6);
+  if (!lista.length) return `<div class="small" style="padding:8px">Nenhum cliente com esse nome. Use "Cliente sem cadastro".</div>`;
+  return lista.map((c) => `<button type="button" class="tap-item" onclick="_DV.cliente_id=${c.id};_DV.buscaCli='';renderVendaModelo()">
+    <div class="tap-item-main"><div class="tap-item-top"><b>${esc(c.nome)}</b></div><div class="tap-item-sub">${esc(c.bairro || '')}${c.whatsapp ? ` · ${esc(c.whatsapp)}` : ''}</div></div>
+    <span class="badge brand">Escolher</span>
+  </button>`).join('');
+}
+function atualizarBuscaClienteVenda() {
+  const el = document.getElementById('dv-sug');
+  if (el) el.innerHTML = sugestoesClienteVenda();
+}
+function renderVendaModelo() {
+  const v = _DV; if (!v) return;
+  const m = v.modelo;
+  const cli = v.cliente_id ? (S.clientesBase || []).find((c) => Number(c.id) === Number(v.cliente_id)) : null;
+  let blocoCliente;
+  if (cli) {
+    blocoCliente = `<div class="between dc-cli"><span><b>${esc(cli.nome)}</b>${cli.bairro ? ` <span class="small">· ${esc(cli.bairro)}</span>` : ''}</span><button type="button" class="btn xs ghost" onclick="_DV.cliente_id=null;renderVendaModelo()">Trocar</button></div>`;
+  } else if (v.avulso) {
+    blocoCliente = `<div class="grid g2" style="gap:8px"><input class="input" placeholder="Nome" value="${esc(v.cliente_nome)}" oninput="_DV.cliente_nome=this.value"><input class="input" placeholder="WhatsApp" inputmode="tel" value="${esc(v.cliente_telefone)}" oninput="_DV.cliente_telefone=this.value"></div>
+      <button type="button" class="btn xs ghost" style="margin-top:6px" onclick="_DV.avulso=false;renderVendaModelo()">Buscar cliente cadastrado</button>`;
+  } else {
+    blocoCliente = `<input class="input" style="width:100%" placeholder="Buscar cliente pelo nome ou WhatsApp..." value="${esc(v.buscaCli)}" oninput="_DV.buscaCli=this.value;atualizarBuscaClienteVenda()">
+      <div id="dv-sug" class="tap-list" style="margin-top:6px">${sugestoesClienteVenda()}</div>
+      <button type="button" class="btn xs ghost" style="margin-top:6px" onclick="_DV.avulso=true;renderVendaModelo()">Cliente sem cadastro</button>`;
+  }
+  abrirModal(`
+    <div class="dh"><div><h3>Vender ${esc(m.nome)}</h3><div class="small">Preço sugerido ${brl(m.preco_sugerido || 0)} cada</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <div class="db">
+      <div class="row" style="gap:12px;align-items:center;margin-bottom:12px;flex-wrap:nowrap">
+        ${fotoDecorHtml(m.id, m.tem_foto, m.atualizado_em, 'dc-thumb')}
+        <div style="min-width:0">
+          <div class="small" style="margin-bottom:4px">Quantas</div>
+          <div class="row" style="gap:8px;flex-wrap:nowrap">
+            <button type="button" class="btn sm" aria-label="Menos" onclick="_DV.quantidade=Math.max(1,_DV.quantidade-1);renderVendaModelo()">−</button>
+            <b class="num" style="min-width:30px;text-align:center;font-size:20px">${v.quantidade}</b>
+            <button type="button" class="btn sm" aria-label="Mais" onclick="_DV.quantidade=Math.min(500,_DV.quantidade+1);renderVendaModelo()">+</button>
+          </div>
+        </div>
+      </div>
+      <div class="field"><label>Cliente</label>${blocoCliente}</div>
+      <div class="grid g2">
+        <div class="field"><label>Data do evento</label><input class="input" type="date" value="${esc(v.data_evento)}" oninput="_DV.data_evento=this.value"></div>
+        <div class="field"><label>Cores</label><input class="input" maxlength="60" value="${esc(v.cores)}" placeholder="Ex.: rosa e dourado" oninput="_DV.cores=this.value"></div>
+      </div>
+      <div class="grid g2">
+        <div class="field"><label>Entrega / montagem (R$)</label><input class="input num" type="number" min="0" step="5" value="${esc(String(v.valor_entrega))}" oninput="_DV.valor_entrega=this.value"></div>
+        <div class="field"><label>Observação para o cliente</label><input class="input" maxlength="300" value="${esc(v.observacoes)}" placeholder="Ex.: montagem às 14h" oninput="_DV.observacoes=this.value"></div>
+      </div>
+      <div class="notice brand"><span>Cliente já decidiu? Toque em <b>Venda fechada</b>. Vai pensar? <b>Gerar orçamento</b> e mande o link pelo WhatsApp.</span></div>
+    </div>
+    <div class="df">
+      <button class="btn" ${v.salvando ? 'disabled' : ''} onclick="confirmarVendaModelo(false)">Gerar orçamento</button>
+      <button class="btn pri" ${v.salvando ? 'disabled' : ''} onclick="confirmarVendaModelo(true)">${v.salvando ? 'Salvando...' : 'Venda fechada ✓'}</button>
+    </div>`);
+}
+async function confirmarVendaModelo(fechada) {
+  const v = _DV; if (!v || v.salvando) return;
+  if (!v.cliente_id && !String(v.cliente_nome || '').trim()) return toast('Escolha o cliente ou digite o nome.', 'err');
+  v.salvando = true;
+  renderVendaModelo();
+  try {
+    const r = await api(`/api/decoracao/modelos/${v.modelo.id}/vender`, {
+      method: 'POST',
+      body: {
+        quantidade: v.quantidade, cliente_id: v.cliente_id || null,
+        cliente_nome: v.cliente_id ? undefined : v.cliente_nome, cliente_telefone: v.cliente_id ? undefined : v.cliente_telefone,
+        data_evento: v.data_evento || undefined, cores: v.cores || undefined,
+        valor_entrega: v.valor_entrega === '' ? undefined : Number(v.valor_entrega), observacoes: v.observacoes || undefined, fechada,
+      },
+    });
+    _DV = null;
+    mostrarVendaCriada(r);
+    if (S.aba === 'decoracao') carregar('decoracao');
+  } catch (e) {
+    v.salvando = false;
+    renderVendaModelo();
+    toast(e.message, 'err');
+  }
+}
+function mostrarVendaCriada(r) {
+  const vendida = r.status === 'aprovada';
+  abrirModal(`
+    <div class="dh"><div><h3>${vendida ? 'Venda registrada' : 'Orçamento criado'}</h3><div class="small">${esc(r.codigo)} · ${esc(r.titulo)}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <div class="db">
+      <div class="dc-total"><span>${vendida ? 'Valor da venda' : 'Valor do orçamento'}</span><b class="num">${brl(r.preco_final || 0)}</b></div>
+      <div class="dc-prox">
+        ${!vendida ? `<button class="btn pri" onclick="fecharModal();enviarOrcamentoWhatsApp(${r.id})">Enviar orçamento no WhatsApp</button>` : ''}
+        ${r.cliente_id
+          ? `<button class="btn ${vendida ? 'pri' : ''}" onclick="fecharModal();agendarEntregaDecor(${r.id})">Agendar entrega (Nova OS)</button>`
+          : `<div class="small">Para agendar a entrega, o cliente precisa estar cadastrado. Retirada no balcão aparece em Separar no dia do evento.</div>`}
+        <button class="btn" onclick="fecharModal();abrirModalCotacao(${r.id})">Ver orçamento completo</button>
+      </div>
+    </div>
+    <div class="df"><button class="btn" onclick="fecharModal()">Concluir</button></div>`);
+}
+async function agendarEntregaDecor(cotId) {
+  try {
+    let d = (S.decorCotacoes?.itens || []).find((x) => Number(x.id) === Number(cotId));
+    if (!d) d = await api(`/api/decoracao/cotacoes/${cotId}`);
+    if (!d.cliente_id) return toast('Escolha o cliente cadastrado no orçamento antes de agendar a entrega.', 'err');
+    if (d.os_id && d.os_status && d.os_status !== 'cancelada') return abrirDetalheOS(d.os_id);
+    const hoje = hojeIso();
+    const pre = { canal: 'rota', cliente_id: d.cliente_id, cliente_nome: d.cliente_nome || '', decor_ids: [d.id] };
+    if (d.data_evento && d.data_evento > hoje) { pre.data_programada = d.data_evento; pre.turno = 'manha'; }
+    await iniciarFluxo('entrega', pre);
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+// ---------- Separar (estoque) ----------
+function mudarDiaSepDecor(delta) {
+  S.decorSepData = somarDiasIso(S.decorSepData || hojeIso(), delta);
+  S.decorSep = null;
+  render();
+  carregar('decoracao');
+}
+function telaDecorSeparar() {
+  const hoje = hojeIso();
+  const data = S.decorSepData || hoje;
+  const nomeDia = data === hoje ? 'hoje' : data === somarDiasIso(hoje, 1) ? 'amanhã' : dataBR(data);
+  const nav = `<div class="row" style="gap:6px;margin-bottom:12px;flex-wrap:wrap">
+    <button class="btn sm" aria-label="Dia anterior" onclick="mudarDiaSepDecor(-1)">‹</button>
+    <input class="input" type="date" style="width:auto" value="${data}" onchange="S.decorSepData=this.value;S.decorSep=null;render();carregar('decoracao')">
+    <button class="btn sm" aria-label="Próximo dia" onclick="mudarDiaSepDecor(1)">›</button>
+    ${data !== hoje ? `<button class="btn sm ghost" onclick="S.decorSepData='';S.decorSep=null;render();carregar('decoracao')">Hoje</button>` : ''}
+  </div>`;
+  const d = S.decorSep;
+  if (!d) return nav + `<div class="card"><div class="sub">Carregando a separação...</div></div>`;
+  if (!d.decoracoes.length) {
+    return nav + `<div class="empty"><b>Nenhuma decoração para ${nomeDia}</b>Aparecem aqui as decorações das OS do dia e as vendas com evento nesta data (retirada no balcão).</div>`;
+  }
+  const faltam = d.decoracoes.filter((x) => !x.separado_em).length;
+  const quando = (x) => x.os_numero ? `${esc(x.os_numero)} · rota da ${x.os_turno === 'tarde' ? 'tarde' : 'manhã'}` : 'retirada no balcão';
+  return nav + `
+    <div class="card" style="margin-bottom:12px">
+      <div class="between" style="margin-bottom:10px;gap:8px;flex-wrap:wrap">
+        <b>Material para ${nomeDia}</b>
+        <span class="small">${d.decoracoes.length} decoração(ões) · ${faltam ? `<b>${faltam} a separar</b>` : 'tudo separado ✓'} · hélio ${numBR(d.gas_m3_total || 0)} m³</span>
+      </div>
+      <div class="dc-mat">${d.materiais.map((mt) => `<div class="dc-mat-it">
+        <b class="num">${qtdBR(mt.quantidade + mt.reserva)}</b>
+        <span>${esc(mt.descricao)}${mt.cor ? ` · <b>${esc(mt.cor)}</b>` : ''}${mt.reserva ? `<span class="small"> (${qtdBR(mt.quantidade)} + ${qtdBR(mt.reserva)} de reserva)</span>` : ''}</span>
+      </div>`).join('')}</div>
+    </div>
+    ${d.decoracoes.map((x) => `<div class="card dc-sep ${x.separado_em ? 'ok' : ''}">
+      <div class="dc-sep-top">
+        ${x.modelo_id && x.tem_foto
+          ? `<img class="dc-thumb" loading="lazy" src="${fotoModeloUrl(x.modelo_id, x.modelo_versao)}" alt="" onclick="verFotoModeloGrande(${x.modelo_id}, '${esc(x.modelo_versao || '')}')">`
+          : `<span class="dc-thumb dc-sem-foto">${IC_BALAO}</span>`}
+        <div style="flex:1;min-width:0">
+          <b>${esc(tituloDecorQtd(x.titulo, x.quantidade))}</b>
+          <div class="small">${esc(x.codigo)}${x.cliente_nome ? ` · ${esc(x.cliente_nome)}` : ''} · ${quando(x)}</div>
+          <div class="dc-sep-itens">${(x.itens || []).map((i) => `<span>${qtdBR(i.quantidade + i.reserva)}× ${esc(i.descricao)}${i.cor ? ` ${esc(i.cor)}` : ''}</span>`).join('')}</div>
+          ${x.observacoes_internas ? `<div class="small" style="margin-top:4px">Obs.: ${esc(x.observacoes_internas)}</div>` : ''}
+        </div>
+      </div>
+      <div class="dc-sep-acao">
+        ${x.separado_em ? `<span class="small">Separada ✓</span>` : ''}
+        <button class="btn sm ${x.separado_em ? 'ghost' : 'pri'}" onclick="marcarDecorSeparadaUI(${x.id}, ${x.separado_em ? 'true' : 'false'})">${x.separado_em ? 'Desfazer' : 'Separado ✓'}</button>
+      </div>
+    </div>`).join('')}`;
+}
+async function marcarDecorSeparadaUI(id, desfazer) {
+  try {
+    const r = await api(`/api/decoracao/cotacoes/${id}/separada`, { method: 'POST', body: { desfazer: !!desfazer } });
+    toast(desfazer ? 'Separação desfeita' : (r.os_separada ? 'Separada · o pedido está separado' : 'Decoração separada'), 'ok');
+    await carregar('decoracao');
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+// ---------- Números ----------
+function telaDecorNumeros() {
+  const dias = Number(S.decorNumDias) || 30;
+  const per = `<div class="row" style="gap:6px;margin-bottom:12px">${[7, 30, 90, 365].map((d) => `<button class="btn xs ${dias === d ? 'pri' : 'ghost'}" onclick="S.decorNumDias=${d};S.decorNum=null;render();carregar('decoracao')">${d === 365 ? '12 meses' : d + ' dias'}</button>`).join('')}</div>`;
+  const n = S.decorNum;
+  if (!n) return per + `<div class="card"><div class="sub">Carregando os números...</div></div>`;
+  const maxTipo = Math.max(1, ...(n.por_tipo || []).map((t) => t.unidades));
+  const decididos = (n.funil?.aprovada || 0) + (n.funil?.perdida || 0);
+  return per + `
+    <div class="grid g4" style="margin-bottom:12px">
+      <div class="stat"><div class="stat-l">Decorações vendidas</div><div class="stat-v">${n.unidades}</div><div class="stat-s">em ${n.vendas} venda(s)</div></div>
+      <div class="stat"><div class="stat-l">Faturado</div><div class="stat-v">${brl(n.valor)}</div><div class="stat-s">ticket médio ${brl(n.ticket_medio)}</div></div>
+      <div class="stat"><div class="stat-l">Orçamentos fechados</div><div class="stat-v">${n.funil?.conversao_pct == null ? '—' : n.funil.conversao_pct + '%'}</div><div class="stat-s">${n.funil?.aprovada || 0} de ${decididos} decididos</div></div>
+      <div class="stat"><div class="stat-l">Hélio nas decorações</div><div class="stat-v">${numBR(n.gas_m3)} m³</div><div class="stat-s">${S.eu?.gestao && n.lucro != null ? `lucro ${brl(n.lucro)} (${numBR(n.margem_pct)}%)` : 'no período'}</div></div>
+    </div>
+    <div class="grid g2">
+      <div class="card"><b>Quais tipos vendem</b>
+        ${(n.por_tipo || []).length ? n.por_tipo.map((t) => `<div class="dc-barra">
+          <div class="between"><span>${esc(t.nome)}</span><span class="small"><b>${t.unidades}</b> un. · ${brl(t.valor)}</span></div>
+          <div class="dc-barra-f"><span style="width:${Math.max(3, Math.round((t.unidades / maxTipo) * 100))}%"></span></div>
+        </div>`).join('') : '<div class="small" style="margin-top:8px">Nenhuma venda no período.</div>'}
+      </div>
+      <div class="card flush"><div style="padding:12px 14px 4px"><b>Mais vendidas do catálogo</b></div>
+        ${(n.top_modelos || []).length ? n.top_modelos.map((m) => `<div class="item-row click" onclick="abrirModeloDecor(${m.modelo_id})">
+          ${fotoDecorHtml(m.modelo_id, m.tem_foto, m.modelo_versao)}
+          <div style="flex:1;min-width:0"><b>${esc(m.nome)}</b><div class="small">${m.unidades} un. em ${m.vendas} venda(s)</div></div>
+          <b class="num">${brl(m.valor)}</b>
+        </div>`).join('') : '<div class="small" style="padding:4px 14px 14px">Venda pelo catálogo para ver quais modelos saem mais.</div>'}
+      </div>
+    </div>`;
 }
 
 function telaDecorCotacoes() {
-  if (!S.decorCotacoes) return `<div class="card"><div class="sub">Carregando orçamentos...</div></div>`;
+  if (!S.decorCotacoes) return `<div class="card"><div class="sub">Carregando as vendas...</div></div>`;
   const c = S.decorCotacoes.contadores || {};
   const q = (S.decorBusca || '').trim().toLowerCase();
   const lista = (S.decorCotacoes.itens || []).filter((x) => {
@@ -6623,37 +7265,14 @@ function telaDecorCotacoes() {
     if (q && !`${x.codigo} ${x.titulo} ${x.cliente_nome || ''} ${x.local_evento || ''}`.toLowerCase().includes(q)) return false;
     return true;
   });
-  const stCor = (st) => st === 'aprovada' ? 'ok' : st === 'enviada' ? 'brand' : st === 'cancelada' || st === 'perdida' ? 'err' : 'warn';
-  const semCor = (nv) => nv === 'erro' ? 'err' : nv === 'alerta' ? 'warn' : 'ok';
+  const filtro = (k, l, n) => `<button class="${(S.decorStatus || '') === k ? 'on' : ''}" onclick="S.decorStatus='${k}';render()">${l} (${n || 0})</button>`;
   return `
-    <div class="grid g4" style="margin-bottom:12px">
-      <button class="stat click ${S.decorStatus === 'rascunho' ? 'on' : ''}" onclick="S.decorStatus=S.decorStatus==='rascunho'?'':'rascunho';render()">
-        <div class="stat-l">Rascunhos</div>
-        <div class="stat-v">${c.rascunho || 0}</div>
-        <div class="stat-s">Em montagem</div>
-      </button>
-      <button class="stat click ${S.decorStatus === 'enviada' ? 'on' : ''}" onclick="S.decorStatus=S.decorStatus==='enviada'?'':'enviada';render()">
-        <div class="stat-l">Enviados</div>
-        <div class="stat-v" style="color:var(--brand)">${c.enviada || 0}</div>
-        <div class="stat-s">${brl(c.valor_em_aberto || 0)} em negociação</div>
-      </button>
-      <button class="stat click ${S.decorStatus === 'aprovada' ? 'on' : ''}" onclick="S.decorStatus=S.decorStatus==='aprovada'?'':'aprovada';render()">
-        <div class="stat-l">Aprovados</div>
-        <div class="stat-v" style="color:var(--ok)">${c.aprovada || 0}</div>
-        <div class="stat-s">${brl(c.valor_aprovado || 0)} fechados</div>
-      </button>
-      <button class="stat click ${!S.decorStatus ? 'on' : ''}" onclick="S.decorStatus='';render()">
-        <div class="stat-l">Todos</div>
-        <div class="stat-v">${c.total || 0}</div>
-        <div class="stat-s">Histórico completo</div>
-      </button>
+    <div class="pills" style="margin-bottom:8px">
+      ${filtro('', 'Todos', c.total)}${filtro('aprovada', 'Vendidos', c.aprovada)}${filtro('enviada', 'Enviados', c.enviada)}${filtro('rascunho', 'Rascunhos', c.rascunho)}${filtro('perdida', 'Perdidos', c.perdida)}
     </div>
-
-    <div class="row" style="margin-bottom:10px">
-      <input class="input" style="flex:1;min-width:200px" placeholder="Buscar por código (ORC-...), evento ou cliente..." value="${esc(S.decorBusca)}" oninput="S.decorBusca=this.value;atualizarListaDecor()">
-    </div>
-
-    <div class="card flush" id="decor-l">${renderDecorRows(lista, stCor, semCor)}</div>`;
+    <div class="small" style="margin-bottom:10px">Total vendido <b>${brl(c.valor_aprovado || 0)}</b> · em negociação <b>${brl(c.valor_em_aberto || 0)}</b></div>
+    <input class="input" style="width:100%;margin-bottom:10px" placeholder="Buscar por código (ORC-...), evento ou cliente..." value="${esc(S.decorBusca)}" oninput="S.decorBusca=this.value;atualizarListaDecor()">
+    <div class="card flush" id="decor-l">${renderDecorRows(lista)}</div>`;
 }
 function atualizarListaDecor() {
   const q = (S.decorBusca || '').trim().toLowerCase();
@@ -6668,24 +7287,29 @@ function atualizarListaDecor() {
 function renderDecorRows(lista) {
   const stCor = (st) => st === 'aprovada' ? 'ok' : st === 'enviada' ? 'brand' : st === 'cancelada' || st === 'perdida' ? 'err' : 'warn';
   const semCor = (nv) => nv === 'erro' ? 'err' : nv === 'alerta' ? 'warn' : 'ok';
-  if (!lista.length) return `<div class="empty"><b>Nenhum orçamento encontrado</b>Toque em <b>+ Novo Orçamento</b> para montar uma decoração com balões.</div>`;
+  if (!lista.length) return `<div class="empty"><b>Nenhuma venda ou orçamento aqui</b>Venda pelo <b>Catálogo</b> tocando na foto, ou monte um <b>Orçamento sob medida</b>.</div>`;
   return lista.map((x) => {
     const link = `${location.origin}/orcamento/${x.token}`;
-    return `<div class="item-row click" onclick="abrirModalCotacao(${x.id})">
-      <div style="flex:1;min-width:220px">
-        <div class="row" style="gap:6px">
-          <span class="badge mono">${esc(x.codigo)}</span>
-          <b>${esc(x.titulo)}</b>
-          <span class="badge ${stCor(x.status)}">${esc(DECOR_ST_LABELS[x.status] || x.status)}</span>
-          ${x.semaforo?.nivel && x.semaforo.nivel !== 'ok' ? `<span class="badge ${semCor(x.semaforo.nivel)}">${x.semaforo.nivel === 'erro' ? 'Abaixo do mínimo' : 'Margem baixa'}</span>` : ''}
+    const temOS = !!(x.os_id && x.os_status && x.os_status !== 'cancelada');
+    const osTxt = !temOS ? '' : x.os_status === 'concluida' ? 'entregue' : x.os_status === 'em_rota' ? 'na rua' : `${x.os_data ? dataBR(x.os_data) : ''} ${x.os_turno === 'tarde' ? 'tarde' : 'manhã'}`.trim();
+    const info = [esc(x.codigo), esc(x.cliente_nome || 'Cliente não informado'), x.data_evento ? `evento ${dataBR(x.data_evento)}` : '', x.local_evento ? esc(x.local_evento) : ''].filter(Boolean).join(' · ');
+    return `<div class="dc-venda" onclick="abrirModalCotacao(${x.id})">
+      <div class="dc-venda-top">
+        ${fotoDecorHtml(x.modelo_id, x.tem_foto, x.modelo_versao)}
+        <div class="dc-venda-txt">
+          <b>${esc(tituloDecorQtd(x.titulo, x.quantidade))}</b>
+          <div class="small">${info}</div>
+          <div class="row" style="gap:5px;margin-top:5px">
+            <span class="badge ${stCor(x.status)}">${esc(DECOR_ST_LABELS[x.status] || x.status)}</span>
+            ${temOS ? `<span class="badge ${x.os_status === 'concluida' ? 'ok' : 'acc'}" onclick="event.stopPropagation();abrirDetalheOS(${x.os_id})">${esc(x.os_numero || 'OS')} · ${esc(osTxt)}</span>` : ''}
+            ${x.semaforo?.nivel && x.semaforo.nivel !== 'ok' ? `<span class="badge ${semCor(x.semaforo.nivel)}">${x.semaforo.nivel === 'erro' ? 'Abaixo do mínimo' : 'Margem baixa'}</span>` : ''}
+          </div>
         </div>
-        <div class="small" style="margin-top:3px">
-          ${esc(x.cliente_nome || 'Cliente não informado')}${x.data_evento ? ` · Evento ${dataBR(x.data_evento)}` : ''}${x.local_evento ? ` · ${esc(x.local_evento)}` : ''} · <b>${x.itens_qtd || 0}</b> iten(s) · Gás: <b>${numBR(x.gas_m3_total || 0)} m³</b>
-        </div>
+        <b class="num dc-venda-preco">${brl(x.preco_final || 0)}</b>
       </div>
-      <div class="row" style="gap:6px" onclick="event.stopPropagation()">
-        <b class="num" style="font-size:15px;margin-right:4px">${brl(x.preco_final || 0)}</b>
-        <button class="btn xs pri" onclick="enviarOrcamentoWhatsApp(${x.id})">WhatsApp</button>
+      <div class="dc-venda-acoes" onclick="event.stopPropagation()">
+        ${x.status === 'aprovada' && !temOS && x.cliente_id ? `<button class="btn xs pri" onclick="agendarEntregaDecor(${x.id})">Agendar entrega</button>` : ''}
+        ${['rascunho', 'enviada'].includes(x.status) ? `<button class="btn xs pri" onclick="enviarOrcamentoWhatsApp(${x.id})">WhatsApp</button>` : ''}
         <button class="btn xs" onclick="window.open('${esc(link)}','_blank')">Proposta</button>
         <button class="btn xs ghost" onclick="duplicarCotacaoSub(${x.id})">Duplicar</button>
       </div>
@@ -6774,6 +7398,7 @@ async function abrirModalCotacao(id = null) {
       const d = await api(`/api/decoracao/cotacoes/${id}`);
       _DC = {
         id: d.id, codigo: d.codigo, status: d.status, token: d.token,
+        modelo_id: d.modelo_id || null, versao: d.atualizado_em || '', quantidade: Number(d.quantidade) || 1, os_id: d.os_id || null,
         titulo: d.titulo || '', cliente_id: d.cliente_id || '', cliente_nome: d.cliente_nome || '', cliente_telefone: d.cliente_telefone || '',
         data_evento: d.data_evento || '', local_evento: d.local_evento || '', validade: d.validade || '',
         minutos_mao_obra: d.minutos_mao_obra || 0, valor_entrega: d.valor_entrega || 0, gas_extra_m3: d.gas_extra_m3 || 0,
@@ -6895,10 +7520,11 @@ function renderModalCotacao() {
   const link = dc.token ? `${location.origin}/orcamento/${dc.token}` : '';
   abrirModal(`
     <div class="dh">
-      <div><h3>${dc.codigo ? `Orçamento ${esc(dc.codigo)}` : 'Novo Orçamento de Decoração'}</h3><div class="small">Composição de balões, consumo automático de hélio (m³) e proposta comercial</div></div>
+      <div><h3>${dc.codigo ? `Orçamento ${esc(dc.codigo)}` : 'Orçamento sob medida'}</h3><div class="small">Composição de balões, consumo automático de hélio (m³) e proposta comercial</div></div>
       <button class="btn xs ghost" onclick="fecharModal()">Fechar</button>
     </div>
     <div class="db">
+      ${dc.modelo_id ? `<img class="dc-foto-orc" src="${fotoModeloUrl(dc.modelo_id, dc.versao)}" alt="" onerror="this.remove()">` : ''}
       <div class="field"><label>Título da decoração / evento *</label><input class="input" value="${esc(dc.titulo)}" placeholder="Ex.: Arco orgânico + Buquê Hélio 15 anos" oninput="_DC.titulo=this.value"></div>
       <div class="grid g2">
         <div class="field"><label>Cliente da base (opcional)</label>
@@ -6962,6 +7588,8 @@ function renderModalCotacao() {
         <button type="button" class="btn sm pri" onclick="enviarOrcamentoWhatsApp(${dc.id})">Enviar no WhatsApp</button>
         <button type="button" class="btn sm" onclick="window.open('${esc(link)}','_blank')">Abrir Proposta / PDF</button>
         <button type="button" class="btn sm" onclick="copiar('${esc(link)}','Link do orçamento copiado!')">Copiar link</button>
+        ${!dc.modelo_id ? `<button type="button" class="btn sm" onclick="salvarCotacaoComoModelo()">Salvar no catálogo</button>` : ''}
+        ${dc.status === 'aprovada' && dc.cliente_id && !dc.os_id ? `<button type="button" class="btn sm pri" onclick="fecharModal();agendarEntregaDecor(${dc.id})">Agendar entrega</button>` : ''}
         <select class="input" style="width:auto;padding:6px 10px;font-size:13px" onchange="mudarStatusCotacao(${dc.id},this.value)">
           ${Object.entries(DECOR_ST_LABELS).map(([k, v]) => `<option value="${k}" ${dc.status === k ? 'selected' : ''}>Status: ${v}</option>`).join('')}
         </select>
