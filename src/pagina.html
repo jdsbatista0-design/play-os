@@ -2324,12 +2324,13 @@ function telaVisaoGeral() {
       </div>
       ${lista.map((it) => {
         const wppCod = it.cilindro_codigo || it.ref?.codigos || it.ref?.codigo || '';
-        const wppNome = esc(it.ref?.cliente_nome || '').replace(/'/g, '');
+        const wppNome = esc(it.ref?.cliente_nome || '').replace(/'/g, '').trim();
+        const wppOla = wppNome ? `Olá ${wppNome}!` : 'Olá!';
         const wppMsg = it.tipo === 'diaria_devolvido'
-          ? `Olá ${wppNome}! Estamos falando da Play Balão sobre as diárias pendentes do cilindro ${esc(wppCod)}.`
+          ? `${wppOla} Estamos falando da Play Balão sobre as diárias pendentes do cilindro ${esc(wppCod)}.`
           : wppCod
-            ? `Olá ${wppNome}! Estamos falando da Play Balão sobre o(s) cilindro(s) ${esc(wppCod)}.`
-            : `Olá ${wppNome}! Estamos falando da Play Balão sobre seus cilindros.`;
+            ? `${wppOla} Estamos falando da Play Balão sobre o(s) cilindro(s) ${esc(wppCod)}.`
+            : `${wppOla} Estamos falando da Play Balão sobre seus cilindros.`;
         return `<div class="item-row">
         <div style="flex:1;min-width:210px">
           <div class="row" style="gap:6px;flex-wrap:wrap">

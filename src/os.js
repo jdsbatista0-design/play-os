@@ -913,7 +913,7 @@ export async function centralHoje(env, u, q = null, opc = {}) {
       cilindro_codigo: d.cilindro_codigo,
       acao: 'ver_diarias',
       acao_label: 'Ver diárias',
-      ref: { comodato_id: d.id, cliente_id: d.cliente_id, whatsapp: d.cliente_whatsapp || d.cliente_telefone || '' },
+      ref: { comodato_id: d.id, cliente_id: d.cliente_id, cliente_nome: d.cliente_nome, whatsapp: d.cliente_whatsapp || d.cliente_telefone || '' },
     });
   }
 

@@ -257,3 +257,27 @@ test('6. Demo local de 30 dias fictícios gera todos os cenários operacionais s
   assert.ok(res.central_contadores.agora >= 1 && res.central_contadores.hoje >= 1 && res.central_contadores.prevenir >= 1);
   assert.ok(res.caca_resumo.vencidos_qtd >= 1 && res.caca_resumo.perdidos_qtd >= 1 && res.caca_resumo.caminhao_qtd >= 1);
 });
+
+test('7. Item da Central com WhatsApp sempre leva o nome do cliente (a mensagem nunca sai "Olá !")', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { gerarDemo30Dias, abrirEnvSqlite } = await import('../scripts/demo_gerar.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'central-wpp-'));
+  const dbPath = path.join(dir, 'demo.sqlite');
+  await gerarDemo30Dias(dbPath);
+  const env = abrirEnvSqlite(dbPath);
+  try {
+    const jowId = (await env.DB.prepare(`SELECT id FROM usuarios WHERE email = 'jow@demo.local'`).first()).id;
+    const jow = { id: jowId, nome: 'Jow (Demo)', perfil: 'gestao', funcao: 'gestao', gestao: true, permissoes_efetivas: permissoesEfetivas('gestao', 'gestao', null) };
+    const central = await OS.centralHoje(env, jow);
+    const comWpp = central.itens.filter((i) => String(i.ref?.whatsapp || '').trim());
+    assert.ok(comWpp.some((i) => i.tipo === 'diaria_devolvido'), 'o cenário precisa ter cobrança de diária de quem já devolveu');
+    for (const i of comWpp) {
+      assert.ok(String(i.ref?.cliente_nome || '').trim(), `${i.id} (${i.tipo}) vai para o WhatsApp sem o nome do cliente`);
+    }
+  } finally {
+    env.raw.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
