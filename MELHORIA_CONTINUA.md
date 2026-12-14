@@ -100,3 +100,20 @@ Pedido do Jow: deixar o contrato a um toque, com modelo em branco e cópia para 
 | Linha de contrato espremida no celular (contrato sem assinatura) e busca espremida | Coluna do cliente com base de 220px; botões descem para a linha de baixo | `src/pagina.html` |
 
 Testes: [teste/contrato_acesso.test.mjs](teste/contrato_acesso.test.mjs) (5 novos). Telas conferidas em 360px, 390px e desktop.
+
+## Fluxo da rota em turnos + Decoração — Ramo `melhoria/fluxo-rota-decoracao` (14/12/2026 · Esquema `v31` · 108/108 testes)
+
+Pedido do Jow: fluxo que começa pela Nova OS, Kanban do dia para a logística, regra de corte (manhã pronta até 10h, entregue até 12h; senão vai para a tarde; um pedido não trava o outro) e decoração redesenhada com catálogo de fotos. Regras na seção 10 e 11 do [REGRAS.md](REGRAS.md).
+
+| O quê | Como ficou | Arquivos |
+|---|---|---|
+| Um pedido travava o outro na saída | Rota em turnos com relógio: no corte, o que não está pronto passa sozinho para a próxima rota com o motivo; a rota sai com os prontos em 1 toque | `src/regras_rota.js`, `src/fluxo.js` |
+| 1 OS por cilindro | **1 OS por pedido** (vários cilindros, decoração, outros itens); fecha quando o último item é entregue | `src/fluxo.js`, `src/os.js`, `src/operacoes.js` |
+| Sem visão do dia para o motorista e o estoque | **Quadro do dia** por turno (Preparar · Pronto p/ sair · Na rua · Entregue) com nota, separação e contrato em cada cartão; faixa do fluxo no Hoje | `src/pagina.html` |
+| Nota e separação fora do sistema | Nº da nota na OS; estoque escolhe o cilindro cheio por tamanho (com bipe) e separa a decoração junto | `src/fluxo.js`, `src/pagina.html` |
+| Risco de passar de 50 consultas por requisição (limite do plano gratuito da Cloudflare) | Cortes, saída, cancelamento e separação em lote: quadro com 30 cortes = 5 consultas (antes 92); saída de 7 pedidos = 5 (antes 138) | `src/fluxo.js`, `src/os.js`, `teste/limite_consultas.test.mjs` |
+| Decoração fora do menu desde 07/12 | **Decoração** volta: Catálogo com foto (vender tocando na foto), Vendas (com OS da entrega e Agendar entrega), Separar (material do dia somado por cor), Números (quantas e quais vendemos; lucro só gestão) | `src/decoracao.js`, `src/index.js`, `src/pagina.html` |
+
+Testes novos: [teste/fluxo_rota.test.mjs](teste/fluxo_rota.test.mjs), [teste/limite_consultas.test.mjs](teste/limite_consultas.test.mjs), [teste/decoracao_catalogo.test.mjs](teste/decoracao_catalogo.test.mjs), [teste/decoracao_tela.test.mjs](teste/decoracao_tela.test.mjs) (a tela roda contra o Worker de verdade, com login e permissões). Telas conferidas em 390px e desktop no servidor local com relógio fixo (14/12/2026 09:38).
+
+A confirmar com o Jow: horários da tarde (14h/18h), coleta sem nota, lista de tipos de decoração e as fotos de referência do catálogo.

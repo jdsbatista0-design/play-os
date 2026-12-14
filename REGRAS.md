@@ -12,8 +12,8 @@ Este arquivo é a fonte de verdade do sistema. Toda mudança no Play OS precisa 
 
 ## 1. Escopo
 
-- O Play OS cuida **só de cilindros e gás hélio**: receber do fornecedor, encher, separar e entregar, contrato, cobrar atraso e renovar prazo, retiradas e controle do gás que volta.
-- **Sem decoração.** A única exceção é o "Uso Interno": gás gasto na própria loja para encher balões. Ele continua, porque é o que mostra quanto do hélio sai em balão.
+- O Play OS cuida de **cilindros e gás hélio**: receber do fornecedor, encher, separar e entregar, contrato, cobrar atraso e renovar prazo, retiradas e controle do gás que volta.
+- **Decoração voltou ao escopo (14/12/2026, pedido do Jow)** como catálogo de vendas com foto, separação de material e números (seção 11). O "Uso Interno" continua: gás gasto na própria loja para encher balões.
 - **Sem Olist — ERP é o Gestor (06/12/2026).** O Olist foi abandonado e o ERP atual da Play Balão é o **Gestor**, sem integração obrigatória. Nenhum cilindro sai para cliente (entrega ou troca, no balcão, no lote ou na rota) sem informar o **nº do pedido no Gestor** (texto digitado, máx. 40 caracteres). Retirada/devolução não exige pedido.
 
 ## 2. Tamanhos oficiais (iguais às tabelas de preço — confirmados pelo Jow em dez/2026)
@@ -86,7 +86,7 @@ Este arquivo é a fonte de verdade do sistema. Toda mudança no Play OS precisa 
 
 ## 9. Ordem de Serviço, TMA, SLA, Caça-cilindros e Tela "Hoje" (06/12/2026)
 
-- **Ordem de Serviço (`OS-00001`):** todo atendimento ao cliente (entrega, troca ou retirada; balcão ou rota) gera uma OS sequencial (`ordens_servico`). No balcão, a OS abre e fecha junto com a operação (lote de troca = 1 OS só; duplo clique com mesma `idempotency_key` não duplica). Na rota, a OS acompanha a parada (`aberta → em_rota → concluida` ou `cancelada`; `frustrado` volta para `aberta`); a medição posterior pelo estoque pertence à mesma OS da recolha.
+- **Ordem de Serviço (`OS-00001`):** todo atendimento ao cliente (entrega, troca ou retirada; balcão ou rota) gera uma OS sequencial (`ordens_servico`). No balcão, a OS abre e fecha junto com a operação (lote de troca = 1 OS só; duplo clique com mesma `idempotency_key` não duplica). Na rota, **1 OS por pedido** (14/12/2026): a OS leva todos os itens do pedido (vários cilindros, decoração e outros itens) e só fecha quando o último item é entregue (`aberta → em_rota → concluida` ou `cancelada`; não atendida volta para `aberta` na próxima rota); a medição posterior pelo estoque pertence à mesma OS da recolha.
 - **TMA e SLA (horas úteis seg–sex em Curitiba UTC-3):**
   - **TMA:** da saída para a rua (`saiu_em`) até a entrega/troca concluída.
   - **SLA de entrega:** da OS aberta até entrega/troca concluída (meta provisória: `sla_entrega_horas = 24`h úteis).
@@ -95,10 +95,36 @@ Este arquivo é a fonte de verdade do sistema. Toda mudança no Play OS precisa 
 - **Caça-cilindros:** lista operacional de vencidos (ordenado por dias e m³), perdidos (desconhecidos/extraviados com último cliente) e parados no caminhão (> 24h úteis em transporte), com registro validado de tentativas de cobrança/contato (`canal` + `resultado`).
 - **Tela inicial "Hoje" (`GET /api/central`):** frase orientadora, 4 sinais clicáveis e uma lista única em 3 níveis (**Agora · Hoje · Prevenir**), filtrada por dono (cada pessoa vê só o seu; gestão vê tudo + contagem e filtro por dono).
 
+## 10. Rota em turnos (14/12/2026)
+
+Pedido do Jow: "pedidos para entregar de manhã têm que sair tudo, nota, tudo, até 10 horas; ele consegue entregar até meio-dia, senão só à tarde. Um pedido trava o outro: enquanto não sai todos, ele não pode sair para a rua."
+
+- **Duas rotas por dia útil.** Manhã: pronto até **10:00**, entrega até **12:00**. Tarde: pronto até **14:00**, entrega até **18:00**. **Sábado e domingo sem rota.** Os horários são parâmetros em Gestão (`rota_manha_corte`, `rota_manha_fim`, `rota_tarde_corte`, `rota_tarde_fim`, `rota_sabado`). **A CONFIRMAR pelo Jow:** horários da tarde.
+- **Para sair, o pedido precisa estar pronto:** nota fiscal emitida (nº da nota do Gestor), separação feita (o estoque escolhe o cilindro cheio de cada item pedido por tamanho e separa a decoração) e contrato assinado quando leva cilindro da Play. Coleta não precisa de nota (`nota_exige_retirada = 0`; **A CONFIRMAR**).
+- **Contrato pendente trava a saída, não o pedido:** a OS pode ser criada e preparada enquanto o cliente assina; só não sai para a rua sem assinatura (mudança de 14/12/2026 — antes travava já na criação).
+- **Um pedido não trava o outro:** a rota sai com os pedidos prontos, em 1 toque. O que não estiver pronto no horário de corte passa sozinho para a próxima rota, com o motivo ("faltou nota e separação") registrado na OS. Pronto que não saiu até o fim da rota também passa. Pedido de dia anterior que ficou aberto vem para hoje como "perdeu a rota".
+- **Exceções só da gestão, sempre com motivo:** encaixar pedido numa rota que já fechou e liberar pedido sem nota.
+- **Não atendida na rua:** o pedido inteiro volta para a próxima rota; o cilindro que ia continua separado para ele e o que seria recolhido continua no cliente.
+- **Saúde do fluxo (gestão):** % entregue na rota prometida, cortes por motivo (nota, separação, contrato), horário médio de saída por turno, encaixes e não atendidas.
+- **Limite da Cloudflare:** cada tela faz no máximo ~16 consultas ao banco (limite de 50 por requisição no plano gratuito); teste em `teste/limite_consultas.test.mjs`.
+
+## 11. Decoração com catálogo de fotos (14/12/2026)
+
+Pedido do Jow: "usar as fotos de referência nossa como catálogo, podendo reaproveitar a decoração do catálogo ou criar um modelo novo e colocar a foto; para precificar e quantificar quantas e quais decorações a gente vende, e ajudar o Álvaro a separar o que tem que colocar."
+
+- **Catálogo:** cada decoração tem foto, tipo, o que vai nela (balões e materiais por cor), mão de obra e entrega. O preço sugerido sai da composição (materiais + perda do látex + hélio + mão de obra + entrega + margem dos parâmetros).
+- **Venda:** pelo catálogo (modelo × quantidade, cliente, data, cores) como **venda fechada** ou **orçamento** para enviar pelo WhatsApp; ou orçamento sob medida, que pode virar modelo do catálogo.
+- **Entrega:** venda fechada de cliente cadastrado entra numa OS de rota ("Agendar entrega") e segue as regras da seção 10. Sem OS, conta como retirada no balcão na data do evento.
+- **Separação:** o estoque vê o material do dia somado por cor, com reserva de perda no látex (`decor_perda_pct`, padrão 10%). Separar todas as decorações de um pedido sem cilindro deixa o pedido separado.
+- **Números:** decorações vendidas, faturado, ticket médio, tipos que mais vendem, modelos mais vendidos e % de orçamentos fechados. **Custo, margem e lucro só para a gestão** — a equipe nunca vê custo.
+- **Quem faz:** vendas, comercial e coordenação vendem e cadastram; só a gestão tira um modelo do catálogo e mexe em custo de insumo; o estoque vê só a separação; o motorista não vê decoração.
+- **A CONFIRMAR pelo Jow:** lista de tipos (arco, painel, coluna, buquê, centro de mesa, bubble, número/letra, teto, kit festa, outro) e de onde vêm as fotos de referência.
+
 ---
 
 ### Histórico de decisões
 
+- 14/12/2026 — Pedido do Jow: (1) contrato a 1 toque; (2) fluxo começa sempre pela Nova OS, 1 OS por pedido; (3) Kanban do dia para a logística (Preparar · Pronto p/ sair · Na rua · Entregue); (4) rota em turnos com corte automático: manhã pronta até 10:00 e entregue até 12:00, senão vai para a tarde, e um pedido não trava o outro (seção 10); (5) decoração volta ao escopo como catálogo com fotos, separação e números (seção 11), revertendo o item (3) de 07/12/2026. Valores padrão a confirmar: tarde 14:00/18:00, coleta sem nota, tipos de decoração.
 - 07/12/2026 — Decisão do Jow: (1) cadastro inicial de cilindro permite qualquer situação real (cheio — ex.: recém-chegado da White Martins —, vazio, parcial, no fornecedor, em manutenção ou bloqueado) tanto para Estoque quanto Gestão, sem exigir motivo obrigatório nem bloquear cheio; (2) modal de Novo Contrato lê prazo e valor da diária dinamicamente dos parâmetros salvos; (3) remover o módulo Orçamentos do menu lateral mantendo o sistema enxuto e focado em Cilindros, Rotas/OS, Clientes/Contratos e Gestão; (4) fluxo de criação explícito (`+ Nova OS`, `+ Novo cilindro`, `+ Novo cliente`, `+ Novo contrato`, `Encher cilindro`).
 - 07/12/2026 — Regime de Troca Livre vs Comodato: clientes podem operar em `comodato` (padrão, 5 dias livres + diária), `troca_livre` (somente a gestão pode liberar; exige contrato assinado e pedido no Gestor, mantém custódia completa, sem cobrança automática de diária) ou `casco_cliente` (cilindro próprio do cliente trazido para enchimento).
 - 06/12/2026 — Decisão do Jow: cadastro e edição de cliente exigem endereço completo obrigatório (**rua, número, CEP, bairro, cidade, estado e país**).
