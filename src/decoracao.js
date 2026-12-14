@@ -672,7 +672,7 @@ export async function detalheModelo(env, u, id) {
 }
 
 // Vendedora cria modelo novo com a foto da decoração; custos dos insumos continuam só com a gestão.
-export async function salvarModelo(env, u, id, b = {}) {
+export async function salvarModelo(env, u, id, b = {}, opc = {}) {
   await exigirAcessoCotacao(env, u, 'decor_modelo_salvar');
   const nome = String(b.nome || '').trim().slice(0, 120);
   if (!nome) throw new Erro(400, 'Dê um nome para a decoração (ex.: Arco orgânico 3 m).');
@@ -685,6 +685,19 @@ export async function salvarModelo(env, u, id, b = {}) {
   if (foto && !fotoMini) throw new Erro(400, 'Envie a foto pelo sistema para gerar a miniatura do catálogo.');
   const itens = await resolverItens(env, u, b.itens || []);
   let modeloId = id ? Number(id) : null;
+  // A equipe não vê custo: item personalizado mantém o custo que a gestão já cadastrou (no modelo ou no orçamento de origem)
+  if (!u?.gestao && itens.some((i) => !i.insumo_id)) {
+    const conhecidos = [...(opc.custosAvulsos || [])];
+    if (modeloId) {
+      const ant = (await env.DB.prepare(`SELECT descricao, pacote_preco, pacote_qtd FROM decor_modelo_itens WHERE modelo_id = ? AND insumo_id IS NULL`).bind(modeloId).all()).results || [];
+      conhecidos.push(...ant);
+    }
+    const porDesc = new Map(conhecidos.filter((x) => num(x.pacote_preco) > 0).map((x) => [String(x.descricao || '').trim().toLowerCase(), x]));
+    for (const it of itens) {
+      const k = porDesc.get(String(it.descricao || '').trim().toLowerCase());
+      if (!it.insumo_id && k) { it.pacote_preco = num(k.pacote_preco); it.pacote_qtd = Math.max(1, num(k.pacote_qtd)); }
+    }
+  }
   if (modeloId) {
     const ex = await env.DB.prepare(`SELECT id, ativo FROM decor_modelos WHERE id = ?`).bind(modeloId).first();
     if (!ex) throw new Erro(404, 'Modelo não encontrado no catálogo.');
@@ -755,7 +768,7 @@ export async function venderModelo(env, u, modeloId, b = {}) {
     itens: itens.map((i) => ({
       insumo_id: i.insumo_id, descricao: i.descricao, categoria: i.categoria, quantidade: num(i.quantidade) * qtd,
       usa_gas: i.usa_gas, gas_litros_un: i.gas_litros_un, pacote_qtd: i.pacote_qtd, pacote_preco: u?.gestao ? i.pacote_preco : undefined,
-      aplica_perda: i.aplica_perda, cor: cor || i.cor,
+      aplica_perda: i.aplica_perda, cor: cor && ['latex', 'bubble', 'foil'].includes(i.categoria) ? cor : i.cor,
     })),
   });
   // Item avulso do modelo (sem insumo do catálogo) guarda o custo cadastrado pela gestão
@@ -798,16 +811,17 @@ export async function cotacaoParaModelo(env, u, cotId, b = {}) {
   if (!cot) throw new Erro(404, 'Orçamento não encontrado.');
   const itens = (await env.DB.prepare(`SELECT * FROM decor_cotacao_itens WHERE cotacao_id = ? ORDER BY ordem, id`).bind(cot.id).all()).results || [];
   const div = Math.max(1, Number(cot.quantidade || 1));
+  const revisados = Array.isArray(b.itens) && b.itens.length ? b.itens : null;
   const modelo = await salvarModelo(env, u, null, {
     nome: String(b.nome || '').trim() || cot.titulo,
     tipo: b.tipo,
     descricao: b.descricao,
     foto: b.foto,
     foto_mini: b.foto_mini,
-    minutos_mao_obra: num(cot.minutos_mao_obra) / div,
-    valor_entrega: cot.valor_entrega,
-    itens: itens.map((i) => ({ ...i, quantidade: Math.max(1, Math.round(num(i.quantidade) / div)) })),
-  });
+    minutos_mao_obra: b.minutos_mao_obra !== undefined ? b.minutos_mao_obra : num(cot.minutos_mao_obra) / div,
+    valor_entrega: b.valor_entrega !== undefined ? b.valor_entrega : cot.valor_entrega,
+    itens: revisados || itens.map((i) => ({ ...i, quantidade: Math.max(1, Math.round(num(i.quantidade) / div)) })),
+  }, { custosAvulsos: itens.filter((i) => !i.insumo_id) });
   await env.DB.prepare(`UPDATE decor_cotacoes SET modelo_id = ?, tipo = ? WHERE id = ?`).bind(modelo.id, modelo.tipo, cot.id).run();
   return modelo;
 }
@@ -882,13 +896,39 @@ export async function listaSeparacaoDecor(env, u, q = null) {
 }
 
 export async function marcarDecorSeparada(env, u, id, b = {}) {
-  if (!podeSepararDecor(u)) throw new Erro(403, 'Sem acesso à separação de decoração.');
-  const c = await env.DB.prepare(`SELECT id, codigo FROM decor_cotacoes WHERE id = ?`).bind(Number(id)).first();
+  if (!podeSepararDecor(u)) {
+    await registrar(env, u?.id, 'acesso_negado', `decor ${id}`, 'Tentou marcar separação de decoração sem permissão');
+    throw new Erro(403, 'Sem acesso à separação de decoração.');
+  }
+  const c = await env.DB.prepare(`
+    SELECT d.id, d.codigo, d.os_id, o.status os_status, o.separado_em os_separado_em
+    FROM decor_cotacoes d LEFT JOIN ordens_servico o ON o.id = d.os_id WHERE d.id = ?
+  `).bind(Number(id)).first();
   if (!c) throw new Erro(404, 'Decoração não encontrada.');
-  if (b.desfazer) await env.DB.prepare(`UPDATE decor_cotacoes SET separado_em = NULL, separado_por = NULL WHERE id = ?`).bind(c.id).run();
-  else await env.DB.prepare(`UPDATE decor_cotacoes SET separado_em = datetime('now'), separado_por = ? WHERE id = ?`).bind(u.id, c.id).run();
+  const osAberta = c.os_id && c.os_status === 'aberta';
+  const ops = [b.desfazer
+    ? env.DB.prepare(`UPDATE decor_cotacoes SET separado_em = NULL, separado_por = NULL WHERE id = ?`).bind(c.id)
+    : env.DB.prepare(`UPDATE decor_cotacoes SET separado_em = datetime('now'), separado_por = ? WHERE id = ?`).bind(u.id, c.id)];
+  if (osAberta && b.desfazer) {
+    // Decoração voltou a faltar: o pedido deixa de estar separado
+    ops.push(env.DB.prepare(`UPDATE ordens_servico SET separado_em = NULL, separado_por = NULL WHERE id = ? AND status = 'aberta'`).bind(c.os_id));
+  } else if (osAberta) {
+    // Pedido sem cilindro para escolher: fica separado quando todas as decorações estiverem separadas
+    ops.push(env.DB.prepare(`
+      UPDATE ordens_servico SET separado_em = datetime('now'), separado_por = ?
+      WHERE id = ? AND status = 'aberta' AND separado_em IS NULL
+        AND NOT EXISTS (SELECT 1 FROM rotas_paradas p WHERE p.os_id = ordens_servico.id AND p.tipo IN ('entrega','troca') AND p.status NOT IN ('cancelado','concluido'))
+        AND NOT EXISTS (SELECT 1 FROM decor_cotacoes d WHERE d.os_id = ordens_servico.id AND d.status NOT IN ('cancelada','perdida') AND d.separado_em IS NULL)
+    `).bind(u.id, c.os_id));
+  }
+  const res = await env.DB.batch(ops);
+  const osMudou = osAberta && Number(res[1]?.meta?.changes || 0) > 0;
+  if (osMudou) {
+    await env.DB.prepare(`INSERT INTO os_eventos (os_id, acao, detalhe, usuario_id) VALUES (?,?,?,?)`)
+      .bind(c.os_id, b.desfazer ? 'separacao_desfeita' : 'separada', JSON.stringify({ decoracao: c.codigo }), u.id).run();
+  }
   await registrar(env, u.id, b.desfazer ? 'decor_separacao_desfeita' : 'decor_separada', c.codigo, null);
-  return { ok: true };
+  return { ok: true, os_separada: osMudou && !b.desfazer };
 }
 
 // ---------- NÚMEROS: quantas e quais decorações a Play vende ----------
@@ -933,7 +973,7 @@ export async function numerosDecoracao(env, u, q = null) {
     valor: round2(valor),
     ticket_medio: vendas.length ? round2(valor / vendas.length) : 0,
     gas_m3: round2(gas),
-    por_tipo: [...porTipo.values()].sort((a, b) => b.valor - a.valor),
+    por_tipo: [...porTipo.values()].sort((a, b) => b.unidades - a.unidades || b.valor - a.valor),
     top_modelos: [...porModelo.values()].sort((a, b) => b.vendas - a.vendas || b.valor - a.valor).slice(0, 10),
     funil: { criados: Object.values(funil).reduce((s, n) => s + n, 0), ...funil, conversao_pct: fechados ? Math.round(((funil.aprovada || 0) / fechados) * 100) : null },
     ...(u?.gestao ? { custo: round2(custo), lucro: round2(valor - custo), margem_pct: valor > 0 ? round2(((valor - custo) / valor) * 100) : 0 } : {}),

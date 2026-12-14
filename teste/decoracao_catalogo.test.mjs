@@ -203,3 +203,36 @@ test('Limite de 50 consultas: lista de separação de 12 decorações faz poucas
   assert.equal(latex.quantidade, 480);
   assert.equal(latex.reserva, 12 * Math.ceil(40 * 0.1), 'reserva de perda em cada decoração (10%)');
 });
+
+test('Separar a decoração na aba Decoração também libera o pedido que só tem decoração; desfazer volta a travar', async () => {
+  const { env, alvaro, karen, festa, ins } = await setup();
+  const m = await criarArco(env, karen, ins);
+  const v = await Decor.venderModelo(env, karen, m.id, { cliente_id: festa.id, fechada: true });
+  const os = await Fluxo.criarOSRota(env, karen, { cliente_id: festa.id, pedido_gestor: '7200', nota_numero: '991', decor_ids: [v.id] }, { agora: as('08:00') });
+  assert.deepEqual(os.checklist.faltando, ['separacao']);
+
+  const r = await Decor.marcarDecorSeparada(env, alvaro, v.id, {});
+  assert.equal(r.os_separada, true);
+  const pronto = await Fluxo.detalheOSFluxo(env, alvaro, os.id, { agora: as('08:10') });
+  assert.equal(pronto.checklist.pronto, true, 'nota + decoração separada = pronto para sair');
+  assert.ok(pronto.eventos.some((e) => e.acao === 'separada'), 'a linha do tempo da OS registra a separação');
+
+  await Decor.marcarDecorSeparada(env, alvaro, v.id, { desfazer: true });
+  const voltou = await Fluxo.detalheOSFluxo(env, alvaro, os.id, { agora: as('08:12') });
+  assert.equal(voltou.checklist.separacao, 'pendente');
+});
+
+test('Vendedora edita o modelo sem apagar o custo do item personalizado que a gestão cadastrou', async () => {
+  const { env, jow, karen, ins } = await setup();
+  const m = await Decor.salvarModelo(env, jow, null, {
+    nome: 'Coluna com bubble', tipo: 'coluna', minutos_mao_obra: 30,
+    itens: [{ insumo_id: ins('Látex 9"'), quantidade: 40 }, { descricao: 'Base de coluna', categoria: 'estrutura', quantidade: 1, pacote_preco: 35, pacote_qtd: 1 }],
+  });
+  const antes = (await Decor.detalheModelo(env, jow, m.id)).custo_base;
+  const doc = await Decor.detalheModelo(env, karen, m.id);
+  await Decor.salvarModelo(env, karen, m.id, { nome: 'Coluna com bubble 1,8 m', tipo: 'coluna', minutos_mao_obra: 30, itens: doc.itens });
+  const depois = await Decor.detalheModelo(env, jow, m.id);
+  assert.equal(depois.nome, 'Coluna com bubble 1,8 m');
+  assert.equal(depois.custo_base, antes, 'o custo da base de coluna continua o mesmo');
+  assert.equal(depois.itens.find((i) => i.descricao === 'Base de coluna').pacote_preco, 35);
+});
