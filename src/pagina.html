@@ -597,6 +597,7 @@ const LBL = {
   convite_criado: 'Convite criado', convite_reenviado: 'Convite reenviado',
   contrato_criado: 'Contrato gerado', contrato_assinado: 'Contrato assinado', contrato_renovado: 'Contrato prorrogado',
   contrato_arquivado: 'Contrato encerrado', contrato_excluido: 'Contrato excluído',
+  enviado: 'Enviado ao cliente', copia_enviada: 'Cópia enviada ao cliente',
   sessao_editada: 'Conferência editada', sessao_excluida: 'Conferência anulada',
   item_editado: 'Item editado', item_excluido: 'Item excluído',
   prorrogacao_pedida: 'Prorrogação solicitada', prorrogacao_aprovado: 'Prorrogação aprovada', prorrogacao_recusado: 'Prorrogação recusada',
@@ -775,6 +776,9 @@ document.addEventListener('keydown', (e) => {
 // ======================== NAVEGAÇÃO (5 ÁREAS DIRETAS: INÍCIO · ROTAS · CILINDROS · CLIENTES · GESTÃO) ========================
 function ir(aba, sub = '') {
   fecharTodosModais();
+  // Contratos é item próprio do menu, mas continua sendo a aba de contratos dentro de Clientes
+  if (aba === 'contratos') { aba = 'clientes'; sub = 'contratos'; }
+  else if (aba === 'clientes' && !sub) sub = 'clientes';
   // Compatibilidade com atalhos e hashes legados
   if (aba === 'rotas' && sub === 'caca') { aba = 'cilindros'; sub = 'caca'; }
   if (aba === 'clientes' && sub === 'diarias') { aba = 'clientes'; sub = 'contratos'; S.ctrSit = 'atrasado'; }
@@ -1003,7 +1007,6 @@ function render() {
   const rotasQtd = (S.gvData?.paradas || []).filter((p) => p.status !== 'concluido' && p.status !== 'cancelado').length
     || ((S.visao?.operacional?.esteira_aberta || 0) + (S.visao?.recolhimentos_contadores?.fora_esteira || 0));
   const cilsQtd = (S.cilData?.cilindros || []).filter((c) => c.condicao_op !== 'baixado').length || (S.visao?.patrimonial?.total_ativos || 0);
-  const ctrAbertos = S.ctrDados?.contadores?.total_abertos || 0;
   const ctrPend = (S.ctrDados?.contadores?.atrasados || 0) + (S.diariasDados?.resumo?.pendentes_qtd || 0) + (S.ctrProrrogacoes || []).length;
   const agoraQtd = S.centralData?.contadores?.agora || '';
   const cacaQtd = S.cacaData?.resumo?.total_em_risco || S.centralData?.sinais?.fora_do_controle || '';
@@ -1026,11 +1029,15 @@ function render() {
       ],
     },
     {
-      id: 'clientes', label: 'Clientes', ic: IC.cli, show: !isMot, badge: ctrPend || '',
-      subs: [
-        { id: 'clientes', label: 'Clientes', on: S.aba === 'clientes' && S.cliSub === 'clientes', go: () => "ir('clientes','clientes')" },
-        { id: 'contratos', label: 'Contratos', badge: ctrPend || ctrAbertos || '', on: S.aba === 'clientes' && S.cliSub === 'contratos', go: () => "ir('clientes','contratos')" },
-      ],
+      id: 'clientes', label: 'Clientes', ic: IC.cli, show: !isMot, badge: '',
+      on: S.aba === 'clientes' && S.cliSub !== 'contratos',
+      subs: [],
+    },
+    {
+      // Atalho fixo (pedido do Jow, 13/12/2026): Contratos a 1 toque no menu lateral e na barra do celular.
+      id: 'contratos', label: 'Contratos', ic: IC.tag, show: !isMot, badge: ctrPend || '',
+      on: S.aba === 'clientes' && S.cliSub === 'contratos',
+      subs: [],
     },
     {
       id: 'gestao', label: S.eu.gestao ? 'Gestão' : (S.eu.funcao === 'coordenacao' ? 'TMA e prazos' : 'Balanço de Gás'), ic: S.eu.gestao ? IC.cog : IC.chart, show: !isMot && podeBalanco,
@@ -1043,7 +1050,8 @@ function render() {
     },
   ].filter((x) => x.show);
 
-  const grpAtivo = menu.find((m) => m.id === S.aba);
+  const itemAtivo = (m) => (m.on ?? (m.id === S.aba));
+  const grpAtivo = menu.find(itemAtivo);
   const subAtivo = grpAtivo?.subs?.find((s) => s.on);
 
   let corpo = '';
@@ -1058,7 +1066,7 @@ function render() {
     corpo = `<div class="card"><b>Não foi possível exibir esta tela</b><p class="sub">${esc(err?.message || 'Erro inesperado')}</p><button class="btn sm pri" onclick="carregar(S.aba)">Tentar novamente</button></div>`;
   }
 
-  const mobTabs = menu.slice(0, 5);
+  const mobTabs = menu.slice(0, 6);
 
   root.innerHTML = `<div class="shell ${S.sbFechado ? 'sb-closed' : ''}">
     <div class="sb-bg ${S.sbMob ? 'open' : ''}" onclick="S.sbMob=false;render()"></div>
@@ -1075,7 +1083,7 @@ function render() {
           const temSubs = g.subs.length > 0;
           const open = temSubs && !!S.sbAbertos[g.id];
           return `<div class="sb-grp ${open ? 'open' : ''}">
-            <button class="sb-btn ${S.aba === g.id ? 'on' : ''}" onclick="${temSubs ? `toggleMenuGrp('${g.id}')` : `ir('${g.id}')`}">
+            <button class="sb-btn ${itemAtivo(g) ? 'on' : ''}" onclick="${temSubs ? `toggleMenuGrp('${g.id}')` : `ir('${g.id}')`}">
               <span class="sb-btn-l">${g.ic}<span>${g.label}</span></span>
               <span class="row" style="gap:5px">${g.badge ? `<span class="badge acc" style="padding:1px 6px;font-size:10.5px">${g.badge}</span>` : ''}${temSubs ? `<span class="sb-chev">▸</span>` : ''}</span>
             </button>
@@ -1136,7 +1144,7 @@ function render() {
     </div>
     ${renderBarraLote()}
     <nav class="mnav">
-      ${mobTabs.map((a) => `<button class="${S.aba === a.id ? 'on' : ''}" onclick="ir('${a.id}')">${a.ic}<span>${a.label}</span>${a.badge ? `<span class="mdot">${a.badge}</span>` : ''}</button>`).join('')}
+      ${mobTabs.map((a) => `<button class="${itemAtivo(a) ? 'on' : ''}" onclick="ir('${a.id}')">${a.ic}<span>${a.label}</span>${a.badge ? `<span class="mdot">${a.badge}</span>` : ''}</button>`).join('')}
     </nav>
   </div>`;
 }
@@ -4545,9 +4553,10 @@ function telaContratosLista() {
     </div>
 
     <div class="between" style="margin-bottom:10px">
-      <input class="input" style="flex:1;min-width:200px" placeholder="Buscar cliente, contrato (CTR-...) ou cilindro (PB-...)..." value="${esc(S.ctrBusca)}" oninput="S.ctrBusca=this.value;document.getElementById('ctr-l').innerHTML=renderCtrRows()">
+      <input class="input" style="flex:1 1 220px" placeholder="Buscar cliente, contrato (CTR-...) ou cilindro (PB-...)..." value="${esc(S.ctrBusca)}" oninput="S.ctrBusca=this.value;document.getElementById('ctr-l').innerHTML=renderCtrRows()">
       <div class="row">
         ${S.ctrSit !== 'abertos' ? `<button class="btn xs ghost" onclick="S.ctrSit='abertos';render()">Ver todos abertos (${cc.total_abertos})</button>` : ''}
+        <button class="btn sm" onclick="window.open('/modelo-contrato','_blank')">Modelo em branco</button>
         <button class="btn sm" onclick="abrirModelosContrato()">Modelos</button>
         <a class="btn sm" href="/api/exportar/contratos">${IC.dl} CSV</a>
       </div>
@@ -4584,7 +4593,7 @@ function renderCtrRows(arg = null) {
     const cils = c.cilindros_ativos || [];
     const link = `${location.origin}/contrato/${c.token}`;
     return `<div class="item-row click" onclick="abrirContrato(${c.id})">
-      <div style="min-width:220px;flex:1">
+      <div style="flex:1 1 220px">
         <div class="row" style="gap:6px">
           <b>${esc(c.cliente_nome)}</b>
           <span class="mono small">${esc(c.codigo)}</span>
@@ -4599,9 +4608,10 @@ function renderCtrRows(arg = null) {
       </div>
       <div class="row" onclick="event.stopPropagation()">
         ${aberto && !c.assinado_em ? `<button class="btn xs pri" onclick="window.open('/contrato/${esc(c.token)}','_blank')">Ver contrato</button><button class="btn xs" onclick="enviarCtr(${c.id})">WhatsApp</button><button class="btn xs ghost" onclick="copiar('${esc(link)}','Link de assinatura copiado!')">Copiar link</button>` : ''}
-        ${aberto && c.assinado_em && c.vencido ? `<button class="btn xs danger" onclick="cobrarCtrVencido(${c.id})">Cobrar</button><button class="btn xs" onclick="abrirProrrogarCtr(${c.id})">Renovar / Prorrogar</button>` : ''}
-        ${aberto && c.assinado_em && !c.vencido ? `<button class="btn xs" onclick="abrirProrrogarCtr(${c.id})">Renovar / Prorrogar</button><button class="btn xs" onclick="window.open('/contrato/${esc(c.token)}','_blank')">PDF</button>` : ''}
-        ${!aberto ? `<button class="btn xs" onclick="window.open('/contrato/${esc(c.token)}','_blank')">PDF</button>` : ''}
+        ${c.assinado_em ? `<button class="btn xs pri" onclick="window.open('/contrato/${esc(c.token)}','_blank')">Abrir contrato</button><button class="btn xs" onclick="enviarCopiaCtr(${c.id})">Enviar cópia</button>` : ''}
+        ${aberto && c.assinado_em && c.vencido ? `<button class="btn xs danger" onclick="cobrarCtrVencido(${c.id})">Cobrar</button>` : ''}
+        ${aberto && c.assinado_em ? `<button class="btn xs" onclick="abrirProrrogarCtr(${c.id})">Renovar / Prorrogar</button>` : ''}
+        ${!aberto && !c.assinado_em ? `<button class="btn xs" onclick="window.open('/contrato/${esc(c.token)}','_blank')">Abrir contrato</button>` : ''}
       </div>
     </div>`;
   }).join('');
@@ -4787,7 +4797,8 @@ function renderContratoCriado(ctr, cli, cilsSel = []) {
         const stBox = document.getElementById('ctr-criado-status');
         if (stBox) {
           stBox.innerHTML = `<div class="small" style="color:var(--ok);font-weight:700;margin-bottom:4px">Etapa concluída: Assinado em ${dataBR(c.assinado_em)} ✓</div>
-            <div class="small">Clique em <b>Próxima etapa: Criar OS →</b> abaixo para liberar o cilindro.</div>`;
+            <div class="small">Clique em <b>Próxima etapa: Criar OS →</b> abaixo para liberar o cilindro.</div>
+            <button type="button" class="btn sm" style="margin-top:8px" onclick="enviarCopiaCtr(${c.id})">${IC.send} Enviar cópia ao cliente (WhatsApp)</button>`;
         }
         const btnOs = document.getElementById('ctr-criado-os-btn');
         if (btnOs) {
@@ -4852,6 +4863,7 @@ async function abrirContrato(id, opts = {}) {
         <div class="row" style="gap:6px">
           <button class="btn sm" onclick="window.open('/contrato/${esc(c.token)}','_blank')">Ver contrato / PDF</button>
           ${aberto && !c.assinado_em ? `<button class="btn sm" onclick="enviarCtr(${c.id})">${IC.send} WhatsApp</button>` : ''}
+          ${c.assinado_em ? `<button class="btn sm" onclick="enviarCopiaCtr(${c.id})">${IC.send} Enviar cópia</button>` : ''}
         </div>
         ${aberto ? `<div class="row" style="gap:6px">
           ${c.assinado_em ? `<button class="btn sm" onclick="abrirProrrogarCtr(${c.id})">Renovar / Prorrogar</button>` : ''}
@@ -4901,6 +4913,19 @@ async function enviarCtr(id) {
   const d = await api(`/api/contratos/${id}`), c = d.contrato, link = `${location.origin}/contrato/${c.token}`;
   api(`/api/contratos/${id}/enviar`, { method: 'POST', body: { canal: 'whatsapp' } }).catch(() => {});
   abrirWhatsApp(c.cliente_telefone, `Olá ${c.cliente_nome}! Segue seu contrato (${c.codigo}) da Play Balão.\nPrazo de devolução: *${dataBR(c.data_devolucao)}*.\nConfira e assine pelo celular:\n${link}`, c.cliente_nome);
+}
+// Cópia do contrato assinado para o cliente guardar (pedido do Jow, 13/12/2026)
+async function enviarCopiaCtr(id) {
+  try {
+    const d = await api(`/api/contratos/${id}`), c = d.contrato, link = `${location.origin}/contrato/${c.token}`;
+    api(`/api/contratos/${id}/enviar`, { method: 'POST', body: { canal: 'whatsapp_copia' } }).catch(() => {});
+    let quando = '';
+    if (c.assinado_em) {
+      const dt = new Date(String(c.assinado_em).replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(String(c.assinado_em)) ? '' : 'Z'));
+      quando = `, assinado em ${isNaN(dt) ? dataBR(c.assinado_em) : dt.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}`;
+    }
+    abrirWhatsApp(c.cliente_telefone, `Olá ${c.cliente_nome}! Segue a cópia do seu contrato ${c.codigo} com a Play Balão${quando}.\nDevolução do(s) cilindro(s) até *${dataBR(c.data_devolucao)}*.\nPara ver ou salvar em PDF, é só abrir:\n${link}`, c.cliente_nome);
+  } catch (e) { toast(e.message, 'err'); }
 }
 async function cobrarCtrVencido(id) {
   const d = await api(`/api/contratos/${id}`), c = d.contrato, link = `${location.origin}/contrato/${c.token}`;

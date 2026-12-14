@@ -806,7 +806,14 @@ export async function enviar(env, u, id, b = {}, origin = '') {
     if (!res.ok) throw new Erro(502, `Falha no envio automático: ${res.erro}`);
     return { ...(await detalhe(env, u, id)), envio_auto: res };
   }
-  await env.DB.prepare(`UPDATE contratos SET enviado_em = datetime('now'), enviado_canal = ?, atualizado_em = datetime('now') WHERE id = ?`)
+  // Cópia do contrato já assinado para o cliente guardar (13/12/2026): só registra no histórico,
+  // sem mexer na data de envio para assinatura.
+  if (canal === 'whatsapp_copia') {
+    await registrarEvento(env, id, 'copia_enviada', 'Cópia do contrato aberta no WhatsApp para o cliente', u.id);
+    return detalhe(env, u, id);
+  }
+  // A coluna do banco é enviado_via (enviado_canal não existe e fazia o registro falhar em silêncio).
+  await env.DB.prepare(`UPDATE contratos SET enviado_em = datetime('now'), enviado_via = ?, atualizado_em = datetime('now') WHERE id = ?`)
     .bind(canal, id).run();
   await registrarEvento(env, id, 'enviado', `Contrato enviado ao cliente via ${canal}`, u.id);
   return detalhe(env, u, id);
@@ -1079,6 +1086,117 @@ export async function paginaPublica(env, token) {
     ${itensHtml}
     <div class="card"><h2>Termos e Cláusulas</h2><pre>${esc(c.texto)}</pre></div>
     ${blocoAceite}
+  </main></body></html>`;
+}
+
+// ---------- MODELO EM BRANCO (pedido do Jow, 13/12/2026) ----------
+// O mesmo texto que vale hoje para contratos novos, com os campos do cliente e do cilindro em branco:
+// para o cliente ler antes de assinar, ou para imprimir e assinar no papel se o sistema estiver fora do ar.
+const linhaBranco = (n) => '_'.repeat(n);
+
+export function textoModeloEmBranco(modelo, { tipo = 'cilindro', diaria = 0, diasLivres = 5 } = {}) {
+  const data = '____/____/________';
+  const linhaCil = tipo === 'custodia'
+    ? `- ____ x Cilindro do cliente nº ${linhaBranco(14)}  Tamanho: ${linhaBranco(6)} m³`
+    : `- ____ x Cilindro nº ${linhaBranco(16)}  Tamanho: ${linhaBranco(6)} m³`;
+  const itens = [linhaCil, linhaCil, linhaCil, ...(tipo === 'custodia' ? [] : ['- ____ x Regulador de pressão'])].join('\n');
+  const mapa = {
+    codigo: `CTR-${linhaBranco(8)}`,
+    cliente: linhaBranco(40),
+    documento: linhaBranco(22),
+    telefone: `(${linhaBranco(4)}) ${linhaBranco(6)}-${linhaBranco(6)}`,
+    pedido: linhaBranco(14),
+    titulo: TIPOS_CONTRATO[tipo] || '',
+    tipo: linhaBranco(10),
+    cilindro: linhaBranco(16),
+    itens,
+    endereco: linhaBranco(56),
+    entregue_em: data,
+    data_retirada: data,
+    limite: data,
+    data_devolucao: data,
+    dias_livres: String(diasLivres),
+    diaria: num(diaria).toFixed(2).replace('.', ','),
+    valor_locacao: linhaBranco(12),
+    valor_caucao: linhaBranco(12),
+    valor_reposicao: linhaBranco(12),
+  };
+  return String(modelo || '').replace(/\{(\w+)\}/g, (_, k) => (k in mapa ? mapa[k] : linhaBranco(12)));
+}
+
+export async function paginaModeloEmBranco(env, tipoPedido = 'cilindro') {
+  const tipo = tipoPedido === 'custodia' ? 'custodia' : 'cilindro';
+  const p = await params(env);
+  // Mesma escolha de texto do criar(): modelo validado mais novo do tipo → modelo de cilindro → texto dos parâmetros.
+  const buscar = (t) => env.DB.prepare(`SELECT texto, versao FROM contrato_modelos WHERE tipo = ? AND ativo = 1 AND validado_juridico = 1 ORDER BY versao DESC LIMIT 1`)
+    .bind(t).first().catch(() => null);
+  let mod = await buscar(tipo);
+  if (!mod && tipo !== 'cilindro') mod = await buscar('cilindro');
+  const preset = PRESETS_CONTRATO[tipo] || PRESETS_CONTRATO.cilindro;
+  const diaria = round2(num(tipo === 'cilindro' ? (p.diaria ?? 30) : (preset.diaria_atraso ?? p.diaria ?? 30)));
+  const diasLivres = tipo === 'cilindro' ? num(p.dias_livres || 5) : (preset.dias || 15);
+  const texto = textoModeloEmBranco(mod?.texto || modeloPorTipo(p, tipo), { tipo, diaria, diasLivres });
+  const origem = mod ? `modelo v${mod.versao}` : 'texto padrão do sistema';
+  const titulo = preset.titulo || TIPOS_CONTRATO[tipo];
+
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Modelo em branco — ${esc(titulo)} — Play Balão</title><link rel="icon" href="/logo.png">
+  <style>
+    *{box-sizing:border-box}body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#f3f6f9;color:#14212b;line-height:1.5}
+    main{max-width:740px;margin:0 auto;padding:18px}
+    header{display:flex;gap:14px;align-items:center;background:linear-gradient(135deg,#0E4C64,#156585);color:#fff;padding:18px;border-radius:18px;margin-bottom:14px}
+    header img{height:58px;background:#fff;border-radius:12px;padding:4px}
+    h1{font-size:19px;margin:0}h2{font-size:15px;margin:0 0 10px;color:#0E4C64;text-transform:uppercase;letter-spacing:.04em}
+    .sub{opacity:.88;font-size:13px;margin-top:3px}.badge{display:inline-block;background:rgba(255,255,255,.18);padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700;margin-bottom:4px}
+    .card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:16px;margin-bottom:14px}
+    .aviso{border:1.5px solid #F58220;background:#fff8f1}
+    .aviso p{margin:8px 0 0;font-size:14px;color:#334155}
+    .tabs{display:flex;gap:6px;flex-wrap:wrap}
+    .tabs a{padding:7px 12px;border-radius:99px;border:1px solid #cbd5e1;color:#0E4C64;text-decoration:none;font-size:13px;font-weight:700;background:#fff}
+    .tabs a.on{background:#0E4C64;color:#fff;border-color:#0E4C64}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:14px}
+    .kv{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:12px}.kv span{display:block;font-size:11px;color:#64748b;font-weight:700;text-transform:uppercase}.kv b{font-size:15px}
+    pre{white-space:pre-wrap;font-family:inherit;font-size:14.5px;line-height:1.75;margin:0;color:#1e293b}
+    .chk{margin:6px 0;font-size:14px}
+    .local{margin:18px 0 8px;font-size:14px}
+    .assin{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:44px}
+    .assin div{border-top:1.5px solid #334155;padding-top:6px;font-size:13px;color:#334155;line-height:1.9}
+    .ref{font-size:12px;color:#64748b;margin-top:16px}
+    .btn{width:100%;padding:14px;font-size:16px;font-weight:700;border:0;border-radius:12px;background:#0E4C64;color:#fff;cursor:pointer;margin-top:12px}
+    @media (max-width:520px){.assin{grid-template-columns:1fr;gap:40px}}
+    @page{size:A4;margin:14mm}
+    @media print{body{background:#fff}main{max-width:none;padding:0}header{background:#fff;color:#000;border:1px solid #ccc;padding:10px 12px;border-radius:10px;margin-bottom:8px}header img{height:40px}.badge{background:#eee}.aviso,.btn{display:none}
+      .grid{margin-bottom:8px;gap:8px}.kv{padding:6px 10px;border-radius:10px}.card{padding:10px 12px;margin-bottom:8px;border-radius:10px}.card,.kv{border:1px solid #ddd;break-inside:avoid}
+      pre{font-size:12px;line-height:1.55}.chk{margin:3px 0;font-size:12.5px}.local{margin:10px 0 4px;font-size:12.5px}.assin{margin-top:30px}.assin div{font-size:12px;line-height:1.7}.ref{margin-top:10px}}
+  </style></head><body><main>
+    <header><img src="/logo.png" alt="Play Balão"><div>
+      <div class="badge">MODELO EM BRANCO · ${esc(TIPOS_CONTRATO[tipo] || tipo)}</div>
+      <h1>${esc(titulo)}</h1>
+      <div class="sub">Fly Balão Gás Hélio Ltda. (Play Balão) — Curitiba/PR</div>
+    </div></header>
+    <div class="card aviso">
+      <div class="tabs">
+        <a href="/modelo-contrato" class="${tipo === 'cilindro' ? 'on' : ''}">Comodato (cilindro da Play)</a>
+        <a href="/modelo-contrato?tipo=custodia" class="${tipo === 'custodia' ? 'on' : ''}">Custódia (cilindro do cliente)</a>
+      </div>
+      <p>É o texto que vale hoje para os contratos novos (${esc(origem)}). Mostre ao cliente antes de assinar, ou imprima e assine no papel se o sistema estiver fora do ar. Para assinar no celular, use <b>Novo Contrato</b> no Play OS.</p>
+      <button class="btn" onclick="window.print()">Imprimir / Salvar em PDF</button>
+    </div>
+    <div class="grid">
+      <div class="kv"><span>Prazo padrão</span><b>${esc(String(diasLivres))} dias após a entrega</b></div>
+      <div class="kv"><span>Diária após o prazo</span><b>${esc(reais(diaria))}/dia</b></div>
+    </div>
+    <div class="card"><h2>Termos e Cláusulas</h2><pre>${esc(texto)}</pre></div>
+    <div class="card"><h2>Aceite e assinatura</h2>
+      <p class="chk">(&nbsp;&nbsp;&nbsp;) Li e concordo integralmente com todas as cláusulas deste contrato.</p>
+      <p class="chk">(&nbsp;&nbsp;&nbsp;) Recebi a entrega técnica e o manual de uso.</p>
+      <p class="local">Curitiba/PR, ______ de ________________________ de __________.</p>
+      <div class="assin">
+        <div>Assinatura do cliente<br>Nome: ____________________________<br>CPF/CNPJ: _________________________</div>
+        <div>Play Balão — responsável pela entrega<br>Nome: ____________________________</div>
+      </div>
+      <p class="ref">Nº no Play OS: CTR-____________ (preencher ao lançar no sistema, se este contrato foi assinado no papel)</p>
+    </div>
   </main></body></html>`;
 }
 

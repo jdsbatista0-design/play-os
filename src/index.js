@@ -102,6 +102,14 @@ async function rotear(req, env) {
     return json(await Ctr.aceitarPublico(env, m[1], await corpo(req), ip, req.headers.get('User-Agent') || ''));
   }
 
+  // Modelo do contrato em branco (13/12/2026): para mostrar ao cliente ou assinar no papel. Só com login.
+  if (caminho === '/modelo-contrato' && metodo === 'GET') {
+    const uModelo = await usuarioDaRequisicao(env, req);
+    if (!uModelo) return Response.redirect(`${url.origin}/`, 302);
+    const html = await Ctr.paginaModeloEmBranco(env, url.searchParams.get('tipo') || 'cilindro');
+    return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', ...seguranca() } });
+  }
+
   // Orçamento comercial público de decoração com balões (/orcamento/:token)
   m = caminho.match(/^\/orcamento\/([a-f0-9]{32})$/);
   if (m && metodo === 'GET') {

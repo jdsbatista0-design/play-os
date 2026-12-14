@@ -83,3 +83,20 @@ Documento vivo de auditoria em 4 níveis, diagnóstico priorizado (P0–P3), reg
 1. **[P2] Fluxo dedicado de Enchimento de Casco Próprio do Cliente:** entrada do casco do cliente, aferição/enchimento e devolução guiados em 1 fluxo rápido com recibo.
 2. **[P2] Hardening de autenticação e limpeza:** rate-limit por `email + IP`, limpeza periódica da tabela `tentativas`, relatório detalhado de erros na importação CSV de clientes e remoção de funções mortas/legadas em `src/pagina.html` e `src/cilindros.js`.
 3. **[P3] Inteligência gerencial e UX:** filtros rápidos por regime de cliente (`Comodato` / `Troca livre` / `Casco próprio`) na tela de Clientes, atalho `Ctrl+K` para busca global no desktop e modelos/kits prontos de decoração (ex.: "Combo Arco + Buquê Hélio") para montar orçamento em 1 clique.
+
+---
+
+## Contrato de fácil acesso — Ramo `melhoria/contrato-facil-acesso` (13/12/2026 · 91/91 testes)
+
+Pedido do Jow: deixar o contrato a um toque, com modelo em branco e cópia para o cliente. Sem mudança de esquema.
+
+| O quê | Como ficou | Arquivos |
+|---|---|---|
+| Contratos escondidos no celular (só pelo menu ☰ → Clientes → Contratos) | **Contratos** virou item próprio no menu lateral e na barra de baixo do celular (6 botões; a Gestão continua). `ir('contratos')` abre a aba de contratos de Clientes; `ir('clientes')` volta para a lista de clientes | `src/pagina.html` |
+| Contrato assinado e vencido sem botão de PDF | Todo contrato assinado mostra **Abrir contrato** (página com "Salvar em PDF / Imprimir") e **Enviar cópia** na lista; a ficha também tem **Enviar cópia** | `src/pagina.html` |
+| Modelo em branco | Rota `GET /modelo-contrato` (e `?tipo=custodia`), só com login: o mesmo texto que o contrato novo usa (modelo validado mais novo → modelo de cilindro → `termo_texto`), campos do cliente e do cilindro em branco, diária e prazo dos parâmetros, aceites e linhas de assinatura. Cabe em 1 folha A4. Botão **Modelo em branco** na tela de contratos | `src/contratos.js`, `src/index.js`, `src/pagina.html` |
+| Cópia para o cliente | `enviarCopiaCtr()` abre o WhatsApp com o link do contrato assinado (data da assinatura no horário de Brasília). Também aparece logo depois da assinatura. Registra `copia_enviada` no histórico do contrato sem mexer em `enviado_em` | `src/pagina.html`, `src/contratos.js` |
+| Bug: `enviar()` gravava em `enviado_canal`, coluna que não existe | Agora grava em `enviado_via`; o envio pelo WhatsApp volta a entrar no histórico | `src/contratos.js` |
+| Linha de contrato espremida no celular (contrato sem assinatura) e busca espremida | Coluna do cliente com base de 220px; botões descem para a linha de baixo | `src/pagina.html` |
+
+Testes: [teste/contrato_acesso.test.mjs](teste/contrato_acesso.test.mjs) (5 novos). Telas conferidas em 360px, 390px e desktop.
