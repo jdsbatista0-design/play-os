@@ -4405,7 +4405,7 @@ function renderSeparacaoOS() {
     ${decorResumoFx(d)}
     ${dl ? `<div style="margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff">
       <div class="small" style="font-weight:700;margin-bottom:4px">Separar para a decoração</div>
-      ${(dl.materiais || []).map((m) => `<div class="between" style="padding:3px 0;border-bottom:1px dashed #eef2f7"><span style="font-size:13px">${esc(m.descricao)}${m.cor ? ` <span class="small">· ${esc(m.cor)}</span>` : ''}</span><b class="num">${numBR(m.quantidade, 0)}</b></div>`).join('') || '<div class="small">Sem materiais cadastrados na composição.</div>'}
+      ${(dl.materiais || []).map((m) => `<div class="between" style="padding:3px 0;border-bottom:1px dashed #eef2f7"><span style="font-size:13px">${esc(m.descricao)}${m.cor ? ` <span class="small">· ${esc(m.cor)}</span>` : ''}</span><span style="text-align:right"><b class="num">${qtdBR(m.quantidade + (m.reserva || 0))}</b>${m.reserva ? `<div class="small">${qtdBR(m.quantidade)} + ${qtdBR(m.reserva)} de reserva</div>` : ''}</span></div>`).join('') || '<div class="small">Sem materiais cadastrados na composição.</div>'}
       ${dl.gas_m3_total ? `<div class="small" style="margin-top:6px">Hélio para os balões: <b>${numBR(dl.gas_m3_total)} m³</b></div>` : ''}
     </div>` : `<div class="small" style="margin-top:6px">Carregando lista de materiais...</div>`}
   </div>` : '';
