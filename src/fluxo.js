@@ -12,7 +12,7 @@ import {
   TURNOS, NOME_TURNO, regrasRota, agoraLocal, localDeUtc, situacaoJanela, proximaJanela, validarJanela,
   minutosParaCorte, checklistOS, etapaOS, decidirCorte, textoFaltando, nomeJanela, turnosDoDia,
 } from './regras_rota.js';
-import { criarOS, registrarEventoOS, prontidaoOS, sincronizarStatusOS } from './os.js';
+import { criarOS, registrarEventoOS, prontidaoOS, sincronizarStatusOS, reprogramarOSNaoAtendida } from './os.js';
 import * as Ops from './operacoes.js';
 
 const limpo = (v) => { const s = String(v ?? '').trim(); return s || null; };
@@ -559,6 +559,23 @@ export async function fotoOS(env, id) {
   const row = await env.DB.prepare(`SELECT o.id, o.numero os_numero, o.foto_comprovante, o.recebedor evidencia, o.concluida_em concluido_em, cl.nome cliente_nome FROM ordens_servico o LEFT JOIN clientes cl ON cl.id = o.cliente_id WHERE o.id = ?`).bind(Number(id)).first();
   if (!row) throw new Erro(404, 'OS não encontrada.');
   return row;
+}
+
+// ---------- NÃO ATENDIDA NA RUA (o pedido inteiro volta para a próxima rota) ----------
+export async function naoAtendidaOS(env, u, id, b = {}) {
+  if (!podeRua(u)) await negar(env, u, `os ${id}`, 'Tentou registrar não atendida sem permissão', 'Somente motorista, estoque ou gestão registram a ocorrência.');
+  const motivo = limpo(b.motivo);
+  if (!motivo || motivo.length < 3) throw new Erro(400, 'Conte por que não foi atendida (ex.: local fechado).');
+  const os = await carregarOS(env, id);
+  if (os.status !== 'em_rota') throw new Erro(409, `${os.numero} não está na rua.`);
+  const naRua = (await env.DB.prepare(`SELECT id FROM rotas_paradas WHERE os_id = ? AND status = 'em_rota'`).bind(os.id).all()).results || [];
+  if (naRua.length) {
+    for (const p of naRua) await Ops.atualizarParada(env, u, p.id, { status: 'frustrado', ocorrencia: motivo });
+  } else {
+    await env.DB.prepare(`UPDATE ordens_servico SET status = 'aberta' WHERE id = ? AND status = 'em_rota'`).bind(os.id).run();
+    await reprogramarOSNaoAtendida(env, os.id, motivo, u);
+  }
+  return detalheOSFluxo(env, u, os.id);
 }
 
 // ---------- CANCELAR O PEDIDO INTEIRO ----------

@@ -131,6 +131,9 @@ export async function listarCotacoes(env, u, q = null) {
   const where = ['1=1'];
   const bind = [];
   if (status && STATUS_VALIDOS.has(status)) { where.push('c.status = ?'); bind.push(status); }
+  const clienteId = Number(q?.get('cliente_id') || 0);
+  if (clienteId > 0) { where.push('c.cliente_id = ?'); bind.push(clienteId); }
+  if (q?.get('sem_os') === '1') where.push(`c.status NOT IN ('cancelada','perdida') AND (c.os_id IS NULL OR c.os_id IN (SELECT id FROM ordens_servico WHERE status = 'cancelada'))`);
   if (termo) {
     where.push('(c.codigo LIKE ? OR c.titulo LIKE ? OR COALESCE(c.cliente_nome, \'\') LIKE ?)');
     bind.push(`%${termo}%`, `%${termo}%`, `%${termo}%`);

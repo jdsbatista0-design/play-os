@@ -225,6 +225,7 @@ async function rotear(req, env) {
     ['POST', /^\/api\/os\/(\d+)\/reagendar$/, (id) => Fluxo.reagendarOS(env, u, id, b)],
     ['POST', /^\/api\/os\/(\d+)\/cancelar$/, (id) => Fluxo.cancelarOSRota(env, u, id, b)],
     ['POST', /^\/api\/os\/(\d+)\/concluir$/, (id) => Fluxo.concluirOSSemCilindro(env, u, id, b)],
+    ['POST', /^\/api\/os\/(\d+)\/nao-atendida$/, (id) => Fluxo.naoAtendidaOS(env, u, id, b)],
     ['GET', /^\/api\/inventarios$/, () => Ops.listarInventarios(env)],
     ['POST', /^\/api\/inventarios$/, () => Ops.iniciarInventario(env, u, b)],
     ['POST', /^\/api\/inventarios\/ciclico$/, () => Ops.iniciarInventarioCiclico(env, u, b)],

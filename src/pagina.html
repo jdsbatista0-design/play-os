@@ -490,6 +490,81 @@ details.more[open] > summary{margin-bottom:10px;padding-bottom:8px;border-bottom
 .niv-h{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;background:#fafbfd;border-bottom:1px solid var(--line);font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 .niv-h.agora{background:#fef2f2;color:var(--err)}
 .niv-h.hoje{background:#fffbeb;color:#92400e}
+
+/* ===== Fluxo da rota em turnos (14/12/2026): quadro do dia, corte e Nova OS sempre à mão ===== */
+.fx-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.fx-dias{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.fx-turnos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.fx-turno{border:1.5px solid var(--line-2);background:#fff;border-radius:13px;padding:9px 12px;text-align:left;display:flex;flex-direction:column;gap:2px;transition:.12s;min-width:0}
+.fx-turno.on{border-color:var(--brand);box-shadow:0 0 0 3px rgba(11,61,82,.09)}
+.fx-turno b{font-size:14.5px;color:var(--ink)}
+.fx-t-s{font-size:12px;color:var(--muted);line-height:1.3}
+.fx-t-s.urg{color:var(--err);font-weight:700}
+.fx-banner{border-radius:14px;padding:12px 14px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border:1px solid var(--line);background:#fff}
+.fx-banner.aberta{background:var(--brand-soft);border-color:#c6e2ee}
+.fx-banner.fechada{background:var(--warn-bg);border-color:var(--warn-bd)}
+.fx-banner.encerrada{background:var(--subtle)}
+.fx-b-t{font-weight:700;font-size:14.5px;color:var(--ink)}
+.fx-b-s{font-size:12.5px;color:var(--ink-2);margin-top:2px;line-height:1.4}
+.fx-board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:start}
+.fx-col{background:var(--subtle);border:1px solid var(--line);border-radius:14px;padding:9px;min-height:110px;min-width:0}
+.fx-col-h{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:13px;padding:2px 4px 2px}
+.fx-col-sub{font-size:11.5px;color:var(--muted);padding:0 4px 8px;line-height:1.35}
+.fx-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 11px;margin-bottom:8px;box-shadow:var(--sh);border-left:4px solid var(--line-2);min-width:0}
+.fx-card.preparar{border-left-color:#f59e0b}
+.fx-card.pronto{border-left-color:var(--ok)}
+.fx-card.na_rua{border-left-color:var(--acc)}
+.fx-card.entregue{border-left-color:#94a3b8}
+.fx-card-top{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.fx-cli{font-weight:700;font-size:14px;margin-top:5px;line-height:1.25;color:var(--ink);overflow-wrap:anywhere}
+.fx-onde{font-size:12px;color:var(--muted);margin-top:1px}
+.fx-itens{font-size:12.5px;color:var(--ink-2);margin-top:5px;line-height:1.45;overflow-wrap:anywhere}
+.fx-chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
+.fx-chip{display:inline-flex;align-items:center;gap:4px;border-radius:99px;padding:5px 10px;font-size:12px;font-weight:700;border:1px solid transparent;background:var(--subtle);color:var(--ink-2);white-space:nowrap}
+.fx-chip.ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd)}
+.fx-chip.falta{background:#fff;color:var(--err);border-color:var(--err-bd)}
+button.fx-chip{cursor:pointer}
+button.fx-chip.falta:hover{background:var(--err-bg)}
+.fx-corte{font-size:11.5px;color:var(--err);font-weight:600;margin-top:6px;line-height:1.35}
+.fx-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+.fx-decor{display:flex;align-items:center;gap:8px;margin-top:6px;padding:6px;border-radius:9px;background:#fdf4ff;border:1px solid #f5d0fe}
+.fx-mini{width:38px;height:38px;border-radius:8px;object-fit:cover;border:1px solid var(--line);flex:none;background:#fff}
+.fx-empty{font-size:12px;color:var(--muted);text-align:center;padding:14px 6px}
+.fx-col.compacto .fx-card{display:none}
+.fx-col.compacto .fx-ver{display:block}
+.fx-ver{display:none;width:100%;margin-top:2px}
+.fx-strip{background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh);padding:12px 14px;margin-bottom:14px;cursor:pointer}
+.fx-strip-h{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.fx-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+.fx-step{border-radius:10px;padding:8px 6px;text-align:center;background:var(--subtle)}
+.fx-step b{display:block;font-size:20px;line-height:1.1}
+.fx-step span{font-size:11px;color:var(--muted);font-weight:600}
+.fx-step.preparar b{color:#b45309}.fx-step.pronto b{color:var(--ok)}.fx-step.na_rua b{color:var(--acc)}.fx-step.entregue b{color:#475569}
+.fx-cta{margin-top:10px;font-size:13px;font-weight:700;color:var(--brand)}
+.fx-tl{border-left:2px solid var(--line-2);margin:6px 0 0 6px;padding-left:12px}
+.fx-tl-i{position:relative;padding:0 0 10px}
+.fx-tl-i:before{content:'';position:absolute;left:-17px;top:4px;width:8px;height:8px;border-radius:99px;background:var(--brand)}
+.fx-tl-i.corte:before{background:var(--err)}
+.fx-tam{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px}
+.fx-tam-it{border:1px solid var(--line-2);border-radius:10px;padding:6px 8px;background:#fff;display:flex;align-items:center;justify-content:space-between;gap:4px}
+.fx-tam-it.on{border-color:var(--brand);background:var(--brand-soft)}
+.fx-tam-it b{font-size:12.5px}
+.fx-tam-it button{border:1px solid var(--line-2);background:#fff;border-radius:7px;width:26px;height:26px;font-weight:800;line-height:1;padding:0}
+.seg-bar button:disabled{opacity:.45;cursor:not-allowed}
+.fab{position:fixed;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:41;background:var(--brand);color:#fff;border:0;border-radius:999px;padding:13px 18px;font-weight:700;font-size:14.5px;display:none;align-items:center;gap:7px;box-shadow:0 10px 24px rgba(11,61,82,.35)}
+.fab svg{width:18px;height:18px}
+.fab:active{transform:scale(.96)}
+.top-nova{display:inline-flex}
+@media (max-width:920px){
+  .fx-board{grid-template-columns:1fr}
+  .fab{display:inline-flex}
+  .top-nova{display:none}
+  .wrap{padding-bottom:150px}
+}
+@media (max-width:560px){
+  .fx-banner{flex-direction:column;align-items:stretch}
+  .fx-banner .btn{width:100%;padding:12px}
+}
 </style>
 </head>
 <body>
@@ -509,7 +584,8 @@ const S = {
   visao: null, filaData: null, filaPessoa: '', balancoData: null, balDias: 7,
   centralData: null, centralDono: '',
   // Rotas e Ordens de Serviço
-  rotasSub: 'dia', // 'dia' | 'os'
+  rotasSub: 'dia', // 'dia' (quadro do dia) | 'os' | 'coletas'
+  quadro: null, fxData: '', fxTurno: '', fxVerTudo: false, fxInd: null, // fluxo da rota em turnos (14/12/2026)
   osData: null, osStatus: 'abertas', osBusca: '',
   cacaData: null, cacaTab: 'vencidos', // 'vencidos' | 'perdidos' | 'caminhao'
   osIndData: null, osIndDias: 30,
@@ -895,6 +971,7 @@ async function boot() {
   try {
     const b = await api('/api/boot');
     S.eu = b.eu; S.ref = b.ref; S.tipos = b.ref?.tamanhos || [];
+    ligarAtualizacaoFluxo();
   } catch {
     S.eu = null; render(); return;
   }
@@ -916,21 +993,25 @@ async function carregar(aba) {
         api('/api/visao-geral'),
         api('/api/cilindros/matriz'),
         api('/api/clientes'),
+        carregarQuadroFx(agoraFx().data, true).catch(() => null),
       ]);
       if (ct.status === 'fulfilled' && ct.value) S.centralData = ct.value;
       if (v.status === 'fulfilled') S.visao = v.value;
       if (c.status === 'fulfilled') { S.cilData = c.value; S.tipos = c.value.tipos || S.tipos; }
       if (cl.status === 'fulfilled') S.clientesBase = cl.value;
     } else if (aba === 'rotas') {
-      const [gv, cl, osR] = await Promise.allSettled([
+      const [qd, gv, cl, osR, ind] = await Promise.allSettled([
+        carregarQuadroFx(),
         api('/api/gestao-vista'),
         api('/api/clientes'),
         api('/api/os?status=' + encodeURIComponent(S.osStatus || 'abertas')),
+        S.eu?.gestao ? api('/api/logistica/indicadores?dias=30') : Promise.resolve(null),
       ]);
+      if (qd.status === 'rejected') toast('Quadro do dia: ' + (qd.reason?.message || 'falha ao carregar'), 'err');
       if (gv.status === 'fulfilled') { S.gvData = gv.value; S.cilData = gv.value; S.tipos = gv.value.tipos || S.tipos; }
-      else throw gv.reason;
       if (cl.status === 'fulfilled') S.clientesBase = cl.value;
       if (osR.status === 'fulfilled' && osR.value) S.osData = osR.value;
+      if (ind.status === 'fulfilled' && ind.value) S.fxInd = ind.value;
     } else if (aba === 'cilindros') {
       const [gv, cl, inv, ops, ccR] = await Promise.allSettled([
         api('/api/gestao-vista'), api('/api/clientes'), api('/api/inventarios'), api('/api/operacoes?limit=80'), api('/api/caca'),
@@ -1004,8 +1085,10 @@ function render() {
   const podeBalanco = S.eu.gestao || ['estoque', 'operacao', 'coordenacao'].includes(S.eu.funcao);
   const podeDecor = S.eu.gestao || ['vendas', 'comercial', 'coordenacao'].includes(S.eu.funcao) || (S.eu.permissoes || []).includes('cotacoes');
   const decorAb = (S.decorCotacoes?.contadores?.rascunho || 0) + (S.decorCotacoes?.contadores?.enviada || 0);
-  const rotasQtd = (S.gvData?.paradas || []).filter((p) => p.status !== 'concluido' && p.status !== 'cancelado').length
-    || ((S.visao?.operacional?.esteira_aberta || 0) + (S.visao?.recolhimentos_contadores?.fora_esteira || 0));
+  const rotasQtd = S.quadro?.eh_hoje
+    ? (S.quadro.cards || []).filter((c) => ['preparar', 'pronto', 'na_rua'].includes(c.etapa)).length
+    : ((S.gvData?.paradas || []).filter((p) => p.status !== 'concluido' && p.status !== 'cancelado').length
+      || ((S.visao?.operacional?.esteira_aberta || 0) + (S.visao?.recolhimentos_contadores?.fora_esteira || 0)));
   const cilsQtd = (S.cilData?.cilindros || []).filter((c) => c.condicao_op !== 'baixado').length || (S.visao?.patrimonial?.total_ativos || 0);
   const ctrPend = (S.ctrDados?.contadores?.atrasados || 0) + (S.diariasDados?.resumo?.pendentes_qtd || 0) + (S.ctrProrrogacoes || []).length;
   const agoraQtd = S.centralData?.contadores?.agora || '';
@@ -1137,12 +1220,14 @@ function render() {
         </div>
         <div class="row" style="gap:6px">
           <button class="mob-menu-btn" aria-label="Buscar" title="Buscar cilindro, cliente ou contrato" onclick="abrirBuscaMobile()">${IC.search}</button>
+          ${podeNovaOSFx() ? `<button class="btn sm pri top-nova" onclick="iniciarFluxo('entrega')">${IC.plus} Nova OS</button>` : ''}
           <button class="btn sm" onclick="abrirLeitorQR()">${IC.qr} <span class="hide-sm">Identificar</span></button>
         </div>
       </header>
       <main class="wrap">${corpo}</main>
     </div>
     ${renderBarraLote()}
+    ${podeNovaOSFx() && !(S.selCils || []).length && S.aba !== 'inicio' ? `<button class="fab" onclick="iniciarFluxo('entrega',{canal:'rota'})">${IC.plus} Nova OS</button>` : ''}
     <nav class="mnav">
       ${mobTabs.map((a) => `<button class="${itemAtivo(a) ? 'on' : ''}" onclick="ir('${a.id}')">${a.ic}<span>${a.label}</span>${a.badge ? `<span class="mdot">${a.badge}</span>` : ''}</button>`).join('')}
     </nav>
@@ -1329,7 +1414,10 @@ async function iniciarFluxo(modo, pre = {}) {
     enchEtapa: pre.enchEtapa || 'receber', // 'receber' | 'devolver' (para modo === 'enchimento')
     regime: pre.regime || 'comodato', // 'comodato' | 'troca_livre' (para entrega/troca)
     canal: canalDefault, // 'rota' | 'balcao'
-    data_programada: pre.data_programada || hojeIso(),
+    data_programada: pre.data_programada || proximaJanelaFx().data,
+    turno: pre.turno || proximaJanelaFx().turno, // rota em turnos (14/12/2026)
+    encaixe_motivo: '', nota_numero: '', itens_texto: pre.itens_texto || '',
+    porTamanho: {}, decor_ids: pre.decor_ids || [], decorCliente: [],
     obs: pre.obs || '',
     cliente_id: pre.cliente_id || null,
     cliente_nome: pre.cliente_nome || '',
@@ -1360,7 +1448,7 @@ async function iniciarFluxo(modo, pre = {}) {
     }
   }
   renderFluxo();
-  if (_W.cliente_id) verificarContratoClienteOS(_W.cliente_id);
+  if (_W.cliente_id) { verificarContratoClienteOS(_W.cliente_id); carregarDecorClienteNovaOS(_W.cliente_id); }
 }
 
 async function selecionarClienteFluxo(id, nome = '') {
@@ -1373,8 +1461,9 @@ async function selecionarClienteFluxo(id, nome = '') {
   w.ctrGerado = null;
   w.precisaContrato = false;
   w.contrato_status = w.cliente_id ? { carregando: true } : null;
+  w.decor_ids = []; w.decorCliente = [];
   renderFluxo();
-  if (w.cliente_id) await verificarContratoClienteOS(w.cliente_id);
+  if (w.cliente_id) { carregarDecorClienteNovaOS(w.cliente_id); await verificarContratoClienteOS(w.cliente_id); }
 }
 
 async function verificarContratoClienteOS(cliId) {
@@ -1656,10 +1745,7 @@ function renderFluxo() {
         <button type="button" class="${canal === 'rota' ? 'on' : ''}" onclick="_W.canal='rota';renderFluxo()">Rota</button>
         ${podeBalcao ? `<button type="button" class="${canal === 'balcao' ? 'on' : ''}" onclick="_W.canal='balcao';renderFluxo()">Balcão</button>` : ''}
       </div>
-      ${canal === 'rota' ? `<div class="grid g2" style="margin-top:8px;gap:8px">
-        <div class="field" style="margin:0"><label>Data da rota</label><input class="input" type="date" style="padding:7px 9px;font-size:13.5px" value="${esc(w.data_programada || hojeIso())}" onchange="_W.data_programada=this.value"></div>
-        <div class="field" style="margin:0"><label>Observação p/ motorista</label><input class="input" style="padding:7px 9px;font-size:13.5px" value="${esc(w.obs || '')}" placeholder="Ex.: Portaria fundos" oninput="_W.obs=this.value"></div>
-      </div>` : ''}
+      ${canal === 'rota' ? blocoRotaNovaOSFx() : ''}
     </div>`;
 
   // Painel dedicado da coluna direita para ENCHIMENTO DE CASCO PRÓPRIO DO CLIENTE
@@ -1819,9 +1905,11 @@ function renderFluxo() {
     </div>` : '';
 
   const blocoSaida = (w.modo === 'entrega' || w.modo === 'troca') ? `
+    ${canal === 'rota' && w.modo === 'entrega' ? blocoPorTamanhoFx() : ''}
+    ${canal === 'rota' && w.modo === 'troca' ? `<div class="small" style="margin:0 0 8px;padding:7px 10px;border-radius:9px;background:var(--brand-soft);color:var(--brand)">Na rota, sem escolher o cilindro que sai, vai um cheio do mesmo tamanho do que volta (o estoque separa).</div>` : ''}
     <div class="card" style="padding:12px;margin-bottom:0;background:#fafbfc">
       <div class="between" style="margin-bottom:8px">
-        <b style="font-size:13px">${w.modo === 'troca' ? 'Sai da Play (pronto)' : 'Cilindro(s) para entrega'} (${w.saidas.length})</b>
+        <b style="font-size:13px">${w.modo === 'troca' ? 'Sai da Play (pronto)' : canal === 'rota' ? 'Ou escolha o cilindro agora' : 'Cilindro(s) para entrega'} (${w.saidas.length})</b>
         <button type="button" class="btn xs" onclick="abrirLeitorQR((cod)=>{addSaidaFluxo(cod);renderFluxo()},{filtro:'saida'})">${IC.qr} Bipar</button>
       </div>
 
@@ -1914,6 +2002,11 @@ function textoRodapeFluxo() {
   if (canal === 'balcao') {
     if ((w.modo === 'entrega' || w.modo === 'troca' || (ehEnch && enchEtapa === 'devolver')) && !w.saidas.length) faltam.push('cilindro saindo');
     if ((w.modo === 'retirada' || w.modo === 'troca' || (ehEnch && enchEtapa === 'receber')) && !w.entradas.length) faltam.push('cilindro voltando');
+  } else {
+    const nTam = Object.values(w.porTamanho || {}).reduce((s2, n) => s2 + (Number(n) || 0), 0);
+    const temAlgo = w.saidas.length || w.entradas.length || nTam || (w.decor_ids || []).length || String(w.itens_texto || '').trim();
+    if (!temAlgo) faltam.push(w.modo === 'retirada' ? 'cilindro para recolher' : 'o que vai (tamanho, cilindro, decoração ou outros)');
+    if ((w.modo === 'troca') && !w.entradas.length) faltam.push('cilindro que volta');
   }
   if (faltam.length) return `Falta informar: <b>${faltam.join(' · ')}</b>`;
   const partes = [];
@@ -1921,6 +2014,9 @@ function textoRodapeFluxo() {
   if (w.modo === 'entrega' || w.modo === 'troca') partes.push(w.regime === 'troca_livre' ? 'Troca livre' : 'Comodato');
   if (ehEnch) partes.push(enchEtapa === 'receber' ? 'Coleta/Entrada casco' : 'Devolução casco cheio');
   if (w.saidas.length) partes.push(`${w.saidas.length} saindo`);
+  { const nTam = Object.values(w.porTamanho || {}).reduce((s2, n) => s2 + (Number(n) || 0), 0); if (nTam) partes.push(`${nTam} por tamanho`); }
+  if ((w.decor_ids || []).length) partes.push(`${w.decor_ids.length} decoração(ões)`);
+  if (canal === 'rota') partes.push(nomeJanelaFx(w.data_programada, w.turno));
   if (w.entradas.length) partes.push(`${w.entradas.length} voltando`);
   if (String(w.pedido_gestor || '').trim()) partes.push(`Ped. ${esc(w.pedido_gestor.trim())}`);
   return `<span style="color:var(--ok);font-weight:600">Pronto: ${partes.join(' · ')}</span>`;
@@ -1994,30 +2090,49 @@ async function concluirFluxo(acao) {
   w.salvando = true; renderFluxo();
   try {
     if (acao === 'rota') {
-      const nParadas = Math.max(1, w.saidas.length, w.entradas.length);
-      for (let i = 0; i < nParadas; i++) {
-        const sai = w.saidas[i]?.codigo || null;
-        const ent = w.entradas[i]?.codigo || null;
-        const tipoPar = sai && ent ? 'troca' : sai ? 'entrega' : ent ? 'retirada' : modoEf;
-        const obsAuto = w.modo === 'enchimento'
-          ? `[Enchimento casco próprio · ${w.enchEtapa === 'devolver' ? 'Entregar cheio' : 'Buscar p/ encher'}] ${String(w.obs || '').trim()}`.trim()
-          : (String(w.obs || '').trim() || undefined);
-        await api('/api/logistica', {
-          method: 'POST',
-          body: {
-            tipo: tipoPar,
-            cliente_id: w.cliente_id,
-            cilindro_entrega: sai,
-            cilindro_recolha: ent,
-            pedido_gestor: (tipoPar === 'entrega' || tipoPar === 'troca') ? ped : undefined,
-            data_programada: w.data_programada || hojeIso(),
-            obs: obsAuto,
-          },
+      const itens = [];
+      const ehEnchFl = w.modo === 'enchimento';
+      if (w.modo === 'entrega' || (ehEnchFl && w.enchEtapa === 'devolver')) {
+        for (const sa of w.saidas) itens.push({ tipo: 'entrega', cilindro_entrega: sa.codigo });
+        if (w.modo === 'entrega') {
+          for (const [tam, n] of Object.entries(w.porTamanho || {})) if (Number(n) > 0) itens.push({ tipo: 'entrega', tamanho: tam, quantidade: Number(n) });
+        }
+      } else if (w.modo === 'troca') {
+        w.entradas.forEach((en, i) => {
+          const sa = w.saidas[i];
+          itens.push(sa ? { tipo: 'troca', cilindro_recolha: en.codigo, cilindro_entrega: sa.codigo } : { tipo: 'troca', cilindro_recolha: en.codigo, tamanho: en.tipo });
         });
+        w.saidas.slice(w.entradas.length).forEach((sa) => itens.push({ tipo: 'entrega', cilindro_entrega: sa.codigo }));
+      } else {
+        for (const en of w.entradas) if (!en.sem_identificacao) itens.push({ tipo: 'retirada', cilindro_recolha: en.codigo });
       }
+      if (!itens.length && !(w.decor_ids || []).length && !String(w.itens_texto || '').trim()) {
+        w.salvando = false; renderFluxo();
+        return toast('Adicione o que vai no pedido: cilindro, tamanho, decoração ou outros itens.', 'err');
+      }
+      const obsAuto = ehEnchFl
+        ? `[Enchimento casco próprio · ${w.enchEtapa === 'devolver' ? 'Entregar cheio' : 'Buscar p/ encher'}] ${String(w.obs || '').trim()}`.trim()
+        : (String(w.obs || '').trim() || undefined);
+      const r = await api('/api/os/rota', {
+        method: 'POST',
+        body: {
+          cliente_id: w.cliente_id,
+          pedido_gestor: ped || undefined,
+          data: w.data_programada,
+          turno: w.turno,
+          encaixe_motivo: String(w.encaixe_motivo || '').trim() || undefined,
+          nota_numero: String(w.nota_numero || '').trim() || undefined,
+          itens_texto: String(w.itens_texto || '').trim() || undefined,
+          decor_ids: w.decor_ids || [],
+          itens,
+          obs: obsAuto,
+        },
+      });
       fecharModal();
-      toast(`${nParadas} OS enviada(s) para Rotas do dia!`, 'ok');
-      ir('rotas', 'dia');
+      const falta = (r.checklist?.faltando || []).map((f) => FALTA_FX[f]?.toLowerCase() || f);
+      toast(`${r.numero} criada · rota da ${r.janela_nome}${falta.length ? ` · falta ${falta.join(', ')}` : ' · pronta para sair'}`, 'ok');
+      S.fxData = r.data_prevista; S.fxTurno = r.turno; S.rotasSub = 'dia';
+      ir('rotas');
       return;
     }
     const r = await api('/api/operacoes/lote', {
@@ -2144,6 +2259,7 @@ function telaVisaoGeral() {
   };
 
   return `
+    ${faixaFluxoHoje()}
     ${podeCriarOS ? `<div class="hero-actions">
       <button class="act-big pri" onclick="iniciarFluxo('entrega')"><span class="act-ic">${IC.out}</span><div><b>Nova OS (Entrega / Troca)</b><span>Abrir atendimento (${sig.cheios_prontos || 0} prontos)</span></div></button>
       <button class="act-big ok" onclick="iniciarFluxo('retirada')"><span class="act-ic">${IC.in}</span><div><b>Nova OS (Retirada)</b><span>Recolher ou receber devolução</span></div></button>
@@ -3054,11 +3170,11 @@ async function confirmarEncherPequenoSub(continuar) {
 // ======================== 2. GESTÃO À VISTA (KANBAN + MATRIZ + ROTAS DO DIA — SUBSTITUI ESTEIRA) ========================
 async function mandarRecolhimentoParaEsteira(clienteId, codigoCilindro, tipo = 'retirada') {
   if (tipo === 'troca') {
-    return iniciarFluxo('troca', { cliente_id: clienteId, cilindro_retorno: codigoCilindro });
+    return iniciarFluxo('troca', { cliente_id: clienteId, cilindro_retorno: codigoCilindro, canal: 'rota' });
   }
   try {
-    await api('/api/logistica', { method: 'POST', body: { tipo: 'retirada', cliente_id: clienteId, cilindro_recolha: codigoCilindro, prioridade: 'alta', data_programada: hojeIso() } });
-    toast(`${codigoCilindro} adicionado às Rotas do dia!`, 'ok');
+    const r = await api('/api/os/rota', { method: 'POST', body: { cliente_id: clienteId, itens: [{ tipo: 'retirada', cilindro_recolha: codigoCilindro }] } });
+    toast(`${r.numero}: coleta de ${codigoCilindro} na rota da ${r.janela_nome}.`, 'ok');
     await carregar(S.aba);
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -3465,23 +3581,29 @@ function renderGVCorpo() {
 }
 
 function telaRotasUnificada() {
-  const isMot = ['motorista', 'entrega'].includes(S.eu?.funcao);
-  const podeCriarOS = S.eu?.gestao || ['estoque', 'operacao', 'coordenacao', 'vendas', 'comercial'].includes(S.eu?.funcao);
-  if (S.modoMotorista && S.rotasSub !== 'os') return telaRotasDia();
-  const paradasAtivas = (S.gvData?.paradas || []).filter((p) => p.status !== 'concluido' && p.status !== 'cancelado').length;
   const osAbertas = S.osData?.contadores?.abertas || 0;
+  const sugestoes = (S.gvData?.avisos_recolhimento || []).filter((a) => !a.ja_na_esteira);
+  const sub = ['os', 'coletas'].includes(S.rotasSub) ? S.rotasSub : 'dia';
   return `
-    <div class="between" style="margin-bottom:12px;gap:8px;flex-wrap:wrap">
-      <div class="pills">
-        <button class="${S.rotasSub !== 'os' ? 'on' : ''}" onclick="S.rotasSub='dia';render()">Rotas do dia${paradasAtivas ? ` (${paradasAtivas})` : ''}</button>
-        <button class="${S.rotasSub === 'os' ? 'on' : ''}" onclick="S.rotasSub='os';render()">Todas as OS${osAbertas ? ` (${osAbertas})` : ''}</button>
-      </div>
-      <div class="row" style="gap:10px">
-        ${S.rotasSub !== 'os' ? `<label class="row small" style="cursor:pointer;font-weight:600;color:var(--ink-2)"><input type="checkbox" ${S.modoMotorista ? 'checked' : ''} onchange="S.modoMotorista=this.checked;render()"> Modo Motorista</label>` : ''}
-        ${podeCriarOS ? `<button class="btn sm pri" onclick="iniciarFluxo('entrega')">${IC.plus} Nova OS</button>` : ''}
-      </div>
+    <div class="pills" style="margin-bottom:12px">
+      <button class="${sub === 'dia' ? 'on' : ''}" onclick="S.rotasSub='dia';render()">Quadro do dia</button>
+      <button class="${sub === 'os' ? 'on' : ''}" onclick="S.rotasSub='os';render()">Todas as OS${osAbertas ? ` (${osAbertas})` : ''}</button>
+      ${papelFx() !== 'motorista' ? `<button class="${sub === 'coletas' ? 'on' : ''}" onclick="S.rotasSub='coletas';render()">Coletas sugeridas${sugestoes.length ? ` (${sugestoes.length})` : ''}</button>` : ''}
     </div>
-    ${S.rotasSub === 'os' ? telaOrdensServico() : telaRotasDia()}`;
+    ${sub === 'os' ? telaOrdensServico() : sub === 'coletas' ? telaColetasSugeridas(sugestoes) : telaQuadroFx()}`;
+}
+function telaColetasSugeridas(avisos) {
+  if (!avisos.length) return `<div class="card empty"><b>Nenhuma coleta sugerida</b>Cilindros vencidos ou parados no cliente aparecem aqui.</div>`;
+  return `<div class="small" style="margin-bottom:8px">Cilindros vencidos ou parados no cliente, ainda sem OS. A coleta entra no quadro na próxima rota aberta.</div>
+    <div class="fx-board" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${avisos.map((a) => `<div class="ecard" style="border-left:3px solid var(--acc);background:#fffdf9">
+      <div class="between"><span class="badge ${a.urgencia === 'atrasado' ? 'err' : 'acc'}">${a.urgencia === 'atrasado' ? `Vencido ${a.dias_atraso}d` : a.urgencia === 'hoje' ? 'Vence hoje' : `Parado ${a.dias_no_cliente}d`}</span><b class="mono small">${esc(a.codigo)}</b></div>
+      <div style="font-weight:700;margin-top:4px">${esc(a.cliente_nome)}</div>
+      <div class="small">${esc(tipoLabel(a))} · ${esc(a.bairro || 'Sem bairro')}</div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn sm pri" style="flex:1" onclick="mandarRecolhimentoParaEsteira(${a.cliente_id},'${esc(a.codigo)}','retirada')">+ OS de coleta</button>
+        <button class="btn sm" style="flex:1" onclick="mandarRecolhimentoParaEsteira(${a.cliente_id},'${esc(a.codigo)}','troca')">+ OS de troca</button>
+      </div>
+    </div>`).join('')}</div>`;
 }
 
 function rotaTipoInfo(tipo) {
@@ -3716,8 +3838,8 @@ async function verFotoParada(paradaId) {
       <div class="df"><button class="btn pri" onclick="fecharModal()">Fechar</button></div>`, { sub: temModalAberto() });
   } catch (e) { toast(e.message, 'err'); }
 }
-function abrirConcluirParada(id) {
-  const p = (S.gvData?.paradas || []).find((x) => x.id === id); if (!p) return;
+function abrirConcluirParada(id, pObj = null) {
+  const p = pObj || (S.gvData?.paradas || []).find((x) => x.id === id); if (!p) return;
   window._fotoParadaTmp = '';
   const ti = rotaTipoInfo(p.tipo);
   const ehMotorista = !S.eu?.gestao && ['motorista', 'entrega'].includes(S.eu?.funcao);
@@ -3771,6 +3893,777 @@ async function confirmarParadaSub(id, f) {
   } catch (e) { toast(e.message, 'err'); }
 }
 
+// ======================== FLUXO DA ROTA EM TURNOS — QUADRO DO DIA (pedido do Jow, 14/12/2026) ========================
+// Nova OS → Preparar (nota · separação · contrato) → Pronto p/ sair → Na rua → Entregue.
+// No corte de cada rota, o que não está pronto vai sozinho para a próxima rota. A rota sai com o que está pronto.
+const ETAPAS_FX = {
+  preparar: { nome: 'Preparar', sub: 'Falta nota, separação ou contrato' },
+  pronto: { nome: 'Pronto p/ sair', sub: 'Tudo certo: é só carregar' },
+  na_rua: { nome: 'Na rua', sub: 'Saiu com o motorista' },
+  entregue: { nome: 'Entregue', sub: 'Atendidos neste turno' },
+};
+const FALTA_FX = { nota: 'Nota', separacao: 'Separação', contrato: 'Contrato' };
+const NOME_TURNO_FX = { manha: 'Manhã', tarde: 'Tarde' };
+const IC_BALAO = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="9" rx="6" ry="7"/><path d="M12 16v1.5"/><path d="M11 17.5h2l-1 1.6z"/><path d="M12 19.2c0 1.2-1.2 1.6-1.2 2.8"/></svg>`;
+
+function papelFx() {
+  if (S.eu?.gestao) return 'gestao';
+  const f = S.eu?.funcao;
+  if (['motorista', 'entrega'].includes(f)) return 'motorista';
+  if (['estoque', 'operacao'].includes(f)) return 'estoque';
+  return 'vendas';
+}
+function podeNovaOSFx() {
+  return !!(S.eu?.gestao || ['estoque', 'operacao', 'coordenacao', 'vendas', 'comercial'].includes(S.eu?.funcao));
+}
+function visaoMotoristaFx() {
+  return papelFx() === 'motorista' || !!S.modoMotorista;
+}
+function ordemEtapasFx() {
+  return visaoMotoristaFx() ? ['pronto', 'na_rua', 'preparar', 'entregue'] : ['preparar', 'pronto', 'na_rua', 'entregue'];
+}
+function regrasFx() {
+  return S.ref?.rota || { manha: { corte: '10:00', fim: '12:00' }, tarde: { corte: '14:00', fim: '18:00' }, sabado: 'nao' };
+}
+function agoraFx() {
+  const iso = new Date(Date.now() - 3 * 3600000).toISOString();
+  return { data: iso.slice(0, 10), hora: iso.slice(11, 16) };
+}
+function minDiaFx(h) { const [a, b] = String(h || '00:00').split(':').map(Number); return a * 60 + b; }
+function diaSemanaFx(data) { const [a, m, d] = data.split('-').map(Number); return new Date(Date.UTC(a, m - 1, d)).getUTCDay(); }
+function turnosDoDiaFx(data) {
+  const dow = diaSemanaFx(data);
+  if (dow === 0) return [];
+  if (dow === 6) return regrasFx().sabado === 'manha' ? ['manha'] : [];
+  return ['manha', 'tarde'];
+}
+function situacaoJanelaFx(data, turno) {
+  const ag = agoraFx();
+  if (data > ag.data) return 'aberta';
+  if (data < ag.data) return 'encerrada';
+  const j = regrasFx()[turno] || regrasFx().manha;
+  const h = minDiaFx(ag.hora);
+  if (h < minDiaFx(j.corte)) return 'aberta';
+  if (h < minDiaFx(j.fim)) return 'fechada';
+  return 'encerrada';
+}
+function proximaJanelaFx() {
+  let d = agoraFx().data;
+  for (let i = 0; i < 21; i++) {
+    for (const t of turnosDoDiaFx(d)) if (situacaoJanelaFx(d, t) === 'aberta') return { data: d, turno: t };
+    d = somarDiasIso(d, 1);
+  }
+  return { data: somarDiasIso(agoraFx().data, 1), turno: 'manha' };
+}
+function txtMinFx(m) {
+  if (m == null) return '';
+  const a = Math.max(0, Math.round(m));
+  if (a < 60) return `${a} min`;
+  const h = Math.floor(a / 60), r = a % 60;
+  return r ? `${h}h${String(r).padStart(2, '0')}` : `${h}h`;
+}
+function nomeDiaFx(data) {
+  const hoje = agoraFx().data;
+  if (data === hoje) return 'Hoje';
+  if (data === somarDiasIso(hoje, 1)) return 'Amanhã';
+  if (data === somarDiasIso(hoje, -1)) return 'Ontem';
+  const dias = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  return `${dias[diaSemanaFx(data)]} ${dataBR(data).slice(0, 5)}`;
+}
+function nomeJanelaFx(data, turno) {
+  return `${(NOME_TURNO_FX[turno] || turno || '').toLowerCase()} de ${nomeDiaFx(data).toLowerCase()}`;
+}
+function horaLocalFx(ts) {
+  const s = String(ts || '').trim();
+  if (!s) return null;
+  const ms = Date.parse(s.includes('T') ? s : s.replace(' ', 'T') + 'Z');
+  if (!Number.isFinite(ms)) return null;
+  const iso = new Date(ms - 3 * 3600000).toISOString();
+  return { data: iso.slice(0, 10), hora: iso.slice(11, 16) };
+}
+function tamanhoLabelFx(cod) {
+  const t = (S.tipos || []).find((x) => x.codigo === cod);
+  return t ? tipoLabelCurto(t) : (cod || '?');
+}
+function cardFx(id) {
+  return (S.quadro?.cards || []).find((c) => Number(c.id) === Number(id)) || null;
+}
+
+async function carregarQuadroFx(data = null, silencioso = false) {
+  const d = data || S.fxData || '';
+  const q = await api('/api/logistica/quadro' + (d ? '?data=' + encodeURIComponent(d) : ''));
+  S.quadro = q;
+  S.fxData = q.data;
+  if (q.movidos?.length && !silencioso) {
+    const m = q.movidos;
+    toast(m.length === 1
+      ? `${m[0].numero} passou para a ${nomeJanelaFx(m[0].para.data, m[0].para.turno)}: ${m[0].motivo}`
+      : `${m.length} pedidos passaram para a próxima rota (${m.map((x) => x.numero).join(', ')})`, 'err');
+  }
+  return q;
+}
+async function atualizarFluxoTela() {
+  if (S.aba === 'rotas') return carregar('rotas');
+  try { await carregarQuadroFx(null, true); } catch {}
+  render();
+}
+function mudarDiaFx(delta) {
+  const base = S.quadro?.data || agoraFx().data;
+  let d = somarDiasIso(base, delta);
+  for (let i = 0; i < 3 && !turnosDoDiaFx(d).length; i++) d = somarDiasIso(d, delta >= 0 ? 1 : -1);
+  irDiaFx(d);
+}
+async function irDiaFx(d) {
+  try { await carregarQuadroFx(d); S.fxTurno = ''; render(); } catch (e) { toast(e.message, 'err'); }
+}
+
+function itensResumoFx(c) {
+  const levar = (c.itens || []).filter((i) => ['entrega', 'troca'].includes(i.tipo));
+  const recolher = (c.itens || []).filter((i) => ['retirada', 'devolucao', 'troca'].includes(i.tipo) && i.cil_recolha_codigo);
+  const partes = [];
+  if (levar.length) {
+    const grupos = new Map();
+    for (const i of levar) {
+      const tam = i.cil_entrega_tipo || i.capacidade_solicitada || '?';
+      const g = grupos.get(tam) || { n: 0, cods: [] };
+      g.n++;
+      if (i.cil_entrega_codigo) g.cods.push(i.cil_entrega_codigo);
+      grupos.set(tam, g);
+    }
+    partes.push('Levar: ' + [...grupos].map(([tam, g]) => `<b>${g.n}× ${esc(tamanhoLabelFx(tam))}</b>${g.cods.length ? ` <span class="mono">${esc(g.cods.join(', '))}</span>${g.cods.length < g.n ? ' <span class="small">+ a separar</span>' : ''}` : ' <span class="small">(a separar)</span>'}`).join(' · '));
+  }
+  if (recolher.length) partes.push(`Recolher: <b class="mono">${esc(recolher.map((i) => i.cil_recolha_codigo).join(', '))}</b>`);
+  if (c.itens_texto) partes.push(`Levar também: ${esc(c.itens_texto)}`);
+  return partes.join('<br>');
+}
+function fotoModeloUrl(modeloId, versao, mini = true) {
+  return `/api/decoracao/modelos/${modeloId}/foto?${mini ? 'mini=1&' : ''}v=${encodeURIComponent(versao || '')}`;
+}
+function decorResumoFx(c) {
+  return (c.decoracoes || []).map((d) => `<div class="fx-decor">
+    ${d.tem_foto && d.modelo_id ? `<img class="fx-mini" loading="lazy" src="${fotoModeloUrl(d.modelo_id, d.modelo_versao)}" alt="">` : `<span class="fx-mini" style="display:grid;place-items:center;color:#a21caf">${IC_BALAO}</span>`}
+    <div style="min-width:0"><b style="font-size:12.5px">${esc(d.titulo)}</b>${Number(d.quantidade) > 1 ? ` <span class="small">× ${d.quantidade}</span>` : ''}<div class="small">${esc(d.codigo)}${d.separado_em ? ' · separada ✓' : ''}</div></div>
+  </div>`).join('');
+}
+function chipsFx(c) {
+  const pd = S.quadro?.pode || {};
+  const chk = c.checklist || {};
+  const aberta = c.status === 'aberta';
+  const out = [];
+  const chip = (k, rotulo, acao) => {
+    const st = chk[k];
+    if (!st || st === 'nao_se_aplica') return;
+    if (st === 'ok') {
+      out.push(`<span class="fx-chip ok">✓ ${rotulo}${k === 'nota' && c.nota_numero ? ' ' + esc(c.nota_numero) : ''}</span>`);
+      return;
+    }
+    out.push(acao ? `<button type="button" class="fx-chip falta" onclick="event.stopPropagation();${acao}">✗ ${rotulo}</button>` : `<span class="fx-chip falta">✗ ${rotulo}</span>`);
+  };
+  chip('nota', 'Nota', aberta && pd.nota ? `abrirNotaOS(${c.id})` : '');
+  chip('separacao', 'Separação', aberta && pd.separar ? `abrirSeparacaoOS(${c.id})` : '');
+  chip('contrato', 'Contrato', aberta && papelFx() !== 'motorista' ? `acaoContratoOS(${c.id})` : '');
+  return out.join('');
+}
+function tipoOSFx(c) {
+  const tipos = new Set((c.itens || []).map((i) => (i.tipo === 'devolucao' ? 'retirada' : i.tipo)));
+  if ((c.decoracoes || []).length && !tipos.size) return { nome: 'Decoração', cor: 'brand' };
+  if (tipos.has('troca')) return { nome: 'Troca', cor: 'brand' };
+  if (tipos.has('entrega') || c.itens_texto || (c.decoracoes || []).length) return { nome: 'Entrega', cor: 'brand' };
+  if (tipos.has('retirada')) return { nome: 'Coleta', cor: 'warn' };
+  return { nome: 'Pedido', cor: '' };
+}
+function renderCardFx(c) {
+  const pd = S.quadro?.pode || {};
+  const ti = tipoOSFx(c);
+  const onde = [c.cliente_bairro, c.cliente_cidade && c.cliente_cidade !== 'Curitiba' ? c.cliente_cidade : ''].filter(Boolean).join(' · ');
+  const saiu = horaLocalFx(c.saiu_em);
+  const hora = c.etapa === 'entregue' ? (c.entregue_hora ? `entregue ${c.entregue_hora}` : '')
+    : c.etapa === 'na_rua' && saiu ? (saiu.data !== agoraFx().data ? `saiu ${dataBR(saiu.data).slice(0, 5)}` : `saiu ${saiu.hora}`) : '';
+  const naRuaItens = (c.itens || []).filter((i) => i.status === 'em_rota');
+  const pObj = { ...c, endereco: null };
+  const nav = c.etapa === 'na_rua' ? linksNavegacaoRota(pObj, true) : '';
+  let acoes = '';
+  if (c.etapa === 'na_rua' && pd.rua) {
+    acoes = `<div class="fx-acts">
+      ${naRuaItens.map((i) => `<button class="btn sm ok" onclick="event.stopPropagation();abrirConcluirItemFx(${c.id},${i.id})">${esc(i.tipo === 'retirada' || i.tipo === 'devolucao' ? 'Recolhi' : i.tipo === 'troca' ? 'Troquei' : 'Entreguei')} ${esc(i.cil_entrega_codigo || i.cil_recolha_codigo || '')} ✓</button>`).join('')}
+      ${!naRuaItens.length && !(c.itens || []).length ? `<button class="btn sm ok" onclick="event.stopPropagation();abrirConcluirOSFx(${c.id})">Entreguei ✓</button>` : ''}
+      <button class="btn sm danger" onclick="event.stopPropagation();naoAtendidaFx(${c.id})">Não atendida</button>
+    </div>`;
+  } else if (c.etapa === 'entregue') {
+    const fotoItem = (c.itens || []).find((i) => i.tem_foto);
+    acoes = fotoItem || c.tem_foto_os ? `<div class="fx-acts"><button class="btn xs" onclick="event.stopPropagation();${fotoItem ? `verFotoParada(${fotoItem.id})` : `verFotoOS(${c.id})`}">Ver foto</button></div>` : '';
+  }
+  return `<div class="fx-card ${c.etapa}" onclick="abrirDetalheOS(${c.id})">
+    <div class="fx-card-top">
+      <div class="row" style="gap:4px;flex-wrap:wrap">
+        <b class="mono" style="font-size:12.5px">${esc(c.numero)}</b>
+        <span class="badge ${ti.cor}">${ti.nome}</span>
+        ${c.pedido_gestor ? `<span class="badge mono">Ped. ${esc(c.pedido_gestor)}</span>` : ''}
+        ${c.excecao_janela ? `<span class="badge acc">Encaixe</span>` : ''}
+      </div>
+      ${hora ? `<span class="small num">${esc(hora)}</span>` : ''}
+    </div>
+    <div class="fx-cli">${esc(c.cliente_nome || 'Cliente')}</div>
+    ${onde ? `<div class="fx-onde">${esc(onde)}</div>` : ''}
+    <div class="fx-itens">${itensResumoFx(c)}</div>
+    ${decorResumoFx(c)}
+    ${['preparar', 'pronto'].includes(c.etapa) ? `<div class="fx-chips">${chipsFx(c)}</div>` : ''}
+    ${Number(c.cortes_perdidos) > 0 && ['preparar', 'pronto'].includes(c.etapa) ? `<div class="fx-corte">Perdeu ${c.cortes_perdidos > 1 ? `${c.cortes_perdidos} rotas` : 'a rota anterior'}: ${esc(c.ultimo_corte_motivo || '')}</div>` : ''}
+    ${c.atrasado ? `<div class="fx-corte">Saiu em ${dataBR(c.data_prevista)} e ainda não foi confirmado</div>` : ''}
+    ${nav ? `<div class="row" style="margin-top:7px;gap:5px">${nav}</div>` : ''}
+    ${acoes}
+  </div>`;
+}
+
+function bannerJanelaFx(q, jan) {
+  const pd = q.pode || {};
+  const nome = (NOME_TURNO_FX[jan.turno] || '').toLowerCase();
+  const ct = jan.contagem;
+  const faltas = Object.entries(jan.faltas || {}).filter(([, n]) => n > 0).map(([k, n]) => `${n} sem ${FALTA_FX[k].toLowerCase()}`).join(', ');
+  const btnSair = pd.rua && ct.pronto > 0 && jan.situacao !== 'encerrada' && q.eh_hoje
+    ? `<button class="btn acc" onclick="sairProntosFx('${jan.turno}')">Sair com ${ct.pronto === 1 ? 'o pronto' : `os ${ct.pronto} prontos`} →</button>` : '';
+  let tit;
+  let sub;
+  if (!q.eh_hoje) {
+    tit = `Rota da ${nomeJanelaFx(q.data, jan.turno)}`;
+    sub = `Pronto até ${jan.corte}. ${ct.preparar + ct.pronto} pedido(s) agendado(s)${faltas ? ` · ${faltas}` : ''}.`;
+  } else if (jan.situacao === 'aberta' && visaoMotoristaFx()) {
+    tit = ct.pronto ? `${ct.pronto} pedido(s) pronto(s) para carregar` : `Nada pronto ainda · corte às ${jan.corte}`;
+    sub = `${ct.preparar ? `Os outros ${ct.preparar} não seguram você: no corte das ${jan.corte} vão sozinhos para a próxima rota.` : 'Nenhum pedido preparando.'}${jan.minutos_para_corte != null ? ` Faltam ${txtMinFx(jan.minutos_para_corte)}.` : ''}`;
+  } else if (jan.situacao === 'aberta') {
+    tit = `Rota da ${nome} sai com o que estiver pronto até ${jan.corte}`;
+    sub = `${ct.pronto} pronto(s) · ${ct.preparar} preparando${faltas ? ` (${faltas})` : ''}. ${jan.minutos_para_corte != null ? `Faltam ${txtMinFx(jan.minutos_para_corte)}. ` : ''}No corte, o que não estiver pronto vai sozinho para a próxima rota.`;
+  } else if (jan.situacao === 'fechada') {
+    tit = `Corte das ${jan.corte} passou · entregas até ${jan.fim}`;
+    sub = `${ct.na_rua} na rua · ${ct.entregue} entregue(s)${ct.pronto ? ` · ${ct.pronto} pronto(s) esperando sair` : ''}${jan.saiu_as ? ` · saiu às ${jan.saiu_as}` : ''}.`;
+  } else {
+    tit = `Rota da ${nome} encerrada`;
+    sub = `${ct.entregue} entregue(s)${ct.na_rua ? ` · ${ct.na_rua} ainda na rua (confirmar)` : ''}${jan.saiu_as ? ` · saiu às ${jan.saiu_as}` : ''}.`;
+  }
+  return `<div class="fx-banner ${q.eh_hoje ? jan.situacao : 'aberta'}">
+    <div style="min-width:0;flex:1"><div class="fx-b-t">${esc(tit)}</div><div class="fx-b-s">${esc(sub)}</div></div>
+    ${btnSair}
+  </div>`;
+}
+
+function telaQuadroFx() {
+  const q = S.quadro;
+  if (!q) return `<div class="card"><div class="sub">Carregando o quadro do dia...</div></div>`;
+  const pd = q.pode || {};
+  const jans = q.janelas || [];
+  const turnoSel = jans.some((j) => j.turno === S.fxTurno) ? S.fxTurno : (jans.find((j) => j.turno === q.turno_atual)?.turno || jans[0]?.turno || 'manha');
+  const jan = jans.find((j) => j.turno === turnoSel);
+  const cards = (q.cards || []).filter((c) => c.turno === turnoSel);
+  const ehMot = visaoMotoristaFx();
+  const dataTxt = nomeDiaFx(q.data);
+  const turnoBtns = jans.map((j) => {
+    const total = j.contagem.preparar + j.contagem.pronto + j.contagem.na_rua + j.contagem.entregue;
+    let st;
+    if (!q.eh_hoje) st = `pronto até ${j.corte}`;
+    else if (j.situacao === 'aberta') st = `corte ${j.corte} · faltam ${txtMinFx(j.minutos_para_corte)}`;
+    else if (j.situacao === 'fechada') st = `fechou ${j.corte} · entrega até ${j.fim}`;
+    else st = 'encerrada';
+    const urg = q.eh_hoje && j.situacao === 'aberta' && j.minutos_para_corte != null && j.minutos_para_corte <= 30 && j.contagem.preparar > 0;
+    return `<button class="fx-turno ${j.turno === turnoSel ? 'on' : ''}" onclick="S.fxTurno='${j.turno}';render()">
+      <b>${esc(j.nome)} <span class="small" style="font-weight:600">· ${total} pedido(s)</span></b>
+      <span class="fx-t-s ${urg ? 'urg' : ''}">${esc(st)}</span>
+    </button>`;
+  }).join('');
+  const cols = ordemEtapasFx().map((et) => {
+    const lista = cards.filter((c) => c.etapa === et);
+    const compacto = ehMot && ['preparar', 'entregue'].includes(et) && !S.fxVerTudo;
+    return `<div class="fx-col ${compacto ? 'compacto' : ''}">
+      <div class="fx-col-h"><span>${ETAPAS_FX[et].nome}</span><span class="badge ${et === 'preparar' ? 'warn' : et === 'pronto' ? 'ok' : et === 'na_rua' ? 'acc' : ''}">${lista.length}</span></div>
+      <div class="fx-col-sub">${ETAPAS_FX[et].sub}</div>
+      ${lista.map(renderCardFx).join('') || `<div class="fx-empty">Nada aqui</div>`}
+      ${compacto && lista.length ? `<button class="btn xs ghost fx-ver" onclick="S.fxVerTudo=true;render()">Ver ${lista.length}</button>` : ''}
+    </div>`;
+  }).join('');
+  return `
+    <div class="fx-top">
+      <div class="fx-dias">
+        <button class="btn sm" onclick="mudarDiaFx(-1)" aria-label="Dia anterior">‹</button>
+        <button class="btn sm ${q.eh_hoje ? 'pri' : ''}" onclick="irDiaFx('${agoraFx().data}')">${esc(q.eh_hoje ? 'Hoje' : dataTxt)}</button>
+        <button class="btn sm" onclick="mudarDiaFx(1)" aria-label="Próximo dia">›</button>
+        <input class="input" type="date" style="width:auto;padding:6px 8px;font-size:13px" value="${esc(q.data)}" onchange="irDiaFx(this.value)">
+      </div>
+      <div class="row" style="gap:10px">
+        ${pd.rua && papelFx() !== 'motorista' ? `<label class="row small" style="cursor:pointer;font-weight:600;color:var(--ink-2)" title="Mostra o quadro como o motorista vê"><input type="checkbox" ${S.modoMotorista ? 'checked' : ''} onchange="S.modoMotorista=this.checked;render()"> Modo Motorista</label>` : ''}
+      </div>
+    </div>
+    ${jans.length ? `<div class="fx-turnos" style="grid-template-columns:repeat(${jans.length},minmax(0,1fr))">${turnoBtns}</div>${jan ? bannerJanelaFx(q, jan) : ''}`
+      : `<div class="notice">Sem rota neste dia (${esc(dataTxt)}). Próxima rota: <b>${esc(q.proxima_janela?.nome || '')}</b>.</div>`}
+    <div class="fx-board">${cols}</div>
+    ${S.eu?.gestao ? saudeFluxoFx() : ''}`;
+}
+
+function saudeFluxoFx() {
+  const d = S.fxInd;
+  if (!d) return '';
+  const c = d.cortes || {};
+  const gargalo = d.gargalo ? `Maior trava: <b>${esc(FALTA_FX[d.gargalo] || d.gargalo)}</b>` : 'Nenhum pedido perdeu a rota por falta de nota, separação ou contrato';
+  return `<div class="card" style="margin-top:14px">
+    <div class="sec-h"><h2>Saúde do fluxo · ${d.periodo?.dias || 30} dias</h2><span class="small">${gargalo}</span></div>
+    <div class="kpi-strip" style="margin-bottom:0">
+      <div class="kpi-cell"><div class="kpi-l">Entregue na rota prometida</div><div class="kpi-v" style="color:${(d.pct_no_turno ?? 100) >= 90 ? 'var(--ok)' : 'var(--warn)'}">${d.pct_no_turno == null ? '—' : d.pct_no_turno + '%'}</div><div class="kpi-s">${d.no_turno_prometido || 0} de ${d.entregues || 0} pedidos</div></div>
+      <div class="kpi-cell"><div class="kpi-l">Perderam o corte</div><div class="kpi-v" style="color:${c.total ? 'var(--err)' : 'var(--ok)'}">${c.total || 0}</div><div class="kpi-s">nota ${c.nota || 0} · separação ${c.separacao || 0} · contrato ${c.contrato || 0}</div></div>
+      <div class="kpi-cell"><div class="kpi-l">Saída média</div><div class="kpi-v" style="font-size:20px">${esc(d.saida_media?.manha || '—')}</div><div class="kpi-s">manhã · tarde ${esc(d.saida_media?.tarde || '—')}</div></div>
+      <div class="kpi-cell"><div class="kpi-l">Encaixes · não atendidas</div><div class="kpi-v" style="font-size:20px">${d.encaixes || 0} · ${d.nao_atendidas || 0}</div><div class="kpi-s">exceções da gestão · voltas</div></div>
+    </div>
+  </div>`;
+}
+
+// Faixa do fluxo no "Hoje": cada pessoa vê o que trava a próxima rota e o que é dela.
+function faixaFluxoHoje() {
+  const q = S.quadro;
+  if (!q || !q.eh_hoje) return '';
+  const j = (q.janelas || []).find((x) => x.turno === q.turno_atual) || (q.janelas || [])[0];
+  if (!j) return '';
+  const cs = (q.cards || []).filter((c) => c.turno === j.turno);
+  const n = (et) => cs.filter((c) => c.etapa === et).length;
+  const papel = papelFx();
+  const semNota = cs.filter((c) => c.etapa === 'preparar' && c.checklist?.faltando?.includes('nota')).length;
+  const semSep = cs.filter((c) => c.etapa === 'preparar' && c.checklist?.faltando?.includes('separacao')).length;
+  const semCtr = cs.filter((c) => c.etapa === 'preparar' && c.checklist?.faltando?.includes('contrato')).length;
+  let cta = '';
+  if (papel === 'motorista') cta = n('pronto') ? `Sair com ${n('pronto')} pronto(s) →` : n('na_rua') ? `${n('na_rua')} na rua: confirmar entregas →` : 'Ver o quadro do dia →';
+  else if (papel === 'estoque') cta = semSep ? `${semSep} pedido(s) para separar →` : 'Ver o quadro do dia →';
+  else if (papel === 'vendas') cta = semNota ? `${semNota} pedido(s) sem nota →` : semCtr ? `${semCtr} sem contrato assinado →` : 'Ver o quadro do dia →';
+  else cta = (semNota || semSep || semCtr) ? `Travando: ${[semNota && `${semNota} sem nota`, semSep && `${semSep} sem separação`, semCtr && `${semCtr} sem contrato`].filter(Boolean).join(' · ')} →` : 'Ver o quadro do dia →';
+  const st = j.situacao === 'aberta' ? `corte ${j.corte} · faltam ${txtMinFx(j.minutos_para_corte)}` : j.situacao === 'fechada' ? `corte ${j.corte} passou · entrega até ${j.fim}` : 'rota encerrada';
+  return `<div class="fx-strip" onclick="ir('rotas')">
+    <div class="fx-strip-h"><b>Rota da ${esc((j.nome || '').toLowerCase())}</b><span class="small ${j.situacao === 'aberta' && j.minutos_para_corte <= 30 && n('preparar') ? '' : ''}" style="${j.situacao === 'aberta' && j.minutos_para_corte <= 30 && n('preparar') ? 'color:var(--err);font-weight:700' : ''}">${esc(st)}</span></div>
+    <div class="fx-steps">
+      ${['preparar', 'pronto', 'na_rua', 'entregue'].map((et) => `<div class="fx-step ${et}"><b>${n(et)}</b><span>${ETAPAS_FX[et].nome}</span></div>`).join('')}
+    </div>
+    <div class="fx-cta">${esc(cta)}</div>
+  </div>`;
+}
+
+// ---------- AÇÕES DO QUADRO ----------
+async function sairProntosFx(turno) {
+  const q = S.quadro;
+  const cs = (q?.cards || []).filter((c) => c.turno === turno);
+  const prontos = cs.filter((c) => c.etapa === 'pronto');
+  const preparando = cs.filter((c) => c.etapa === 'preparar');
+  const ok = await pedirConfirmacao({
+    titulo: `Sair com ${prontos.length} pedido(s)?`,
+    descricao: `${prontos.map((c) => `${c.numero} ${c.cliente_nome}`).join(' · ')}${preparando.length ? `. Ficam no quadro: ${preparando.map((c) => `${c.numero} (falta ${(c.checklist?.faltando || []).map((f) => FALTA_FX[f].toLowerCase()).join(', ')})`).join(' · ')}.` : '.'}`,
+    botao: 'Sair agora',
+  });
+  if (!ok) return;
+  try {
+    const r = await api('/api/logistica/sair', { method: 'POST', body: { data: q.data, turno } });
+    toast(`${r.sairam.length} pedido(s) na rua${r.ficaram.length ? ` · ${r.ficaram.length} ficaram` : ''}`, 'ok');
+    await atualizarFluxoTela();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function abrirNotaOS(id) {
+  let c = cardFx(id);
+  if (!c) { try { c = await api(`/api/os/${id}`); } catch (e) { return toast(e.message, 'err'); } }
+  abrirModal(`
+    <div class="dh"><div><h3>Nota fiscal · ${esc(c.numero)}</h3><div class="small">${esc(c.cliente_nome || '')}${c.pedido_gestor ? ' · Ped. ' + esc(c.pedido_gestor) : ''}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" id="f-nota" onsubmit="event.preventDefault();salvarNotaOS(${id},this)">
+      <div class="field" style="margin:0"><label>Nº da nota emitida no Gestor *</label><input class="input mono" id="nota-num" name="numero" maxlength="40" required inputmode="numeric" placeholder="Ex.: 4821" value="${esc(c.nota_numero || '')}"></div>
+      <p class="small" style="margin:8px 0 0">Com a nota marcada, o pedido fica pronto assim que estiver separado.</p>
+      ${S.eu?.gestao ? `<div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--line)">
+        <div class="small" style="font-weight:700;margin-bottom:6px">Gestão: liberar sem nota</div>
+        <div class="row" style="gap:6px;flex-wrap:nowrap"><input class="input" id="nota-disp-mot" style="flex:1;min-width:0" placeholder="Motivo (ex.: troca em garantia)"><button type="button" class="btn sm" onclick="dispensarNotaOS(${id})">Liberar</button></div>
+      </div>` : ''}
+      ${c.nota_status === 'emitida' ? `<button type="button" class="btn xs ghost" style="margin-top:10px" onclick="desfazerNotaOS(${id})">Desfazer nota</button>` : ''}
+    </form>
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-nota').requestSubmit()">Nota emitida ✓</button></div>`);
+  setTimeout(() => document.getElementById('nota-num')?.focus(), 40);
+}
+async function salvarNotaOS(id, f) {
+  try {
+    await api(`/api/os/${id}/nota`, { method: 'POST', body: { numero: f.numero.value } });
+    fecharModal(); toast('Nota marcada no pedido!', 'ok'); await atualizarFluxoTela();
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function dispensarNotaOS(id) {
+  const motivo = document.getElementById('nota-disp-mot')?.value || '';
+  try {
+    await api(`/api/os/${id}/nota`, { method: 'POST', body: { dispensar: true, motivo } });
+    fecharModal(); toast('Pedido liberado sem nota.', 'ok'); await atualizarFluxoTela();
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function desfazerNotaOS(id) {
+  try {
+    await api(`/api/os/${id}/nota`, { method: 'POST', body: { desfazer: true } });
+    fecharModal(); toast('Nota desfeita.', 'ok'); await atualizarFluxoTela();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+let _SEP = null;
+async function abrirSeparacaoOS(id) {
+  let d;
+  try { d = await api(`/api/os/${id}`); } catch (e) { return toast(e.message, 'err'); }
+  if (!S.cilData?.cilindros?.length) { try { S.cilData = await api('/api/cilindros/matriz'); S.tipos = S.cilData.tipos || S.tipos; } catch {} }
+  _SEP = { id, d, escolhas: {}, extrasOk: false, decorLista: null };
+  renderSeparacaoOS();
+  if ((d.decoracoes || []).length) {
+    try { _SEP.decorLista = await api(`/api/decoracao/separacao?os_id=${id}`); if (_SEP?.id === id) renderSeparacaoOS(); } catch {}
+  }
+}
+function cilsElegiveisSep(tipo, itemId) {
+  const usados = new Set(Object.entries(_SEP?.escolhas || {}).filter(([k]) => Number(k) !== Number(itemId)).map(([, v]) => v));
+  return (S.cilData?.cilindros || []).filter((c) => c.condicao_op === 'cheio' && c.localizacao === 'na_play'
+    && (!c.propriedade || c.propriedade === 'play') && !['reservado', 'uso_interno'].includes(c.situacao_com) && !c.bloqueado
+    && (!tipo || c.tipo === tipo) && !usados.has(c.codigo));
+}
+function renderSeparacaoOS() {
+  const sp = _SEP; if (!sp) return;
+  const d = sp.d;
+  const itensCil = (d.itens || []).filter((i) => ['entrega', 'troca'].includes(i.tipo) && i.status !== 'cancelado');
+  const faltam = itensCil.filter((i) => !i.cil_entrega_codigo && !sp.escolhas[i.id]).length;
+  const linhas = itensCil.map((i, idx) => {
+    const tam = i.cil_entrega_tipo || i.capacidade_solicitada || '';
+    const escolhido = sp.escolhas[i.id] || i.cil_entrega_codigo;
+    const elegiveis = cilsElegiveisSep(tam, i.id);
+    return `<div style="border:1px solid ${escolhido ? 'var(--ok-bd)' : 'var(--line-2)'};background:${escolhido ? 'var(--ok-bg)' : '#fff'};border-radius:10px;padding:9px 10px;margin-bottom:7px">
+      <div class="between" style="gap:6px">
+        <b style="font-size:13.5px">${idx + 1}. ${esc(i.tipo === 'troca' ? 'Troca' : 'Entrega')} · ${esc(tamanhoLabelFx(tam))}</b>
+        ${escolhido ? `<span class="badge ok mono">${esc(escolhido)} ✓</span>` : `<span class="badge warn">escolher</span>`}
+      </div>
+      ${i.tipo === 'troca' && i.cil_recolha_codigo ? `<div class="small" style="margin-top:2px">Recolhe do cliente: <b class="mono">${esc(i.cil_recolha_codigo)}</b></div>` : ''}
+      <div class="row" style="gap:6px;margin-top:7px;flex-wrap:nowrap">
+        <select class="input" style="flex:1;min-width:0;padding:6px 8px;font-size:13px" onchange="_SEP.escolhas[${i.id}]=this.value;renderSeparacaoOS()">
+          <option value="">${escolhido ? 'Trocar o cilindro...' : `Escolher cilindro cheio ${esc(tamanhoLabelFx(tam))}...`} (${elegiveis.length} prontos)</option>
+          ${elegiveis.slice(0, 60).map((c) => `<option value="${esc(c.codigo)}" ${sp.escolhas[i.id] === c.codigo ? 'selected' : ''}>${esc(c.codigo)}${c.numero_gravado ? ' · série ' + esc(c.numero_gravado) : ''}</option>`).join('')}
+        </select>
+        <button type="button" class="btn sm" onclick="abrirLeitorQR((cod)=>{_SEP.escolhas[${i.id}]=cod;renderSeparacaoOS()},{filtro:'saida'})">${IC.qr} Bipar</button>
+      </div>
+    </div>`;
+  }).join('');
+  const dl = sp.decorLista;
+  const decorHtml = (d.decoracoes || []).length ? `<div style="margin-top:12px">
+    <div class="small" style="font-weight:700;margin-bottom:6px">Decoração (${d.decoracoes.length})</div>
+    ${decorResumoFx(d)}
+    ${dl ? `<div style="margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff">
+      <div class="small" style="font-weight:700;margin-bottom:4px">Separar para a decoração</div>
+      ${(dl.materiais || []).map((m) => `<div class="between" style="padding:3px 0;border-bottom:1px dashed #eef2f7"><span style="font-size:13px">${esc(m.descricao)}${m.cor ? ` <span class="small">· ${esc(m.cor)}</span>` : ''}</span><b class="num">${numBR(m.quantidade, 0)}</b></div>`).join('') || '<div class="small">Sem materiais cadastrados na composição.</div>'}
+      ${dl.gas_m3_total ? `<div class="small" style="margin-top:6px">Hélio para os balões: <b>${numBR(dl.gas_m3_total)} m³</b></div>` : ''}
+    </div>` : `<div class="small" style="margin-top:6px">Carregando lista de materiais...</div>`}
+  </div>` : '';
+  const extrasHtml = d.itens_texto ? `<label class="row" style="gap:8px;margin-top:12px;padding:9px 10px;border:1px solid var(--line-2);border-radius:10px;cursor:pointer;align-items:flex-start">
+    <input type="checkbox" ${sp.extrasOk ? 'checked' : ''} onchange="_SEP.extrasOk=this.checked;renderSeparacaoOS()" style="width:20px;height:20px;margin-top:1px">
+    <span><b style="font-size:13px">Levar também</b><div class="small">${esc(d.itens_texto)}</div></span>
+  </label>` : '';
+  const precisaExtras = !!d.itens_texto && !sp.extrasOk;
+  abrirModal(`
+    <div class="dh"><div><h3>Separar · ${esc(d.numero)}</h3><div class="small">${esc(d.cliente_nome || '')} · ${esc(d.janela_nome || '')}</div></div><button class="btn xs ghost" onclick="_SEP=null;fecharModal()">Fechar</button></div>
+    <div class="db">
+      ${itensCil.length ? `<div class="small" style="margin-bottom:8px">Bipe ou escolha o cilindro cheio de cada item. Ele fica separado só para este pedido.</div>${linhas}` : ''}
+      ${decorHtml}
+      ${extrasHtml}
+      ${!itensCil.length && !(d.decoracoes || []).length && !d.itens_texto ? `<div class="small">Este pedido não tem nada para separar.</div>` : ''}
+    </div>
+    <div class="df">
+      <div class="small" style="min-width:0">${faltam ? `<span style="color:var(--err);font-weight:700">Falta escolher ${faltam} cilindro(s)</span>` : precisaExtras ? `<span style="color:var(--warn);font-weight:700">Confira os outros itens</span>` : `<span style="color:var(--ok);font-weight:700">Tudo separado</span>`}</div>
+      <div class="row" style="gap:6px">
+        ${Object.keys(sp.escolhas).length && faltam ? `<button class="btn sm" onclick="salvarSeparacaoOS(false)">Salvar escolhas</button>` : ''}
+        <button class="btn sm pri" ${faltam || precisaExtras ? 'disabled' : ''} onclick="salvarSeparacaoOS(true)">Separado ✓</button>
+      </div>
+    </div>`, { wide: true });
+}
+async function salvarSeparacaoOS(concluir) {
+  const sp = _SEP; if (!sp) return;
+  try {
+    await api(`/api/os/${sp.id}/separacao`, { method: 'POST', body: { cilindros: sp.escolhas, concluir } });
+    _SEP = null; fecharModal();
+    toast(concluir ? 'Pedido separado!' : 'Escolhas salvas.', 'ok');
+    try { S.cilData = await api('/api/cilindros/matriz'); } catch {}
+    await atualizarFluxoTela();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function acaoContratoOS(id) {
+  const c = cardFx(id) || await api(`/api/os/${id}`).catch(() => null);
+  if (!c) return;
+  const pend = c.contrato_pendente || (c.contrato && !c.contrato.assinado ? c.contrato : null);
+  if (pend?.id) return enviarCtr(pend.id);
+  const ok = await pedirConfirmacao({ titulo: `Gerar contrato para ${c.cliente_nome}?`, descricao: 'Gera o comodato e abre o WhatsApp com o link para o cliente assinar pelo celular. O pedido libera sozinho quando ele assinar.', botao: 'Gerar e enviar' });
+  if (!ok) return;
+  try {
+    const cli = (S.clientesBase || []).find((x) => Number(x.id) === Number(c.cliente_id));
+    const dr = agoraFx().data;
+    const r = await api('/api/contratos', {
+      method: 'POST',
+      body: {
+        tipo: 'cilindro', contrato_mae: 0, cliente_id: c.cliente_id, cliente_nome: c.cliente_nome,
+        cliente_telefone: c.cliente_whatsapp || c.cliente_telefone || cli?.whatsapp || '',
+        data_retirada: dr, data_devolucao: somarDiasIso(dr, Number(S.ref?.dias_livres) || 5), itens: [],
+      },
+    });
+    toast(`Contrato ${r.contrato.codigo} gerado!`, 'ok');
+    await enviarCtr(r.contrato.id);
+    atualizarFluxoTela();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+function abrirConcluirItemFx(osId, itemId) {
+  const c = cardFx(osId);
+  const i = (c?.itens || []).find((x) => Number(x.id) === Number(itemId));
+  if (!c || !i) return;
+  abrirConcluirParada(itemId, {
+    ...c, id: i.id, tipo: i.tipo, os_numero: c.numero, status: i.status, endereco: null,
+    cil_entrega_codigo: i.cil_entrega_codigo, cil_recolha_codigo: i.cil_recolha_codigo,
+  });
+}
+function abrirConcluirOSFx(osId) {
+  const c = cardFx(osId); if (!c) return;
+  window._fotoParadaTmp = '';
+  abrirModal(`
+    <div class="dh"><h3>Entreguei · ${esc(c.numero)} · ${esc(c.cliente_nome)}</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" id="f-cos" onsubmit="event.preventDefault();confirmarOSFx(${osId},this)">
+      <div class="fx-itens" style="margin:0 0 10px">${itensResumoFx(c)}</div>
+      ${decorResumoFx(c)}
+      <div class="field" style="margin-top:10px"><label>Quem recebeu no local</label><input class="input" name="evidencia" placeholder="Nome"></div>
+      <div class="field" style="margin:0">
+        <label>Foto comprovante (opcional)</label>
+        <input type="file" id="cpar-foto-inp" accept="image/*" capture="environment" style="display:none" onchange="selecionarFotoParada(this)">
+        <button type="button" class="btn sm" onclick="document.getElementById('cpar-foto-inp').click()">Tirar foto / Anexar</button>
+        <div id="cpar-foto-prev" style="margin-top:8px"></div>
+      </div>
+    </form>
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn ok" onclick="document.getElementById('f-cos').requestSubmit()">Confirmar entrega ✓</button></div>`);
+}
+async function confirmarOSFx(osId, f) {
+  const b = { evidencia: f.evidencia.value };
+  if (window._fotoParadaTmp) b.foto_comprovante = window._fotoParadaTmp;
+  try {
+    await api(`/api/os/${osId}/concluir`, { method: 'POST', body: b });
+    window._fotoParadaTmp = '';
+    fecharModal(); toast('Entrega confirmada!', 'ok'); await atualizarFluxoTela();
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function naoAtendidaFx(osId) {
+  const m = await pedirConfirmacao({ titulo: 'Por que não foi atendida?', botao: 'Registrar', campo: { label: 'Motivo (o pedido volta para a próxima rota)', obrigatorio: true, placeholder: 'Ex.: Local fechado, cliente ausente' } });
+  if (!m) return;
+  try {
+    const r = await api(`/api/os/${osId}/nao-atendida`, { method: 'POST', body: { motivo: m } });
+    toast(`Volta para a ${r.janela_nome || 'próxima rota'}.`, 'ok'); await atualizarFluxoTela();
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function verFotoOS(osId) {
+  try {
+    const d = await api(`/api/os/${osId}/foto`);
+    if (!d?.foto_comprovante) return toast('Nenhuma foto registrada.', 'err');
+    abrirModal(`
+      <div class="dh"><div><h3>Comprovante · ${esc(d.os_numero)}</h3><div class="small">${esc(d.cliente_nome || '')}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+      <div class="db" style="text-align:center"><img src="${d.foto_comprovante}" alt="Foto comprovante" style="max-width:100%;max-height:65vh;border-radius:10px;border:1px solid var(--line)">${d.evidencia ? `<div class="small" style="margin-top:10px">Recebido por: <b>${esc(d.evidencia)}</b></div>` : ''}</div>
+      <div class="df"><button class="btn pri" onclick="fecharModal()">Fechar</button></div>`, { sub: temModalAberto() });
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+const ACAO_EV_FX = {
+  criada: 'Pedido criado', nota: 'Nota emitida', nota_desfeita: 'Nota desfeita', nota_dispensada: 'Liberado sem nota (gestão)',
+  separada: 'Separado', separacao_desfeita: 'Separação desfeita', reagendada: 'Reagendado', encaixe: 'Encaixe autorizado',
+  corte: 'Perdeu o corte', saiu: 'Saiu para a rua', nao_atendida: 'Não atendido', entregue: 'Entregue', cancelada: 'Cancelado',
+};
+function textoEventoFx(e) {
+  const d = e.detalhe || {};
+  if (e.acao === 'criada') return d.janela ? `para a ${nomeJanelaFx(d.janela.data, d.janela.turno)}` : '';
+  if (e.acao === 'nota') return d.numero ? `nº ${d.numero}` : '';
+  if (e.acao === 'nota_dispensada') return d.motivo || '';
+  if (e.acao === 'separada') return (d.cilindros || []).length ? (d.cilindros || []).join(', ') : '';
+  if (e.acao === 'corte') return `${d.motivo || ''}${d.para ? ` → ${nomeJanelaFx(d.para.data, d.para.turno)}` : ''}`;
+  if (e.acao === 'reagendada' || e.acao === 'encaixe') return `${d.para ? nomeJanelaFx(d.para.data, d.para.turno) : d.janela || ''}${d.motivo ? ` · ${d.motivo}` : ''}`;
+  if (e.acao === 'nao_atendida') return `${d.motivo || ''}${d.para ? ` → ${nomeJanelaFx(d.para.data, d.para.turno)}` : ''}`;
+  if (e.acao === 'entregue') return d.recebedor ? `recebido por ${d.recebedor}` : '';
+  if (e.acao === 'cancelada') return d.motivo || '';
+  return '';
+}
+async function abrirDetalheOS(id) {
+  let d;
+  try { d = await api(`/api/os/${id}`); } catch (e) { return toast(e.message, 'err'); }
+  const pd = S.quadro?.pode || {};
+  const chk = d.checklist || {};
+  const linhaChk = (k, rotulo, acao, okTxt) => {
+    const st = chk[k];
+    if (!st || st === 'nao_se_aplica') return '';
+    return `<div class="between" style="padding:8px 0;border-bottom:1px solid #f1f5f9;gap:8px">
+      <span><b>${rotulo}</b> <span class="small">${st === 'ok' ? esc(okTxt || 'ok') : 'pendente'}</span></span>
+      ${st === 'ok' ? `<span class="badge ok">✓</span>` : (acao ? `<button class="btn xs pri" onclick="fecharModal();${acao}">${acao.startsWith('abrirNota') ? 'Marcar nota' : acao.startsWith('abrirSep') ? 'Separar' : 'Resolver'}</button>` : `<span class="badge err">falta</span>`)}
+    </div>`;
+  };
+  const aberta = d.status === 'aberta';
+  const end = montarEnderecoRota({ ...d, endereco: null });
+  const ev = (d.eventos || []).map((e) => {
+    const t = horaLocalFx(e.em);
+    return `<div class="fx-tl-i ${e.acao === 'corte' || e.acao === 'nao_atendida' ? 'corte' : ''}">
+      <div style="font-size:13px"><b>${esc(ACAO_EV_FX[e.acao] || e.acao)}</b> ${esc(textoEventoFx(e))}</div>
+      <div class="small">${t ? `${dataBR(t.data).slice(0, 5)} ${t.hora}` : ''}${e.usuario_nome ? ` · ${esc(e.usuario_nome)}` : e.acao === 'corte' ? ' · automático' : ''}</div>
+    </div>`;
+  }).join('');
+  abrirModal(`
+    <div class="dh"><div><h3>${esc(d.numero)} · ${esc(ETAPAS_FX[d.etapa]?.nome || d.status)}</h3><div class="small">${esc(d.janela_nome ? `Rota da ${d.janela_nome}` : '')}${d.pedido_gestor ? ` · Ped. ${esc(d.pedido_gestor)}` : ''}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <div class="db">
+      <div style="font-weight:700;font-size:15px">${esc(d.cliente_nome || '')}</div>
+      ${end ? `<div class="small">${esc(end)}</div>` : ''}
+      <div class="fx-itens" style="margin-top:8px">${itensResumoFx(d)}</div>
+      ${decorResumoFx(d)}
+      ${d.obs ? `<div class="small" style="margin-top:6px">Obs.: ${esc(d.obs)}</div>` : ''}
+      ${aberta ? `<div style="margin-top:12px"><div class="small" style="font-weight:700;text-transform:uppercase;letter-spacing:.04em">Para sair</div>
+        ${linhaChk('nota', 'Nota fiscal', pd.nota ? `abrirNotaOS(${d.id})` : '', d.nota_numero ? `nº ${d.nota_numero}` : 'liberada')}
+        ${linhaChk('separacao', 'Separação', pd.separar ? `abrirSeparacaoOS(${d.id})` : '', d.separado_por_nome ? `por ${d.separado_por_nome}` : 'feita')}
+        ${linhaChk('contrato', 'Contrato assinado', papelFx() !== 'motorista' ? `acaoContratoOS(${d.id})` : '', d.contrato?.codigo || 'assinado')}
+      </div>` : ''}
+      ${ev ? `<div style="margin-top:14px"><div class="small" style="font-weight:700;text-transform:uppercase;letter-spacing:.04em">Linha do tempo</div><div class="fx-tl">${ev}</div></div>` : ''}
+    </div>
+    <div class="df">
+      <div class="row" style="gap:6px;flex-wrap:wrap">
+        ${d.cliente_whatsapp ? `<button class="btn sm ghost" onclick="abrirWhatsApp('${esc(d.cliente_whatsapp)}','Olá! Aqui é da Play Balão sobre o seu pedido ${esc(d.numero)}.','${esc(d.cliente_nome || '').replace(/'/g, '')}')">WhatsApp</button>` : ''}
+        ${d.contrato?.id ? `<button class="btn sm ghost" onclick="abrirContrato(${d.contrato.id},{sub:true})">Contrato</button>` : ''}
+        ${aberta && pd.criar ? `<button class="btn sm" onclick="fecharModal();abrirReagendarOS(${d.id})">Reagendar</button>` : ''}
+        ${aberta && pd.cancelar ? `<button class="btn sm danger" onclick="cancelarOSFx(${d.id})">Cancelar</button>` : ''}
+      </div>
+      <button class="btn sm pri" onclick="fecharModal()">Ok</button>
+    </div>`);
+}
+async function cancelarOSFx(id) {
+  const m = await pedirConfirmacao({ titulo: 'Cancelar este pedido?', botao: 'Cancelar pedido', perigo: true, campo: { label: 'Motivo', obrigatorio: true, placeholder: 'Ex.: Cliente desistiu' } });
+  if (!m) return;
+  try {
+    await api(`/api/os/${id}/cancelar`, { method: 'POST', body: { motivo: m } });
+    fecharModal(); toast('Pedido cancelado.', 'ok'); await atualizarFluxoTela();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+// Escolha da rota (dia + turno) usada na Nova OS (_W) e no Reagendar (_RG).
+// Variáveis globais com let não ficam em window: os botões usam o nome direto.
+function estadoJanelaFx(varNome) { return varNome === '_W' ? _W : _RG; }
+function seletorJanelaFx(varNome) {
+  const w = estadoJanelaFx(varNome);
+  if (!w) return '';
+  const r = regrasFx();
+  const ag = agoraFx();
+  const turnos = turnosDoDiaFx(w.data_programada);
+  const sit = (t) => (turnos.includes(t) ? situacaoJanelaFx(w.data_programada, t) : 'sem');
+  const proxUtil = (() => { let d = somarDiasIso(ag.data, 1); for (let i = 0; i < 4 && !turnosDoDiaFx(d).length; i++) d = somarDiasIso(d, 1); return d; })();
+  const rerender = varNome === '_W' ? 'renderFluxo()' : 'renderReagendarOS()';
+  const sel = w.turno;
+  const sitSel = sit(sel);
+  const btn = (t) => {
+    const s = sit(t);
+    const encaixavel = S.eu?.gestao && s === 'fechada';
+    const desab = s === 'sem' || s === 'encerrada' || (s === 'fechada' && !encaixavel);
+    const sub = s === 'sem' ? 'sem rota' : s === 'aberta' ? `pronto até ${r[t].corte}` : s === 'fechada' ? (encaixavel ? `fechou ${r[t].corte} · encaixe` : `fechou ${r[t].corte}`) : 'encerrada';
+    return `<button type="button" class="${sel === t ? 'on' : ''}" ${desab ? 'disabled' : ''} onclick="${varNome}.turno='${t}';${rerender}">${NOME_TURNO_FX[t]}<br><span style="font-size:11px;font-weight:500">${esc(sub)}</span></button>`;
+  };
+  const diaBtn = (d, rot) => `<button type="button" class="btn xs ${w.data_programada === d ? 'pri' : ''}" onclick="${varNome}.data_programada='${d}';ajustarTurnoFx('${varNome}');${rerender}">${rot}</button>`;
+  return `
+    <div class="row" style="gap:5px;flex-wrap:wrap;margin-bottom:6px">
+      ${turnosDoDiaFx(ag.data).length && turnosDoDiaFx(ag.data).some((t) => situacaoJanelaFx(ag.data, t) !== 'encerrada') ? diaBtn(ag.data, 'Hoje') : ''}
+      ${diaBtn(proxUtil, proxUtil === somarDiasIso(ag.data, 1) ? 'Amanhã' : nomeDiaFx(proxUtil))}
+      <input class="input" type="date" style="width:auto;padding:5px 8px;font-size:13px" min="${ag.data}" value="${esc(w.data_programada)}" onchange="${varNome}.data_programada=this.value;ajustarTurnoFx('${varNome}');${rerender}">
+    </div>
+    <div class="seg-bar">${btn('manha')}${btn('tarde')}</div>
+    ${sitSel === 'fechada' && S.eu?.gestao ? `<div class="field" style="margin:8px 0 0"><label style="color:var(--acc)">Motivo do encaixe (rota já fechou) *</label><input class="input" value="${esc(w.encaixe_motivo || '')}" placeholder="Ex.: Cliente VIP, festa às 13h" oninput="${varNome}.encaixe_motivo=this.value"></div>`
+      : turnos.length ? `<div class="small" style="margin-top:6px">Para sair na ${esc(nomeJanelaFx(w.data_programada, sel))}: nota e separação prontas até <b>${esc(r[sel]?.corte || '')}</b>. Se não, vai sozinho para a próxima rota.</div>`
+        : `<div class="small" style="margin-top:6px;color:var(--err)">Não tem rota neste dia.</div>`}`;
+}
+function ajustarTurnoFx(varNome) {
+  const w = estadoJanelaFx(varNome); if (!w) return;
+  const ts = turnosDoDiaFx(w.data_programada);
+  const okAtual = ts.includes(w.turno) && situacaoJanelaFx(w.data_programada, w.turno) === 'aberta';
+  if (!okAtual) w.turno = ts.find((t) => situacaoJanelaFx(w.data_programada, t) === 'aberta') || ts[0] || 'manha';
+}
+let _RG = null;
+function abrirReagendarOS(id) {
+  const c = cardFx(id) || {};
+  _RG = { id, numero: c.numero || '', data_programada: c.data_prevista || agoraFx().data, turno: c.turno || 'manha', encaixe_motivo: '' };
+  ajustarTurnoFx('_RG');
+  renderReagendarOS();
+}
+function renderReagendarOS() {
+  if (!_RG) return;
+  abrirModal(`
+    <div class="dh"><h3>Reagendar ${esc(_RG.numero)}</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <div class="db">${seletorJanelaFx('_RG')}</div>
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="salvarReagendarOS()">Reagendar ✓</button></div>`);
+}
+async function salvarReagendarOS() {
+  const g = _RG; if (!g) return;
+  try {
+    const r = await api(`/api/os/${g.id}/reagendar`, { method: 'POST', body: { data: g.data_programada, turno: g.turno, encaixe_motivo: g.encaixe_motivo || undefined } });
+    fecharModal(); toast(`${r.numero} vai na rota da ${r.janela_nome}.`, 'ok');
+    S.fxData = r.data_prevista; S.fxTurno = r.turno;
+    await atualizarFluxoTela();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+// Faixa "pedir por tamanho" da Nova OS na rota: o vendedor pede "2 de 7,8 m³" e o estoque bipa na separação.
+function blocoPorTamanhoFx() {
+  const w = _W; if (!w) return '';
+  const tipos = S.tipos || [];
+  const pt = w.porTamanho || {};
+  const total = Object.values(pt).reduce((s, n) => s + (Number(n) || 0), 0);
+  return `<div class="card" style="padding:12px;margin-bottom:10px;background:#fafbfc">
+    <div class="between" style="margin-bottom:6px"><b style="font-size:13px">Pedir por tamanho${total ? ` (${total})` : ''}</b><span class="small">o estoque escolhe e bipa na separação</span></div>
+    <div class="fx-tam">${tipos.map((t) => {
+      const n = Number(pt[t.codigo] || 0);
+      return `<div class="fx-tam-it ${n ? 'on' : ''}">
+        <b>${esc(tipoLabelCurto(t))}</b>
+        <span class="row" style="gap:4px;flex-wrap:nowrap">
+          <button type="button" onclick="_W.porTamanho['${esc(t.codigo)}']=Math.max(0,${n}-1);renderFluxo()" aria-label="Menos">−</button>
+          <b class="num" style="min-width:14px;text-align:center">${n}</b>
+          <button type="button" onclick="_W.porTamanho['${esc(t.codigo)}']=${n}+1;renderFluxo()" aria-label="Mais">+</button>
+        </span>
+      </div>`;
+    }).join('')}</div>
+  </div>`;
+}
+function blocoRotaNovaOSFx() {
+  const w = _W; if (!w) return '';
+  const decor = (w.decorCliente || []);
+  return `<div style="margin-top:8px">
+      <div class="os-sec-h"><label>Quando sai</label></div>
+      ${seletorJanelaFx('_W')}
+    </div>
+    <div class="grid g2" style="margin-top:10px;gap:8px">
+      <div class="field" style="margin:0"><label>Nº da nota (se já emitiu)</label><input class="input mono" style="padding:7px 9px;font-size:13.5px" maxlength="40" value="${esc(w.nota_numero || '')}" placeholder="Pode marcar depois" oninput="_W.nota_numero=this.value"></div>
+      <div class="field" style="margin:0"><label>Observação p/ motorista</label><input class="input" style="padding:7px 9px;font-size:13.5px" value="${esc(w.obs || '')}" placeholder="Ex.: Portaria fundos" oninput="_W.obs=this.value"></div>
+    </div>
+    <div class="field" style="margin:8px 0 0"><label>Levar também (balões, acessórios)</label><input class="input" style="padding:7px 9px;font-size:13.5px" maxlength="600" value="${esc(w.itens_texto || '')}" placeholder='Ex.: 50 balões 9" dourados, 2 fitilhos' oninput="_W.itens_texto=this.value;atualizarRodapeFluxo()"></div>
+    ${decor.length ? `<div style="margin-top:10px">
+      <div class="os-sec-h"><label>Decoração deste cliente</label></div>
+      ${decor.map((d) => `<label class="row" style="gap:8px;padding:7px 9px;border:1px solid ${w.decor_ids.includes(d.id) ? 'var(--brand)' : 'var(--line-2)'};border-radius:10px;margin-bottom:6px;cursor:pointer;background:${w.decor_ids.includes(d.id) ? 'var(--brand-soft)' : '#fff'}">
+        <input type="checkbox" ${w.decor_ids.includes(d.id) ? 'checked' : ''} onchange="alternarDecorNovaOS(${d.id},this.checked)">
+        ${d.modelo_id && d.tem_foto ? `<img class="fx-mini" src="${fotoModeloUrl(d.modelo_id, d.modelo_versao)}" alt="">` : ''}
+        <span style="min-width:0"><b style="font-size:13px">${esc(d.titulo)}</b><div class="small">${esc(d.codigo)} · ${esc(DECOR_ST_LABELS?.[d.status] || d.status)}${d.data_evento ? ` · evento ${dataBR(d.data_evento)}` : ''}</div></span>
+      </label>`).join('')}
+    </div>` : ''}`;
+}
+function alternarDecorNovaOS(id, on) {
+  const w = _W; if (!w) return;
+  w.decor_ids = (w.decor_ids || []).filter((x) => x !== id);
+  if (on) w.decor_ids.push(id);
+  renderFluxo();
+}
+async function carregarDecorClienteNovaOS(cliId) {
+  const w = _W; if (!w) return;
+  const podeDecor = S.eu?.gestao || (S.eu?.permissoes || []).includes('cotacoes') || ['vendas', 'comercial', 'coordenacao'].includes(S.eu?.funcao);
+  if (!podeDecor || !cliId) { w.decorCliente = []; return; }
+  try {
+    const r = await api(`/api/decoracao/cotacoes?cliente_id=${cliId}&sem_os=1`);
+    if (_W === w && Number(w.cliente_id) === Number(cliId)) { w.decorCliente = r.itens || []; renderFluxo(); }
+  } catch { w.decorCliente = []; }
+}
+
+// Atualiza o quadro sozinho a cada minuto (o corte acontece mesmo sem ninguém mexer).
+let _fxTimer = null;
+function ligarAtualizacaoFluxo() {
+  if (_fxTimer || typeof setInterval !== 'function') return;
+  _fxTimer = setInterval(async () => {
+    if (!S.eu || !['rotas', 'inicio'].includes(S.aba)) return;
+    if (temModalAberto() || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
+    try { await carregarQuadroFx(null, S.aba !== 'rotas'); render(); } catch {}
+  }, 60000);
+}
+
 // ======================== 2.2 ORDENS DE SERVIÇO (OS-00001) ========================
 function osStatusLabel(o) {
   const ti = rotaTipoInfo(o.tipo);
@@ -3802,7 +4695,7 @@ function renderRowsOS(itens) {
   const stCor = (st) => st === 'concluida' ? 'ok' : st === 'cancelada' ? 'err' : st === 'em_rota' ? 'acc' : 'warn';
   return itens.map((o) => {
     const ti = rotaTipoInfo(o.tipo);
-    return `<div class="item-row">
+    return `<div class="item-row ${o.canal === 'rota' ? 'click' : ''}" ${o.canal === 'rota' ? `onclick="abrirDetalheOS(${o.id})"` : ''}>
       <div style="flex:1;min-width:220px">
         <div class="row" style="gap:6px;flex-wrap:wrap">
           <b class="mono">${esc(o.numero)}</b>
@@ -3816,7 +4709,7 @@ function renderRowsOS(itens) {
       </div>
       <div class="row" style="gap:6px">
         ${o.parada_id && o.tem_foto_comprovante ? `<button class="btn xs" onclick="verFotoParada(${o.parada_id})">Ver foto</button>` : ''}
-        ${o.parada_id && ['aberta', 'em_rota'].includes(o.status) ? `<button class="btn xs pri" onclick="ir('rotas','dia')">Ver na rota</button>` : ''}
+        ${o.parada_id && ['aberta', 'em_rota'].includes(o.status) ? `<button class="btn xs pri" onclick="event.stopPropagation();S.rotasSub='dia';S.fxData='';ir('rotas','dia')">Ver no quadro</button>` : ''}
         ${(o.cilindros || [])[0] ? `<button class="btn xs ghost" onclick="abrirCilindro('${esc(o.cilindros[0])}')">${esc(o.cilindros[0])}</button>` : ''}
       </div>
     </div>`;
@@ -6189,6 +7082,22 @@ function telaConfiguracoes() {
         </form>
       </div>
       <div class="card" style="grid-column:1 / -1">
+        <div class="sec-h"><h2>Rotas e horários de corte</h2><span class="small">O que não estiver pronto no corte vai sozinho para a próxima rota</span></div>
+        <form onsubmit="event.preventDefault();salvarParametrosSub(this)">
+          <div class="grid g4">
+            <div class="field"><label>Manhã: pronto até</label><input class="input num" name="rota_manha_corte" type="time" value="${esc(pMap.rota_manha_corte || '10:00')}" required></div>
+            <div class="field"><label>Manhã: entrega até</label><input class="input num" name="rota_manha_fim" type="time" value="${esc(pMap.rota_manha_fim || '12:00')}" required></div>
+            <div class="field"><label>Tarde: pronto até</label><input class="input num" name="rota_tarde_corte" type="time" value="${esc(pMap.rota_tarde_corte || '14:00')}" required></div>
+            <div class="field"><label>Tarde: entrega até</label><input class="input num" name="rota_tarde_fim" type="time" value="${esc(pMap.rota_tarde_fim || '18:00')}" required></div>
+          </div>
+          <div class="grid g2">
+            <div class="field"><label>Rota no sábado</label><select class="input" name="rota_sabado"><option value="nao" ${(pMap.rota_sabado || 'nao') !== 'manha' ? 'selected' : ''}>Sem rota no sábado</option><option value="manha" ${pMap.rota_sabado === 'manha' ? 'selected' : ''}>Só de manhã</option></select></div>
+            <div class="field"><label>Coleta precisa de nota?</label><select class="input" name="nota_exige_retirada"><option value="0" ${pMap.nota_exige_retirada !== '1' ? 'selected' : ''}>Não</option><option value="1" ${pMap.nota_exige_retirada === '1' ? 'selected' : ''}>Sim</option></select></div>
+          </div>
+          <button class="btn sm pri">Salvar horários</button>
+        </form>
+      </div>
+      <div class="card" style="grid-column:1 / -1">
         <div class="sec-h">
           <h2>Equipe & Permissões (${usersLista.length})</h2>
           <button class="btn xs pri" onclick="abrirModalFuncionario(null)">+ Novo funcionário</button>
@@ -6276,6 +7185,7 @@ async function salvarParametrosSub(f) {
   const b = Object.fromEntries(new FormData(f).entries());
   try {
     await api('/api/parametros', { method: 'POST', body: b });
+    try { const bt = await api('/api/boot'); S.ref = bt.ref; } catch {}
     await carregar('gestao');
     toast('Parâmetros salvos!', 'ok');
   } catch (e) { toast(e.message, 'err'); }

@@ -11,6 +11,8 @@ import * as Ctr from '../src/contratos.js';
 import * as Ops from '../src/operacoes.js';
 import * as OS from '../src/os.js';
 import * as Decor from '../src/decoracao.js';
+import * as Fluxo from '../src/fluxo.js';
+import { agoraLocal } from '../src/regras_rota.js';
 import { permissoesEfetivas, hashSenha } from '../src/acesso.js';
 
 export function abrirEnvSqlite(dbPath) {
@@ -420,6 +422,9 @@ export async function gerarDemo30Dias(dbPath = path.resolve('.wrangler/demo-30d.
     await Decor.aprovarPublicoOrcamento(env, orc2.token, { nome: clientes[2].nome, telefone: '41999990003' }, '127.0.0.1');
   }
 
+  // 6) Fluxo da rota em turnos (14/12/2026): uma manhã de verdade no quadro do dia
+  await semearFluxoDemo(env, { jow, alvaro, wagner, karen }, clientes, hoje);
+
   const resumoCentral = await OS.centralHoje(env, jow);
   const resumoCaca = await OS.cacaCilindros(env, jow);
   const resumoInd = await OS.indicadoresOS(env, jow);
@@ -451,4 +456,64 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
   console.log(`TMA: ${res.tma_horas}h | SLA entrega: ${res.sla_entrega_pct}% | SLA retirada: ${res.sla_retirada_pct}%`);
   console.log('\nLogins de demonstração (senha: demo1234):');
   for (const u of res.usuarios) console.log(' -', u);
+}
+
+
+// Quadro do dia de demonstração: pedidos em todas as colunas, um sem nota, um sem contrato e um que ficou de ontem.
+async function semearFluxoDemo(env, U, clientes, hoje) {
+  const { jow, alvaro, wagner, karen } = U;
+  const ag = agoraLocal();
+  const cedo = { data: ag.data, hora: '07:30' };
+  const cheios = async (tipo, n) => (await env.DB.prepare(`SELECT codigo FROM cilindros WHERE tipo = ? AND condicao_op = 'cheio' AND localizacao = 'na_play' AND situacao_com = 'disponivel' AND propriedade = 'play' ORDER BY id LIMIT ?`).bind(tipo, n).all()).results.map((x) => x.codigo);
+  const noCliente = (await env.DB.prepare(`SELECT c.codigo, c.cliente_id, c.tipo FROM cilindros c WHERE c.localizacao = 'no_cliente' AND c.cliente_id IS NOT NULL AND c.id NOT IN (SELECT cilindro_recolha_id FROM rotas_paradas WHERE cilindro_recolha_id IS NOT NULL AND status NOT IN ('concluido','cancelado')) ORDER BY c.id`).all()).results;
+  const tenta = async (rot, fn) => { try { return await fn(); } catch (e) { console.warn('[demo fluxo]', rot, e.message); return null; } };
+  const dia = (d) => somarDias(hoje, d);
+  const util = (d) => { let x = d; for (let i = 0; i < 4; i++) { const w = new Date(x + 'T12:00:00Z').getUTCDay(); if (w !== 0 && w !== 6) break; x = somarDias(x, 1); } return x; };
+  const amanha = util(dia(1));
+
+  // Pronto: nota + separação (2 × 7,8 m³ pedidos por tamanho)
+  const a = await tenta('A', () => Fluxo.criarOSRota(env, karen, { cliente_id: clientes[0].id, pedido_gestor: 'G-5101', data: ag.data, turno: 'manha', itens: [{ tipo: 'entrega', tamanho: 'T', quantidade: 2 }], itens_texto: '30 balões 9" dourados' }, { agora: cedo }));
+  if (a) {
+    const [t1, t2] = await cheios('T', 2);
+    await tenta('A nota', () => Fluxo.marcarNotaOS(env, karen, a.id, { numero: '4821' }));
+    await tenta('A sep', () => Fluxo.marcarSeparacaoOS(env, alvaro, a.id, { cilindros: { [a.itens[0].id]: t1, [a.itens[1].id]: t2 } }));
+  }
+  // Preparar: falta nota e separação
+  await tenta('B', () => Fluxo.criarOSRota(env, karen, { cliente_id: clientes[1].id, pedido_gestor: 'G-5102', data: ag.data, turno: 'manha', itens: [{ tipo: 'entrega', tamanho: 'PP' }] }, { agora: cedo }));
+  // Preparar: cliente sem contrato assinado (só sai depois da assinatura)
+  await tenta('C', () => Fluxo.criarOSRota(env, karen, { cliente_id: clientes[13].id, pedido_gestor: 'G-5103', data: ag.data, turno: 'manha', itens: [{ tipo: 'entrega', tamanho: 'G' }] }, { agora: cedo }));
+  // Preparar: troca com nota, falta separar
+  const trocaCli = noCliente.find((c) => Number(c.cliente_id) !== Number(clientes[13].id));
+  if (trocaCli) {
+    await tenta('D', () => Fluxo.criarOSRota(env, karen, { cliente_id: trocaCli.cliente_id, pedido_gestor: 'G-5104', nota_numero: '4822', data: ag.data, turno: 'manha', itens: [{ tipo: 'troca', cilindro_recolha: trocaCli.codigo, tamanho: trocaCli.tipo }] }, { agora: cedo }));
+  }
+  // Pronto: coleta (não precisa de nota)
+  const coletaCli = noCliente.find((c) => c !== trocaCli && Number(c.cliente_id) !== Number(trocaCli?.cliente_id));
+  if (coletaCli) await tenta('E', () => Fluxo.criarOSRota(env, alvaro, { cliente_id: coletaCli.cliente_id, data: ag.data, turno: 'manha', itens: [{ tipo: 'retirada', cilindro_recolha: coletaCli.codigo }] }, { agora: cedo }));
+  // Na rua: pedido que já saiu
+  const f = await tenta('F', () => Fluxo.criarOSRota(env, karen, { cliente_id: clientes[4].id, pedido_gestor: 'G-5105', nota_numero: '4815', data: ag.data, turno: 'manha', itens: [{ tipo: 'entrega', tamanho: 'R' }] }, { agora: cedo }));
+  if (f) {
+    const [r1] = await cheios('R', 1);
+    await tenta('F sep', () => Fluxo.marcarSeparacaoOS(env, alvaro, f.id, { cilindros: { [f.itens[0].id]: r1 } }));
+    await tenta('F sai', () => Fluxo.sairComProntos(env, wagner, { data: ag.data, turno: 'manha', os_ids: [f.id] }, { agora: { data: ag.data, hora: '07:40' } }));
+  }
+  // Entregue
+  const g = await tenta('G', () => Fluxo.criarOSRota(env, karen, { cliente_id: clientes[5].id, pedido_gestor: 'G-5106', nota_numero: '4810', data: ag.data, turno: 'manha', itens: [{ tipo: 'entrega', tamanho: 'K50' }] }, { agora: cedo }));
+  if (g) {
+    const [k1] = await cheios('K50', 1);
+    await tenta('G sep', () => Fluxo.marcarSeparacaoOS(env, alvaro, g.id, { cilindros: { [g.itens[0].id]: k1 } }));
+    await tenta('G sai', () => Fluxo.sairComProntos(env, wagner, { data: ag.data, turno: 'manha', os_ids: [g.id] }, { agora: { data: ag.data, hora: '07:35' } }));
+    await tenta('G ok', () => Ops.concluirParada(env, wagner, g.itens[0].id, { evidencia: 'Recepção' }));
+  }
+  // Tarde e amanhã
+  await tenta('H', () => Fluxo.criarOSRota(env, karen, { cliente_id: clientes[6].id, pedido_gestor: 'G-5107', nota_numero: '4823', data: ag.data, turno: 'tarde', itens: [{ tipo: 'entrega', tamanho: 'T' }] }, { agora: cedo }));
+  await tenta('I', () => Fluxo.criarOSRota(env, karen, { cliente_id: clientes[7].id, pedido_gestor: 'G-5108', data: amanha, turno: 'manha', itens: [{ tipo: 'entrega', tamanho: 'PP', quantidade: 3 }], itens_texto: 'Kit 4 fitilhos' }, { agora: cedo }));
+  // Ficou de ontem sem nota: no primeiro acesso ao quadro ele vem para hoje, marcado como "perdeu a rota"
+  const ontem = await tenta('J', () => Fluxo.criarOSRota(env, karen, { cliente_id: clientes[8].id, pedido_gestor: 'G-5099', data: ag.data, turno: 'tarde', itens: [{ tipo: 'entrega', tamanho: 'G' }] }, { agora: cedo }));
+  if (ontem) {
+    const ontemData = (() => { let x = somarDias(ag.data, -1); for (let i = 0; i < 4; i++) { const w = new Date(x + 'T12:00:00Z').getUTCDay(); if (w !== 0 && w !== 6) break; x = somarDias(x, -1); } return x; })();
+    await env.DB.prepare(`UPDATE ordens_servico SET data_prevista = ? WHERE id = ?`).bind(ontemData, ontem.id).run();
+    await env.DB.prepare(`UPDATE rotas_paradas SET data_programada = ? WHERE os_id = ?`).bind(ontemData, ontem.id).run();
+  }
+  await Fluxo.quadroLogistica(env, jow, new URLSearchParams(''), { agora: ag });
 }
