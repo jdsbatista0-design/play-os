@@ -192,3 +192,16 @@ test('Limite de 50 consultas: requisição inteira pelo Worker (sessão + tela) 
   t.diagnostic(`GET /api/logistica/quadro pelo Worker: ${n} consultas`);
   assert.ok(n <= 20, `GET /api/logistica/quadro fez ${n} consultas no total`);
 });
+
+test('Limite de 50 consultas: importar 500 clientes de uma vez faz poucas consultas', async () => {
+  const { env, jow } = await setup();
+  const { importarClientesCustodia } = await import('../src/clientes_custodia.js');
+  const linhas = Array.from({ length: 500 }, (_, k) => ({ nome: `Cliente Importado ${k + 1}`, telefone: `4198${String(100000 + k).padStart(7, '0')}`, bairro: 'Hauer', cidade: 'Curitiba', estado: 'PR' }));
+  const antes = env.cont.n;
+  const r = await importarClientesCustodia(env, jow, { linhas });
+  const n = env.cont.n - antes;
+  assert.equal(r.importados, 500);
+  assert.ok(n <= 10, `importar 500 clientes fez ${n} consultas`);
+  const total = await env.DB.prepare(`SELECT count(*) n FROM clientes WHERE nome LIKE 'Cliente Importado %'`).first('n');
+  assert.equal(total, 500);
+});

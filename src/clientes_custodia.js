@@ -293,6 +293,8 @@ export async function importarClientesCustodia(env, u, b) {
 
   let importados = 0, ignoradosCnpj = 0;
   const alertasDuplicidade = [];
+  // Grava em lote: 500 clientes = 5 idas ao banco (a Cloudflare limita a 50 consultas por requisição no plano gratuito).
+  const insercoes = [];
   for (const raw of linhas.slice(0, 500)) {
     const nome = String(raw.nome || raw.razao_social || raw.empresa || '').trim();
     if (!nome) continue;
@@ -320,7 +322,7 @@ export async function importarClientesCustodia(env, u, b) {
     const estImp = limpo(raw.estado || raw.uf)?.toUpperCase() || null;
     const paisImp = limpo(raw.pais) || 'Brasil';
     const endImp = limpo(raw.endereco) || (ruaImp && numImp ? `${ruaImp}, ${numImp}${compImp ? ' - ' + compImp : ''}` : ruaImp);
-    await env.DB.prepare(`
+    insercoes.push(env.DB.prepare(`
       INSERT INTO clientes (nome, nome_fantasia, documento, documento_limpo, telefone, whatsapp, endereco, rua, numero, complemento, cep, bairro, cidade, estado, pais, regiao, responsavel_compras, obs, tipo)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     `).bind(
@@ -328,12 +330,13 @@ export async function importarClientesCustodia(env, u, b) {
       endImp, ruaImp, numImp, compImp, cepImp,
       limpo(raw.bairro), limpo(raw.cidade) || 'Curitiba', estImp, paisImp,
       limpo(raw.regiao), limpo(raw.responsavel_compras), limpo(raw.obs), tipoCli,
-    ).run();
+    ));
     if (docLimpo) docsSet.add(docLimpo);
     nomesMap.set(semAcento(nome), { nome });
     if (tel8) telsMap.set(tel8, { nome });
     importados++;
   }
+  for (let i = 0; i < insercoes.length; i += 100) await env.DB.batch(insercoes.slice(i, i + 100));
   await registrar(env, u.id, 'clientes_importados', 'importacao_csv', `${importados} importados, ${ignoradosCnpj} duplicados CNPJ`);
   return { importados, ignorados_cnpj: ignoradosCnpj, alertas_duplicidade: alertasDuplicidade };
 }
