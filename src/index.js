@@ -119,6 +119,10 @@ async function rotear(req, env) {
     return new Response(html || 'Orçamento não encontrado.', { status: html ? 200 : 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', ...seguranca() } });
   }
 
+  // Foto da decoração do catálogo na proposta pública (/orcamento/:token/foto)
+  m = caminho.match(/^\/orcamento\/([a-f0-9]{32})\/foto$/);
+  if (m && metodo === 'GET') return respostaImagem(await Decor.fotoOrcamentoPublico(env, m[1]), 'public, max-age=86400');
+
   // Termo de comodato (retrocompatível para links já enviados)
   m = caminho.match(/^\/t\/([a-f0-9]{32})$/);
   if (m && metodo === 'GET') return paginaTermo(env, m[1]);
@@ -178,6 +182,10 @@ async function rotear(req, env) {
       },
     });
   }
+
+  // Foto do catálogo de decoração (binária, com cache: a URL leva a versão do modelo)
+  m = caminho.match(/^\/api\/decoracao\/modelos\/(\d+)\/foto$/);
+  if (m && metodo === 'GET') return respostaImagem(await Decor.fotoModelo(env, m[1], q.get('mini') === '1'), 'private, max-age=604800');
 
   const rotas = [
     // Boot, busca global e referências
@@ -265,6 +273,15 @@ async function rotear(req, env) {
     ['POST', /^\/api\/prorrogacoes\/(\d+)\/decidir$/, (id) => Ctr.decidirPedidoProrrogacao(env, u, id, b, url.origin)],
 
     // 6. Cotação de Decoração com Balões (Escopo B — insumos, composição, gás m³, margem e orçamento comercial)
+    ['GET', /^\/api\/decoracao\/modelos$/, () => Decor.listarModelos(env, u, q)],
+    ['POST', /^\/api\/decoracao\/modelos$/, () => Decor.salvarModelo(env, u, null, b)],
+    ['GET', /^\/api\/decoracao\/modelos\/(\d+)$/, (id) => Decor.detalheModelo(env, u, id)],
+    ['POST', /^\/api\/decoracao\/modelos\/(\d+)$/, (id) => Decor.salvarModelo(env, u, id, b)],
+    ['POST', /^\/api\/decoracao\/modelos\/(\d+)\/vender$/, (id) => Decor.venderModelo(env, u, id, b)],
+    ['POST', /^\/api\/decoracao\/cotacoes\/(\d+)\/virar-modelo$/, (id) => Decor.cotacaoParaModelo(env, u, id, b)],
+    ['GET', /^\/api\/decoracao\/separacao$/, () => Decor.listaSeparacaoDecor(env, u, q)],
+    ['POST', /^\/api\/decoracao\/cotacoes\/(\d+)\/separada$/, (id) => Decor.marcarDecorSeparada(env, u, id, b)],
+    ['GET', /^\/api\/decoracao\/numeros$/, () => Decor.numerosDecoracao(env, u, q)],
     ['GET', /^\/api\/decoracao\/insumos$/, () => Decor.listarInsumos(env, u, q)],
     ['POST', /^\/api\/decoracao\/insumos$/, () => Decor.salvarInsumo(env, u, null, b)],
     ['POST', /^\/api\/decoracao\/insumos\/(\d+)$/, (id) => Decor.salvarInsumo(env, u, id, b)],
@@ -521,6 +538,11 @@ async function paginaTermo(env, token) {
   <div><b>Entregue em</b>${esc(String(k.entregue_em).split('-').reverse().join('/'))}</div><div><b>Capacidade</b>${esc(k.tipo_nome)}</div></div>
   <pre>${esc(texto)}</pre>${aceito}</main></body></html>`;
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', ...seguranca() } });
+}
+
+function respostaImagem(img, cache) {
+  if (!img) return new Response('Foto não encontrada.', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+  return new Response(img.bytes, { headers: { 'Content-Type': img.tipo, 'Cache-Control': cache, 'X-Content-Type-Options': 'nosniff' } });
 }
 
 function exigirCabecalho(req) {
