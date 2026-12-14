@@ -236,3 +236,19 @@ test('Vendedora edita o modelo sem apagar o custo do item personalizado que a ge
   assert.equal(depois.custo_base, antes, 'o custo da base de coluna continua o mesmo');
   assert.equal(depois.itens.find((i) => i.descricao === 'Base de coluna').pacote_preco, 35);
 });
+
+test('Catálogo inicial do Drive (14/12/2026): foto guardada como arquivo em /catalogo vira redirecionamento; caminho fora do padrão não', async () => {
+  const { env, karen, ins } = await setup();
+  const m = await criarArco(env, karen, ins);
+  await env.DB.prepare(`UPDATE decor_modelos SET foto = ?, foto_mini = ? WHERE id = ?`)
+    .bind('/catalogo/arco-organico-cilindros.jpg', '/catalogo/mini/arco-organico-cilindros.jpg', m.id).run();
+  assert.deepEqual(await Decor.fotoModelo(env, m.id, true), { redirect: '/catalogo/mini/arco-organico-cilindros.jpg' }, 'grade usa a miniatura');
+  assert.deepEqual(await Decor.fotoModelo(env, m.id, false), { redirect: '/catalogo/arco-organico-cilindros.jpg' }, 'detalhe usa a foto grande');
+  const orc = await Decor.venderModelo(env, karen, m.id, { cliente_nome: 'Avulso', cliente_telefone: '41988887777' });
+  const { token } = await env.DB.prepare(`SELECT token FROM decor_cotacoes WHERE id = ?`).bind(orc.id).first();
+  assert.deepEqual(await Decor.fotoOrcamentoPublico(env, token), { redirect: '/catalogo/arco-organico-cilindros.jpg' }, 'proposta do cliente mostra a foto do catálogo');
+  for (const ruim of ['/catalogo/../segredo.jpg', '/api/usuarios', 'https://x.com/a.jpg', '/catalogo/Arco.JPG', '//x.com/a.jpg']) {
+    await env.DB.prepare(`UPDATE decor_modelos SET foto = ?, foto_mini = NULL WHERE id = ?`).bind(ruim, m.id).run();
+    assert.equal(await Decor.fotoModelo(env, m.id, false), null, `não redireciona para ${ruim}`);
+  }
+});

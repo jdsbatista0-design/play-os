@@ -137,6 +137,15 @@ test('Tela Decoração (vendedora): catálogo com foto, vender pelo modelo, vend
   const foto = await worker.fetch(new Request(`http://localhost/api/decoracao/modelos/${arco.id}/foto?mini=1`), env);
   assert.equal(foto.status, 401, 'foto do catálogo só com login');
 
+  // Catálogo inicial do Drive: a foto fica em public/catalogo e a proposta do cliente redireciona para ela
+  await env.DB.prepare(`UPDATE decor_modelos SET foto = ?, foto_mini = ? WHERE id = ?`).bind('/catalogo/arco-organico-cilindros.jpg', '/catalogo/mini/arco-organico-cilindros.jpg', arco.id).run();
+  const { token } = await env.DB.prepare(`SELECT token FROM decor_cotacoes WHERE modelo_id = ? LIMIT 1`).bind(arco.id).first();
+  const pub = await worker.fetch(new Request(`http://localhost/orcamento/${token}/foto`), env);
+  assert.equal(pub.status, 302, 'foto em arquivo vira redirecionamento');
+  assert.equal(pub.headers.get('Location'), '/catalogo/arco-organico-cilindros.jpg');
+  assert.ok(fs.existsSync(new URL('../public/catalogo/arco-organico-cilindros.jpg', import.meta.url)), 'o arquivo da foto está no projeto');
+  assert.ok(fs.existsSync(new URL('../public/catalogo/mini/arco-organico-cilindros.jpg', import.meta.url)), 'a miniatura está no projeto');
+
   await p.rodar(`abrirModeloDecor(${arco.id})`);
   semErroDeTela(p.modal(), 'detalhe do modelo');
   assert.match(p.modal(), /O que vai nesta decoração/);

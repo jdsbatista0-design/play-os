@@ -726,16 +726,25 @@ export async function salvarModelo(env, u, id, b = {}, opc = {}) {
   return detalheModelo(env, u, modeloId);
 }
 
+// Fotos do catálogo inicial (vindas do Drive da Play) ficam como arquivo em public/catalogo e o banco guarda
+// só o caminho: a rota da foto redireciona para o arquivo. Foto nova, pelo editor, continua indo para o banco.
+const RE_FOTO_ARQUIVO = /^\/catalogo\/(mini\/)?[a-z0-9][a-z0-9-]{0,80}\.jpg$/;
+function fotoGuardada(valor) {
+  const s = String(valor || '');
+  if (RE_FOTO_ARQUIVO.test(s)) return { redirect: s };
+  return dataUrlParaBytes(s);
+}
+
 export async function fotoModelo(env, id, mini = false) {
   const row = await env.DB.prepare(`SELECT ${mini ? 'COALESCE(foto_mini, foto)' : 'COALESCE(foto, foto_mini)'} f FROM decor_modelos WHERE id = ?`).bind(Number(id)).first();
   if (!row?.f) return null;
-  return dataUrlParaBytes(row.f);
+  return fotoGuardada(row.f);
 }
 
 export async function fotoOrcamentoPublico(env, token) {
   const row = await env.DB.prepare(`SELECT COALESCE(m.foto, m.foto_mini) f FROM decor_cotacoes c JOIN decor_modelos m ON m.id = c.modelo_id WHERE c.token = ?`).bind(String(token || '')).first();
   if (!row?.f) return null;
-  return dataUrlParaBytes(row.f);
+  return fotoGuardada(row.f);
 }
 
 function dataUrlParaBytes(dataUrl) {

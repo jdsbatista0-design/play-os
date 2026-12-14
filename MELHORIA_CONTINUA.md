@@ -117,3 +117,14 @@ Pedido do Jow: fluxo que começa pela Nova OS, Kanban do dia para a logística, 
 Testes novos: [teste/fluxo_rota.test.mjs](teste/fluxo_rota.test.mjs), [teste/limite_consultas.test.mjs](teste/limite_consultas.test.mjs), [teste/decoracao_catalogo.test.mjs](teste/decoracao_catalogo.test.mjs), [teste/decoracao_tela.test.mjs](teste/decoracao_tela.test.mjs) (a tela roda contra o Worker de verdade, com login e permissões). Telas conferidas em 390px e desktop no servidor local com relógio fixo (14/12/2026 09:38).
 
 A confirmar com o Jow: horários da tarde (14h/18h), coleta sem nota, lista de tipos de decoração e as fotos de referência do catálogo.
+
+## Catálogo inicial do Drive — Ramo `catalogo/fotos-drive` (14/12/2026 · 111/111 testes)
+
+Pedido do Jow: colocar os insumos e o catálogo das decorações conforme as fotos do Drive da Play (pasta FOTOS).
+
+| O quê | Como ficou | Arquivos |
+|---|---|---|
+| Fotos do Drive sem caminho para o banco | 9 fotos escolhidas viram arquivo do próprio site (`public/catalogo`, 1100 px e miniatura de 360 px, sem dados de GPS). O modelo guarda só o caminho e a rota da foto redireciona para o arquivo. Foto nova, pelo editor, continua indo para o banco | `wrangler.jsonc`, `src/decoracao.js`, `src/index.js`, `scripts/demo_servidor.mjs` |
+| Insumos de exemplo | Carga de dados (fora do código): 41 insumos com o custo de compra do Gestor; os de exemplo ficam desativados, menos a personalização em vinil | — |
+
+A composição de cada modelo foi estimada pela foto e precisa ser conferida por quem monta.

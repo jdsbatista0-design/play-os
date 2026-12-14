@@ -542,6 +542,7 @@ async function paginaTermo(env, token) {
 
 function respostaImagem(img, cache) {
   if (!img) return new Response('Foto não encontrada.', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+  if (img.redirect) return new Response(null, { status: 302, headers: { Location: img.redirect, 'Cache-Control': cache } });
   return new Response(img.bytes, { headers: { 'Content-Type': img.tipo, 'Cache-Control': cache, 'X-Content-Type-Options': 'nosniff' } });
 }
 

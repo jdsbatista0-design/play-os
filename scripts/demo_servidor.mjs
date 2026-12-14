@@ -37,12 +37,21 @@ const env = abrirEnvSqlite(dbPath);
 const { default: worker } = await import('../src/index.js');
 
 const porta = Number(process.env.PORT || 8788);
+const PUBLICO = path.resolve('public');
 const server = http.createServer(async (req, res) => {
   try {
     const chunks = [];
     for await (const ch of req) chunks.push(ch);
     const body = chunks.length ? Buffer.concat(chunks) : undefined;
     const url = `http://127.0.0.1:${porta}${req.url || '/'}`;
+    // Igual à produção (assets do Worker): as fotos do catálogo em public/ saem direto, antes do Worker
+    const caminho = decodeURIComponent(new URL(url).pathname);
+    const arq = path.join(PUBLICO, caminho);
+    if (caminho.startsWith('/catalogo/') && arq.startsWith(PUBLICO + path.sep) && fs.existsSync(arq) && fs.statSync(arq).isFile()) {
+      res.setHeader('Content-Type', 'image/jpeg');
+      res.end(fs.readFileSync(arq));
+      return;
+    }
     const headers = new Headers();
     for (const [k, v] of Object.entries(req.headers)) {
       if (v != null) headers.set(k, Array.isArray(v) ? v.join(', ') : String(v));
