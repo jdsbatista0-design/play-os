@@ -42,27 +42,72 @@ export async function registrarEventoOS(env, osId, acao, detalhe = null, usuario
 }
 
 // O pedido está pronto para sair? (nota, separação e contrato — REGRAS.md, seção 10)
-export async function prontidaoOS(env, os, regras = null) {
+// Em lote e com 1 só ida ao banco (db.batch conta como 1 consulta): a Cloudflare limita a 50 consultas
+// por requisição no plano gratuito (1.000 no pago).
+function pedacos(lista, n = 90) {
+  const out = [];
+  for (let i = 0; i < lista.length; i += n) out.push(lista.slice(i, i + n));
+  return out;
+}
+
+export async function prontidaoEmLote(env, osRows, regras = null) {
+  const mapa = new Map();
+  if (!osRows?.length) return mapa;
   const r = regras || regrasRota(await params(env));
-  const [parRes, decorRes] = await env.DB.batch([
-    env.DB.prepare(`
-      SELECT p.id, p.tipo, p.status, p.cilindro_entrega_id, p.cilindro_recolha_id, p.capacidade_solicitada, c.propriedade
+  const ids = [...new Set(osRows.map((o) => Number(o.id)))];
+  const cliIds = [...new Set(osRows.map((o) => Number(o.cliente_id)).filter(Boolean))];
+  const stmts = [];
+  const chIds = pedacos(ids);
+  for (const ch of chIds) {
+    const ph = ch.map(() => '?').join(',');
+    stmts.push(env.DB.prepare(`
+      SELECT p.id, p.os_id, p.tipo, p.status, p.cilindro_entrega_id, p.cilindro_recolha_id, p.capacidade_solicitada, c.propriedade
       FROM rotas_paradas p LEFT JOIN cilindros c ON c.id = p.cilindro_entrega_id
-      WHERE p.os_id = ?
-    `).bind(os.id),
-    env.DB.prepare(`SELECT count(*) n FROM decor_cotacoes WHERE os_id = ? AND status NOT IN ('cancelada','perdida')`).bind(os.id),
-  ]);
-  const paradas = (parRes.results || []).filter((x) => x.status !== 'cancelado');
-  const tipos = paradas.map((x) => (x.tipo === 'devolucao' ? 'retirada' : x.tipo));
-  const decorQtd = Number(decorRes.results?.[0]?.n || 0);
-  const temExtras = !!String(os.itens_texto || '').trim() || decorQtd > 0;
-  const exigeContrato = paradas.some((x) => (x.tipo === 'entrega' || x.tipo === 'troca') && (!x.cilindro_entrega_id || !x.propriedade || x.propriedade === 'play'));
-  const contratoOk = exigeContrato ? !!(await Ctr.buscarContratoAssinadoCliente(env, os.cliente_id)) : true;
-  const chk = checklistOS({
-    tipos, tem_extras: temExtras, exige_contrato: exigeContrato, contrato_ok: contratoOk,
-    nota_status: os.nota_status, separado_em: os.separado_em,
-  }, r);
-  return { ...chk, tipos, paradas, tem_extras: temExtras, decor_qtd: decorQtd };
+      WHERE p.os_id IN (${ph}) ORDER BY p.id
+    `).bind(...ch));
+    stmts.push(env.DB.prepare(`SELECT os_id, count(*) n FROM decor_cotacoes WHERE status NOT IN ('cancelada','perdida') AND os_id IN (${ph}) GROUP BY os_id`).bind(...ch));
+  }
+  const chCli = pedacos(cliIds);
+  for (const ch of chCli) {
+    stmts.push(env.DB.prepare(`SELECT DISTINCT cliente_id FROM contratos WHERE status NOT IN ('arquivado','cancelado') AND assinado_em IS NOT NULL AND cliente_id IN (${ch.map(() => '?').join(',')})`).bind(...ch));
+  }
+  const res = await env.DB.batch(stmts);
+  const paradasPorOS = new Map();
+  const decorPorOS = new Map();
+  for (let i = 0; i < chIds.length; i++) {
+    for (const p of (res[i * 2].results || [])) {
+      if (!paradasPorOS.has(p.os_id)) paradasPorOS.set(p.os_id, []);
+      paradasPorOS.get(p.os_id).push(p);
+    }
+    for (const d of (res[i * 2 + 1].results || [])) decorPorOS.set(Number(d.os_id), Number(d.n));
+  }
+  const comContrato = new Set();
+  for (let j = 0; j < chCli.length; j++) for (const c of (res[chIds.length * 2 + j].results || [])) comContrato.add(Number(c.cliente_id));
+  for (const os of osRows) {
+    const paradas = (paradasPorOS.get(os.id) || []).filter((x) => x.status !== 'cancelado');
+    const tipos = paradas.map((x) => (x.tipo === 'devolucao' ? 'retirada' : x.tipo));
+    const decorQtd = decorPorOS.get(Number(os.id)) || 0;
+    const temExtras = !!String(os.itens_texto || '').trim() || decorQtd > 0;
+    const exigeContrato = paradas.some((x) => (x.tipo === 'entrega' || x.tipo === 'troca') && (!x.cilindro_entrega_id || !x.propriedade || x.propriedade === 'play'));
+    const chk = checklistOS({
+      tipos, tem_extras: temExtras, exige_contrato: exigeContrato, contrato_ok: comContrato.has(Number(os.cliente_id)),
+      nota_status: os.nota_status, separado_em: os.separado_em,
+    }, r);
+    // Separado sem cilindro escolhido não sai: o motorista precisa saber qual cilindro levar.
+    const semCilindro = paradas.some((x) => (x.tipo === 'entrega' || x.tipo === 'troca') && !x.cilindro_entrega_id && x.status !== 'concluido');
+    if (semCilindro && chk.separacao === 'ok') {
+      chk.separacao = 'pendente';
+      chk.faltando = [...chk.faltando.filter((f) => f !== 'separacao'), 'separacao'];
+      chk.pronto = false;
+    }
+    mapa.set(Number(os.id), { ...chk, tipos, paradas, tem_extras: temExtras, decor_qtd: decorQtd });
+  }
+  return mapa;
+}
+
+export async function prontidaoOS(env, os, regras = null) {
+  const m = await prontidaoEmLote(env, [os], regras);
+  return m.get(Number(os.id));
 }
 
 // Status da OS a partir dos seus itens na rota (1 OS pode ter vários cilindros).

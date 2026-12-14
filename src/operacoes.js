@@ -25,7 +25,7 @@ const TIPOS_FISICOS = new Set(['entrega', 'troca', 'retirada', 'devolucao', 'uso
 
 const limpo = (v) => { const s = String(v ?? '').trim(); return s || null; };
 
-async function buscarCilindro(env, codigoOuId) {
+export async function buscarCilindro(env, codigoOuId) {
   const s = String(codigoOuId ?? '').trim();
   if (!s) throw new Erro(400, 'Informe o código ou ID do cilindro.');
   const c = /^\d+$/.test(s)
@@ -1115,7 +1115,7 @@ export async function prepararParada(env, u, b, cl, opc = {}) {
 }
 
 // Um cilindro só pode estar separado para 1 pedido aberto da rota.
-async function exigirCilindroLivreParaRota(env, cil, ignorarParadaId = null) {
+export async function exigirCilindroLivreParaRota(env, cil, ignorarParadaId = null) {
   const outra = await env.DB.prepare(`
     SELECT r.id, o.numero FROM rotas_paradas r LEFT JOIN ordens_servico o ON o.id = r.os_id
     WHERE r.cilindro_entrega_id = ? AND r.status IN ('pendente','programado','em_rota','reagendado','frustrado') AND r.id != ?
