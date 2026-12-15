@@ -820,12 +820,46 @@ function toast(msg, tipo = '') {
   const el = document.createElement('div'); el.className = 'toast ' + tipo; el.textContent = msg;
   document.getElementById('toasts').appendChild(el); setTimeout(() => el.remove(), 3200);
 }
+// Rede ruim (RT-11/RT-18 do PDF de redesenho): sem resposta, a tela avisa em português e a nova tentativa
+// do mesmo registro repete a chave da tentativa sem resposta (o servidor devolve o que já gravou, não duplica).
+// Dois toques seguidos no mesmo botão viram um envio só (OS-18).
+const _emVoo = new Map();
+const _chaveSemResposta = new Map();
+function assinaturaEnvio(url, metodo, body) {
+  const { idempotency_key, ...resto } = body || {};
+  return `${metodo} ${url} ${JSON.stringify(resto)}`;
+}
 async function api(url, opts = {}) {
-  const r = await fetch(url, {
-    method: opts.method || 'GET',
-    headers: { 'X-PB': '1', ...(opts.body ? { 'Content-Type': 'application/json' } : {}) },
-    ...(opts.body ? { body: JSON.stringify(opts.body) } : {}),
-  });
+  const metodo = opts.method || 'GET';
+  if (metodo === 'GET') return apiEnviar(url, opts);
+  const assinatura = assinaturaEnvio(url, metodo, opts.body);
+  if (_emVoo.has(assinatura)) return _emVoo.get(assinatura);
+  let body = opts.body;
+  const chaveAnterior = body?.idempotency_key ? _chaveSemResposta.get(assinatura) : null;
+  if (chaveAnterior) body = { ...body, idempotency_key: chaveAnterior };
+  const envio = apiEnviar(url, { ...opts, body })
+    .then((j) => { _chaveSemResposta.delete(assinatura); return j; }, (e) => {
+      if (e?.semRede && body?.idempotency_key) _chaveSemResposta.set(assinatura, body.idempotency_key);
+      else _chaveSemResposta.delete(assinatura);
+      throw e;
+    })
+    .finally(() => _emVoo.delete(assinatura));
+  _emVoo.set(assinatura, envio);
+  return envio;
+}
+async function apiEnviar(url, opts = {}) {
+  let r;
+  try {
+    r = await fetch(url, {
+      method: opts.method || 'GET',
+      headers: { 'X-PB': '1', ...(opts.body ? { 'Content-Type': 'application/json' } : {}) },
+      ...(opts.body ? { body: JSON.stringify(opts.body) } : {}),
+    });
+  } catch {
+    const e = new Error('Sem conexão com o sistema. Confira o sinal e toque de novo.');
+    e.semRede = true;
+    throw e;
+  }
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && url !== '/api/entrar') { S.eu = null; render(); throw new Error('Sessão expirada.'); }
   if (!r.ok) throw new Error(j.erro || `Erro HTTP ${r.status}`);

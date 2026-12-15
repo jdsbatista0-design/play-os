@@ -1,6 +1,7 @@
 // Cenários P0 do PDF "Play OS: redesenho e 200 cenários" (14/12/2026), rodados primeiro numa cópia da produção:
 // ES-14/OS-07: o balcão entregava um cilindro que o estoque já tinha separado para um pedido da rota;
-// RT-02: o pedido saía para a rua mesmo com o cilindro separado fora da Play (o motorista descobria na porta do cliente).
+// RT-02: o pedido saía para a rua mesmo com o cilindro separado fora da Play (o motorista descobria na porta do cliente);
+// RT-11/RT-18: sem sinal a tela mostrava "Failed to fetch", e cada novo toque mandava uma chave nova (sem proteção contra duplicar).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -162,6 +163,50 @@ function carregarPagina(fetchImpl) {
   vm.runInContext(src.replace(/\bboot\(\)\s*;?\s*$/, ''), ctx);
   return ctx;
 }
+
+test('RT-11/RT-18: sem sinal a tela avisa em português e a nova tentativa repete a mesma chave (o servidor não duplica)', async () => {
+  const enviados = [];
+  let modo = 'sem_rede';
+  const ctx = carregarPagina(async (url, opts) => {
+    enviados.push({ url, body: JSON.parse(opts.body || 'null') });
+    if (modo === 'sem_rede') throw new TypeError('Failed to fetch');
+    return { ok: true, status: 200, json: async () => ({ ok: true }) };
+  });
+  ctx.corpo = (chave) => ({ idempotency_key: chave, tipo: 'retirada', cilindro_retorno: 'PB-0001', bar: 0 });
+
+  await assert.rejects(vm.runInContext(`api('/api/operacoes', { method: 'POST', body: corpo('k1') })`, ctx), (e) => {
+    assert.match(e.message, /Sem conexão/);
+    assert.doesNotMatch(e.message, /Failed to fetch/);
+    return true;
+  });
+
+  modo = 'ok';
+  await vm.runInContext(`api('/api/operacoes', { method: 'POST', body: corpo('k2') })`, ctx);
+  assert.equal(enviados.at(-1).body.idempotency_key, 'k1', 'A nova tentativa do mesmo registro usa a chave da tentativa sem resposta');
+
+  await vm.runInContext(`api('/api/operacoes', { method: 'POST', body: corpo('k3') })`, ctx);
+  assert.equal(enviados.at(-1).body.idempotency_key, 'k3', 'Depois de uma resposta, um registro novo usa chave nova');
+});
+
+test('OS-18: dois toques seguidos no mesmo botão mandam um envio só', async () => {
+  let chamadas = 0;
+  const esperando = [];
+  const liberar = () => esperando.splice(0).forEach((r) => r());
+  const ctx = carregarPagina(async () => {
+    chamadas++;
+    await new Promise((r) => { esperando.push(r); });
+    return { ok: true, status: 200, json: async () => ({ numero: 'OS-00001' }) };
+  });
+  const corpo = `{ idempotency_key: Math.random().toString(36), tipo: 'entrega', cliente_id: 1, cilindro_saida: 'PB-0001' }`;
+  const p1 = vm.runInContext(`api('/api/operacoes', { method: 'POST', body: ${corpo} })`, ctx);
+  const p2 = vm.runInContext(`api('/api/operacoes', { method: 'POST', body: ${corpo} })`, ctx);
+  await new Promise((r) => setImmediate(r));
+  liberar();
+  const [r1, r2] = await Promise.all([p1, p2]);
+  assert.equal(chamadas, 1);
+  assert.equal(r1.numero, 'OS-00001');
+  assert.equal(r2.numero, 'OS-00001');
+});
 
 test('ES-14 na tela: o balcão não oferece cilindro separado para um pedido da rota', () => {
   const ctx = carregarPagina(async () => ({ ok: true, status: 200, json: async () => ({}) }));
