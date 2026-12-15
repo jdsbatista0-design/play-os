@@ -601,11 +601,16 @@ export async function cacaCilindros(env, u, q = null, opc = {}) {
     });
   }
   paradosCaminhao.sort((a, b) => b.horas_uteis - a.horas_uteis);
+  // Voltaram da rota há menos de 24h úteis: rotina do estoque (receber e medir). Acima disso vira alerta (parados_caminhao).
+  const voltandoRecentes = (camRes.results || [])
+    .filter((c) => c.situacao_com === 'aguardando_retirada' && horasUteisEntre(c.ultima_mov_em, agoraIso) <= 24)
+    .map((c) => ({ cilindro_id: c.id, codigo: c.codigo, tipo_nome: c.tipo_nome, horas_uteis: horasUteisEntre(c.ultima_mov_em, agoraIso) }));
 
   return {
     vencidos,
     perdidos,
     parados_caminhao: paradosCaminhao,
+    voltando_recentes: voltandoRecentes,
     resumo: {
       vencidos_qtd: vencidos.length,
       perdidos_qtd: perdidos.length,
@@ -807,6 +812,23 @@ export async function centralHoje(env, u, q = null, opc = {}) {
       acao: voltando ? 'receber_medir' : 'abrir_rota',
       acao_label: voltando ? 'Receber e medir' : 'Abrir rota',
       ref: { codigo: c.codigo, parada_id: c.parada_id, os_id: c.os_id },
+    });
+  }
+
+  for (const c of (caca.voltando_recentes || [])) {
+    addItem({
+      id: `vol-${c.cilindro_id}`,
+      nivel: 'hoje',
+      tipo: 'receber_retorno',
+      dono_papel: 'estoque',
+      titulo: `${c.codigo} (${c.tipo_nome}) voltou da rota`,
+      detalhe: 'Receber na Play e medir o manômetro (0 bar = vazio)',
+      dias: 0,
+      valor_reais: 0,
+      cilindro_codigo: c.codigo,
+      acao: 'receber_medir',
+      acao_label: 'Receber e medir',
+      ref: { codigo: c.codigo },
     });
   }
 

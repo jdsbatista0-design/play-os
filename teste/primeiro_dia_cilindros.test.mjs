@@ -142,3 +142,22 @@ test('Cilindro sem localização pode voltar de um cliente: retirada e troca na 
     /não está fora da Play/,
   );
 });
+
+test('Cilindro que voltou da rota aparece na hora para o estoque receber e medir (não só depois de 24h)', async () => {
+  const { env, alvaro, wagner, karen, buffet, semLocal } = await setup();
+  const OS = await import('../src/os.js');
+  const a = await semLocal('PB-9201', 'PP');
+  const ret = await Fluxo.criarOSRota(env, karen, { cliente_id: buffet.id, data: DIA, turno: 'manha', itens: [{ tipo: 'retirada', cilindro_recolha: a }] }, { agora: as('08:00') });
+  await Fluxo.sairComProntos(env, wagner, { data: DIA, turno: 'manha' }, { agora: as('09:00') });
+  await Ops.concluirParada(env, wagner, ret.itens[0].id, { cilindro_recolha: a, evidencia: 'Portaria' });
+
+  const central = await OS.centralHoje(env, alvaro, new URLSearchParams());
+  const item = central.itens.find((i) => i.cilindro_codigo === a && i.acao === 'receber_medir');
+  assert.ok(item, 'O estoque vê o cilindro que voltou, com o botão Receber e medir');
+  assert.equal(item.dono_papel, 'estoque');
+  assert.equal(item.nivel, 'hoje');
+
+  await Ops.registrarOperacao(env, alvaro, { idempotency_key: 'rec-9201', tipo: 'retirada', cilindro_retorno: a, bar: 0 });
+  const depois = await OS.centralHoje(env, alvaro, new URLSearchParams());
+  assert.ok(!depois.itens.some((i) => i.cilindro_codigo === a && i.acao === 'receber_medir'), 'Depois de medido, sai da lista');
+});
