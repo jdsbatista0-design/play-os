@@ -99,6 +99,9 @@ Este arquivo é a fonte de verdade do sistema. Toda mudança no Play OS precisa 
 
 Pedido do Jow: "pedidos para entregar de manhã têm que sair tudo, nota, tudo, até 10 horas; ele consegue entregar até meio-dia, senão só à tarde. Um pedido trava o outro: enquanto não sai todos, ele não pode sair para a rua."
 
+- **Cilindro sem localização volta do cliente (proposta de 14/12/2026, vale quando o Jow aprovar a publicação).** Os cilindros que estão com os clientes foram cadastrados sem localização. Quando um deles volta, numa troca, retirada ou devolução, na rota ou no balcão, o sistema aceita e ele fica localizado. Cilindro que consta **na Play** continua barrado: é divergência.
+- **Troca feita pelo motorista (14/12/2026, correção da regra da seção 5).** O motorista não mede gás: o cilindro que volta numa troca fica **em transporte** até o estoque receber e medir na Play, igual à retirada. O prazo do cliente termina no dia da recolha. Antes, a troca pedia o manômetro e o motorista não conseguia confirmar.
+- **Cilindro que voltou da rota aparece na hora** no Hoje do estoque, com o botão "Receber e medir". Depois de 24h úteis no caminhão, vira alerta urgente (como já era).
 - **Duas rotas por dia útil.** Manhã: pronto até **10:00**, entrega até **12:00**. Tarde: pronto até **14:00**, entrega até **18:00**. **Sábado e domingo sem rota.** Os horários são parâmetros em Gestão (`rota_manha_corte`, `rota_manha_fim`, `rota_tarde_corte`, `rota_tarde_fim`, `rota_sabado`). **A CONFIRMAR pelo Jow:** horários da tarde.
 - **Para sair, o pedido precisa estar pronto:** nota fiscal emitida (nº da nota do Gestor), separação feita (o estoque escolhe o cilindro cheio de cada item pedido por tamanho e separa a decoração) e contrato assinado quando leva cilindro da Play. Coleta não precisa de nota (`nota_exige_retirada = 0`; **A CONFIRMAR**).
 - **Contrato pendente trava a saída, não o pedido:** a OS pode ser criada e preparada enquanto o cliente assina; só não sai para a rua sem assinatura (mudança de 14/12/2026 — antes travava já na criação).
@@ -129,6 +132,8 @@ Pedido do Jow: "usar as fotos de referência nossa como catálogo, podendo reapr
 ---
 
 ### Histórico de decisões
+
+- 14/12/2026 — Ensaio do primeiro dia (cópia da produção, celular de cada função). Pedido do Jow: botões principais maiores e no lugar de cada função. Propostas que aguardam o Jow aprovar a publicação: (1) cilindro sem localização pode voltar de um cliente; (2) troca do motorista sem medir, em transporte até o estoque medir (correção da seção 5); (3) cilindro que voltou da rota aparece na hora para o estoque; (4) mensagem de cobrança com o nome do cliente. A confirmar: função da Alzira (em produção está como Gestão, a seção 5 diz coordenação e cobrança, sem abonar), funções do Josué e do Matheus (montagem e personalização não existem no sistema), contrato com reposição de R$ 3.000 e termo das Configurações com indenização de R$ 2.000, e a pressão de cheio de 200 bar em todos os tamanhos.
 
 - 14/12/2026 — Decisões do Jow: (1) insumos e catálogo inicial da decoração com as fotos do Drive e o custo do Gestor; (2) **sem regra de preço mínimo do hélio** na decoração.
 - 14/12/2026 — Decisões do Jow: (1) catálogo do caderno com 64 modelos ilustrados, 51 ativos e 13 desativados até ter o custo dos itens fora do Gestor; (2) vinil a R$ 2,50 por peça até confirmar o custo; (3) publicar a correção que leva o custo novo do insumo aos modelos do catálogo; (4) tudo o que a decoração consome vira insumo, com o custo num lugar só.

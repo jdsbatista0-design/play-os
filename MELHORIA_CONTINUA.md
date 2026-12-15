@@ -138,3 +138,10 @@ A composição de cada modelo foi estimada pela foto e precisa ser conferida por
 - **Preço:** os 64 foram recalculados com `calcularCotacaoDecoracao`, a mesma função do Play OS.
 - **Pendências:** 19 itens sem custo no Gestor (13 modelos desativados), 35 tempos estimados, hélio deduzido em 3 buquês, balão surpresa 36" sem dizer se vai com hélio, 2 códigos do caderno que não batem com o Gestor (197129 e 924118).
 
+## Ensaio do primeiro dia — Ramo `ensaio/primeiro-dia` (14/12/2026 · 121/121 testes)
+
+- **Como:** cópia local da produção (465 cilindros, 157 sem localização, 6 clientes, equipe e parâmetros reais) com o relógio em terça 08:20. Cada função trabalhou no celular (390 px): Karen lançou pedidos, o cliente assinou o contrato pelo link, o Álvaro separou, encheu e recebeu, o Wagner saiu e confirmou entrega e troca.
+- **Achados que travavam o dia:** (1) o motorista não conseguia confirmar uma troca (a troca pedia o manômetro, que a tela do motorista não tem); (2) troca e retirada recusavam os cilindros sem localização, que na vida real estão com os clientes; (3) o estoque só via o cilindro que voltou na rota depois de 24h úteis; (4) a cobrança de diária no WhatsApp saía "Olá !" sem o nome; (5) todos os convites da equipe tinham vencido em 11/12.
+- **Botões (pedido do Jow):** a próxima tarefa da função vira um botão grande no topo do Hoje; as ações principais vêm na ordem de cada função, a primeira ocupando a linha; a primeira pendência ganha o botão "Começar"; o motorista tem "Entreguei / Troquei / Recolhi" grande, "Não atendida" logo abaixo e Maps/Waze em botões; com pedido na rua, a coluna "Na rua" vem primeiro para ele; a barra do celular não corta mais "Balanço".
+- **Ficou para depois:** troca por tamanho quando ninguém sabe o código do cilindro que está com o cliente (hoje: entrega com observação e a volta registrada no balcão); nomes de insumo com "custo de referência" aparecem na separação; o aceite de "entrega técnica" é marcado na assinatura do contrato, antes da entrega.
+
