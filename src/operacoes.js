@@ -310,12 +310,17 @@ export async function registrarOperacao(env, u, b, opc = {}) {
       throw new Erro(400, 'Cilindro não pode sair na troca sem contrato assinado (comodato).');
     }
 
-    const leituraRet = await lerManometro(env, ret, b);
+    // Motorista não mede gás (REGRAS 5): na troca da rua o cilindro que volta fica em transporte
+    // até o estoque receber e medir na Play. Igual à retirada feita pelo motorista.
+    const somenteMotoristaTroca = !u.gestao && !pode(u, 'operacoes') && ['motorista', 'entrega'].includes(u.funcao);
+    const retNaPlay = somenteMotoristaTroca ? false : (b.concluir_recebimento !== false);
+    const leituraRet = retNaPlay ? await lerManometro(env, ret, b) : { m3: null, aferido: false };
     const volRet = leituraRet.m3;
-    const condRet = condicaoPorVolume(volRet, ret.m3, b.condicao_retorno);
+    const condRet = retNaPlay ? condicaoPorVolume(volRet, ret.m3, b.condicao_retorno) : 'parcial';
+    const locRet = retNaPlay ? 'na_play' : 'em_transporte';
     const volSai = sai.gas_m3 != null && sai.gas_m3 !== '' ? round2(num(sai.gas_m3)) : calcVolumeRef(estSai.condicao_op, sai.m3);
-    const sitRet = condRet === 'bloqueado_inspecao' || ret.propriedade !== 'play' ? 'sem_vinculo' : 'disponivel';
-    const valRet3d = validarEstado3D('na_play', condRet, sitRet);
+    const sitRet = !retNaPlay ? 'aguardando_retirada' : (condRet === 'bloqueado_inspecao' || ret.propriedade !== 'play' ? 'sem_vinculo' : 'disponivel');
+    const valRet3d = validarEstado3D(locRet, condRet, sitRet);
     if (!valRet3d.ok) throw new Erro(400, valRet3d.erro);
 
     const sitSai = sai.propriedade !== 'play'
@@ -334,17 +339,20 @@ export async function registrarOperacao(env, u, b, opc = {}) {
 
     const dias = Number.isFinite(parseInt(b.dias_livres, 10)) ? parseInt(b.dias_livres, 10) : num(p.dias_livres || 5);
     const token = tokenAleatorio(16);
-    const legRet = paraCamposLegados('na_play', condRet);
+    const legRet = paraCamposLegados(locRet, condRet);
     const legSai = paraCamposLegados('no_cliente', estSai.condicao_op);
 
     const batchOps = [];
-    if (kAberto) {
+    if (kAberto && retNaPlay) {
       batchOps.push(env.DB.prepare(`UPDATE comodatos SET status = 'encerrado', recolhido_em = COALESCE(recolhido_em, ?), devolvido_em = ?, recebido_por = ? WHERE id = ? AND status = 'aberto'`).bind(hoje, hoje, u.id, kAberto.id));
+    } else if (kAberto) {
+      // Recolhido na rua: o prazo do cliente termina hoje; o comodato fecha quando o estoque receber na Play.
+      batchOps.push(env.DB.prepare(`UPDATE comodatos SET recolhido_em = COALESCE(recolhido_em, ?) WHERE id = ? AND status = 'aberto'`).bind(hoje, kAberto.id));
     }
     const idxRetUpd = batchOps.length;
     batchOps.push(
-      env.DB.prepare(`UPDATE cilindros SET local = ?, gas = ?, gas_m3 = ?, localizacao = 'na_play', condicao_op = ?, situacao_com = ?, cliente_id = NULL, contrato_ativo_id = NULL, ultima_mov_em = datetime('now')
-        WHERE id = ? AND localizacao IN ('no_cliente','em_transporte')`).bind(legRet.local, legRet.gas, volRet, condRet, sitRet, ret.id),
+      env.DB.prepare(`UPDATE cilindros SET local = ?, gas = ?, gas_m3 = ?, localizacao = ?, condicao_op = ?, situacao_com = ?, cliente_id = NULL, contrato_ativo_id = NULL, ultima_mov_em = datetime('now')
+        WHERE id = ? AND localizacao IN ('no_cliente','em_transporte')`).bind(legRet.local, legRet.gas, volRet, locRet, condRet, sitRet, ret.id),
     );
     let idxNovoKom = -1;
     let regimeTroca = cliente.regime_cilindros === 'troca_livre' ? 'troca_livre' : 'comodato';
@@ -410,7 +418,7 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     ]);
     await registrar(env, u.id, 'mov_troca', `${ret.codigo}->${sai.codigo}`, cliente.nome, {
       antes: { retorno: estRet, saida: estSai },
-      depois: { retorno: { localizacao: 'na_play', condicao_op: condRet }, saida: { localizacao: 'no_cliente', condicao_op: estSai.condicao_op, situacao_com: sitSai }, pedido_gestor: pedidoGestor, os_id: osId },
+      depois: { retorno: { localizacao: locRet, condicao_op: condRet }, saida: { localizacao: 'no_cliente', condicao_op: estSai.condicao_op, situacao_com: sitSai }, pedido_gestor: pedidoGestor, os_id: osId },
       motivo: obs,
     });
     const opRow = await env.DB.prepare(`SELECT * FROM cilindro_operacoes WHERE id = ?`).bind(rOp.meta.last_row_id).first();
@@ -480,7 +488,7 @@ export async function registrarOperacao(env, u, b, opc = {}) {
       // Medição pelo estoque de cilindro recolhido pelo motorista pertence à mesma OS da recolha
       const opAnterior = await env.DB.prepare(`
         SELECT os_id FROM cilindro_operacoes
-        WHERE cilindro_retorno_id = ? AND tipo IN ('retirada','devolucao') AND os_id IS NOT NULL
+        WHERE cilindro_retorno_id = ? AND tipo IN ('retirada','devolucao','troca') AND os_id IS NOT NULL
         ORDER BY id DESC LIMIT 1
       `).bind(cil.id).first();
       if (opAnterior?.os_id) osId = opAnterior.os_id;
