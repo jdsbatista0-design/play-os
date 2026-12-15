@@ -1,5 +1,6 @@
 // Cenários P0 do PDF "Play OS: redesenho e 200 cenários" (14/12/2026), rodados primeiro numa cópia da produção:
-// ES-14/OS-07: o balcão entregava um cilindro que o estoque já tinha separado para um pedido da rota.
+// ES-14/OS-07: o balcão entregava um cilindro que o estoque já tinha separado para um pedido da rota;
+// RT-02: o pedido saía para a rua mesmo com o cilindro separado fora da Play (o motorista descobria na porta do cliente).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
@@ -113,4 +114,32 @@ test('ES-14/OS-07: cilindro separado para um pedido da rota não sai pelo balcã
   await Ops.concluirParada(env, wagner, os.itens[0].id, { evidencia: 'Portaria' });
   const fim = await cil(env, x);
   assert.deepEqual([fim.localizacao, fim.cliente_id], ['no_cliente', buffet.id]);
+});
+
+test('RT-02: pedido cujo cilindro separado saiu da Play não vai para a rua, e a separação pede outro cheio', async () => {
+  const ctx = await setup();
+  const { env, alvaro, wagner, cheio } = ctx;
+  const x = await cheio('PP');
+  const y = await cheio('PP');
+  const os = await pedidoSeparado(ctx, x);
+
+  // O cilindro separado sai da Play por outro caminho (ajuste, inventário, engano no cadastro...)
+  await env.DB.prepare(`UPDATE cilindros SET localizacao = 'no_cliente', situacao_com = 'em_comodato' WHERE codigo = ?`).bind(x).run();
+
+  const r = await Fluxo.sairComProntos(env, wagner, { data: DIA, turno: 'manha' }, { agora: as('09:00') });
+  const ficou = r.ficaram.find((f) => f.id === os.id);
+  assert.ok(ficou, 'O pedido não sai sem o cilindro na Play');
+  assert.ok(ficou.faltando.includes('separacao'));
+  assert.equal(await env.DB.prepare(`SELECT status FROM ordens_servico WHERE id = ?`).bind(os.id).first('status'), 'aberta');
+
+  // Confirmar de novo o mesmo cilindro não resolve: o estoque é avisado do motivo
+  await assert.rejects(
+    Fluxo.marcarSeparacaoOS(env, alvaro, os.id, { cilindros: { [os.itens[0].id]: x } }),
+    new RegExp(`${x} não está mais na Play`),
+  );
+
+  // Com outro cheio, o pedido sai
+  await Fluxo.marcarSeparacaoOS(env, alvaro, os.id, { cilindros: { [os.itens[0].id]: y } });
+  const r2 = await Fluxo.sairComProntos(env, wagner, { data: DIA, turno: 'manha' }, { agora: as('09:05') });
+  assert.ok(r2.sairam.some((s) => s.id === os.id));
 });

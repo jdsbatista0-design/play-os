@@ -61,7 +61,8 @@ export async function prontidaoEmLote(env, osRows, regras = null) {
   for (const ch of chIds) {
     const ph = ch.map(() => '?').join(',');
     stmts.push(env.DB.prepare(`
-      SELECT p.id, p.os_id, p.tipo, p.status, p.cilindro_entrega_id, p.cilindro_recolha_id, p.capacidade_solicitada, c.propriedade
+      SELECT p.id, p.os_id, p.tipo, p.status, p.cilindro_entrega_id, p.cilindro_recolha_id, p.capacidade_solicitada, c.propriedade,
+        c.codigo cil_codigo, c.localizacao cil_loc, c.condicao_op cil_cond
       FROM rotas_paradas p LEFT JOIN cilindros c ON c.id = p.cilindro_entrega_id
       WHERE p.os_id IN (${ph}) ORDER BY p.id
     `).bind(...ch));
@@ -95,7 +96,11 @@ export async function prontidaoEmLote(env, osRows, regras = null) {
     }, r);
     // Separado sem cilindro escolhido não sai: o motorista precisa saber qual cilindro levar.
     const semCilindro = paradas.some((x) => (x.tipo === 'entrega' || x.tipo === 'troca') && !x.cilindro_entrega_id && x.status !== 'concluido');
-    if (semCilindro && chk.separacao === 'ok') {
+    // O cilindro separado precisa continuar na Play (ou no caminhão) e cheio; senão o motorista descobre na porta do cliente (RT-02).
+    const cilindroSumiu = paradas.some((x) => (x.tipo === 'entrega' || x.tipo === 'troca') && x.cilindro_entrega_id && x.status !== 'concluido'
+      && ((x.cil_loc && !['na_play', 'em_transporte'].includes(x.cil_loc))
+        || (x.cil_cond && (x.propriedade === 'play' || !x.propriedade ? x.cil_cond !== 'cheio' : !['cheio', 'parcial'].includes(x.cil_cond)))));
+    if ((semCilindro || cilindroSumiu) && chk.separacao === 'ok') {
       chk.separacao = 'pendente';
       chk.faltando = [...chk.faltando.filter((f) => f !== 'separacao'), 'separacao'];
       chk.pronto = false;

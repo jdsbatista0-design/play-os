@@ -529,7 +529,8 @@ export async function marcarSeparacaoOS(env, u, id, b = {}, opc = {}) {
     return detalheOSFluxo(env, u, os.id, opc);
   }
   const paradas = (await env.DB.prepare(`
-    SELECT p.id, p.tipo, p.status, p.capacidade_solicitada, p.cilindro_entrega_id, p.cliente_id, c.codigo cil_codigo
+    SELECT p.id, p.tipo, p.status, p.capacidade_solicitada, p.cilindro_entrega_id, p.cliente_id, c.codigo cil_codigo,
+      c.localizacao cil_loc, c.condicao_op cil_cond, c.propriedade cil_prop
     FROM rotas_paradas p LEFT JOIN cilindros c ON c.id = p.cilindro_entrega_id WHERE p.os_id = ?
   `).bind(os.id).all()).results || [];
   const porId = new Map(paradas.map((p) => [Number(p.id), p]));
@@ -569,6 +570,18 @@ export async function marcarSeparacaoOS(env, u, id, b = {}, opc = {}) {
     const semCil = paradas.filter((x) => ['entrega', 'troca'].includes(x.tipo) && x.status !== 'cancelado' && x.status !== 'concluido' && !escolhidos.has(Number(x.id)));
     if (semCil.length) {
       throw new Erro(400, `Falta escolher ${semCil.length} cilindro(s) cheio(s): ${semCil.map((x) => x.capacidade_solicitada || 'tamanho?').join(', ')}.`);
+    }
+    // Cilindro escolhido antes e mantido agora: confere se ainda está na Play e cheio (RT-02).
+    for (const x of paradas) {
+      if (!['entrega', 'troca'].includes(x.tipo) || ['cancelado', 'concluido'].includes(x.status) || !x.cilindro_entrega_id) continue;
+      if (escolhidos.get(Number(x.id)) !== x.cil_codigo) continue;
+      if (x.cil_loc && x.cil_loc !== 'na_play') {
+        throw new Erro(400, `O cilindro ${x.cil_codigo} não está mais na Play (${LABELS_LOCALIZACAO[x.cil_loc] || x.cil_loc}). Escolha outro cheio para este pedido.`);
+      }
+      const cheioOk = x.cil_prop && x.cil_prop !== 'play' ? ['cheio', 'parcial'].includes(x.cil_cond) : x.cil_cond === 'cheio';
+      if (x.cil_cond && !cheioOk) {
+        throw new Erro(400, `O cilindro ${x.cil_codigo} está "${LABELS_CONDICAO[x.cil_cond] || x.cil_cond}". Escolha outro cheio para este pedido.`);
+      }
     }
     ops.push(env.DB.prepare(`UPDATE ordens_servico SET separado_em = datetime('now'), separado_por = ? WHERE id = ?`).bind(u.id, os.id));
     ops.push(env.DB.prepare(`UPDATE decor_cotacoes SET separado_em = COALESCE(separado_em, datetime('now')), separado_por = COALESCE(separado_por, ?) WHERE os_id = ? AND status NOT IN ('cancelada','perdida')`).bind(u.id, os.id));
