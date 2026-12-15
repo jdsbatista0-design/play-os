@@ -3,6 +3,8 @@
 // RT-02: o pedido saía para a rua mesmo com o cilindro separado fora da Play (o motorista descobria na porta do cliente).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
 import { DatabaseSync } from 'node:sqlite';
 import { garantirEsquema } from '../src/esquema.js';
 import { permissoesEfetivas } from '../src/acesso.js';
@@ -142,4 +144,28 @@ test('RT-02: pedido cujo cilindro separado saiu da Play não vai para a rua, e a
   await Fluxo.marcarSeparacaoOS(env, alvaro, os.id, { cilindros: { [os.itens[0].id]: y } });
   const r2 = await Fluxo.sairComProntos(env, wagner, { data: DIA, turno: 'manha' }, { agora: as('09:05') });
   assert.ok(r2.sairam.some((s) => s.id === os.id));
+});
+
+// ---------- Tela (pagina.html) ----------
+function carregarPagina(fetchImpl) {
+  const html = fs.readFileSync(new URL('../src/pagina.html', import.meta.url), 'utf8');
+  const src = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)][1][1];
+  const el = (id) => ({ id, innerHTML: '', textContent: '', value: '', className: '', style: {}, appendChild() {}, remove() {}, focus() {}, querySelector: () => el('q'), querySelectorAll: () => [] });
+  const document = { getElementById: (id) => el(id), createElement: (t) => el(t), addEventListener() {}, querySelector: () => el('q'), querySelectorAll: () => [] };
+  const window = { location: { hash: '', origin: 'https://play-os.test', pathname: '/' }, addEventListener() {}, open() {}, navigator: { clipboard: { writeText: async () => {} } } };
+  const ctx = vm.createContext({
+    window, document, location: window.location, navigator: window.navigator, console,
+    setTimeout: () => 0, clearTimeout: () => {}, fetch: fetchImpl,
+    URL, URLSearchParams, FormData, Intl, Date, Math, JSON, Object, Array, String, Number, Boolean,
+    Set, Map, RegExp, Error, TypeError, Promise, encodeURIComponent, decodeURIComponent, parseInt, parseFloat, isNaN, isFinite,
+  });
+  vm.runInContext(src.replace(/\bboot\(\)\s*;?\s*$/, ''), ctx);
+  return ctx;
+}
+
+test('ES-14 na tela: o balcão não oferece cilindro separado para um pedido da rota', () => {
+  const ctx = carregarPagina(async () => ({ ok: true, status: 200, json: async () => ({}) }));
+  ctx.c = (situacao_com) => ({ codigo: 'PB-0001', tipo: 'PP', propriedade: 'play', localizacao: 'na_play', condicao_op: 'cheio', situacao_com });
+  assert.equal(vm.runInContext(`elegivelFluxo(c('disponivel'), 'saida')`, ctx), true);
+  assert.equal(vm.runInContext(`elegivelFluxo(c('reservado'), 'saida')`, ctx), false);
 });

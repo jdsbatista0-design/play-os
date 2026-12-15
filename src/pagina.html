@@ -1500,7 +1500,8 @@ function elegivelFluxo(c, op) {
   if (op === 'saida') {
     if (c.propriedade && c.propriedade !== 'play' && c.dono_cliente_id && _W?.cliente_id && Number(c.dono_cliente_id) !== Number(_W.cliente_id)) return false;
     const condOk = (c.propriedade && c.propriedade !== 'play') ? ['cheio', 'parcial'].includes(c.condicao_op) : c.condicao_op === 'cheio';
-    return c.localizacao === 'na_play' && condOk && !c.bloqueado && c.situacao_com !== 'uso_interno';
+    // Separado para um pedido da rota (reservado) fica com aquele pedido: não aparece para o balcão (ES-14).
+    return c.localizacao === 'na_play' && condOk && !c.bloqueado && !['uso_interno', 'reservado'].includes(c.situacao_com);
   }
   // Sem localização também volta (14/12/2026): no começo do uso, os cilindros com os clientes estão cadastrados assim.
   if (op === 'entrada') return ['no_cliente', 'em_transporte', 'desconhecida'].includes(c.localizacao);
@@ -1598,6 +1599,7 @@ function addSaidaFluxo(codigo) {
   const w = _W; if (!w) return;
   if (w.saidas.some((x) => x.codigo === codigo)) return;
   const c = (S.cilData?.cilindros || []).find((x) => x.codigo === codigo);
+  if (c?.situacao_com === 'reservado') return toast(`${codigo} está separado para um pedido da rota. Escolha outro cheio.`, 'err');
   if (!c || !elegivelFluxo(c, 'saida')) return toast(`Cilindro ${codigo} não está pronto/disponível na Play.`, 'err');
   w.saidas.push({ codigo: c.codigo, tipo: c.tipo, tipo_nome: c.tipo_nome, m3: Number(c.m3) || 0, gas_aferido_m3: c.gas_info?.gas_aferido_m3 ?? Number(c.m3) });
   renderFluxo();
