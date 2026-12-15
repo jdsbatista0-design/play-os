@@ -174,6 +174,7 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     if (situacaoTeste(cil.validade_teste, hoje) === 'vencido') {
       throw new Erro(400, `Teste hidrostático vencido em ${cil.validade_teste}. Bloqueie e envie para inspeção.`);
     }
+    await exigirCilindroLivreParaRota(env, cil, b.parada_id, b.os_id);
     const situacaoCom = cil.propriedade !== 'play'
       ? 'sem_vinculo'
       : (b.situacao_com === 'em_locacao' ? 'em_locacao' : 'em_comodato');
@@ -292,6 +293,7 @@ export async function registrarOperacao(env, u, b, opc = {}) {
       throw new Erro(400, `O cilindro de saída ${sai.codigo} está "${LABELS_CONDICAO[estSai.condicao_op]}" e não pode sair para entrega (apenas cilindros cheios).`);
     }
     if (situacaoTeste(sai.validade_teste, hoje) === 'vencido') throw new Erro(400, `Cilindro ${sai.codigo} com teste hidrostático vencido.`);
+    await exigirCilindroLivreParaRota(env, sai, b.parada_id, b.os_id);
 
     const kAberto = await env.DB.prepare(`SELECT * FROM comodatos WHERE cilindro_id = ? AND status = 'aberto'`).bind(ret.id).first();
     const clienteRealRet = ret.cliente_id || kAberto?.cliente_id || null;
@@ -1127,12 +1129,15 @@ export async function prepararParada(env, u, b, cl, opc = {}) {
 }
 
 // Um cilindro só pode estar separado para 1 pedido aberto da rota.
-export async function exigirCilindroLivreParaRota(env, cil, ignorarParadaId = null) {
+// Cilindro separado para um pedido da rota fica com aquele pedido: não sai pelo balcão nem por outro pedido
+// (cenário ES-14 do PDF de redesenho, 14/12/2026). ignorarOsId deixa passar a entrega do próprio pedido.
+export async function exigirCilindroLivreParaRota(env, cil, ignorarParadaId = null, ignorarOsId = null) {
   const outra = await env.DB.prepare(`
     SELECT r.id, o.numero FROM rotas_paradas r LEFT JOIN ordens_servico o ON o.id = r.os_id
     WHERE r.cilindro_entrega_id = ? AND r.status IN ('pendente','programado','em_rota','reagendado','frustrado') AND r.id != ?
+      AND (r.os_id IS NULL OR r.os_id != ?)
     LIMIT 1
-  `).bind(cil.id, Number(ignorarParadaId || 0)).first();
+  `).bind(cil.id, Number(ignorarParadaId || 0), Number(ignorarOsId || 0)).first();
   if (outra) throw new Erro(409, `O cilindro ${cil.codigo} já está separado para ${outra.numero || 'outra entrega'}.`);
 }
 
@@ -1350,6 +1355,7 @@ export async function concluirParada(env, u, id, b, opc = {}) {
   const condRet = b.condicao_retorno || b.condicao_op || 'vazio';
   const opRes = await registrarOperacao(env, u, {
     idempotency_key: `parada-${id}`,
+    parada_id: id,
     tipo: tipoOp,
     cliente_id: p.cliente_id,
     cilindro_saida: cilSai,
@@ -1967,6 +1973,7 @@ export async function registrarOperacaoLote(env, u, b, opc = {}) {
       if (situacaoTeste(cSai.validade_teste, hoje) === 'vencido') {
         throw new Erro(400, `Teste hidrostático vencido em ${cSai.validade_teste} (${cSai.codigo}).`);
       }
+      await exigirCilindroLivreParaRota(env, cSai);
     }
     if (temPlayNaSaida) {
       if (!validarCpfCnpj(cliente.documento)) {
