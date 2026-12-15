@@ -166,7 +166,7 @@ async function prepararItens(env, cl, itensRaw) {
     }
     if (cilRec) {
       const loc = derivarEstado3D(cilRec).localizacao;
-      if (!['no_cliente', 'em_transporte'].includes(loc)) {
+      if (!Ops.LOCAIS_DE_VOLTA.includes(loc)) {
         throw new Erro(400, `O cilindro ${cilRec.codigo} não está fora da Play. A OS de retirada só aceita cilindros que estão fora (em cliente ou em rota).`);
       }
     }

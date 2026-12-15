@@ -22,6 +22,10 @@ export const TIPOS_OPERACAO = [
 ];
 
 const TIPOS_FISICOS = new Set(['entrega', 'troca', 'retirada', 'devolucao', 'uso_interno', 'encerrar_uso_interno', 'envio_fornecedor', 'retorno_fornecedor']);
+// De onde um cilindro pode voltar para a Play (troca, retirada, devolução). "desconhecida" entra porque, no começo do uso
+// (14/12/2026), os cilindros que estão com os clientes foram cadastrados sem localização: quando um deles volta, fica localizado.
+// Cilindro que consta NA PLAY continua barrado (divergência).
+export const LOCAIS_DE_VOLTA = ['no_cliente', 'em_transporte', 'desconhecida'];
 
 const limpo = (v) => { const s = String(v ?? '').trim(); return s || null; };
 
@@ -279,7 +283,7 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     if (ret.id === sai.id) throw new Erro(400, 'O cilindro que retorna e o cilindro que sai não podem ser o mesmo.');
     const estRet = derivarEstado3D(ret);
     const estSai = derivarEstado3D(sai);
-    if (!['no_cliente', 'em_transporte'].includes(estRet.localizacao)) throw new Erro(400, `O cilindro de retorno ${ret.codigo} precisa estar no cliente ou em retirada.`);
+    if (!LOCAIS_DE_VOLTA.includes(estRet.localizacao)) throw new Erro(400, `O cilindro de retorno ${ret.codigo} precisa estar no cliente ou em retirada.`);
     if (!['na_play', 'em_transporte'].includes(estSai.localizacao)) throw new Erro(400, `O cilindro de saída ${sai.codigo} precisa estar na Play ou em transporte.`);
     if (estSai.localizacao === 'em_transporte' && estSai.situacao_com === 'aguardando_retirada') {
       throw new Erro(400, `O cilindro de saída ${sai.codigo} está em retorno e precisa passar por recebimento na Play antes de sair.`);
@@ -352,7 +356,7 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     const idxRetUpd = batchOps.length;
     batchOps.push(
       env.DB.prepare(`UPDATE cilindros SET local = ?, gas = ?, gas_m3 = ?, localizacao = ?, condicao_op = ?, situacao_com = ?, cliente_id = NULL, contrato_ativo_id = NULL, ultima_mov_em = datetime('now')
-        WHERE id = ? AND localizacao IN ('no_cliente','em_transporte')`).bind(legRet.local, legRet.gas, volRet, locRet, condRet, sitRet, ret.id),
+        WHERE id = ? AND localizacao IN ('no_cliente','em_transporte','desconhecida')`).bind(legRet.local, legRet.gas, volRet, locRet, condRet, sitRet, ret.id),
     );
     let idxNovoKom = -1;
     let regimeTroca = cliente.regime_cilindros === 'troca_livre' ? 'troca_livre' : 'comodato';
@@ -429,7 +433,7 @@ export async function registrarOperacao(env, u, b, opc = {}) {
   if (tipo === 'retirada' || tipo === 'devolucao') {
     const cil = await buscarCilindro(env, b.cilindro_retorno || b.cilindro_id || b.codigo);
     const est = derivarEstado3D(cil);
-    if (!['no_cliente', 'em_transporte'].includes(est.localizacao)) {
+    if (!LOCAIS_DE_VOLTA.includes(est.localizacao)) {
       throw new Erro(400, `O cilindro ${cil.codigo} não está em cliente ou transporte (está em: ${LABELS_LOCALIZACAO[est.localizacao]}).`);
     }
     // U2: se o operador informou um cliente no recebimento, não aceita cliente diferente do detentor da custódia
@@ -462,7 +466,7 @@ export async function registrarOperacao(env, u, b, opc = {}) {
 
     const leg = paraCamposLegados(locDest, condRet);
     const kAberto = await env.DB.prepare(`SELECT * FROM comodatos WHERE cilindro_id = ? AND status = 'aberto'`).bind(cil.id).first();
-    const clienteId = cil.cliente_id || kAberto?.cliente_id || null;
+    const clienteId = cil.cliente_id || kAberto?.cliente_id || (b.cliente_id ? Number(b.cliente_id) : null);
     const ops = [];
     if (concluirNaPlay && kAberto) {
       ops.push(env.DB.prepare(`UPDATE comodatos SET status = 'encerrado', recolhido_em = COALESCE(recolhido_em, ?), devolvido_em = ?, recebido_por = ? WHERE id = ? AND status = 'aberto'`).bind(hoje, hoje, u.id, kAberto.id));
@@ -1091,7 +1095,7 @@ export async function prepararParada(env, u, b, cl, opc = {}) {
   const cilRec = b.cilindro_recolha ? await buscarCilindro(env, b.cilindro_recolha) : null;
   if (cilRec && ['retirada', 'devolucao', 'troca'].includes(tipo)) {
     const locRec = derivarEstado3D(cilRec).localizacao;
-    if (!['no_cliente', 'em_transporte'].includes(locRec)) {
+    if (!LOCAIS_DE_VOLTA.includes(locRec)) {
       throw new Erro(400, `O cilindro ${cilRec.codigo} não está fora da Play. A OS de retirada só aceita cilindros que estão fora (em cliente ou em rota).`);
     }
   }
@@ -1985,7 +1989,7 @@ export async function registrarOperacaoLote(env, u, b, opc = {}) {
     vistosEnt.add(cod);
     const cEnt = await buscarCilindro(env, cod);
     const estE = derivarEstado3D(cEnt);
-    if (!['no_cliente', 'em_transporte'].includes(estE.localizacao)) {
+    if (!LOCAIS_DE_VOLTA.includes(estE.localizacao)) {
       throw new Erro(400, `O cilindro ${cEnt.codigo} não está em cliente ou transporte (está em: ${LABELS_LOCALIZACAO[estE.localizacao]}).`);
     }
     if (clienteId && cEnt.cliente_id && Number(clienteId) !== Number(cEnt.cliente_id)) {

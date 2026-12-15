@@ -104,3 +104,41 @@ test('Motorista confirma a troca na rua sem medir: o cilindro que volta fica em 
   assert.deepEqual([naPlay.localizacao, naPlay.condicao_op], ['na_play', 'vazio']);
   assert.equal((await env.DB.prepare(`SELECT status FROM comodatos WHERE id = ?`).bind(kAntigo).first('status')), 'encerrado');
 });
+
+test('Cilindro sem localização pode voltar de um cliente: retirada e troca na rota, e retirada no balcão', async () => {
+  const { env, alvaro, wagner, karen, buffet, cheio, semLocal } = await setup();
+  const a = await semLocal('PB-9101', 'PP');
+  const b = await semLocal('PB-9102', 'PP');
+  const c = await semLocal('PB-9103', 'T');
+  const novo = await cheio('PP');
+
+  // Retirada na rota
+  const ret = await Fluxo.criarOSRota(env, karen, { cliente_id: buffet.id, data: DIA, turno: 'manha', itens: [{ tipo: 'retirada', cilindro_recolha: a }] }, { agora: as('08:00') });
+  await Fluxo.sairComProntos(env, wagner, { data: DIA, turno: 'manha' }, { agora: as('09:00') });
+  await Ops.concluirParada(env, wagner, ret.itens[0].id, { cilindro_recolha: a, evidencia: 'Portaria' });
+  assert.deepEqual([(await cil(env, a)).localizacao, (await cil(env, a)).situacao_com], ['em_transporte', 'aguardando_retirada']);
+  await Ops.registrarOperacao(env, alvaro, { idempotency_key: 'rec-a', tipo: 'retirada', cilindro_retorno: a, bar: 0 });
+  assert.deepEqual([(await cil(env, a)).localizacao, (await cil(env, a)).condicao_op], ['na_play', 'vazio']);
+
+  // Troca na rota: volta um cilindro sem localização, sai um cheio
+  const troca = await Fluxo.criarOSRota(env, karen, {
+    cliente_id: buffet.id, pedido_gestor: 'G-3', data: DIA, turno: 'tarde', nota_numero: 'NF-3',
+    itens: [{ tipo: 'troca', cilindro_recolha: b, tamanho: 'PP' }],
+  }, { agora: as('10:30') });
+  await Fluxo.marcarSeparacaoOS(env, alvaro, troca.id, { cilindros: { [troca.itens[0].id]: novo } });
+  await Fluxo.sairComProntos(env, wagner, { data: DIA, turno: 'tarde' }, { agora: as('13:00') });
+  await Ops.concluirParada(env, wagner, troca.itens[0].id, { cilindro_entrega: novo, cilindro_recolha: b, evidencia: 'Portaria' });
+  assert.equal((await cil(env, b)).localizacao, 'em_transporte');
+  assert.deepEqual([(await cil(env, novo)).localizacao, (await cil(env, novo)).cliente_id], ['no_cliente', buffet.id]);
+
+  // Retirada no balcão (o cliente trouxe), com leitura na hora
+  await Ops.registrarOperacao(env, alvaro, { idempotency_key: 'balcao-c', tipo: 'retirada', cliente_id: buffet.id, cilindro_retorno: c, bar: 100 });
+  const vc = await cil(env, c);
+  assert.deepEqual([vc.localizacao, vc.condicao_op], ['na_play', 'parcial']);
+
+  // Cilindro que consta na Play continua barrado (divergência)
+  await assert.rejects(
+    () => Fluxo.criarOSRota(env, karen, { cliente_id: buffet.id, data: DIA, turno: 'tarde', itens: [{ tipo: 'retirada', cilindro_recolha: a }] }, { agora: as('11:00') }),
+    /não está fora da Play/,
+  );
+});

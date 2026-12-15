@@ -1486,7 +1486,8 @@ function elegivelFluxo(c, op) {
     const condOk = (c.propriedade && c.propriedade !== 'play') ? ['cheio', 'parcial'].includes(c.condicao_op) : c.condicao_op === 'cheio';
     return c.localizacao === 'na_play' && condOk && !c.bloqueado && c.situacao_com !== 'uso_interno';
   }
-  if (op === 'entrada') return ['no_cliente', 'em_transporte'].includes(c.localizacao);
+  // Sem localização também volta (14/12/2026): no começo do uso, os cilindros com os clientes estão cadastrados assim.
+  if (op === 'entrada') return ['no_cliente', 'em_transporte', 'desconhecida'].includes(c.localizacao);
   return true;
 }
 
@@ -1636,12 +1637,12 @@ function renderListaElegivelFluxo(lado) {
   }
   const q = (w.buscaEnt || '').trim().toLowerCase();
   const sel = new Set(w.entradas.filter((x) => !x.sem_identificacao).map((x) => x.codigo));
-  const list = cils.filter((c) => elegivelFluxo(c, 'entrada') && !sel.has(c.codigo) && (!w.capEnt || c.tipo === w.capEnt) && (!w.cliente_id || Number(c.cliente_id) === Number(w.cliente_id) || (q && w.modo !== 'retirada')) && buscaCilMatch(c, q));
+  const list = cils.filter((c) => elegivelFluxo(c, 'entrada') && !sel.has(c.codigo) && (!w.capEnt || c.tipo === w.capEnt) && (c.localizacao === 'desconhecida' ? !!q : (!w.cliente_id || Number(c.cliente_id) === Number(w.cliente_id) || (q && w.modo !== 'retirada'))) && buscaCilMatch(c, q));
   if (!list.length) return `<div class="small" style="padding:10px;text-align:center">${w.cliente_id && w.modo === 'retirada' ? 'Este cliente não possui cilindros fora da Play neste filtro.' : 'Nenhum cilindro fora da Play neste filtro.'}</div>`;
   return list.slice(0, 25).map((c) => `<button type="button" class="tap-item" onclick="addEntradaFluxo('${esc(c.codigo)}')">
     <div class="tap-item-main">
       <div class="tap-item-top"><b class="mono">${esc(c.codigo)}</b><span>·</span><b>${esc(tipoLabel(c))}</b></div>
-      <div class="tap-item-sub">${esc(c.cliente_nome || 'Fora da Play')} · há ${c.dias_na_situacao || 0}d${c.diasAtraso ? ` · <b style="color:var(--err)">${c.diasAtraso}d atraso</b>` : ''}</div>
+      <div class="tap-item-sub">${esc(c.localizacao === 'desconhecida' ? 'Sem localização · volta com este cliente' : (c.cliente_nome || 'Fora da Play'))} · há ${c.dias_na_situacao || 0}d${c.diasAtraso ? ` · <b style="color:var(--err)">${c.diasAtraso}d atraso</b>` : ''}</div>
     </div>
     <span class="badge brand">+ Retirar</span>
   </button>`).join('');
