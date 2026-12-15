@@ -420,6 +420,11 @@ details.more[open] > summary{margin-bottom:10px;padding-bottom:8px;border-bottom
   .act-big > div{min-width:0;width:100%}
   .act-ic{width:34px;height:34px;border-radius:10px}
   .act-big b{font-size:13px;line-height:1.25;overflow-wrap:break-word}
+  .act-big.principal{flex-direction:row;align-items:center;min-height:68px;padding:14px}
+  .act-big.linha{flex-direction:row;align-items:center;min-height:62px}
+  .act-big.principal b{font-size:16px}
+  .hoje-it > .row{width:100%}
+  .hoje-it > .row .btn{flex:1;min-height:44px;justify-content:center}
   .act-big span{font-size:11px;line-height:1.3;overflow-wrap:break-word}
   .kpi-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
   .kpi-cell{border-bottom:1px solid var(--line);padding:12px 11px;min-width:0}
@@ -541,6 +546,17 @@ button.fx-chip.falta:hover{background:var(--err-bg)}
 .fx-step span{font-size:11px;color:var(--muted);font-weight:600}
 .fx-step.preparar b{color:#b45309}.fx-step.pronto b{color:var(--ok)}.fx-step.na_rua b{color:var(--acc)}.fx-step.entregue b{color:#475569}
 .fx-cta{margin-top:10px;font-size:13px;font-weight:700;color:var(--brand)}
+.fx-cta-btn{display:block;width:100%;margin-top:12px;min-height:54px;border:0;border-radius:12px;background:var(--brand);color:#fff;font-size:16px;font-weight:800;letter-spacing:-.01em;box-shadow:var(--sh);cursor:pointer}
+.fx-cta-btn:active{transform:scale(.985)}
+.fx-nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.fx-nav .btn{justify-content:center;min-height:42px}
+.fx-acts.rua{flex-direction:column;gap:8px}
+.fx-principal{width:100%;min-height:54px;font-size:16px;font-weight:800;justify-content:center}
+.fx-nao{width:100%;min-height:42px;justify-content:center}
+.act-big.principal{grid-column:1 / -1;border:2px solid var(--brand)}
+.act-big.linha{grid-column:1 / -1}
+.central-go{display:flex;width:100%;justify-content:center;margin-top:10px;min-height:48px;font-size:15px;font-weight:800;background:#fff;color:var(--brand);border:2px solid var(--brand)}
+.fx-nav .btn{text-decoration:none}
 .fx-tl{border-left:2px solid var(--line-2);margin:6px 0 0 6px;padding-left:12px}
 .fx-tl-i{position:relative;padding:0 0 10px}
 .fx-tl-i:before{content:'';position:absolute;left:-17px;top:4px;width:8px;height:8px;border-radius:99px;background:var(--brand)}
@@ -1205,7 +1221,7 @@ function render() {
       subs: [],
     },
     {
-      id: 'gestao', label: S.eu.gestao ? 'Gestão' : (S.eu.funcao === 'coordenacao' ? 'TMA e prazos' : 'Balanço de Gás'), ic: S.eu.gestao ? IC.cog : IC.chart, show: !isMot && podeBalanco,
+      id: 'gestao', label: S.eu.gestao ? 'Gestão' : (S.eu.funcao === 'coordenacao' ? 'TMA e prazos' : 'Balanço de Gás'), curto: S.eu.gestao ? 'Gestão' : (S.eu.funcao === 'coordenacao' ? 'Prazos' : 'Balanço'), ic: S.eu.gestao ? IC.cog : IC.chart, show: !isMot && podeBalanco,
       subs: S.eu.gestao ? [
         { id: 'indicadores', label: 'Balanço & Giro', on: S.aba === 'gestao' && S.cfgSub === 'indicadores', go: () => "ir('gestao','indicadores')" },
         { id: 'tma', label: 'TMA e prazos', on: S.aba === 'gestao' && S.cfgSub === 'tma', go: () => "ir('gestao','tma')" },
@@ -1317,7 +1333,7 @@ function render() {
     ${renderBarraLote()}
     ${podeNovaOSFx() && !(S.selCils || []).length && S.aba !== 'inicio' ? `<button class="fab" onclick="iniciarFluxo('entrega',{canal:'rota'})">${IC.plus} Nova OS</button>` : ''}
     <nav class="mnav">
-      ${mobTabs.map((a) => `<button class="${itemAtivo(a) ? 'on' : ''}" style="${estiloCorArea(a.id)}" onclick="ir('${a.id}')">${a.ic}<span>${a.label}</span>${a.badge ? `<span class="mdot">${a.badge}</span>` : ''}</button>`).join('')}
+      ${mobTabs.map((a) => `<button class="${itemAtivo(a) ? 'on' : ''}" style="${estiloCorArea(a.id)}" onclick="ir('${a.id}')">${a.ic}<span>${a.curto || a.label}</span>${a.badge ? `<span class="mdot">${a.badge}</span>` : ''}</button>`).join('')}
     </nav>
   </div>`;
 }
@@ -2314,6 +2330,16 @@ function telaVisaoGeral() {
   const podeEstoque = S.eu?.gestao || ['estoque', 'operacao'].includes(S.eu?.funcao);
   const isMot = !S.eu?.gestao && ['motorista', 'entrega'].includes(S.eu?.funcao);
   const faltasTxt = (sig.tamanhos_em_falta || []).map((t) => tipoLabel(t)).join(', ');
+  // Ações principais na ordem do trabalho de cada função (pedido do Jow, 14/12/2026): a primeira ocupa a linha toda.
+  const btnNovaOS = (cls) => `<button class="act-big pri ${cls}" onclick="iniciarFluxo('entrega')"><span class="act-ic">${IC.out}</span><div><b>Nova OS (Entrega / Troca)</b><span>Abrir atendimento (${sig.cheios_prontos || 0} prontos)</span></div></button>`;
+  const btnRetirada = (cls) => `<button class="act-big ok ${cls}" onclick="iniciarFluxo('retirada')"><span class="act-ic">${IC.in}</span><div><b>Nova OS (Retirada)</b><span>Recolher ou receber devolução</span></div></button>`;
+  const btnCarga = (cls) => `<button class="act-big acc ${cls}" onclick="abrirModalCargaFornecedor()"><span class="act-ic">${IC.dl}</span><div><b>Carga White Martins</b><span>Entrada de fornecedor com NF</span></div></button>`;
+  const btnEncher = (cls) => `<button class="act-big purp ${cls}" onclick="abrirModalEncherPequenos()"><span class="act-ic">${IC.swap}</span><div><b>Encher cilindro</b><span>Transferir gás (${vaziosQtd} vazio(s))</span></div></button>`;
+  const acoesHoje = podeEstoque && !S.eu?.gestao
+    ? [btnEncher('principal'), btnRetirada(''), btnCarga(''), btnNovaOS('')]
+    : [btnNovaOS('principal'), btnRetirada(''), ...(podeEstoque ? [btnCarga(''), btnEncher('')] : [])];
+  if (acoesHoje.length % 2 === 0) acoesHoje[acoesHoje.length - 1] = acoesHoje[acoesHoje.length - 1].replace('act-big ', 'act-big linha ');
+  const primeiro = ['agora', 'hoje', 'prevenir'].map((nv) => itens.find((i) => i.nivel === nv)).find(Boolean);
 
   const renderGrupoNivel = (nivel, titulo, cls) => {
     const lista = itens.filter((i) => i.nivel === nivel);
@@ -2332,7 +2358,7 @@ function telaVisaoGeral() {
           : wppCod
             ? `${wppOla} Estamos falando da Play Balão sobre o(s) cilindro(s) ${esc(wppCod)}.`
             : `${wppOla} Estamos falando da Play Balão sobre seus cilindros.`;
-        return `<div class="item-row">
+        return `<div class="item-row hoje-it">
         <div style="flex:1;min-width:210px">
           <div class="row" style="gap:6px;flex-wrap:wrap">
             <span class="badge ${nivel === 'agora' ? 'err' : nivel === 'hoje' ? 'warn' : 'brand'}">${esc(it.dono_nome)}</span>
@@ -2341,8 +2367,8 @@ function telaVisaoGeral() {
           <div class="small" style="margin-top:3px">${esc(it.detalhe)}</div>
         </div>
         <div class="row" style="gap:6px;flex-wrap:wrap">
-          ${it.ref?.whatsapp && it.acao !== 'whatsapp' ? `<button class="btn xs ghost" onclick="abrirWhatsApp('${esc(it.ref.whatsapp)}','${wppMsg}','${wppNome}')">WhatsApp</button>` : ''}
-          <button class="btn xs ${nivel === 'agora' ? 'pri' : ''}" onclick="executarAcaoCentral('${esc(it.id)}')">${esc(it.acao_label)}</button>
+          ${it.ref?.whatsapp && it.acao !== 'whatsapp' ? `<button class="btn sm ghost" onclick="abrirWhatsApp('${esc(it.ref.whatsapp)}','${wppMsg}','${wppNome}')">WhatsApp</button>` : ''}
+          <button class="btn sm ${nivel === 'agora' ? 'pri' : ''}" onclick="executarAcaoCentral('${esc(it.id)}')">${esc(it.acao_label)}</button>
         </div>
       </div>`;
       }).join('')}`;
@@ -2350,14 +2376,11 @@ function telaVisaoGeral() {
 
   return `
     ${faixaFluxoHoje()}
-    ${podeCriarOS ? `<div class="hero-actions">
-      <button class="act-big pri" onclick="iniciarFluxo('entrega')"><span class="act-ic">${IC.out}</span><div><b>Nova OS (Entrega / Troca)</b><span>Abrir atendimento (${sig.cheios_prontos || 0} prontos)</span></div></button>
-      <button class="act-big ok" onclick="iniciarFluxo('retirada')"><span class="act-ic">${IC.in}</span><div><b>Nova OS (Retirada)</b><span>Recolher ou receber devolução</span></div></button>
-      ${podeEstoque ? `<button class="act-big acc" onclick="abrirModalCargaFornecedor()"><span class="act-ic">${IC.dl}</span><div><b>Carga White Martins</b><span>Entrada de fornecedor com NF</span></div></button>
-      <button class="act-big purp" onclick="abrirModalEncherPequenos()"><span class="act-ic">${IC.swap}</span><div><b>Encher cilindro</b><span>Transferir gás (${vaziosQtd} vazio(s))</span></div></button>` : ''}
-    </div>` : ''}
+    ${podeCriarOS ? `<div class="hero-actions">${acoesHoje.join('')}</div>` : ''}
 
-    <div class="central-hero ${cnt.agora ? 'urg' : ''}">${esc(c?.frase || 'Carregando resumo do dia...')}</div>
+    <div class="central-hero ${cnt.agora ? 'urg' : ''}">${esc(c?.frase || 'Carregando resumo do dia...')}
+      ${primeiro ? `<button class="btn central-go" onclick="executarAcaoCentral('${esc(primeiro.id)}')">Começar: ${esc(primeiro.acao_label)} →</button>` : ''}
+    </div>
 
     <div class="kpi-strip" style="margin-bottom:14px">
       <button class="kpi-cell" onclick="ir('rotas','os')">
@@ -4010,7 +4033,13 @@ function visaoMotoristaFx() {
   return papelFx() === 'motorista' || !!S.modoMotorista;
 }
 function ordemEtapasFx() {
-  return visaoMotoristaFx() ? ['pronto', 'na_rua', 'preparar', 'entregue'] : ['preparar', 'pronto', 'na_rua', 'entregue'];
+  if (!visaoMotoristaFx()) return ['preparar', 'pronto', 'na_rua', 'entregue'];
+  const q = S.quadro || {};
+  const jans = q.janelas || [];
+  const turnoSel = jans.some((j) => j.turno === S.fxTurno) ? S.fxTurno : (jans.find((j) => j.turno === q.turno_atual)?.turno || jans[0]?.turno || 'manha');
+  const cs = (q.cards || []).filter((c) => c.turno === turnoSel);
+  const tem = (et) => cs.some((c) => c.etapa === et);
+  return tem('na_rua') && !tem('pronto') ? ['na_rua', 'pronto', 'preparar', 'entregue'] : ['pronto', 'na_rua', 'preparar', 'entregue'];
 }
 function regrasFx() {
   return S.ref?.rota || { manha: { corte: '10:00', fim: '12:00' }, tarde: { corte: '14:00', fim: '18:00' }, sabado: 'nao' };
@@ -4174,10 +4203,10 @@ function renderCardFx(c) {
   const nav = c.etapa === 'na_rua' ? linksNavegacaoRota(pObj, true) : '';
   let acoes = '';
   if (c.etapa === 'na_rua' && pd.rua) {
-    acoes = `<div class="fx-acts">
-      ${naRuaItens.map((i) => `<button class="btn sm ok" onclick="event.stopPropagation();abrirConcluirItemFx(${c.id},${i.id})">${esc(i.tipo === 'retirada' || i.tipo === 'devolucao' ? 'Recolhi' : i.tipo === 'troca' ? 'Troquei' : 'Entreguei')} ${esc(i.cil_entrega_codigo || i.cil_recolha_codigo || '')} ✓</button>`).join('')}
-      ${!naRuaItens.length && !(c.itens || []).length ? `<button class="btn sm ok" onclick="event.stopPropagation();abrirConcluirOSFx(${c.id})">Entreguei ✓</button>` : ''}
-      <button class="btn sm danger" onclick="event.stopPropagation();naoAtendidaFx(${c.id})">Não atendida</button>
+    acoes = `${nav ? `<div class="fx-nav">${linksNavegacaoRota(pObj, false)}</div>` : ''}<div class="fx-acts rua">
+      ${naRuaItens.map((i) => `<button class="btn ok fx-principal" onclick="event.stopPropagation();abrirConcluirItemFx(${c.id},${i.id})">${esc(i.tipo === 'retirada' || i.tipo === 'devolucao' ? 'Recolhi' : i.tipo === 'troca' ? 'Troquei' : 'Entreguei')} ${esc(i.cil_entrega_codigo || i.cil_recolha_codigo || '')} ✓</button>`).join('')}
+      ${!naRuaItens.length && !(c.itens || []).length ? `<button class="btn ok fx-principal" onclick="event.stopPropagation();abrirConcluirOSFx(${c.id})">Entreguei ✓</button>` : ''}
+      <button class="btn sm danger fx-nao" onclick="event.stopPropagation();naoAtendidaFx(${c.id})">Não atendida</button>
     </div>`;
   } else if (c.etapa === 'entregue') {
     const fotoItem = (c.itens || []).find((i) => i.tem_foto);
@@ -4200,7 +4229,7 @@ function renderCardFx(c) {
     ${['preparar', 'pronto'].includes(c.etapa) ? `<div class="fx-chips">${chipsFx(c)}</div>` : ''}
     ${Number(c.cortes_perdidos) > 0 && ['preparar', 'pronto'].includes(c.etapa) ? `<div class="fx-corte">Perdeu ${c.cortes_perdidos > 1 ? `${c.cortes_perdidos} rotas` : 'a rota anterior'}: ${esc(c.ultimo_corte_motivo || '')}</div>` : ''}
     ${c.atrasado ? `<div class="fx-corte">Saiu em ${dataBR(c.data_prevista)} e ainda não foi confirmado</div>` : ''}
-    ${nav ? `<div class="row" style="margin-top:7px;gap:5px">${nav}</div>` : ''}
+    ${nav && !(c.etapa === 'na_rua' && pd.rua) ? `<div class="row" style="margin-top:7px;gap:5px">${nav}</div>` : ''}
     ${acoes}
   </div>`;
 }
@@ -4326,7 +4355,7 @@ function faixaFluxoHoje() {
     <div class="fx-steps">
       ${['preparar', 'pronto', 'na_rua', 'entregue'].map((et) => `<div class="fx-step ${et}"><b>${n(et)}</b><span>${ETAPAS_FX[et].nome}</span></div>`).join('')}
     </div>
-    <div class="fx-cta">${esc(cta)}</div>
+    ${/^Ver o quadro/.test(cta) ? `<div class="fx-cta">${esc(cta)}</div>` : `<button class="fx-cta-btn" onclick="event.stopPropagation();ir('rotas')">${esc(cta)}</button>`}
   </div>`;
 }
 
