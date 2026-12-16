@@ -144,7 +144,7 @@ Pedido do Jow: "o funcionário precisa seguir em uma linha reta, cada assunto nu
 | Motorista | Minha rota |
 | Coordenação e cobrança | Cobrar · Caça-cilindros · Contratos · Prazos |
 | Produção | Decoração (separar o material) |
-| Gestão | Menu principal: Hoje, os 12 assuntos acima ("Rotas" no lugar de "Minha rota") e o grupo Gestão com Clientes, Cilindros, Inventário e histórico, Balanço & Giro, Equipe & Regras e Auditoria (16/12/2026 15:45) |
+| Gestão | Menu principal: Hoje, os 12 assuntos acima ("Rotas" no lugar de "Minha rota") e o grupo Gestão com Clientes, Cilindros, Inventário e histórico, Balanço & Giro, Equipe & Regras e Auditoria (16/12/2026 15:45). O Hoje da gestão fica com números e pendências, sem os botões grandes de OS (16/12/2026 16:15) |
 
 - **Na tela, cada item tem o nome do assunto** (Balcão, Pedidos, Cobrar...). "Gaveta" é só o nome usado neste documento e não aparece na tela (pedido do Jow, 16/12/2026 15:45).
 - O início do funcionário mostra **uma tarefa só** (a próxima, com um botão) e as gavetas dele. Os números da gestão ficam só com a gestão.
@@ -157,6 +157,7 @@ Pedido do Jow: "o funcionário precisa seguir em uma linha reta, cada assunto nu
 
 ### Histórico de decisões
 
+- 16/12/2026 16:15 — Decisão do Jow: **tirar do Hoje da gestão** os botões grandes antigos (Nova OS Entrega/Troca, Nova OS Retirada, Carga White Martins, Encher cilindro), que repetiam Balcão, Pedido, Receber e Encher do menu e abriam a janela antiga. Números e pendências continuam. Ramo `gestao/hoje-sem-atalhos`, aguardando o Jow aprovar a publicação.
 - 16/12/2026 16:15 — **Jow aprovou a publicação** do ramo `gavetas/menu-principal` na produção (menu da gestão sem "Gavetas"). Nenhum dado da produção muda.
 - 16/12/2026 15:45 — Pedido do Jow: na gestão, sem o grupo "Gavetas"; os assuntos (Balcão, Pedido...) são o menu principal. Ramo `gavetas/menu-principal`. Junto: Contratos depois de Cobrar abre a lista de contratos, e o menu lateral não volta para o topo a cada clique (seção 12).
 - 16/12/2026 15:34 — **Jow aprovou a publicação** do ramo `gavetas/linha-reta` na produção: gavetas por função, início com a próxima tarefa, linha reta no Balcão, no Pedido para entrega, no Separar e no Receber, Encher com um botão por cilindro, Caça-cilindros da coordenação, recado para o motorista, oportunidade de próxima carga para a vendedora e as decisões de balcão e Produção (seções 5 e 12). Nenhum dado da produção muda.

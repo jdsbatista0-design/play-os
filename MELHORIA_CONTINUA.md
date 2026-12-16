@@ -175,3 +175,4 @@ A composição de cada modelo foi estimada pela foto e precisa ser conferida por
 - **Pedido do Jow:** "publicou errado nome 'gavetas'... o submenu que tá Balcão, Pedido... seria o menu principal".
 - **O que mudou:** na gestão, os 12 assuntos saem de dentro do grupo "Gavetas" e viram o menu principal, depois do Hoje. Os itens repetidos (Rotas, Contratos, Decoração, Caça, TMA) saíram; o que é só da gestão ficou no grupo Gestão. A palavra "gaveta" não aparece mais na tela.
 - **Achado na cópia (1366×768):** com o menu mais comprido, cada clique redesenhava o menu e ele voltava para o topo, escondendo o item aceso; e Contratos, depois de Cobrar, ficava preso no filtro de atrasados. Os dois foram corrigidos.
+- **Hoje da gestão (decisão do Jow, 16/12/2026 16:15):** saem os quatro botões grandes antigos (Nova OS Entrega/Troca, Nova OS Retirada, Carga White Martins, Encher cilindro), que repetiam o menu e abriam a janela antiga. Ramo `gestao/hoje-sem-atalhos`.
