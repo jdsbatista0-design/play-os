@@ -759,6 +759,14 @@ button.fx-chip.falta:hover{background:var(--err-bg)}
 .gv-btn{padding:13px 18px;font-size:15px;border-radius:12px}
 .lr-recado{display:block;margin-top:16px;font-size:14px;font-weight:700;color:var(--muted)}
 .lr-recado .lr-campo{margin-top:6px;font-size:17px;padding:12px 14px;font-weight:400}
+/* Motorista (pedido do Jow, 16/12/2026: "o botão tá pequeno"): o que ele toca na rua é grande */
+.fx-mot .fx-principal{min-height:62px;font-size:18px}
+.fx-mot .fx-sair{min-height:58px;font-size:17px;width:100%;justify-content:center}
+.fx-mot .fx-nao{min-height:52px;font-size:15px}
+.fx-mot .fx-nav .btn{min-height:52px;font-size:15px}
+.modal.mot .df .btn{min-height:56px;font-size:16px;flex:1;justify-content:center}
+.modal.mot .df .btn.ok{min-height:62px;font-size:18px;flex:2}
+.modal.mot .db .btn{min-height:48px;font-size:15px}
 </style>
 </head>
 <body>
@@ -997,7 +1005,7 @@ function abrirModal(html, opts = {}) {
   const root = document.getElementById('modal-root');
   if (!root) return;
   root.innerHTML = `<div class="backdrop" id="md-bg">
-    <div class="modal ${opts?.wide ? 'wide' : ''}" onclick="event.stopPropagation()">${html}</div>
+    <div class="modal ${opts?.wide ? 'wide' : ''} ${opts?.motorista ? 'mot' : ''}" onclick="event.stopPropagation()">${html}</div>
   </div>`;
   const bg = document.getElementById('md-bg');
   if (bg) bg.onclick = () => fecharModal(false);
@@ -5714,7 +5722,7 @@ function abrirConcluirParada(id, pObj = null) {
         <div id="cpar-foto-prev" style="margin-top:8px"></div>
       </div>
     </form>
-    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn ok" onclick="document.getElementById('f-cpar').requestSubmit()">${esc(ti.confirmar)}</button></div>`);
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn ok" onclick="document.getElementById('f-cpar').requestSubmit()">${esc(ti.confirmar)}</button></div>`, { motorista: visaoMotoristaFx() });
 }
 async function confirmarParadaSub(id, f) {
   const b = Object.fromEntries(new FormData(f).entries());
@@ -5965,7 +5973,7 @@ function bannerJanelaFx(q, jan) {
   const ct = jan.contagem;
   const faltas = Object.entries(jan.faltas || {}).filter(([, n]) => n > 0).map(([k, n]) => `${n} sem ${FALTA_FX[k].toLowerCase()}`).join(', ');
   const btnSair = pd.rua && ct.pronto > 0 && jan.situacao !== 'encerrada' && q.eh_hoje
-    ? `<button class="btn acc" onclick="sairProntosFx('${jan.turno}')">Sair com ${ct.pronto === 1 ? 'o pronto' : `os ${ct.pronto} prontos`} →</button>` : '';
+    ? `<button class="btn acc fx-sair" onclick="sairProntosFx('${jan.turno}')">Sair com ${ct.pronto === 1 ? 'o pronto' : `os ${ct.pronto} prontos`} →</button>` : '';
   let tit;
   let sub;
   if (!q.eh_hoje) {
@@ -6023,7 +6031,7 @@ function telaQuadroFx() {
       ${compacto && lista.length ? `<button class="btn xs ghost fx-ver" onclick="S.fxVerTudo=true;render()">Ver ${lista.length}</button>` : ''}
     </div>`;
   }).join('');
-  return `
+  return `<div class="${ehMot ? 'fx-mot' : ''}">
     <div class="fx-top">
       <div class="fx-dias">
         <button class="btn sm" onclick="mudarDiaFx(-1)" aria-label="Dia anterior">‹</button>
@@ -6038,7 +6046,7 @@ function telaQuadroFx() {
     ${jans.length ? `<div class="fx-turnos" style="grid-template-columns:repeat(${jans.length},minmax(0,1fr))">${turnoBtns}</div>${jan ? bannerJanelaFx(q, jan) : ''}`
       : `<div class="notice">Sem rota neste dia (${esc(dataTxt)}). Próxima rota: <b>${esc(q.proxima_janela?.nome || '')}</b>.</div>`}
     <div class="fx-board">${cols}</div>
-    ${S.eu?.gestao ? saudeFluxoFx() : ''}`;
+    ${S.eu?.gestao ? saudeFluxoFx() : ''}</div>`;
 }
 
 function saudeFluxoFx() {
@@ -6272,7 +6280,7 @@ function abrirConcluirOSFx(osId) {
         <div id="cpar-foto-prev" style="margin-top:8px"></div>
       </div>
     </form>
-    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn ok" onclick="document.getElementById('f-cos').requestSubmit()">Confirmar entrega ✓</button></div>`);
+    <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn ok" onclick="document.getElementById('f-cos').requestSubmit()">Confirmar entrega ✓</button></div>`, { motorista: visaoMotoristaFx() });
 }
 async function confirmarOSFx(osId, f) {
   const b = { evidencia: f.evidencia.value };

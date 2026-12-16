@@ -163,6 +163,32 @@ test('Pedido para entrega não fala em "casa": não sabemos se o cliente é casa
   assert.match(textos, /Trocar no endereço do cliente/);
 });
 
+test('Motorista: botões grandes na rota e na confirmação da entrega (Jow, 16/12/2026: "o botão tá pequeno")', () => {
+  // Medida das regras de estilo que o motorista toca: pelo menos 52px de altura e letra de 15px; o botão principal, mais.
+  const pagina = fs.readFileSync(new URL('../src/pagina.html', import.meta.url), 'utf8');
+  const regra = (seletor) => {
+    const m = pagina.match(new RegExp(seletor.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\{([^}]*)\\}'));
+    assert.ok(m, `falta a regra ${seletor}`);
+    return { altura: Number((m[1].match(/min-height:(\d+)px/) || [])[1] || 0), letra: Number((m[1].match(/font-size:(\d+)px/) || [])[1] || 0) };
+  };
+  for (const [seletor, altura, letra] of [
+    ['.fx-mot .fx-principal', 60, 18], ['.fx-mot .fx-sair', 56, 17], ['.fx-mot .fx-nao', 52, 15], ['.fx-mot .fx-nav .btn', 52, 15],
+    ['.modal.mot .df .btn', 56, 16], ['.modal.mot .df .btn.ok', 60, 18], ['.modal.mot .db .btn', 48, 15],
+  ]) {
+    const r = regra(seletor);
+    assert.ok(r.altura >= altura && r.letra >= letra, `${seletor}: ${r.altura}px / ${r.letra}px`);
+  }
+
+  const { ctx, els } = carregarPagina(eu('entrega'));
+  vm.runInContext(`S.aba = 'rotas'; S.quadro = { eh_hoje: true, data: hojeIso(), pode: { rua: true }, janelas: [], cards: [] };`, ctx);
+  assert.ok(vm.runInContext(`visaoMotoristaFx()`, ctx), 'o motorista vê o quadro no jeito dele');
+  const banner = vm.runInContext(`bannerJanelaFx(S.quadro, { turno: 'manha', situacao: 'aberta', corte: '10:00', minutos_para_corte: 60, contagem: { pronto: 2, preparar: 0, na_rua: 0, entregue: 0 } })`, ctx);
+  assert.match(banner, /class="btn acc fx-sair"[^>]*>Sair com os 2 prontos/);
+  assert.match(vm.runInContext(`telaQuadroFx()`, ctx), /class="fx-mot"/);
+  vm.runInContext(`S.quadro.cards = [{ id: 5, numero: 'OS-5', cliente_nome: 'Cliente Teste', etapa: 'na_rua', status: 'em_rota', itens: [] }]; abrirConcluirOSFx(5);`, ctx);
+  assert.match(els.get('modal-root').innerHTML, /class="modal\s[^"]*\bmot\b/, 'a confirmação da entrega abre no tamanho do motorista');
+});
+
 test('Vendedora sem pendência: a próxima tarefa é oferecer a próxima carga a quem está para vencer', async () => {
   const item = { id: 'prev-9', nivel: 'prevenir', dono_papel: 'vendas', titulo: 'PB-0202 com Buffet Estrela vence em 20/12/2026', detalhe: 'Oferecer a próxima carga de hélio antes de encerrar', acao: 'whatsapp', acao_label: 'WhatsApp', ref: { cliente_id: 1 } };
   const { ctx, html, enviados } = carregarPagina(eu('vendas'), { resposta: (url) => (url.startsWith('/api/central') ? { itens: [item], contadores: { prevenir: 1 } } : url.startsWith('/api/cilindros/matriz') ? { cilindros: [] } : {}) });
