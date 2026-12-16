@@ -745,6 +745,15 @@ button.fx-chip.falta:hover{background:var(--err-bg)}
 .lr-fim .row{justify-content:center;gap:10px;margin-top:20px;flex-wrap:wrap}
 .lr-fim .row .btn{padding:15px 22px;font-size:16px;border-radius:14px}
 @media (max-width:640px){.lr-q{font-size:23px}.gv-prox{flex-direction:column;align-items:stretch}.lr-foot{flex-wrap:wrap}.lr-cont{flex:1;min-width:0}}
+
+.lr-passo{font-size:13px;font-weight:700;color:var(--muted);margin:-14px 0 16px}
+.lr-ok{width:68px;height:68px;border-radius:50%;background:var(--ok-bg);color:var(--ok);display:grid;place-items:center;margin:0 auto 16px;font-size:36px;font-weight:800}
+.lr-sug .lr-sug-txt{font-family:inherit}
+.lr-sug-tam{align-items:center}
+.lr-sug-tam>span{font-weight:800;min-width:150px;font-size:15px}
+.lr-cil-med{flex-wrap:wrap}
+.lr-cil-med .lr-bar{max-width:170px;font-size:20px;padding:11px 14px}
+.lr-cil-med .lr-motivo{flex-basis:100%;font-size:17px;padding:12px 14px}
 </style>
 </head>
 <body>
@@ -1109,7 +1118,7 @@ function ir(aba, sub = '') {
     const g = GAVETAS[sub];
     if (!g || !gavetasDoUsuario(S.eu).includes(sub)) { aba = 'inicio'; sub = ''; }
     else if (g.destino) return ir(...g.destino);
-    else { if (S.gaveta !== sub) S.lr = null; S.gaveta = sub; }
+    else S.gaveta = sub;
   }
   S.aba = aba;
   S.sbAbertos[aba] = true;
@@ -1430,7 +1439,11 @@ function telaInicioGavetas() {
 function telaGaveta() {
   const id = S.gaveta;
   if (S.lr && S.lr.gaveta === id) return telaLinha();
-  if (id === 'balcao') return telaGavetaInicioLinha('balcao');
+  if (LR_FLUXOS[id]) {
+    // A gaveta já é a linha reta: abre direto na primeira pergunta (sem tela intermediária).
+    if (!S.lr || S.lr.fim || !lrTemDados(S.lr)) { S.lr = lrNova(id); return telaLinha(); }
+    return telaLinhaEmAberto(id);
+  }
   if (id === 'pedido') return telaGavetaInicioLinha('pedido');
   if (id === 'separar') return telaFilaSeparar();
   if (id === 'receber') return telaFilaReceber();
@@ -1517,8 +1530,725 @@ function telaGavetaInicioLinha(fluxo) { return `<div class="gv-vazio"><b>${esc(G
 function telaFilaSeparar() { return `<div class="gv-vazio"><b>Separar</b>Em construção.</div>`; }
 function telaFilaReceber() { return `<div class="gv-vazio"><b>Receber</b>Em construção.</div>`; }
 function telaFilaEncher() { return `<div class="gv-vazio"><b>Encher</b>Em construção.</div>`; }
-function telaLinha() { return ''; }
-function abrirLinha() {}
+
+// ======================== LINHA RETA (pedido do Jow, 16/12/2026) ========================
+// Uma pergunta por tela, botão principal no rodapé, "passo X de Y". Voltar não apaga nada; sair com dados
+// pede confirmação; erro do servidor volta ao passo que precisa de ajuste. Cada fluxo diz a ordem dos passos,
+// quais valem para as respostas dadas, o que falta em cada um e o que gravar no fim (mesma API de antes).
+let _lrPoll = null;
+const semAcentoFx = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+function docValidoFx(doc) {
+  const d = String(doc || '').replace(/\D+/g, '');
+  if (!d || /^(\d)\1+$/.test(d)) return false;
+  if (d.length === 11) {
+    let s = 0; for (let i = 0; i < 9; i++) s += Number(d[i]) * (10 - i);
+    let v = 11 - (s % 11); if (v >= 10) v = 0; if (v !== Number(d[9])) return false;
+    s = 0; for (let i = 0; i < 10; i++) s += Number(d[i]) * (11 - i);
+    v = 11 - (s % 11); if (v >= 10) v = 0;
+    return v === Number(d[10]);
+  }
+  if (d.length === 14) {
+    const p1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2], p2 = [6, ...p1];
+    let s = 0; for (let i = 0; i < 12; i++) s += Number(d[i]) * p1[i];
+    let v = s % 11 < 2 ? 0 : 11 - (s % 11); if (v !== Number(d[12])) return false;
+    s = 0; for (let i = 0; i < 13; i++) s += Number(d[i]) * p2[i];
+    v = s % 11 < 2 ? 0 : 11 - (s % 11);
+    return v === Number(d[13]);
+  }
+  return false;
+}
+// Leitor de código: aceita o código, a série gravada ou o QR da etiqueta (…/c/PB-0012).
+function codigoLidoFx(v) {
+  let c = String(v || '').trim();
+  const m = c.match(/\/c\/([A-Za-z0-9-]+)\/?$/i);
+  if (m) c = m[1];
+  return c.toUpperCase();
+}
+const lrCils = () => S.cilData?.cilindros || [];
+function lrCil(cod) {
+  return lrCils().find((c) => String(c.codigo).toUpperCase() === cod)
+    || lrCils().find((c) => c.numero_gravado && String(c.numero_gravado).trim().toUpperCase() === cod) || null;
+}
+function lrTipoNome(c) {
+  if (!c) return '';
+  const t = c.m3 != null ? c : (S.tipos || []).find((x) => x.codigo === c.tipo) || c;
+  return tipoLabelCurto(t);
+}
+
+// ---------- motor ----------
+function lrPassos(lr = S.lr) {
+  const def = LR_FLUXOS[lr.fluxo];
+  return def.ordem.filter((id) => def.ativo(id, lr.d));
+}
+// Se o passo atual deixou de valer (ex.: contrato assinado), segue para o próximo que vale.
+function lrNormalizar(lr = S.lr) {
+  const ids = lrPassos(lr);
+  if (ids.includes(lr.passo)) return ids;
+  const ordem = LR_FLUXOS[lr.fluxo].ordem;
+  const pos = ordem.indexOf(lr.passo);
+  lr.passo = ordem.slice(pos + 1).find((id) => ids.includes(id)) || ids[ids.length - 1];
+  return ids;
+}
+function lrNova(fluxo, pre = {}) {
+  const def = LR_FLUXOS[fluxo];
+  const lr = { fluxo, gaveta: def.gaveta, d: { idem: uuidIdem(), volta: [], sai: [], ...pre }, passo: def.ordem[0], erro: '', salvando: false, fim: null };
+  lrNormalizar(lr);
+  return lr;
+}
+function lrTemDados(lr) {
+  const d = lr?.d || {};
+  return Boolean(d.cliente_id || d.quer || (d.volta || []).length || (d.sai || []).length || String(d.pedido_gestor || '').trim() || (d.itens && Object.values(d.itens).some((n) => Number(n) > 0)));
+}
+function abrirLinha(fluxo, pre = {}) {
+  const def = LR_FLUXOS[fluxo];
+  if (!def) return;
+  if (!gavetasDoUsuario(S.eu).includes(def.gaveta)) return toast('Esta tarefa é de outra função.', 'err');
+  S.lr = lrNova(fluxo, pre);
+  if (S.aba !== 'gaveta' || S.gaveta !== def.gaveta) return ir('gaveta', def.gaveta);
+  render();
+}
+async function lrDescartarEAbrir(gaveta) {
+  const ok = await pedirConfirmacao({ titulo: 'Descartar o atendimento em aberto?', descricao: 'O que foi preenchido e não registrado será perdido.', botao: 'Descartar', perigo: true });
+  if (!ok) return;
+  S.lr = lrNova(gaveta);
+  render();
+}
+function lrIrPara(lr, id) {
+  lr.passo = id;
+  lr.erro = '';
+  render();
+  if (id === 'contrato') {
+    if (!lr.d.ctr || lr.d.ctr.erro) lrConferirContrato(true);
+    else if (lr.d.ctr.pendente) lrVigiarContrato();
+  }
+}
+async function lrContinuar() {
+  const lr = S.lr;
+  if (!lr || lr.salvando || lr.fim) return;
+  const ids = lrNormalizar(lr);
+  const P = LR_FLUXOS[lr.fluxo].passo(lr.passo, lr.d);
+  const falta = P.falta ? P.falta() : '';
+  if (falta) { lr.erro = falta; render(); return; }
+  const i = ids.indexOf(lr.passo);
+  if (i >= ids.length - 1) return lrConcluir(lr);
+  lrIrPara(lr, ids[i + 1]);
+}
+function lrVoltar() {
+  const lr = S.lr;
+  if (!lr || lr.salvando) return;
+  const ids = lrNormalizar(lr);
+  const i = ids.indexOf(lr.passo);
+  if (i > 0) { lr.passo = ids[i - 1]; lr.erro = ''; render(); }
+}
+async function lrSair(forcar = false) {
+  const lr = S.lr;
+  if (!lr) return;
+  if (!forcar && !lr.fim && lrTemDados(lr)) {
+    const ok = await pedirConfirmacao({ titulo: 'Sair sem registrar?', descricao: 'O que você preencheu neste atendimento será descartado.', botao: 'Sair sem registrar', perigo: true });
+    if (!ok || S.lr !== lr) return;
+  }
+  S.lr = null;
+  ir('inicio');
+}
+async function lrConcluir(lr) {
+  lr.salvando = true;
+  lr.erro = '';
+  render();
+  try {
+    const fim = await LR_FLUXOS[lr.fluxo].concluir(lr);
+    if (S.lr === lr) lr.fim = fim;
+  } catch (e) {
+    const passo = LR_FLUXOS[lr.fluxo].passoDoErro?.(lr.d, e.message);
+    if (passo && lrPassos(lr).includes(passo)) lr.passo = passo;
+    lr.erro = e.message;
+  } finally {
+    lr.salvando = false;
+  }
+  if (S.lr !== lr) return;
+  render();
+  if (lr.passo === 'contrato' && !lr.d.ctr) lrConferirContrato(true);
+}
+function lrSet(campo, valor, avancar = false) {
+  const lr = S.lr;
+  if (!lr) return;
+  const d = lr.d;
+  if ((campo === 'quer' || campo === 'casco') && d[campo] !== valor) {
+    d.volta = []; d.sai = []; d.idem = uuidIdem(); d.tam = '';
+    if (campo === 'quer') d.casco = null;
+  }
+  d[campo] = valor;
+  lr.erro = '';
+  if (avancar) return lrContinuar();
+  if (campo === 'quer' || campo === 'casco') render();
+}
+
+// ---------- tela ----------
+function telaLinha() {
+  const lr = S.lr;
+  if (lr.fim) return telaLinhaFim(lr);
+  const def = LR_FLUXOS[lr.fluxo];
+  const ids = lrNormalizar(lr);
+  const i = ids.indexOf(lr.passo);
+  const P = def.passo(lr.passo, lr.d);
+  if (P.foco && typeof setTimeout === 'function') setTimeout(() => { document.getElementById(P.foco)?.focus?.(); }, 40);
+  const pct = Math.round(((i + 1) / ids.length) * 100);
+  return `<div class="lr">
+    <div class="lr-top">
+      <div class="lr-tit">${esc(def.titulo)}${lr.d.cliente_nome && lr.passo !== 'cliente' ? ` · ${esc(lr.d.cliente_nome)}` : ''}</div>
+      <button class="lr-sair" onclick="lrSair()">Sair</button>
+    </div>
+    <div class="lr-barra"><i style="width:${pct}%"></i></div>
+    <div class="lr-passo">Passo ${i + 1} de ${ids.length}</div>
+    <h2 class="lr-q">${esc(P.q)}</h2>
+    ${P.ajuda ? `<p class="lr-ajuda">${esc(P.ajuda)}</p>` : ''}
+    ${lr.erro ? `<div class="lr-aviso err" role="alert">${esc(lr.erro)}</div>` : ''}
+    ${P.corpo || ''}
+    <div class="lr-foot">
+      ${i > 0 ? `<button class="lr-voltar" onclick="lrVoltar()">Voltar</button>` : ''}
+      <div class="lr-falta"></div>
+      <button class="lr-cont" onclick="${P.acao || 'lrContinuar()'}" ${lr.salvando ? 'disabled' : ''}>${lr.salvando ? 'Aguarde...' : esc(P.botao || 'Continuar')}</button>
+    </div>
+  </div>`;
+}
+function telaLinhaFim(lr) {
+  const f = lr.fim;
+  return `<div class="lr"><div class="lr-fim">
+    <div class="lr-ok">✓</div>
+    <h2 class="lr-q">${esc(f.titulo)}</h2>
+    ${(f.linhas || []).map((l) => `<p class="lr-ajuda" style="margin:4px 0">${esc(l)}</p>`).join('')}
+    <div class="row">${(f.botoes || []).map((b, k) => `<button class="btn ${k === 0 ? 'pri' : ''}" onclick="${b[1]}">${esc(b[0])}</button>`).join('')}</div>
+  </div></div>`;
+}
+function telaLinhaEmAberto(id) {
+  const lr = S.lr;
+  return `<div class="gv-pag"><div class="gv-vazio"><b>Atendimento em aberto em ${esc(GAVETAS[lr.gaveta]?.titulo || '')}</b>${lr.d.cliente_nome ? `${esc(lr.d.cliente_nome)}: ` : ''}ainda não foi registrado.
+    <div class="row" style="justify-content:center;gap:10px;margin-top:14px">
+      <button class="btn pri" onclick="ir('gaveta','${lr.gaveta}')">Continuar o atendimento</button>
+      <button class="btn" onclick="lrDescartarEAbrir('${id}')">Descartar e começar aqui</button>
+    </div></div></div>`;
+}
+function lrCampoCodigo(lista) {
+  return `<div class="lr-linha"><input class="lr-campo mono" id="lr-cod" autocomplete="off" placeholder="Bipe ou digite o código (ex.: PB-0012)" onkeydown="if(event.key==='Enter'){event.preventDefault();lrAddCil('${lista}',this.value)}" autofocus><button class="btn pri" onclick="lrAddCil('${lista}',document.getElementById('lr-cod').value)">Adicionar</button></div>`;
+}
+function lrListaCils(lista, d) {
+  const l = d[lista] || [];
+  if (!l.length) return '';
+  return `<div class="lr-lista">${l.map((x, i) => `<div class="lr-cil"><b>${x.sem_identificacao ? 'Sem etiqueta' : esc(x.codigo)}</b><span class="lr-cil-s">${esc(x.tipo_nome || '')}${x.novo ? ' · casco cadastrado agora' : ''}</span><button onclick="lrRemoverCil('${lista}',${i})">Tirar</button></div>`).join('')}</div>`;
+}
+function lrBotaoTamanhos(chave, rotulo, titulo, acao) {
+  if (S.lr?.d.tam !== chave) return `<div class="lr-aviso"><button class="btn" onclick="S.lr.d.tam='${chave}';render()">${esc(rotulo)}</button></div>`;
+  return `<div class="lr-aviso"><b>${esc(titulo)}</b><div class="lr-sug">${(S.tipos || []).map((t) => `<button onclick="${acao.replace('{T}', esc(t.codigo))}">${esc(tipoLabelCurto(t))}</button>`).join('')}<button class="lr-sug-txt" onclick="S.lr.d.tam='';render()">Cancelar</button></div></div>`;
+}
+
+// ---------- cilindros na linha ----------
+function lrMotivoNaoVolta(c, d) {
+  const loc = c.localizacao;
+  if (loc === 'na_play') return `O ${c.codigo} já está na Play. Confira o código.`;
+  if (!['no_cliente', 'em_transporte', 'desconhecida'].includes(loc)) return `O ${c.codigo} está em "${LBL[loc] || loc}" e não volta por aqui.`;
+  if (loc === 'no_cliente' && c.cliente_id && Number(c.cliente_id) !== Number(d.cliente_id)) return `O ${c.codigo} está com ${c.cliente_nome || 'outro cliente'}, não com ${d.cliente_nome}.`;
+  if (d.quer === 'casco') {
+    if ((c.propriedade || 'play') === 'play') return `O ${c.codigo} é da Play, não é casco do cliente. Volte e escolha "Devolver cilindro".`;
+    if (c.dono_cliente_id && Number(c.dono_cliente_id) !== Number(d.cliente_id)) return `O casco ${c.codigo} é de outro cliente.`;
+  }
+  return '';
+}
+function lrMotivoNaoSai(c, d) {
+  if ((d.volta || []).some((x) => x.codigo === c.codigo)) return `O ${c.codigo} está voltando agora; não pode sair no mesmo atendimento.`;
+  const prop = c.propriedade || 'play';
+  if (d.quer === 'casco') {
+    if (prop === 'play') return `O ${c.codigo} é da Play. Para levar um cilindro da Play, volte e escolha "Levar cilindro cheio".`;
+    if (c.dono_cliente_id && Number(c.dono_cliente_id) !== Number(d.cliente_id)) return `O casco ${c.codigo} é de outro cliente.`;
+    if (c.localizacao !== 'na_play') return `O casco ${c.codigo} não está na Play (está ${LBL[c.localizacao] || c.localizacao}).`;
+    if (!['cheio', 'parcial'].includes(c.condicao_op)) return `O casco ${c.codigo} ainda não foi enchido (está ${LBL[c.condicao_op] || c.condicao_op}).`;
+    return '';
+  }
+  if (prop !== 'play') return `O ${c.codigo} é casco de cliente, não é cilindro da Play.`;
+  if (c.localizacao !== 'na_play') return `O ${c.codigo} não está na Play (está ${LBL[c.localizacao] || c.localizacao}).`;
+  if (c.condicao_op !== 'cheio') return `O ${c.codigo} não está pronto (está ${LBL[c.condicao_op] || c.condicao_op}). Escolha um cheio.`;
+  if (c.situacao_com === 'reservado') return `O ${c.codigo} está separado para um pedido da rota. Escolha outro cheio.`;
+  if (c.situacao_com === 'uso_interno') return `O ${c.codigo} está em uso interno (Decoração).`;
+  if (c.bloqueado) return `O ${c.codigo} está bloqueado e não pode sair.`;
+  return '';
+}
+function lrAddCil(lista, valor) {
+  const lr = S.lr;
+  if (!lr) return;
+  const d = lr.d;
+  const campo = document.getElementById('lr-cod');
+  if (campo) campo.value = '';
+  const cod = codigoLidoFx(valor);
+  if (!cod) return;
+  d[lista] = d[lista] || [];
+  const c = lrCil(cod);
+  if (!c) { lr.erro = `Não achei o cilindro ${cod}. Confira o código${lista === 'volta' ? ' ou use "Sem etiqueta"' : ''}.`; render(); return; }
+  if (d[lista].some((x) => x.codigo === c.codigo)) { lr.erro = `O ${c.codigo} já está na lista.`; render(); return; }
+  const motivo = lista === 'volta' ? lrMotivoNaoVolta(c, d) : lrMotivoNaoSai(c, d);
+  if (motivo) { lr.erro = motivo; render(); return; }
+  d[lista].push({ codigo: c.codigo, tipo: c.tipo, tipo_nome: lrTipoNome(c), propriedade: c.propriedade || 'play', ...(lista === 'volta' ? { bar: '' } : {}) });
+  d.idem = uuidIdem();
+  lr.erro = '';
+  render();
+}
+function lrRemoverCil(lista, i) {
+  const lr = S.lr;
+  if (!lr) return;
+  lr.d[lista].splice(i, 1);
+  lr.d.idem = uuidIdem();
+  lr.erro = '';
+  render();
+}
+function lrSemEtiqueta(tipo) {
+  const lr = S.lr;
+  if (!lr) return;
+  const t = (S.tipos || []).find((x) => x.codigo === tipo);
+  lr.d.volta.push({ codigo: '', sem_identificacao: true, tipo, tipo_nome: t ? tipoLabelCurto(t) : tipo });
+  lr.d.tam = '';
+  lr.d.idem = uuidIdem();
+  lr.erro = '';
+  render();
+}
+function lrLeitura(i, campo, valor) {
+  const x = S.lr?.d.volta?.[i];
+  if (!x) return;
+  x[campo] = valor;
+  if (campo === 'nao_aferido') { if (valor) x.bar = ''; S.lr.erro = ''; render(); }
+}
+// Casco do cliente que nunca entrou no sistema: cadastra na hora, vazio (vai encher) ou já cheio aqui.
+async function lrCadastrarCasco(tipo, condicao) {
+  const lr = S.lr;
+  if (!lr || lr.salvando) return;
+  const d = lr.d;
+  lr.salvando = true;
+  lr.erro = '';
+  render();
+  try {
+    const r = await api('/api/cilindros', {
+      method: 'POST',
+      body: { tipo, propriedade: 'cliente', dono_cliente_id: d.cliente_id, localizacao: 'na_play', condicao_op: condicao, obs: `Casco próprio de ${d.cliente_nome} (cadastrado no balcão)` },
+    });
+    const cod = r.criados?.[0];
+    try { S.cilData = await api('/api/cilindros/matriz'); } catch {}
+    if (S.lr === lr && cod) {
+      const c = lrCil(cod) || { codigo: cod, tipo };
+      if (condicao === 'vazio') d.volta.push({ codigo: cod, tipo, tipo_nome: lrTipoNome(c), propriedade: 'cliente', novo: true });
+      else d.sai.push({ codigo: cod, tipo, tipo_nome: lrTipoNome(c), propriedade: 'cliente' });
+      d.tam = '';
+      d.idem = uuidIdem();
+      toast(`Casco ${cod} cadastrado.`, 'ok');
+    }
+  } catch (e) {
+    if (S.lr === lr) lr.erro = e.message;
+  } finally {
+    lr.salvando = false;
+  }
+  if (S.lr === lr) render();
+}
+
+// ---------- cliente na linha ----------
+function lrClientesFiltrados(q) {
+  const base = S.clientesBase || [];
+  const t = semAcentoFx(String(q || '').trim());
+  const dig = String(q || '').replace(/\D+/g, '');
+  const l = !t ? base : base.filter((c) => semAcentoFx(`${c.nome || ''} ${c.nome_fantasia || ''}`).includes(t)
+    || (dig.length >= 3 && `${c.documento || ''} ${c.whatsapp || ''} ${c.telefone || ''}`.replace(/\D+/g, ' ').split(' ').some((x) => x.includes(dig))));
+  return l.slice(0, 8);
+}
+function lrResultadosCliente(q) {
+  const d = S.lr?.d || {};
+  const l = lrClientesFiltrados(q);
+  if (!l.length) return `<div class="lr-aviso">${String(q || '').trim() ? `Nenhum cliente com "${esc(q)}". Confira o nome ou cadastre o cliente.` : 'Nenhum cliente cadastrado ainda.'}</div>`;
+  return l.map((c) => {
+    const info = [c.documento ? esc(c.documento) : 'Sem CPF/CNPJ', esc(c.whatsapp || c.telefone || ''), Number(c.cilindros_posse) ? `${Number(c.cilindros_posse)} cilindro(s) com ele` : ''].filter(Boolean).join(' · ');
+    return `<button class="lr-op ${Number(d.cliente_id) === Number(c.id) ? 'on' : ''}" onclick="lrEscolherCliente(${Number(c.id)})">${esc(c.nome)}<small>${info}</small></button>`;
+  }).join('');
+}
+function lrBuscaCliente(v) {
+  if (!S.lr) return;
+  S.lr.d.busca = v;
+  const r = document.getElementById('lr-res');
+  if (r) r.innerHTML = lrResultadosCliente(v);
+}
+function lrEnterCliente() {
+  const c = lrClientesFiltrados(S.lr?.d.busca || '')[0];
+  if (c) lrEscolherCliente(c.id);
+}
+async function lrCarregarCtr() {
+  const lr = S.lr;
+  const id = lr?.d.cliente_id;
+  if (!id) return;
+  try {
+    const dd = await api(`/api/clientes-custodia/${id}`);
+    if (S.lr !== lr || Number(lr.d.cliente_id) !== Number(id)) return;
+    const vivos = (dd.contratos || []).filter((ct) => !['arquivado', 'cancelado'].includes(ct.status));
+    const ass = vivos.find((ct) => !!ct.assinado_em);
+    const pend = !ass ? vivos.find((ct) => !ct.assinado_em) : null;
+    lr.d.cli = { ...(lr.d.cli || {}), ...(dd.cliente || {}) };
+    lr.d.ctr = { assinado: ass ? { id: ass.id, codigo: ass.codigo } : null, pendente: pend ? { id: pend.id, codigo: pend.codigo, token: pend.token } : null };
+  } catch (e) {
+    if (S.lr === lr) lr.d.ctr = { erro: e.message };
+  }
+}
+async function lrEscolherCliente(id) {
+  const lr = S.lr;
+  if (!lr) return;
+  const d = lr.d;
+  const c = (S.clientesBase || []).find((x) => Number(x.id) === Number(id));
+  if (!c) return;
+  if (Number(d.cliente_id) !== Number(id)) { d.volta = []; d.sai = []; d.ctr = null; d.forcarCadastro = false; d.idem = uuidIdem(); }
+  d.cliente_id = Number(id);
+  d.cliente_nome = c.nome;
+  d.cli = { ...c };
+  lr.erro = '';
+  await lrCarregarCtr();
+  if (S.lr !== lr) return;
+  if (lr.passo === 'cliente') return lrContinuar();
+  render();
+}
+function lrClienteNovo() { abrirModalNovoCliente(null, lrClienteSalvo); }
+async function lrCompletarCadastro() {
+  if (S.lr?.d.cliente_id) await abrirModalNovoCliente(S.lr.d.cliente_id, lrClienteSalvo);
+}
+async function lrClienteSalvo(id) {
+  fecharModal(true);
+  const lr = S.lr;
+  if (!lr) return;
+  if (lr.passo === 'cliente' || Number(lr.d.cliente_id) !== Number(id)) return lrEscolherCliente(id);
+  const c = (S.clientesBase || []).find((x) => Number(x.id) === Number(id));
+  if (c) lr.d.cli = { ...(lr.d.cli || {}), ...c };
+  lr.d.forcarCadastro = false;
+  lr.erro = '';
+  await lrCarregarCtr();
+  if (S.lr !== lr) return;
+  lrNormalizar(lr);
+  render();
+}
+
+// ---------- contrato na linha ----------
+async function lrGerarContrato() {
+  const lr = S.lr;
+  if (!lr || lr.salvando) return;
+  const d = lr.d;
+  const sel = (d.sai || []).filter((x) => x.propriedade === 'play').map((x) => lrCil(x.codigo)).filter(Boolean);
+  const cli = (S.clientesBase || []).find((c) => Number(c.id) === Number(d.cliente_id)) || d.cli || {};
+  const dr = hojeIso();
+  const dias = Number(S.ref?.dias_livres) || 5;
+  lr.salvando = true;
+  lr.erro = '';
+  render();
+  try {
+    const r = await api('/api/contratos', {
+      method: 'POST',
+      body: {
+        tipo: 'cilindro', contrato_mae: 0, cliente_id: d.cliente_id, cliente_nome: cli.nome || d.cliente_nome,
+        cliente_telefone: cli.whatsapp || cli.telefone || '', data_retirada: dr, data_devolucao: somarDiasIso(dr, dias),
+        cilindro_ids: sel.map((c) => c.id),
+        itens: sel.map((c) => ({ codigo: c.codigo, nome: `Cilindro ${c.codigo} (${tipoLabel(c)})`, qtd: 1, valor_reposicao: 2500 })),
+      },
+    });
+    if (S.lr === lr) d.ctr = { assinado: null, pendente: { id: r.contrato.id, codigo: r.contrato.codigo, token: r.contrato.token } };
+  } catch (e) {
+    if (S.lr === lr) lr.erro = e.message;
+  } finally {
+    lr.salvando = false;
+  }
+  if (S.lr !== lr) return;
+  render();
+  if (d.ctr?.pendente) { await lrMandarContrato(); lrVigiarContrato(); }
+}
+async function lrMandarContrato() {
+  const id = S.lr?.d.ctr?.pendente?.id;
+  if (!id) return;
+  try { await enviarCtr(id); } catch (e) { toast(e.message, 'err'); }
+}
+async function lrConferirContrato(silencioso = false) {
+  const lr = S.lr;
+  if (!lr) return;
+  await lrCarregarCtr();
+  if (S.lr !== lr) return;
+  if (lr.d.ctr?.assinado) {
+    if (!silencioso) toast('Contrato assinado. Pode seguir.', 'ok');
+    lr.erro = '';
+    lrNormalizar(lr);
+  } else if (!silencioso && !lr.d.ctr?.erro) {
+    lr.erro = 'O cliente ainda não assinou. Peça para ele abrir o link no celular e assinar.';
+  }
+  render();
+  if (lr.passo === 'contrato' && lr.d.ctr?.pendente) lrVigiarContrato();
+}
+// Enquanto espera a assinatura, confere sozinho a cada 4 s; ao assinar, a tela segue.
+function lrVigiarContrato() {
+  if (typeof setInterval !== 'function') return;
+  if (_lrPoll) clearInterval(_lrPoll);
+  _lrPoll = setInterval(async () => {
+    const lr = S.lr;
+    if (!lr || lr.passo !== 'contrato' || !lr.d.ctr?.pendente || S.aba !== 'gaveta') { clearInterval(_lrPoll); _lrPoll = null; return; }
+    await lrCarregarCtr();
+    if (S.lr === lr && lr.d.ctr?.assinado) {
+      clearInterval(_lrPoll);
+      _lrPoll = null;
+      toast('Contrato assinado. Pode seguir.', 'ok');
+      lrNormalizar(lr);
+      render();
+    }
+  }, 4000);
+}
+
+// ======================== BALCÃO (cliente aqui agora) ========================
+const LR_QUER = {
+  levar: ['Levar cilindro cheio', 'Sai um cheio da Play para o cliente'],
+  trocar: ['Trocar o vazio por um cheio', 'Volta o vazio e sai um cheio'],
+  devolver: ['Devolver cilindro', 'Volta para a Play, sem levar outro'],
+  casco: ['Casco do cliente', 'O cilindro é dele: trouxe para encher ou veio buscar cheio'],
+};
+const LR_CASCO = {
+  trouxe: ['Trouxe o casco para encher', 'Entra vazio na Play e vai para a fila do Encher'],
+  buscar: ['Veio buscar o casco cheio', 'O casco já está cheio aqui e sai para o cliente'],
+};
+const lrTemVolta = (d) => ['trocar', 'devolver'].includes(d.quer) || (d.quer === 'casco' && d.casco === 'trouxe');
+const lrTemSaida = (d) => ['levar', 'trocar'].includes(d.quer) || (d.quer === 'casco' && d.casco === 'buscar');
+const lrMedir = (d) => (d.volta || []).filter((x) => !x.sem_identificacao && !x.novo);
+const lrCadastroFalta = (d) => ['levar', 'trocar'].includes(d.quer) && !!d.cliente_id && (Boolean(d.forcarCadastro) || !docValidoFx(d.cli?.documento));
+const lrPrecisaContrato = (d) => lrTemSaida(d) && (d.sai || []).some((x) => x.propriedade === 'play') && !d.ctr?.assinado;
+function lrComCliente(d) {
+  return lrCils().filter((c) => Number(c.cliente_id) === Number(d.cliente_id) && ['no_cliente', 'em_transporte'].includes(c.localizacao) && (c.propriedade || 'play') === 'play');
+}
+function lrCascosDoCliente(d) {
+  return lrCils().filter((c) => (c.propriedade || 'play') !== 'play' && Number(c.dono_cliente_id) === Number(d.cliente_id) && c.condicao_op !== 'baixado');
+}
+function lrSugestoesCheios(d) {
+  const ja = new Set((d.sai || []).map((x) => x.codigo));
+  const cheios = lrCils().filter((c) => (c.propriedade || 'play') === 'play' && c.localizacao === 'na_play' && c.condicao_op === 'cheio'
+    && !c.bloqueado && !['uso_interno', 'reservado'].includes(c.situacao_com) && !ja.has(c.codigo));
+  if (!cheios.length) return `<div class="lr-aviso err">Não há cilindro cheio livre na Play agora. Avise o estoque.</div>`;
+  const porTipo = new Map();
+  for (const c of cheios) { if (!porTipo.has(c.tipo)) porTipo.set(c.tipo, []); porTipo.get(c.tipo).push(c); }
+  const tipoVolta = d.quer === 'trocar' ? (d.volta || []).find((x) => x.tipo)?.tipo : null;
+  let tipos = [...porTipo.keys()];
+  const soMesmo = tipoVolta && porTipo.has(tipoVolta) && !d.todosTam;
+  if (soMesmo) tipos = [tipoVolta];
+  return `<div class="gv-sec">Cheios na Play agora${soMesmo ? ' (mesmo tamanho do que voltou)' : ''}</div>
+    ${tipos.map((t) => {
+      const l = porTipo.get(t);
+      return `<div class="lr-sug lr-sug-tam"><span>${esc(lrTipoNome(l[0]))} · ${l.length} cheio(s)</span>${l.slice(0, 6).map((c) => `<button onclick="lrAddCil('sai','${esc(c.codigo)}')">${esc(c.codigo)}</button>`).join('')}</div>`;
+    }).join('')}
+    ${soMesmo && porTipo.size > 1 ? `<div class="lr-sug"><button class="lr-sug-txt" onclick="S.lr.d.todosTam=true;render()">Ver outros tamanhos</button></div>` : ''}`;
+}
+const LR_PASSOS_BALCAO = {
+  cliente: (d) => ({
+    q: 'Quem é o cliente?',
+    ajuda: 'Busque pelo nome, telefone ou CPF/CNPJ e toque no cliente.',
+    corpo: `<div class="lr-linha"><input class="lr-campo" id="lr-busca" autocomplete="off" placeholder="Nome, telefone ou CPF/CNPJ" value="${esc(d.busca || '')}" oninput="lrBuscaCliente(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();lrEnterCliente()}" autofocus></div>
+      <div class="lr-lista" id="lr-res">${lrResultadosCliente(d.busca || '')}</div>
+      <div class="lr-aviso">Cliente novo? <button class="btn" onclick="lrClienteNovo()">${IC.plus} Cadastrar cliente</button></div>`,
+    falta: () => (d.cliente_id ? '' : 'Escolha o cliente na lista ou cadastre um novo.'),
+    foco: 'lr-busca',
+  }),
+  quer: (d) => ({
+    q: 'O que o cliente quer?',
+    ajuda: Number(d.cli?.cilindros_posse) ? `${d.cliente_nome} está com ${Number(d.cli.cilindros_posse)} cilindro(s).` : '',
+    corpo: `<div class="lr-ops">${Object.entries(LR_QUER).map(([k, [t, s]]) => `<button class="lr-op ${d.quer === k ? 'on' : ''}" onclick="lrSet('quer','${k}',true)">${t}<small>${s}</small></button>`).join('')}</div>`,
+    falta: () => (d.quer ? '' : 'Toque no que o cliente quer.'),
+  }),
+  casco: (d) => ({
+    q: 'O que ele quer com o casco?',
+    corpo: `<div class="lr-ops">${Object.entries(LR_CASCO).map(([k, [t, s]]) => `<button class="lr-op ${d.casco === k ? 'on' : ''}" onclick="lrSet('casco','${k}',true)">${t}<small>${s}</small></button>`).join('')}</div>`,
+    falta: () => (d.casco ? '' : 'Toque no que ele quer com o casco.'),
+  }),
+  cadastro: (d) => ({
+    q: 'Falta o CPF ou CNPJ do cliente',
+    ajuda: 'Sem CPF/CNPJ válido o cilindro da Play não pode sair. Complete o cadastro e a tela segue.',
+    corpo: `<div class="lr-aviso"><b>${esc(d.cliente_nome)}</b><br>${d.cli?.documento ? `Documento no cadastro: ${esc(d.cli.documento)} (não confere).` : 'Sem CPF/CNPJ no cadastro.'}</div>`,
+    botao: 'Completar cadastro',
+    acao: 'lrCompletarCadastro()',
+    falta: () => (lrCadastroFalta(d) ? 'Complete o CPF ou CNPJ do cliente para seguir.' : ''),
+  }),
+  volta: (d) => {
+    const casco = d.quer === 'casco';
+    const sug = casco ? lrCascosDoCliente(d).filter((c) => c.localizacao !== 'na_play') : lrComCliente(d);
+    const livres = sug.filter((c) => !(d.volta || []).some((x) => x.codigo === c.codigo));
+    let lista = '';
+    if (livres.length) lista = `<div class="gv-sec">${casco ? 'Cascos dele fora da Play' : `Com ${esc(d.cliente_nome)} agora`}</div><div class="lr-sug">${livres.map((c) => `<button onclick="lrAddCil('volta','${esc(c.codigo)}')">${esc(c.codigo)} · ${esc(lrTipoNome(c))}</button>`).join('')}</div>`;
+    else if (!sug.length && !(d.volta || []).length) {
+      lista = casco
+        ? `<div class="lr-aviso">${esc(d.cliente_nome)} não tem casco registrado fora da Play. Bipe a etiqueta do casco ou cadastre o casco novo.</div>`
+        : `<div class="lr-aviso">${esc(d.cliente_nome)} não tem cilindro registrado com ele. Bipe a etiqueta do que ele trouxe (cilindro sem localização também vale) ou use "Sem etiqueta".</div>`;
+    }
+    return {
+      q: casco ? 'Qual é o casco que ele trouxe?' : d.quer === 'trocar' ? 'Qual cilindro vazio ele trouxe?' : 'Qual cilindro está voltando?',
+      ajuda: 'Bipe a etiqueta ou digite o código e aperte Enter.',
+      corpo: `${lrCampoCodigo('volta')}${lrListaCils('volta', d)}${lista}${casco
+        ? lrBotaoTamanhos('casco_vazio', 'Casco novo (primeira vez aqui)', 'Cadastrar o casco que chegou: toque no tamanho', "lrCadastrarCasco('{T}','vazio')")
+        : lrBotaoTamanhos('sem_etiqueta', 'Sem etiqueta', 'Cilindro sem etiqueta: toque no tamanho', "lrSemEtiqueta('{T}')")}`,
+      falta: () => ((d.volta || []).length ? '' : 'Bipe ou escolha o cilindro que está voltando.'),
+      foco: 'lr-cod',
+    };
+  },
+  leitura: (d) => {
+    const itens = (d.volta || []).map((x, i) => ({ x, i })).filter(({ x }) => !x.sem_identificacao && !x.novo);
+    return {
+      q: itens.length > 1 ? 'Quanto marca o manômetro de cada um?' : 'Quanto marca o manômetro?',
+      ajuda: 'Digite a leitura em bar. Vazio é 0. Se não deu para medir, toque em "Não medi" e diga por quê.',
+      corpo: `<div class="lr-lista">${itens.map(({ x, i }, k) => `<div class="lr-cil lr-cil-med"><b>${esc(x.codigo)}</b><span class="lr-cil-s">${esc(x.tipo_nome || '')}</span>
+          ${x.nao_aferido ? '' : `<input class="lr-campo mono lr-bar" id="lr-bar-${k}" inputmode="decimal" placeholder="bar" value="${esc(x.bar ?? '')}" oninput="lrLeitura(${i},'bar',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();lrContinuar()}"${k === 0 ? ' autofocus' : ''}>`}
+          <button class="btn ${x.nao_aferido ? 'pri' : ''}" onclick="lrLeitura(${i},'nao_aferido',${!x.nao_aferido})">Não medi</button>
+          ${x.nao_aferido ? `<input class="lr-campo lr-motivo" placeholder="Por que não mediu? (ex.: sem manômetro)" value="${esc(x.motivo || '')}" oninput="lrLeitura(${i},'motivo',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();lrContinuar()}">` : ''}
+        </div>`).join('')}</div>`,
+      falta: () => {
+        for (const { x } of itens) {
+          if (x.nao_aferido) { if (String(x.motivo || '').trim().length < 4) return `Escreva por que não mediu o ${x.codigo}.`; continue; }
+          const v = String(x.bar ?? '').trim().replace(',', '.');
+          if (v === '') return `Falta a leitura do ${x.codigo}. Vazio é 0.`;
+          if (!Number.isFinite(Number(v)) || Number(v) < 0) return `A leitura do ${x.codigo} precisa ser um número (ex.: 0, 35, 120).`;
+        }
+        return '';
+      },
+      foco: 'lr-bar-0',
+    };
+  },
+  sai: (d) => {
+    const casco = d.quer === 'casco';
+    let sug;
+    if (casco) {
+      const meus = lrCascosDoCliente(d).filter((c) => c.localizacao === 'na_play' && !(d.sai || []).some((x) => x.codigo === c.codigo));
+      sug = meus.length
+        ? `<div class="gv-sec">Cascos dele na Play</div><div class="lr-sug">${meus.map((c) => {
+          const ok = ['cheio', 'parcial'].includes(c.condicao_op);
+          return `<button ${ok ? '' : 'disabled title="Ainda não foi enchido"'} onclick="lrAddCil('sai','${esc(c.codigo)}')">${esc(c.codigo)} · ${esc(lrTipoNome(c))}${ok ? '' : ' · vazio'}</button>`;
+        }).join('')}</div>`
+        : `<div class="lr-aviso">${esc(d.cliente_nome)} não tem casco registrado na Play.</div>`;
+      sug += lrBotaoTamanhos('casco_cheio', 'Não está na lista? Cadastrar o casco', 'O casco já está cheio aqui: toque no tamanho', "lrCadastrarCasco('{T}','cheio')");
+    } else {
+      sug = lrSugestoesCheios(d);
+    }
+    return {
+      q: casco ? 'Qual é o casco dele?' : d.quer === 'trocar' ? 'Qual cilindro cheio ele leva?' : 'Qual cilindro cheio vai sair?',
+      ajuda: 'Bipe a etiqueta do cilindro que vai sair ou digite o código e aperte Enter.',
+      corpo: `${lrCampoCodigo('sai')}${lrListaCils('sai', d)}${sug}`,
+      falta: () => ((d.sai || []).length ? '' : 'Bipe ou escolha o cilindro que vai sair.'),
+      foco: 'lr-cod',
+    };
+  },
+  contrato: (d) => {
+    const ct = d.ctr;
+    let corpo;
+    let botao;
+    let acao;
+    if (!ct || ct.erro) {
+      corpo = ct?.erro ? `<div class="lr-aviso err">Não consegui conferir o contrato: ${esc(ct.erro)}</div>` : `<div class="lr-aviso">Conferindo o contrato do cliente...</div>`;
+      botao = 'Conferir de novo';
+      acao = 'lrConferirContrato()';
+    } else if (ct.pendente) {
+      corpo = `<div class="lr-aviso"><b>Contrato ${esc(ct.pendente.codigo)} enviado.</b> Esperando o cliente assinar no celular. Quando ele assinar, a tela segue sozinha.
+        <div class="row"><button class="btn" onclick="lrMandarContrato()">${IC.send} Mandar o link de novo</button></div></div>`;
+      botao = 'Já assinou? Conferir';
+      acao = 'lrConferirContrato()';
+    } else {
+      corpo = `<div class="lr-aviso">${esc(d.cliente_nome)} ainda não tem contrato. O sistema gera o contrato de comodato e você manda o link pelo WhatsApp.</div>`;
+      botao = 'Gerar e mandar o contrato';
+      acao = 'lrGerarContrato()';
+    }
+    return {
+      q: 'O cliente precisa assinar o contrato',
+      ajuda: 'O cilindro da Play só sai com o contrato assinado. O cliente assina pelo celular, aqui mesmo no balcão.',
+      corpo, botao, acao,
+      falta: () => 'O cliente ainda não assinou o contrato. Sem assinatura o cilindro não sai.',
+    };
+  },
+  pedido: (d) => ({
+    q: 'Qual o número do pedido no Gestor?',
+    ajuda: 'Lance o pedido no Gestor e digite o número aqui. Sem ele o cilindro não sai.',
+    corpo: `<input class="lr-campo mono" id="lr-ped" maxlength="40" autocomplete="off" inputmode="numeric" placeholder="Ex.: 4821" value="${esc(d.pedido_gestor || '')}" oninput="S.lr.d.pedido_gestor=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();lrContinuar()}" autofocus>`,
+    falta: () => (String(d.pedido_gestor || '').trim() ? '' : 'Digite o número do pedido no Gestor.'),
+    foco: 'lr-ped',
+  }),
+  conferir: (d) => {
+    const linhas = [['Cliente', esc(d.cliente_nome)], ['Atendimento', esc(d.quer === 'casco' ? LR_CASCO[d.casco]?.[0] : LR_QUER[d.quer]?.[0])]];
+    if (lrTemVolta(d)) {
+      linhas.push(['Volta', (d.volta || []).map((x) => (x.sem_identificacao ? `Sem etiqueta · ${esc(x.tipo_nome)}`
+        : `${esc(x.codigo)} · ${esc(x.tipo_nome)}${x.novo ? ' · cadastrado agora' : x.nao_aferido ? ' · não medido' : ` · ${esc(String(x.bar).trim().replace('.', ','))} bar`}`)).join('<br>')]);
+    }
+    if (lrTemSaida(d)) {
+      const play = (d.sai || []).some((x) => x.propriedade === 'play');
+      linhas.push(['Sai', (d.sai || []).map((x) => `${esc(x.codigo)} · ${esc(x.tipo_nome)}`).join('<br>')]);
+      linhas.push(['Contrato', play ? (d.ctr?.assinado ? `Assinado · ${esc(d.ctr.assinado.codigo)}` : 'Falta assinar') : 'Não precisa (casco do cliente)']);
+      linhas.push(['Pedido no Gestor', esc(String(d.pedido_gestor || '').trim())]);
+    }
+    const botao = d.quer === 'trocar' ? 'Registrar a troca' : d.quer === 'devolver' ? 'Registrar a devolução'
+      : d.quer === 'casco' ? (d.casco === 'trouxe' ? 'Registrar o casco' : 'Registrar a entrega do casco') : 'Registrar a saída';
+    return {
+      q: 'Confira e registre',
+      ajuda: 'Se algo estiver errado, toque em Voltar.',
+      corpo: `<div class="lr-conf">${linhas.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>`,
+      botao,
+      falta: () => '',
+    };
+  },
+};
+async function lrConcluirBalcao(lr) {
+  const d = lr.d;
+  const entradas = lrTemVolta(d) ? (d.volta || []).filter((x) => !x.novo).map((x) => (x.sem_identificacao
+    ? { sem_identificacao: true, tipo_estimado: x.tipo }
+    : { codigo: x.codigo, ...(x.nao_aferido ? { nao_aferido: true, motivo: String(x.motivo || '').trim() } : { bar: Number(String(x.bar).trim().replace(',', '.')) }) })) : [];
+  const saidas = lrTemSaida(d) ? (d.sai || []).map((x) => ({ codigo: x.codigo })) : [];
+  let r = null;
+  if (entradas.length || saidas.length) {
+    r = await api('/api/operacoes/lote', {
+      method: 'POST',
+      body: {
+        idempotency_key: d.idem,
+        modo: entradas.length && saidas.length ? 'troca' : saidas.length ? 'entrega' : 'retirada',
+        cliente_id: d.cliente_id,
+        cliente_nome: d.cliente_nome,
+        pedido_gestor: saidas.length ? String(d.pedido_gestor || '').trim() : undefined,
+        contrato_id: d.ctr?.assinado?.id || undefined,
+        exigir_assinatura: true,
+        entradas,
+        saidas,
+      },
+    });
+  }
+  api('/api/cilindros/matriz').then((c) => { S.cilData = c; }).catch(() => {});
+  const linhas = [];
+  const voltou = (d.volta || []).filter((x) => !x.novo && !x.sem_identificacao).map((x) => x.codigo);
+  if (lrTemVolta(d) && voltou.length) linhas.push(`Voltou para a Play: ${voltou.join(', ')}.`);
+  if (lrTemVolta(d) && (d.volta || []).some((x) => x.sem_identificacao)) linhas.push('O sem etiqueta ficou em "Aguardando identificação".');
+  if (lrTemVolta(d) && (d.volta || []).some((x) => x.novo)) linhas.push(`Casco cadastrado na Play: ${(d.volta || []).filter((x) => x.novo).map((x) => x.codigo).join(', ')}.`);
+  if (d.quer === 'casco' && d.casco === 'trouxe') linhas.push('Ele entra na fila do Encher.');
+  if (saidas.length) linhas.push(`Saiu para ${d.cliente_nome}: ${saidas.map((x) => x.codigo).join(', ')}.`);
+  if (r?.os_numero) linhas.push(`Registro ${r.os_numero}${saidas.length ? ` · pedido ${String(d.pedido_gestor || '').trim()}` : ''}.`);
+  return { titulo: 'Pronto, registrado', linhas, botoes: [['Atender outro cliente', "abrirLinha('balcao')"], ['Voltar ao início', 'lrSair(true)']] };
+}
+function lrPassoDoErroBalcao(d, msg) {
+  const m = String(msg || '');
+  if ((d.sai || []).some((x) => x.codigo && m.includes(x.codigo))) return 'sai';
+  if ((d.volta || []).some((x) => x.codigo && m.includes(x.codigo))) return 'volta';
+  if (/CPF|CNPJ/i.test(m)) { d.forcarCadastro = true; return 'cadastro'; }
+  if (/contrato/i.test(m)) { d.ctr = null; return 'contrato'; }
+  if (/pedido/i.test(m)) return 'pedido';
+  return null;
+}
+const LR_FLUXOS = {
+  balcao: {
+    titulo: 'Balcão',
+    gaveta: 'balcao',
+    ordem: ['cliente', 'quer', 'casco', 'cadastro', 'volta', 'leitura', 'sai', 'contrato', 'pedido', 'conferir'],
+    ativo: (id, d) => ({
+      cliente: true,
+      quer: true,
+      casco: d.quer === 'casco',
+      cadastro: lrCadastroFalta(d),
+      volta: lrTemVolta(d),
+      leitura: lrTemVolta(d) && lrMedir(d).length > 0,
+      sai: lrTemSaida(d),
+      contrato: lrPrecisaContrato(d),
+      pedido: lrTemSaida(d),
+      conferir: true,
+    })[id],
+    passo: (id, d) => LR_PASSOS_BALCAO[id](d),
+    concluir: lrConcluirBalcao,
+    passoDoErro: lrPassoDoErroBalcao,
+  },
+};
 
 // ======================== SHELL (5 ÁREAS DIRETAS E SEM DUPLICAÇÃO) ========================
 function render() {
