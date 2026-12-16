@@ -2958,6 +2958,7 @@ function render() {
     ? ['inicio', 'gv-pedidos', 'gv-rota', 'gv-contratos', 'gv-decoracao', 'gestao'].map((id) => menu.find((m) => m.id === id)).filter(Boolean)
     : menu.slice(0, 6);
 
+  const menuTopo = rolagemMenu();
   root.innerHTML = `<div class="shell ${S.sbFechado ? 'sb-closed' : ''}">
     <div class="sb-bg ${S.sbMob ? 'open' : ''}" onclick="S.sbMob=false;render()"></div>
     <aside class="sidebar ${S.sbMob ? 'open' : ''}">
@@ -3039,6 +3040,23 @@ function render() {
       ${mobTabs.map((a) => `<button class="${itemAtivo(a) ? 'on' : ''}" style="${estiloCorArea(a.id)}" onclick="${a.acao || `ir('${a.id}')`}">${a.ic}<span>${a.curto || a.label}</span>${a.badge ? `<span class="mdot">${a.badge}</span>` : ''}</button>`).join('')}
     </nav>
   </div>`;
+  manterRolagemMenu(menuTopo);
+}
+// O menu da gestão é comprido e não cabe inteiro numa tela 1366x768: ao redesenhar, ele fica onde estava
+// e, se o item aceso ficou fora da parte visível, rola só o necessário para mostrá-lo.
+function rolagemMenu() {
+  try { return document.querySelector('.sb-nav')?.scrollTop || 0; } catch { return 0; }
+}
+function manterRolagemMenu(topo) {
+  try {
+    const nav = document.querySelector('.sb-nav');
+    if (!nav) return;
+    nav.scrollTop = topo;
+    const on = nav.querySelector('.sb-sub.on') || nav.querySelector('.sb-btn.on');
+    if (!on || typeof on.getBoundingClientRect !== 'function' || typeof nav.getBoundingClientRect !== 'function') return;
+    const r = on.getBoundingClientRect(), n = nav.getBoundingClientRect();
+    if (r.top < n.top || r.bottom > n.bottom) on.scrollIntoView({ block: 'nearest' });
+  } catch { /* menu sem rolagem */ }
 }
 
 let _gBuscaTimer = null;

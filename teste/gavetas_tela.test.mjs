@@ -120,6 +120,24 @@ test('Contratos depois de Cobrar: abre a lista de contratos e acende Contratos, 
   }
 });
 
+test('Menu lateral comprido: redesenhar a tela não volta o menu para o topo e mostra o item aceso', () => {
+  // No computador da loja (1366x768) o menu da gestão não cabe inteiro: o item clicado não pode sumir.
+  const { ctx, els } = carregarPagina(eu('gestao', true));
+  let item = null;
+  const nav = { scrollTop: 0, rolouAte: '', getBoundingClientRect: () => ({ top: 60, bottom: 700 }), querySelector: (sel) => (sel === '.sb-sub.on' ? item : null) };
+  let conteudo = '';
+  // No navegador, trocar o HTML do menu volta a rolagem dele para o topo.
+  Object.defineProperty(els.get('root'), 'innerHTML', { get: () => conteudo, set: (v) => { conteudo = v; nav.scrollTop = 0; } });
+  const original = ctx.document.querySelector;
+  ctx.document.querySelector = (sel) => (sel === '.sb-nav' ? nav : original(sel));
+  nav.scrollTop = 240;
+  vm.runInContext(`render()`, ctx);
+  assert.equal(nav.scrollTop, 240, 'o menu voltou para o topo ao redesenhar');
+  item = { getBoundingClientRect: () => ({ top: 760, bottom: 796 }), scrollIntoView: () => { nav.rolouAte = 'item aceso'; } };
+  vm.runInContext(`render()`, ctx);
+  assert.equal(nav.rolouAte, 'item aceso', 'o item aceso ficou escondido embaixo do menu');
+});
+
 test('Gestão: chegar em Clientes ou Cilindros por um atalho abre o grupo Gestão do menu', () => {
   for (const destino of [`ir('clientes')`, `ir('cilindros','frota')`]) {
     const { ctx, html } = carregarPagina(eu('gestao', true));
