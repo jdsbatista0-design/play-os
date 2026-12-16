@@ -652,6 +652,99 @@ button.fx-chip.falta:hover{background:var(--err-bg)}
 .crumb-dot{width:10px;height:10px;border-radius:99px;background:var(--c,var(--brand));flex:none;display:inline-block}
 .crumb .crumb-area{color:var(--c,var(--muted));font-weight:700}
 .main-area .pills button.on{background:var(--c,var(--ink));border-color:var(--c,var(--ink));color:#fff}
+/* ===== Gavetas e linha reta (pedido do Jow, 16/12/2026): uma pergunta por tela, botões grandes ===== */
+.gv-home,.gv-pag{max-width:1000px;margin:0 auto}
+.gv-saud{font-size:24px;font-weight:800;color:var(--ink);margin:2px 0 14px}
+.gv-prox{display:flex;align-items:center;gap:18px;background:var(--brand);color:#fff;border-radius:18px;padding:20px 22px;margin-bottom:20px}
+.gv-prox-txt{flex:1;min-width:0}
+.gv-prox-l{font-size:12.5px;font-weight:700;opacity:.8}
+.gv-prox-t{font-size:21px;font-weight:800;margin-top:3px;line-height:1.25}
+.gv-prox-s{font-size:14.5px;opacity:.85;margin-top:4px}
+.gv-prox-btn{background:#fff;color:var(--brand);border:0;border-radius:14px;padding:16px 24px;font-size:17px;font-weight:800;cursor:pointer;white-space:nowrap}
+.gv-prox-btn:hover{background:var(--brand-soft)}
+.gv-prox.vazio{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.gv-prox.vazio .gv-prox-l,.gv-prox.vazio .gv-prox-s{color:var(--muted);opacity:1}
+.gv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.gv-tile{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-height:136px;padding:20px;border:1px solid var(--line);border-radius:18px;background:#fff;box-shadow:var(--sh);text-align:left;cursor:pointer;position:relative;color:var(--ink)}
+.gv-tile:hover{border-color:var(--brand);box-shadow:var(--sh-hover)}
+.gv-tile-ic{width:44px;height:44px;border-radius:13px;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center}
+.gv-tile-ic svg{width:24px;height:24px}
+.gv-tile b{font-size:18px}
+.gv-tile>span:last-child{font-size:14px;color:var(--muted)}
+.gv-qtd{position:absolute;top:16px;right:16px;background:var(--acc);color:#fff;border-radius:999px;min-width:28px;height:28px;padding:0 9px;display:grid;place-items:center;font-weight:800;font-size:14px}
+.gv-pag-h{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:2px 0 16px}
+.gv-pag-h h2{margin:0;font-size:24px;font-weight:800;color:var(--ink)}
+.gv-pag-h p{margin:4px 0 0;color:var(--muted);font-size:15px}
+.gv-sec{font-size:13px;font-weight:800;color:var(--muted);margin:18px 0 8px}
+.gv-item{display:flex;align-items:center;gap:14px;padding:16px 18px;border:1px solid var(--line);border-radius:16px;background:#fff;margin-bottom:10px}
+.gv-item-txt{flex:1;min-width:0}
+.gv-item-t{font-size:17px;font-weight:800;color:var(--ink)}
+.gv-item-s{font-size:14px;color:var(--muted);margin-top:3px}
+.gv-item .btn{padding:12px 16px;font-size:15px;border-radius:12px}
+.gv-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.gv-chip{font-size:12.5px;font-weight:700;border-radius:999px;padding:3px 10px;background:var(--subtle);color:var(--ink-2)}
+.gv-chip.ok{background:var(--ok-bg);color:var(--ok)}
+.gv-chip.falta{background:var(--warn-bg);color:var(--warn)}
+.gv-vazio{border:2px dashed var(--line-2);border-radius:18px;padding:26px;text-align:center;color:var(--muted);font-size:15.5px}
+.gv-vazio b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
+.gv-vazio .btn{margin-top:14px}
+.lr{max-width:900px;margin:0 auto}
+.lr-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.lr-tit{font-size:14px;font-weight:800;color:var(--brand)}
+.lr-sair{background:none;border:0;color:var(--muted);font-weight:700;font-size:14px;cursor:pointer;padding:6px 8px}
+.lr-barra{height:6px;background:var(--subtle);border-radius:999px;overflow:hidden;margin-bottom:22px}
+.lr-barra i{display:block;height:100%;background:var(--brand);border-radius:999px}
+.lr-q{font-size:28px;font-weight:800;color:var(--ink);margin:0 0 6px;line-height:1.2}
+.lr-ajuda{font-size:16px;color:var(--muted);margin:0 0 20px}
+.lr-ops{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.lr-op{min-height:80px;padding:16px 20px;border:2px solid var(--line-2);border-radius:16px;background:#fff;font-size:19px;font-weight:800;text-align:left;cursor:pointer;color:var(--ink);display:flex;flex-direction:column;justify-content:center}
+.lr-op small{display:block;font-size:14px;font-weight:500;color:var(--muted);margin-top:4px}
+.lr-op:hover,.lr-op:focus-visible{border-color:var(--brand);outline:none}
+.lr-op.on{border-color:var(--brand);background:var(--brand-soft)}
+.lr-op:disabled{opacity:.45;cursor:not-allowed}
+.lr-campo{font-size:22px;padding:15px 18px;border:2px solid var(--line-2);border-radius:14px;width:100%;background:#fff;color:var(--ink)}
+.lr-campo:focus{border-color:var(--brand);outline:none}
+.lr-campo.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em}
+.lr-linha{display:flex;gap:10px;align-items:stretch}
+.lr-linha .lr-campo{flex:1}
+.lr-linha .btn{border-radius:14px;padding:0 22px;font-size:17px;font-weight:800}
+.lr-lista{display:grid;gap:8px;margin-top:14px}
+.lr-cil{display:flex;align-items:center;gap:12px;padding:12px 16px;border:1px solid var(--line);border-radius:14px;background:#fff;font-size:16px}
+.lr-cil b{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:17px}
+.lr-cil .lr-cil-s{flex:1;color:var(--muted);font-size:14px}
+.lr-cil button{border:0;background:none;color:var(--err);font-weight:700;cursor:pointer;font-size:14px}
+.lr-sug{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.lr-sug button{border:1px solid var(--line-2);background:#fff;border-radius:999px;padding:9px 14px;font-size:15px;font-weight:700;cursor:pointer;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.lr-sug button:hover{border-color:var(--brand);color:var(--brand)}
+.lr-aviso{border:2px dashed var(--line-2);border-radius:16px;padding:16px 18px;margin-top:14px;font-size:15.5px;color:var(--ink-2)}
+.lr-aviso b{color:var(--ink)}
+.lr-aviso.err{border-style:solid;border-color:var(--err-bd);background:var(--err-bg);color:var(--err)}
+.lr-aviso.ok{border-style:solid;border-color:var(--ok-bd);background:var(--ok-bg);color:var(--ok)}
+.lr-aviso .row{margin-top:10px;gap:8px;flex-wrap:wrap}
+.lr-tam{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.lr-tam-it{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;border:2px solid var(--line-2);border-radius:16px;background:#fff}
+.lr-tam-it.on{border-color:var(--brand);background:var(--brand-soft)}
+.lr-tam-it b{font-size:17px}
+.lr-tam-it small{display:block;color:var(--muted);font-size:13px;font-weight:500}
+.lr-tam-it .lr-mais{display:flex;align-items:center;gap:8px}
+.lr-tam-it .lr-mais button{width:40px;height:40px;border-radius:12px;border:1px solid var(--line-2);background:#fff;font-size:22px;font-weight:800;cursor:pointer}
+.lr-tam-it .lr-mais span{min-width:22px;text-align:center;font-size:20px;font-weight:800}
+.lr-conf{border:1px solid var(--line);border-radius:16px;background:#fff;padding:6px 18px}
+.lr-conf div{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line);font-size:16px}
+.lr-conf div:last-child{border-bottom:0}
+.lr-conf span{color:var(--muted)}
+.lr-conf b{text-align:right}
+.lr-foot{position:sticky;bottom:0;display:flex;align-items:center;gap:12px;padding:16px 0 8px;margin-top:24px;background:linear-gradient(to top,var(--bg) 75%,rgba(248,249,251,0))}
+.lr-falta{flex:1;font-size:15px;color:var(--warn);font-weight:700}
+.lr-voltar{border:1px solid var(--line-2);background:#fff;border-radius:14px;padding:15px 20px;font-size:16px;font-weight:700;cursor:pointer;color:var(--ink)}
+.lr-cont{min-width:230px;padding:17px 28px;border-radius:14px;border:0;background:var(--brand);color:#fff;font-size:18px;font-weight:800;cursor:pointer}
+.lr-cont:hover{background:var(--brand-h)}
+.lr-cont:disabled{background:#cbd5e1;cursor:not-allowed}
+.lr-fim{text-align:center;padding:30px 10px}
+.lr-fim .lr-q{margin-bottom:10px}
+.lr-fim .row{justify-content:center;gap:10px;margin-top:20px;flex-wrap:wrap}
+.lr-fim .row .btn{padding:15px 22px;font-size:16px;border-radius:14px}
+@media (max-width:640px){.lr-q{font-size:23px}.gv-prox{flex-direction:column;align-items:stretch}.lr-foot{flex-wrap:wrap}.lr-cont{flex:1;min-width:0}}
 </style>
 </head>
 <body>
@@ -1012,6 +1105,12 @@ function ir(aba, sub = '') {
     else if (sub === 'auditoria') { S.cfgSub = 'auditoria'; sub = 'auditoria'; }
     else sub = 'regras';
   }
+  if (aba === 'gaveta') {
+    const g = GAVETAS[sub];
+    if (!g || !gavetasDoUsuario(S.eu).includes(sub)) { aba = 'inicio'; sub = ''; }
+    else if (g.destino) return ir(...g.destino);
+    else { if (S.gaveta !== sub) S.lr = null; S.gaveta = sub; }
+  }
   S.aba = aba;
   S.sbAbertos[aba] = true;
   S.sbMob = false;
@@ -1076,6 +1175,9 @@ async function aplicarHash() {
   } else if (['decoracao', 'orcamentos', 'cotacoes'].includes(r0)) {
     aba = 'decoracao';
     if (DECOR_SUBS.includes(subDecorNormal(r1))) S.decorSub = subDecorNormal(r1);
+  } else if (r0 === 'gaveta') {
+    const g = GAVETAS[r1];
+    if (g && !g.destino && gavetasDoUsuario(S.eu).includes(r1)) { aba = 'gaveta'; S.gaveta = r1; } else aba = 'inicio';
   } else if (r0 === 'indicadores') {
     aba = 'gestao'; S.cfgSub = 'indicadores'; S.indTab = 'giro';
   } else if (r0 === 'config' || r0 === 'gestao') {
@@ -1094,7 +1196,7 @@ async function aplicarHash() {
     if (r1 === 'diarias') { S.cliSub = 'contratos'; S.ctrSit = 'atrasado'; }
     else if (['clientes', 'contratos'].includes(r1)) S.cliSub = r1;
   }
-  const abasOk = ['inicio', 'rotas', 'cilindros', 'clientes', 'gestao'];
+  const abasOk = ['inicio', 'rotas', 'cilindros', 'clientes', 'gestao', 'gaveta'];
   if (!isMot && podeDecorSepararUI()) abasOk.push('decoracao');
   if (!abasOk.includes(aba)) aba = isMot ? 'rotas' : 'inicio';
   if (aba === 'gestao' && !podeBalanco) aba = isMot ? 'rotas' : 'inicio';
@@ -1126,6 +1228,8 @@ async function carregar(aba) {
   if (aba === 'esteira' || aba === 'gestao_vista' || aba === 'fluxo') aba = 'cilindros';
   if (aba === 'config' || aba === 'indicadores') aba = 'gestao';
   try {
+    if (aba === 'gaveta') return await carregarGaveta();
+    if (aba === 'inicio' && usaGavetas()) return await carregarInicioGavetas();
     if (aba === 'inicio') {
       const [ct, v, c, cl] = await Promise.allSettled([
         api('/api/central' + (S.centralDono ? '?dono=' + encodeURIComponent(S.centralDono) : '')),
@@ -1209,6 +1313,213 @@ async function carregar(aba) {
   } catch (e) { toast(e.message, 'err'); }
 }
 
+// ======================== GAVETAS (pedido do Jow, 16/12/2026) ========================
+// Cada função vê só as gavetas do seu trabalho; dentro da gaveta, uma linha reta (uma pergunta por tela).
+// Gaveta com "destino" abre a tela completa que já existe; as outras têm tela própria (aba 'gaveta').
+const GAVETAS = {
+  balcao: { titulo: 'Balcão', sub: 'Cliente aqui agora: levar, trocar ou devolver', ic: () => IC.swap },
+  pedido: { titulo: 'Pedido para entrega', curto: 'Pedido', sub: 'Lançar um pedido para a rota', ic: () => IC.plus },
+  pedidos: { titulo: 'Pedidos', sub: 'O que falta em cada pedido', ic: () => IC.gv },
+  separar: { titulo: 'Separar', sub: 'Bipar os cilindros dos pedidos', ic: () => IC.qr, ativo: () => (S.aba === 'gaveta' && S.gaveta === 'separar') || (S.aba === 'decoracao' && !gavetasDoUsuario(S.eu).includes('decoracao')) },
+  receber: { titulo: 'Receber', sub: 'O que voltou da rota e carga do fornecedor', ic: () => IC.in },
+  encher: { titulo: 'Encher', sub: 'Cilindros vazios ou com sobra', ic: () => IC.cil },
+  rota: { titulo: 'Minha rota', curto: 'Rota', sub: 'Paradas de hoje', ic: () => IC.out, destino: ['rotas'], ativo: () => S.aba === 'rotas' },
+  contratos: { titulo: 'Contratos', sub: 'Para assinar e assinados', ic: () => IC.tag, destino: ['clientes', 'contratos'], ativo: () => S.aba === 'clientes' && S.cliSub === 'contratos' && (S.ctrSit !== 'atrasado' || !gavetasDoUsuario(S.eu).includes('cobrar')) },
+  cobrar: { titulo: 'Cobrar', sub: 'Diárias em atraso', ic: () => IC.send, destino: ['clientes', 'diarias'], ativo: () => S.aba === 'clientes' && S.cliSub === 'contratos' && S.ctrSit === 'atrasado' },
+  prazos: { titulo: 'Prazos', sub: 'Prorrogações e prazos dos pedidos', ic: () => IC.chart, destino: ['gestao', 'tma'], ativo: () => S.aba === 'gestao' },
+  // Vendedora: catálogo e vendas. Produção: separar o material (a tela abre só no que a pessoa faz).
+  decoracao: { titulo: 'Decoração', sub: () => (podeDecorVendasUI() ? 'Catálogo e vendas' : 'Separar o material'), ic: () => IC_BALAO, destino: ['decoracao'], ativo: () => S.aba === 'decoracao' },
+};
+function gavetasDoUsuario(eu) {
+  if (!eu) return [];
+  if (eu.gestao) return ['balcao', 'pedido', 'pedidos', 'separar', 'receber', 'encher', 'rota', 'contratos', 'cobrar', 'prazos', 'decoracao'];
+  const f = eu.funcao;
+  if (['vendas', 'comercial'].includes(f)) return ['balcao', 'pedido', 'pedidos', 'contratos', 'decoracao'];
+  if (['estoque', 'operacao'].includes(f)) return ['balcao', 'separar', 'receber', 'encher'];
+  if (['motorista', 'entrega'].includes(f)) return ['rota'];
+  if (f === 'coordenacao') return ['cobrar', 'contratos', 'prazos'];
+  if (['producao', 'montagem', 'personalizacao'].includes(f)) return ['decoracao'];
+  return [];
+}
+function usaGavetas() { return !!S.eu && !S.eu.gestao && gavetasDoUsuario(S.eu).length > 0; }
+function acaoGaveta(id) {
+  const g = GAVETAS[id];
+  return g?.destino ? `ir(${g.destino.map((x) => `'${x}'`).join(',')})` : `ir('gaveta','${id}')`;
+}
+function gavetaAtiva(id) { const g = GAVETAS[id]; return g?.ativo ? !!g.ativo() : (S.aba === 'gaveta' && S.gaveta === id); }
+function subGaveta(id) { const v = GAVETAS[id]?.sub; return typeof v === 'function' ? v() : (v || ''); }
+// Material de decoração ainda por separar hoje (estoque e produção; a vendedora não separa pela gaveta).
+function separaDecorNaGaveta() { return podeDecorSepararUI() && !podeDecorVendasUI(); }
+function decorPendentes() { return (S.decorSep?.decoracoes || []).filter((d) => !d.separado_em).length; }
+
+// O que cada gaveta tem para fazer agora (contagem no menu e no início).
+function cardsGaveta() {
+  const hoje = S.quadro?.eh_hoje ? (S.quadro.cards || []) : [];
+  const amanha = S.gvQuadroAmanha?.cards || [];
+  return [...hoje, ...amanha.filter((c) => !hoje.some((h) => h.id === c.id))];
+}
+function filaSeparar() { return cardsGaveta().filter((c) => c.status === 'aberta' && (c.checklist?.faltando || []).includes('separacao')); }
+function filaPedidosFalta() { return cardsGaveta().filter((c) => c.status === 'aberta' && (c.checklist?.faltando || []).some((f) => ['contrato', 'nota'].includes(f))); }
+function filaVoltando() { return (S.cilData?.cilindros || []).filter((c) => c.localizacao === 'em_transporte' && c.situacao_com === 'aguardando_retirada'); }
+function filaEncher() { return (S.cilData?.cilindros || []).filter((c) => c.localizacao === 'na_play' && ['vazio', 'aguardando_envase', 'parcial'].includes(c.condicao_op) && !c.bloqueado && c.situacao_com !== 'uso_interno'); }
+function contagemGaveta(id) {
+  if (id === 'separar') return filaSeparar().length + (separaDecorNaGaveta() && !gavetasDoUsuario(S.eu).includes('decoracao') ? decorPendentes() : 0);
+  if (id === 'pedidos') return filaPedidosFalta().length;
+  if (id === 'receber') return filaVoltando().length;
+  if (id === 'encher') return filaEncher().length;
+  if (id === 'cobrar') return Number(S.diariasDados?.resumo?.pendentes_qtd || 0);
+  if (id === 'decoracao') return separaDecorNaGaveta() ? decorPendentes() : 0;
+  return 0;
+}
+
+// Próxima tarefa: uma coisa só, com um botão, na ordem do trabalho de cada função.
+function proximaTarefa() {
+  const gav = gavetasDoUsuario(S.eu);
+  if (gav.includes('receber')) {
+    const v = filaVoltando();
+    if (v.length) return { titulo: `Receber o ${v[0].codigo}, que voltou da rota`, sub: v.length > 1 ? `Depois dele, mais ${v.length - 1}.` : (v[0].cliente_nome ? `Veio de ${v[0].cliente_nome}.` : ''), botao: 'Receber agora', acao: `abrirLinha('receber',{codigo:'${esc(v[0].codigo)}'})` };
+  }
+  if (gav.includes('separar')) {
+    const s = filaSeparar();
+    if (s.length) return { titulo: `Separar ${s[0].numero} · ${s[0].cliente_nome || ''}`, sub: s.length > 1 ? `Depois dele, mais ${s.length - 1} pedido(s).` : 'É o próximo pedido da rota.', botao: 'Separar agora', acao: `abrirLinha('separar',{os_id:${Number(s[0].id)}})` };
+  }
+  if (gav.includes('pedidos')) {
+    const p = filaPedidosFalta();
+    if (p.length) return { titulo: `${p[0].numero} · ${p[0].cliente_nome || ''}`, sub: `Falta ${(p[0].checklist?.faltando || []).filter((f) => ['contrato', 'nota'].includes(f)).map((f) => (f === 'nota' ? 'a nota' : 'o contrato assinado')).join(' e ')} para o pedido sair.`, botao: 'Resolver', acao: `ir('gaveta','pedidos')` };
+  }
+  if (gav.includes('rota')) {
+    const cs = S.quadro?.eh_hoje ? (S.quadro.cards || []) : [];
+    const prontos = cs.filter((c) => c.etapa === 'pronto').length;
+    const rua = cs.filter((c) => c.etapa === 'na_rua').length;
+    if (prontos) return { titulo: `Sair com ${prontos} pedido(s) pronto(s)`, sub: 'Confira a carga antes de sair.', botao: 'Abrir a rota', acao: `ir('rotas')` };
+    if (rua) return { titulo: `${rua} entrega(s) na rua para confirmar`, sub: '', botao: 'Abrir a rota', acao: `ir('rotas')` };
+  }
+  if (gav.includes('cobrar') && contagemGaveta('cobrar')) return { titulo: `Cobrar ${contagemGaveta('cobrar')} diária(s) em atraso`, sub: 'A mensagem do WhatsApp já vem pronta.', botao: 'Cobrar agora', acao: acaoGaveta('cobrar') };
+  if (gav.includes('encher') && filaEncher().length) return { titulo: `Encher ${filaEncher().length} cilindro(s) vazio(s) ou com sobra`, sub: '', botao: 'Encher', acao: `ir('gaveta','encher')` };
+  if (separaDecorNaGaveta() && decorPendentes()) return { titulo: `Separar o material de ${decorPendentes()} decoração(ões)`, sub: 'A lista já vem somada, com a reserva.', botao: 'Separar', acao: `ir('decoracao','separar')` };
+  return null;
+}
+
+function telaInicioGavetas() {
+  const nome = String(S.eu?.nome || '').trim().split(/\s+/)[0] || '';
+  const h = Number(new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'America/Sao_Paulo' }));
+  const saud = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+  const pt = proximaTarefa();
+  const prox = pt
+    ? `<div class="gv-prox">
+        <div class="gv-prox-txt"><div class="gv-prox-l">Próxima tarefa</div><div class="gv-prox-t">${esc(pt.titulo)}</div>${pt.sub ? `<div class="gv-prox-s">${esc(pt.sub)}</div>` : ''}</div>
+        <button class="gv-prox-btn" onclick="${pt.acao}">${esc(pt.botao)}</button>
+      </div>`
+    : `<div class="gv-prox vazio"><div class="gv-prox-txt"><div class="gv-prox-l">Próxima tarefa</div><div class="gv-prox-t">Nada pendente agora</div><div class="gv-prox-s">Quando chegar trabalho, ele aparece aqui. Para atender alguém, abra uma gaveta.</div></div></div>`;
+  const tiles = gavetasDoUsuario(S.eu).map((id) => {
+    const g = GAVETAS[id];
+    const n = contagemGaveta(id);
+    return `<button class="gv-tile" onclick="${acaoGaveta(id)}">
+      ${n ? `<span class="gv-qtd">${n}</span>` : ''}
+      <span class="gv-tile-ic">${g.ic()}</span>
+      <b>${esc(g.titulo)}</b><span>${esc(subGaveta(id))}</span>
+    </button>`;
+  }).join('');
+  return `<div class="gv-home">
+    <div class="gv-saud">${saud}${nome ? `, ${esc(nome)}` : ''}</div>
+    ${prox}
+    <div class="gv-grid">${tiles}</div>
+  </div>`;
+}
+
+function telaGaveta() {
+  const id = S.gaveta;
+  if (S.lr && S.lr.gaveta === id) return telaLinha();
+  if (id === 'balcao') return telaGavetaInicioLinha('balcao');
+  if (id === 'pedido') return telaGavetaInicioLinha('pedido');
+  if (id === 'separar') return telaFilaSeparar();
+  if (id === 'receber') return telaFilaReceber();
+  if (id === 'encher') return telaFilaEncher();
+  if (id === 'pedidos') return telaPedidosGaveta();
+  return `<div class="card empty"><b>Gaveta não encontrada</b><button class="btn pri" onclick="ir('inicio')">Voltar ao início</button></div>`;
+}
+
+async function carregarGaveta() {
+  const id = S.gaveta;
+  const tarefas = [];
+  if (['balcao', 'pedido', 'separar', 'receber', 'encher'].includes(id) || !S.cilData?.cilindros?.length) {
+    tarefas.push(api('/api/cilindros/matriz').then((c) => { S.cilData = c; S.tipos = c.tipos || S.tipos; }));
+  }
+  if (['balcao', 'pedido'].includes(id) || !S.clientesBase?.length) tarefas.push(api('/api/clientes').then((cl) => { S.clientesBase = cl; }));
+  if (['separar', 'pedidos'].includes(id)) tarefas.push(carregarQuadrosGaveta());
+  if (id === 'separar' && separaDecorNaGaveta()) tarefas.push(api(`/api/decoracao/separacao?data=${hojeIso()}`).then((r) => { S.decorSep = r; }));
+  await Promise.allSettled(tarefas);
+  render();
+}
+async function carregarQuadrosGaveta() {
+  const hoje = await api('/api/logistica/quadro');
+  S.quadro = hoje;
+  try { S.gvQuadroAmanha = hoje?.amanha ? await api('/api/logistica/quadro?data=' + encodeURIComponent(hoje.amanha)) : null; } catch { S.gvQuadroAmanha = null; }
+}
+async function carregarInicioGavetas() {
+  const gav = gavetasDoUsuario(S.eu);
+  const tarefas = [api('/api/cilindros/matriz').then((c) => { S.cilData = c; S.tipos = c.tipos || S.tipos; })];
+  if (gav.some((g) => ['separar', 'pedidos', 'rota'].includes(g))) tarefas.push(carregarQuadrosGaveta());
+  if (gav.includes('cobrar')) tarefas.push(api('/api/diarias?status=todos').then((d) => { S.diariasDados = d; }));
+  if (separaDecorNaGaveta()) tarefas.push(api(`/api/decoracao/separacao?data=${hojeIso()}`).then((r) => { S.decorSep = r; }));
+  await Promise.allSettled(tarefas);
+  render();
+}
+
+// ---------- Gaveta Pedidos (vendas): o que falta em cada pedido de hoje e de amanhã ----------
+function rotuloQuandoPedido(c) {
+  const hoje = S.quadro?.data;
+  const dia = !c.data_prevista || c.data_prevista === hoje || c.status === 'em_rota' ? 'Hoje' : (c.data_prevista === S.quadro?.amanha ? 'Amanhã' : dataBR(c.data_prevista));
+  return `${dia} · rota da ${c.turno === 'tarde' ? 'tarde' : 'manhã'}`;
+}
+function chipsPedido(c) {
+  const chk = c.checklist || {};
+  const nomes = { contrato: 'Contrato assinado', nota: 'Nota', separacao: 'Separação' };
+  return Object.keys(nomes).map((k) => {
+    if (chk[k] === 'ok') return `<span class="gv-chip ok">✓ ${nomes[k]}</span>`;
+    if (chk[k] === 'pendente') return `<span class="gv-chip falta">Falta ${nomes[k].toLowerCase()}</span>`;
+    return '';
+  }).join('');
+}
+function telaPedidosGaveta() {
+  const cards = cardsGaveta().filter((c) => c.status !== 'cancelada');
+  const ETAPA = { pronto: 'Pronto para sair', na_rua: 'Na rua', entregue: 'Entregue' };
+  const linha = (c) => {
+    const f = c.checklist?.faltando || [];
+    const so_sep = c.status === 'aberta' && f.length && f.every((x) => x === 'separacao');
+    const estado = c.status === 'aberta' ? (so_sep ? 'Esperando o estoque separar' : '') : (ETAPA[c.etapa] || '');
+    return `<div class="gv-item">
+      <div class="gv-item-txt">
+        <div class="gv-item-t">${esc(c.numero)} · ${esc(c.cliente_nome || '')}</div>
+        <div class="gv-item-s">${esc(rotuloQuandoPedido(c))}${estado ? ' · ' + esc(estado) : ''}</div>
+        ${c.status === 'aberta' ? `<div class="gv-chips">${chipsPedido(c)}</div>` : ''}
+      </div>
+      ${f.includes('contrato') ? `<button class="btn pri" onclick="acaoContratoOS(${Number(c.id)})">Mandar contrato</button>` : ''}
+      ${f.includes('nota') ? `<button class="btn" onclick="abrirNotaOS(${Number(c.id)})">Marcar nota</button>` : ''}
+      <button class="btn ghost" onclick="abrirDetalheOS(${Number(c.id)})">Ver</button>
+    </div>`;
+  };
+  const faltando = cards.filter((c) => c.status === 'aberta' && (c.checklist?.faltando || []).some((x) => x !== 'separacao'));
+  const resto = cards.filter((c) => !faltando.includes(c));
+  const podePedido = gavetasDoUsuario(S.eu).includes('pedido');
+  return `<div class="gv-pag">
+    <div class="gv-pag-h">
+      <div><h2>Pedidos</h2><p>Hoje e amanhã. O que falta para cada pedido sair.</p></div>
+      ${podePedido ? `<button class="btn pri" style="padding:13px 18px;font-size:15px;border-radius:12px" onclick="ir('gaveta','pedido')">${IC.plus} Pedido para entrega</button>` : ''}
+    </div>
+    ${!cards.length ? `<div class="gv-vazio"><b>Nenhum pedido para hoje ou amanhã</b>Quando um pedido for lançado, ele aparece aqui com o que falta.${podePedido ? `<div><button class="btn pri" onclick="ir('gaveta','pedido')">Lançar pedido para entrega</button></div>` : ''}</div>` : ''}
+    ${faltando.length ? `<div class="gv-sec">Faltando algo (${faltando.length})</div>${faltando.map(linha).join('')}` : ''}
+    ${resto.length ? `<div class="gv-sec">Andando (${resto.length})</div>${resto.map(linha).join('')}` : ''}
+  </div>`;
+}
+
+function telaGavetaInicioLinha(fluxo) { return `<div class="gv-vazio"><b>${esc(GAVETAS[fluxo]?.titulo || '')}</b>Em construção.</div>`; }
+function telaFilaSeparar() { return `<div class="gv-vazio"><b>Separar</b>Em construção.</div>`; }
+function telaFilaReceber() { return `<div class="gv-vazio"><b>Receber</b>Em construção.</div>`; }
+function telaFilaEncher() { return `<div class="gv-vazio"><b>Encher</b>Em construção.</div>`; }
+function telaLinha() { return ''; }
+function abrirLinha() {}
+
 // ======================== SHELL (5 ÁREAS DIRETAS E SEM DUPLICAÇÃO) ========================
 function render() {
   const root = document.getElementById('root');
@@ -1226,7 +1537,7 @@ function render() {
   const agoraQtd = S.centralData?.contadores?.agora || '';
   const cacaQtd = S.cacaData?.resumo?.total_em_risco || S.centralData?.sinais?.fora_do_controle || '';
 
-  const menu = [
+  let menu = [
     {
       id: 'inicio', label: 'Hoje', ic: IC.home, show: true, badge: agoraQtd,
       subs: [],
@@ -1269,6 +1580,14 @@ function render() {
       subs: [],
     },
   ].filter((x) => x.show);
+  // Gavetas (16/12/2026): funcionário vê Início + as gavetas dele; gestão ganha o grupo Gavetas no menu completo.
+  const gavsMenu = gavetasDoUsuario(S.eu);
+  if (usaGavetas()) {
+    menu = [{ id: 'inicio', label: 'Início', ic: IC.home, show: true, badge: '', subs: [] },
+      ...gavsMenu.map((id) => ({ id: 'gv-' + id, label: GAVETAS[id].titulo, curto: GAVETAS[id].curto || GAVETAS[id].titulo, ic: GAVETAS[id].ic(), show: true, badge: contagemGaveta(id) || '', subs: [], acao: acaoGaveta(id), on: gavetaAtiva(id) }))];
+  } else if (S.eu.gestao) {
+    menu.splice(1, 0, { id: 'gavetas', label: 'Gavetas', ic: IC.swap, show: true, badge: '', on: S.aba === 'gaveta', subs: gavsMenu.map((id) => ({ id: 'gv-' + id, label: GAVETAS[id].titulo, on: gavetaAtiva(id) && S.aba === 'gaveta', go: () => acaoGaveta(id) })) });
+  }
 
   const itemAtivo = (m) => (m.on ?? (m.id === S.aba));
   const grpAtivo = menu.find(itemAtivo);
@@ -1276,7 +1595,8 @@ function render() {
 
   let corpo = '';
   try {
-    if (S.aba === 'inicio') corpo = telaVisaoGeral();
+    if (S.aba === 'inicio') corpo = usaGavetas() ? telaInicioGavetas() : telaVisaoGeral();
+    else if (S.aba === 'gaveta') corpo = telaGaveta();
     else if (S.aba === 'rotas') corpo = telaRotasUnificada();
     else if (S.aba === 'cilindros') corpo = telaCilindros();
     else if (S.aba === 'clientes') corpo = telaClientes();
@@ -1287,7 +1607,7 @@ function render() {
     corpo = `<div class="card"><b>Não foi possível exibir esta tela</b><p class="sub">${esc(err?.message || 'Erro inesperado')}</p><button class="btn sm pri" onclick="carregar(S.aba)">Tentar novamente</button></div>`;
   }
 
-  const mobTabs = menu.slice(0, 6);
+  const mobTabs = menu.filter((m) => m.id !== 'gavetas').slice(0, 6);
 
   root.innerHTML = `<div class="shell ${S.sbFechado ? 'sb-closed' : ''}">
     <div class="sb-bg ${S.sbMob ? 'open' : ''}" onclick="S.sbMob=false;render()"></div>
@@ -1304,7 +1624,7 @@ function render() {
           const temSubs = g.subs.length > 0;
           const open = temSubs && !!S.sbAbertos[g.id];
           return `<div class="sb-grp ${open ? 'open' : ''}" style="${estiloCorArea(g.id)}">
-            <button class="sb-btn ${itemAtivo(g) ? 'on' : ''}" style="${estiloCorArea(g.id)}" onclick="${temSubs ? `toggleMenuGrp('${g.id}')` : `ir('${g.id}')`}">
+            <button class="sb-btn ${itemAtivo(g) ? 'on' : ''}" style="${estiloCorArea(g.id)}" onclick="${temSubs ? `toggleMenuGrp('${g.id}')` : (g.acao || `ir('${g.id}')`)}">
               <span class="sb-btn-l">${g.ic}<span>${g.label}</span></span>
               <span class="row" style="gap:5px">${g.badge ? `<span class="badge acc" style="padding:1px 6px;font-size:10.5px">${g.badge}</span>` : ''}${temSubs ? `<span class="sb-chev">▸</span>` : ''}</span>
             </button>
@@ -1358,16 +1678,16 @@ function render() {
         </div>
         <div class="row" style="gap:6px">
           <button class="mob-menu-btn" aria-label="Buscar" title="Buscar cilindro, cliente ou contrato" onclick="abrirBuscaMobile()">${IC.search}</button>
-          ${podeNovaOSFx() ? `<button class="btn sm pri top-nova" onclick="iniciarFluxo('entrega')">${IC.plus} Nova OS</button>` : ''}
+          ${podeNovaOSFx() && !usaGavetas() ? `<button class="btn sm pri top-nova" onclick="iniciarFluxo('entrega')">${IC.plus} Nova OS</button>` : ''}
           <button class="btn sm" onclick="abrirLeitorQR()">${IC.qr} <span class="hide-sm">Identificar</span></button>
         </div>
       </header>
       <main class="wrap">${corpo}</main>
     </div>
     ${renderBarraLote()}
-    ${podeNovaOSFx() && !(S.selCils || []).length && S.aba !== 'inicio' ? `<button class="fab" onclick="iniciarFluxo('entrega',{canal:'rota'})">${IC.plus} Nova OS</button>` : ''}
+    ${podeNovaOSFx() && !usaGavetas() && !(S.selCils || []).length && S.aba !== 'inicio' ? `<button class="fab" onclick="iniciarFluxo('entrega',{canal:'rota'})">${IC.plus} Nova OS</button>` : ''}
     <nav class="mnav">
-      ${mobTabs.map((a) => `<button class="${itemAtivo(a) ? 'on' : ''}" style="${estiloCorArea(a.id)}" onclick="ir('${a.id}')">${a.ic}<span>${a.curto || a.label}</span>${a.badge ? `<span class="mdot">${a.badge}</span>` : ''}</button>`).join('')}
+      ${mobTabs.map((a) => `<button class="${itemAtivo(a) ? 'on' : ''}" style="${estiloCorArea(a.id)}" onclick="${a.acao || `ir('${a.id}')`}">${a.ic}<span>${a.curto || a.label}</span>${a.badge ? `<span class="mdot">${a.badge}</span>` : ''}</button>`).join('')}
     </nav>
   </div>`;
 }
@@ -4159,6 +4479,7 @@ async function carregarQuadroFx(data = null, silencioso = false) {
 }
 async function atualizarFluxoTela() {
   if (S.aba === 'rotas') return carregar('rotas');
+  if (S.aba === 'gaveta') return carregarGaveta();
   try { await carregarQuadroFx(null, true); } catch {}
   render();
 }
@@ -6768,7 +7089,7 @@ function podeDecorVendasUI() {
 }
 function podeDecorSepararUI() {
   const p = S.eu?.permissoes || [];
-  return podeDecorVendasUI() || p.includes('separacao') || ['estoque', 'operacao'].includes(S.eu?.funcao);
+  return podeDecorVendasUI() || p.includes('separacao') || p.includes('producao_decor') || ['estoque', 'operacao'].includes(S.eu?.funcao);
 }
 function abasDecorUI() {
   const vende = podeDecorVendasUI();
