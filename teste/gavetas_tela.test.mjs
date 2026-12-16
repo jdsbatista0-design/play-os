@@ -34,6 +34,8 @@ function carregarPagina(eu, extras = {}) {
 }
 
 const eu = (funcao, gestao = false) => ({ id: 7, nome: 'Fulana de Teste', email: 'f@t', funcao, perfil: gestao ? 'gestao' : 'operacao', gestao, permissoes: gestao ? ['*'] : [] });
+const menuLateral = (h) => h.split('<nav class="sb-nav">')[1].split('</nav>')[0];
+const acesos = (h) => [...menuLateral(h).matchAll(/<button class="sb-btn on"[^>]*>\s*<span class="sb-btn-l">[\s\S]*?<span>([^<]+)<\/span>/g)].map((m) => m[1]);
 
 test('Gavetas: cada função vê só as gavetas do seu trabalho', () => {
   const { ctx } = carregarPagina(eu('vendas'));
@@ -75,12 +77,44 @@ test('Início do funcionário: só as gavetas dele e a próxima tarefa, sem núm
   }
 });
 
-test('Gestão: continua com o Hoje completo e ganha as gavetas no menu', () => {
+test('Gestão: os assuntos são o menu principal, sem o nome "Gavetas"; o que é só da gestão fica no grupo Gestão', () => {
+  // Pedido do Jow (16/12/2026 15:45): "o submenu que tá Balcão, Pedido... seria o menu principal".
   const { ctx, html } = carregarPagina(eu('gestao', true));
   vm.runInContext(`S.aba = 'inicio'; render();`, ctx);
   const h = html();
-  assert.ok(h.includes('Fora do controle'));
-  assert.ok(h.includes('<span>Gavetas</span>'));
+  assert.ok(h.includes('Fora do controle'), 'a gestão continua com o Hoje completo');
+  const texto = h.replace(/<[^>]+>/g, ' ');
+  assert.ok(!/gaveta/i.test(texto), 'o nome Gavetas não aparece na tela');
+  const nav = h.split('<nav class="sb-nav">')[1].split('</nav>')[0];
+  const principais = [...nav.matchAll(/<span class="sb-btn-l">[\s\S]*?<span>([^<]+)<\/span>/g)].map((m) => m[1]);
+  assert.deepEqual(principais, ['Hoje', 'Balcão', 'Pedido para entrega', 'Pedidos', 'Separar', 'Receber', 'Encher', 'Rotas', 'Contratos', 'Cobrar', 'Caça-cilindros', 'Prazos', 'Decoração', 'Gestão']);
+  for (const t of ['Clientes', 'Inventário e histórico', 'Balanço & Giro', 'Equipe & Regras', 'Auditoria']) assert.ok(nav.includes(`<span>${t}</span>`), `grupo Gestão sem "${t}"`);
+  const barra = h.split('<nav class="mnav">')[1] || '';
+  for (const t of ["ir('inicio')", "ir('gaveta','pedidos')", "ir('rotas')", "ir('contratos')", "ir('gestao')"]) assert.ok(barra.includes(t), `barra do celular da gestão sem ${t}`);
+  assert.ok(barra.includes('<span>Rotas</span>'), 'na barra do celular a gestão vê "Rotas", como no menu');
+
+  // Só um assunto aceso por vez
+  vm.runInContext(`ir('gestao','indicadores')`, ctx);
+  const acesos = [...html().split('<nav class="sb-nav">')[1].split('</nav>')[0].matchAll(/<button class="sb-btn on"[^>]*>\s*<span class="sb-btn-l">[\s\S]*?<span>([^<]+)<\/span>/g)].map((m) => m[1]);
+  assert.deepEqual(acesos, ['Gestão']);
+});
+
+test('Funcionário: o nome "gaveta" não aparece na tela', () => {
+  for (const f of ['vendas', 'estoque', 'coordenacao', 'montagem']) {
+    const p = carregarPagina(eu(f));
+    vm.runInContext(`S.aba = 'inicio'; render();`, p.ctx);
+    assert.ok(!/gaveta/i.test(p.html().replace(/<[^>]+>/g, ' ')), `${f}: aparece "gaveta" na tela`);
+  }
+  const p = carregarPagina(eu('vendas'));
+  assert.ok(!/gaveta/i.test(vm.runInContext(`telaGaveta('nada')`, p.ctx).replace(/<[^>]+>/g, ' ')), 'aviso de tela inexistente fala em "gaveta"');
+});
+
+test('Gestão: chegar em Clientes ou Cilindros por um atalho abre o grupo Gestão do menu', () => {
+  for (const destino of [`ir('clientes')`, `ir('cilindros','frota')`]) {
+    const { ctx, html } = carregarPagina(eu('gestao', true));
+    vm.runInContext(destino, ctx);
+    assert.match(menuLateral(html()), /<div class="sb-grp open" style="--c:#475569;/, `${destino}: grupo Gestão fechado`);
+  }
 });
 
 test('Gaveta: abre pelo menu, guarda o endereço e não abre gaveta de outra função', () => {
