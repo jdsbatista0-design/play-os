@@ -96,7 +96,9 @@ async function rotear(req, env) {
   // Contrato eletrônico público de comodato/locação de cilindro
   m = caminho.match(/^\/contrato\/([a-f0-9]{32})$/);
   if (m && metodo === 'GET') {
-    const html = await Ctr.paginaPublica(env, m[1]);
+    // Quem é da equipe (está logado) vê "Voltar ao Play OS"; o cliente não (Jow, 16/12/2026 20:32).
+    const equipe = !!(await usuarioDaRequisicao(env, req).catch(() => null));
+    const html = await Ctr.paginaPublica(env, m[1], { equipe });
     return new Response(html || 'Contrato não encontrado.', { status: html ? 200 : 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', ...seguranca() } });
   }
   if (m && metodo === 'POST') {

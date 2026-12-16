@@ -1678,6 +1678,8 @@ function chipsPedido(c) {
     return '';
   }).join('');
 }
+// Quem pode separar (estoque e gestão) separa direto do pedido.
+function podeSepararFx() { return S.quadro?.pode ? !!S.quadro.pode.separar : gavetasDoUsuario(S.eu).includes('separar'); }
 function telaPedidosGaveta() {
   const cards = cardsGaveta().filter((c) => c.status !== 'cancelada');
   const ETAPA = { pronto: 'Pronto para sair', na_rua: 'Na rua', entregue: 'Entregue' };
@@ -1691,8 +1693,9 @@ function telaPedidosGaveta() {
         <div class="gv-item-s">${esc(rotuloQuandoPedido(c))}${estado ? ' · ' + esc(estado) : ''}</div>
         ${c.status === 'aberta' ? `<div class="gv-chips">${chipsPedido(c)}</div>` : ''}
       </div>
-      ${f.includes('contrato') ? `<button class="btn pri" onclick="acaoContratoOS(${Number(c.id)})">Mandar contrato</button>` : ''}
+      ${f.includes('contrato') ? `<button class="btn pri" onclick="acaoContratoOS(${Number(c.id)})">Mandar contrato</button><button class="btn" onclick="abrirContratoOS(${Number(c.id)})">Abrir contrato</button>` : ''}
       ${f.includes('nota') ? `<button class="btn" onclick="abrirNotaOS(${Number(c.id)})">Marcar nota</button>` : ''}
+      ${f.includes('separacao') && podeSepararFx() ? `<button class="btn" onclick="abrirSeparacaoOS(${Number(c.id)})">Separar</button>` : ''}
       <button class="btn ghost" onclick="abrirDetalheOS(${Number(c.id)})">Ver</button>
     </div>`;
   };
@@ -1701,7 +1704,7 @@ function telaPedidosGaveta() {
   const podePedido = gavetasDoUsuario(S.eu).includes('pedido');
   return `<div class="gv-pag">
     <div class="gv-pag-h">
-      <div><h2>Preparar</h2><p>Hoje e amanhã. O que falta para cada pedido sair.</p></div>
+      <div><h2>Preparar</h2><p>Hoje e amanhã. Com tudo ✓ até o horário da rota, o pedido vai sozinho para a rota: o motorista vê em Minha rota.</p></div>
     </div>
     ${!cards.length ? `<div class="gv-vazio"><b>Nenhum pedido para hoje ou amanhã</b>Quando um pedido for lançado, ele aparece aqui com o que falta.${podePedido ? ' Para lançar, use Nova OS.' : ''}</div>` : ''}
     ${faltando.length ? `<div class="gv-sec">Faltando algo (${faltando.length})</div>${faltando.map(linha).join('')}` : ''}
@@ -2648,12 +2651,12 @@ async function lrConcluirPedido(lr) {
 function lrFimPedido(os) {
   const falta = os.checklist?.faltando || [];
   const botoes = [];
-  if (falta.includes('contrato')) botoes.push(['Mandar o contrato', `acaoContratoOS(${Number(os.id)})`]);
+  if (falta.includes('contrato')) botoes.push(['Mandar o contrato', `acaoContratoOS(${Number(os.id)})`], ['Abrir contrato', `abrirContratoOS(${Number(os.id)})`]);
   if (falta.includes('nota')) botoes.push(['Marcar a nota', `abrirNotaOS(${Number(os.id)})`]);
   botoes.push(['Lançar outro pedido', "abrirLinha('pedido')"], ['Ver os pedidos', "lrSair(true,'pedidos')"]);
   return {
     titulo: `Pedido ${os.numero} lançado`,
-    linhas: [`Rota da ${nomeJanelaFx(os.data_prevista, os.turno)}.`, falta.length ? `Falta: ${falta.map((f) => LR_FALTA_NOMES[f] || f).join(', ')}.` : 'Pronto para sair.'],
+    linhas: [`Rota da ${nomeJanelaFx(os.data_prevista, os.turno)}.`, falta.length ? `Falta: ${falta.map((f) => LR_FALTA_NOMES[f] || f).join(', ')}. Com tudo ✓ até o horário da rota, ele vai sozinho para a rota.` : 'Pronto: vai sozinho para a rota, o motorista vê em Minha rota.'],
     botoes,
     os_id: Number(os.id),
   };
@@ -6277,13 +6280,24 @@ async function salvarSeparacaoOS(concluir) {
   } catch (e) { toast(e.message, 'err'); }
 }
 
-async function acaoContratoOS(id) {
+// Abrir contrato (Jow, 16/12/2026 20:32): abre a página do contrato numa aba nova, para conferir ou o cliente assinar
+// aqui. Se o pedido ainda não tem contrato, gera antes (como o Mandar contrato).
+async function abrirContratoOS(id) {
   const c = cardFx(id) || await api(`/api/os/${id}`).catch(() => null);
   if (!c) return;
   const pend = c.contrato_pendente || (c.contrato && !c.contrato.assinado ? c.contrato : null);
-  if (pend?.id) return enviarCtr(pend.id);
-  const ok = await pedirConfirmacao({ titulo: `Gerar contrato para ${c.cliente_nome}?`, descricao: 'Gera o comodato e abre o WhatsApp com o link para o cliente assinar pelo celular. O pedido libera sozinho quando ele assinar.', botao: 'Gerar e enviar' });
-  if (!ok) return;
+  if (pend?.token) return void window.open(`/contrato/${pend.token}`, '_blank');
+  if (pend?.id) {
+    const aba = window.open('', '_blank');
+    try { const d = await api(`/api/contratos/${pend.id}`); if (aba) aba.location = `/contrato/${d.contrato.token}`; } catch (e) { if (aba) aba.close(); toast(e.message, 'err'); }
+    return;
+  }
+  const r = await gerarContratoOS(c);
+  if (r?.contrato?.token) window.open(`/contrato/${r.contrato.token}`, '_blank');
+}
+async function gerarContratoOS(c, descricao = 'Gera o comodato e abre a página para conferir ou o cliente assinar aqui. O pedido libera sozinho quando ele assinar.', botao = 'Gerar e abrir') {
+  const ok = await pedirConfirmacao({ titulo: `Gerar contrato para ${c.cliente_nome}?`, descricao, botao });
+  if (!ok) return null;
   try {
     const cli = (S.clientesBase || []).find((x) => Number(x.id) === Number(c.cliente_id));
     const dr = agoraFx().data;
@@ -6296,9 +6310,17 @@ async function acaoContratoOS(id) {
       },
     });
     toast(`Contrato ${r.contrato.codigo} gerado!`, 'ok');
-    await enviarCtr(r.contrato.id);
     atualizarFluxoTela();
-  } catch (e) { toast(e.message, 'err'); }
+    return r;
+  } catch (e) { toast(e.message, 'err'); return null; }
+}
+async function acaoContratoOS(id) {
+  const c = cardFx(id) || await api(`/api/os/${id}`).catch(() => null);
+  if (!c) return;
+  const pend = c.contrato_pendente || (c.contrato && !c.contrato.assinado ? c.contrato : null);
+  if (pend?.id) return enviarCtr(pend.id);
+  const r = await gerarContratoOS(c, 'Gera o comodato e abre o WhatsApp com o link para o cliente assinar pelo celular. O pedido libera sozinho quando ele assinar.', 'Gerar e enviar');
+  if (r?.contrato?.id) await enviarCtr(r.contrato.id).catch((e) => toast(e.message, 'err'));
 }
 
 function abrirConcluirItemFx(osId, itemId) {

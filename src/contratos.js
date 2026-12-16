@@ -951,7 +951,7 @@ export async function aceitarPublico(env, token, b, ip, userAgent = '') {
 }
 
 // Página pública do contrato com assinatura desenhada no dedo/mouse e impressão PDF limpa.
-export async function paginaPublica(env, token) {
+export async function paginaPublica(env, token, opts = {}) {
   const c = await env.DB.prepare(`
     SELECT ct.*, ci.codigo cilindro_codigo, ci.tipo cilindro_tipo
     FROM contratos ct LEFT JOIN cilindros ci ON ci.id = ct.cilindro_id
@@ -1069,8 +1069,10 @@ export async function paginaPublica(env, token) {
     .hash-box code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;color:#064e3b;word-break:break-all}
     .assinatura-img{display:block;max-height:90px;margin:12px 0;background:#fff;border:1px solid #bbf7d0;border-radius:10px;padding:6px}
     #msg{color:#b42318;font-weight:600;margin-top:10px}
-    @media print{body{background:#fff}header{background:#fff;color:#000;border:1px solid #ccc}.btn,form{display:none}.card,.kv{border:1px solid #ddd}}
+    @media print{body{background:#fff}header{background:#fff;color:#000;border:1px solid #ccc}.btn,form{display:none}.card,.kv{border:1px solid #ddd}.voltar-os{display:none}}
+    .voltar-os{display:inline-flex;align-items:center;gap:6px;margin:0 0 12px;padding:12px 18px;border-radius:12px;background:#fff;border:1.5px solid #0E4C64;color:#0E4C64;font-weight:800;font-size:16px;text-decoration:none}
   </style></head><body><main>
+    ${opts.equipe ? `<a class="voltar-os" href="/" onclick="if(window.opener){window.close();return false}if(history.length>1){history.back();return false}">← Voltar ao Play OS</a>` : ''}
     <header><img src="/logo.png" alt="Play Balão"><div>
       <div class="badge">${esc(c.codigo)} · ${esc(TIPOS_CONTRATO[c.tipo] || c.tipo)}</div>
       <h1>${esc(c.titulo)}</h1>

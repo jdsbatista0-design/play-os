@@ -147,3 +147,14 @@ test('Tela: Contratos é etapa de Clientes, a um toque na barra de etapas, e cad
   vm.runInContext(`ir('clientes')`, ctx);
   assert.equal(vm.runInContext('S.cliSub', ctx), 'clientes', 'O botão Clientes volta para a lista de clientes');
 });
+
+test('Página do contrato: quem é da equipe tem "Voltar ao Play OS"; o cliente não vê (Jow, 16/12/2026 20:32)', async () => {
+  const { env, contratoId } = await envComContratoAssinado();
+  const token = await env.DB.prepare(`SELECT token FROM contratos WHERE id = ?`).bind(contratoId).first('token');
+  const doCliente = await Ctr.paginaPublica(env, token);
+  assert.ok(!doCliente.includes('Voltar ao Play OS'), 'o cliente não vê o caminho para o sistema');
+  const daEquipe = await Ctr.paginaPublica(env, token, { equipe: true });
+  assert.match(daEquipe, /<a[^>]*class="voltar-os"[^>]*>[^<]*Voltar ao Play OS<\/a>/);
+  assert.match(daEquipe, /window\.close\(\)/, 'aberto pelo botão (aba nova): Voltar fecha a aba e o Play OS continua onde estava');
+  assert.match(daEquipe, /history\.back\(\)/, 'link colado na mesma aba: Voltar volta para o Play OS');
+});
