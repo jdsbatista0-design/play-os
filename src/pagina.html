@@ -756,6 +756,7 @@ button.fx-chip.falta:hover{background:var(--err-bg)}
 .lr-cil-med .lr-bar{max-width:170px;font-size:20px;padding:11px 14px}
 .lr-cil-med .lr-motivo{flex-basis:100%;font-size:17px;padding:12px 14px}
 .lr-aviso .lr-data{width:auto;display:inline-block;margin:0 8px}
+.gv-btn{padding:13px 18px;font-size:15px;border-radius:12px}
 </style>
 </head>
 <body>
@@ -1441,7 +1442,7 @@ function telaInicioGavetas() {
 function telaGaveta() {
   const id = S.gaveta;
   if (S.lr && S.lr.gaveta === id) return telaLinha();
-  if (LR_FLUXOS[id]) {
+  if (LR_FLUXOS[id]?.direto) {
     // A gaveta já é a linha reta: abre direto na primeira pergunta (sem tela intermediária).
     if (!S.lr || S.lr.fim || !lrTemDados(S.lr)) { S.lr = lrNova(id); return telaLinha(); }
     return telaLinhaEmAberto(id);
@@ -1527,9 +1528,6 @@ function telaPedidosGaveta() {
   </div>`;
 }
 
-function telaFilaSeparar() { return `<div class="gv-vazio"><b>Separar</b>Em construção.</div>`; }
-function telaFilaReceber() { return `<div class="gv-vazio"><b>Receber</b>Em construção.</div>`; }
-function telaFilaEncher() { return `<div class="gv-vazio"><b>Encher</b>Em construção.</div>`; }
 
 // ======================== LINHA RETA (pedido do Jow, 16/12/2026) ========================
 // Uma pergunta por tela, botão principal no rodapé, "passo X de Y". Voltar não apaga nada; sair com dados
@@ -1591,8 +1589,9 @@ function lrNormalizar(lr = S.lr) {
 }
 function lrNova(fluxo, pre = {}) {
   const def = LR_FLUXOS[fluxo];
-  const lr = { fluxo, gaveta: def.gaveta, d: { idem: uuidIdem(), volta: [], sai: [], ...pre }, passo: def.ordem[0], erro: '', salvando: false, fim: null };
+  const lr = { fluxo, gaveta: def.gaveta, d: { idem: uuidIdem(), volta: [], sai: [], ...(def.inicio ? def.inicio(pre) : pre) }, passo: def.ordem[0], erro: '', salvando: false, fim: null };
   lrNormalizar(lr);
+  lrPularRespondidos(lr);
   return lr;
 }
 function lrTemDados(lr) {
@@ -1605,6 +1604,7 @@ function abrirLinha(fluxo, pre = {}) {
   if (!gavetasDoUsuario(S.eu).includes(def.gaveta)) return toast('Esta tarefa é de outra função.', 'err');
   if (S.lr && !S.lr.fim && lrTemDados(S.lr)) return lrConfirmarDescarte().then((ok) => ok && abrirLinha(fluxo, pre));
   S.lr = lrNova(fluxo, pre);
+  def.aoAbrir?.(S.lr);
   if (S.aba !== 'gaveta' || S.gaveta !== def.gaveta) return ir('gaveta', def.gaveta);
   render();
 }
@@ -1649,7 +1649,9 @@ async function lrSair(forcar = false, destino = '') {
     if (!ok || S.lr !== lr) return;
   }
   S.lr = null;
-  if (destino) ir('gaveta', destino);
+  // Linha que sai de uma fila (Separar, Receber) volta para a fila; as outras voltam ao início.
+  const volta = destino || (LR_FLUXOS[lr.fluxo]?.direto ? '' : lr.gaveta);
+  if (volta) ir('gaveta', volta);
   else ir('inicio');
 }
 // Começar outro atendimento com um em aberto (não registrado) pede confirmação antes de descartar.
@@ -1755,7 +1757,7 @@ function lrMotivoNaoVolta(c, d) {
   const loc = c.localizacao;
   if (loc === 'na_play') return `O ${c.codigo} já está na Play. Confira o código.`;
   if (!['no_cliente', 'em_transporte', 'desconhecida'].includes(loc)) return `O ${c.codigo} está em "${LBL[loc] || loc}" e não volta por aqui.`;
-  if (loc === 'no_cliente' && c.cliente_id && Number(c.cliente_id) !== Number(d.cliente_id)) return `O ${c.codigo} está com ${c.cliente_nome || 'outro cliente'}, não com ${d.cliente_nome}.`;
+  if (d.cliente_id && loc === 'no_cliente' && c.cliente_id && Number(c.cliente_id) !== Number(d.cliente_id)) return `O ${c.codigo} está com ${c.cliente_nome || 'outro cliente'}, não com ${d.cliente_nome}.`;
   if (d.quer === 'casco') {
     if ((c.propriedade || 'play') === 'play') return `O ${c.codigo} é da Play, não é casco do cliente. Volte e escolha "Devolver cilindro".`;
     if (c.dono_cliente_id && Number(c.dono_cliente_id) !== Number(d.cliente_id)) return `O casco ${c.codigo} é de outro cliente.`;
@@ -2250,6 +2252,7 @@ const LR_FLUXOS = {
   balcao: {
     titulo: 'Balcão',
     gaveta: 'balcao',
+    direto: true,
     ordem: ['cliente', 'quer', 'casco', 'cadastro', 'volta', 'leitura', 'sai', 'contrato', 'pedido', 'conferir'],
     ativo: (id, d) => ({
       cliente: true,
@@ -2476,6 +2479,7 @@ function lrPassoDoErroPedido(d, msg) {
 LR_FLUXOS.pedido = {
   titulo: 'Pedido para entrega',
   gaveta: 'pedido',
+  direto: true,
   ordem: ['cliente', 'quer', 'casco', 'cadastro', 'volta', 'tamanhos', 'sai', 'quando', 'pedido', 'conferir'],
   ativo: (id, d) => ({
     cliente: true,
@@ -2513,6 +2517,9 @@ async function linhaDoAtalho(modo, pre = {}) {
   if (!S.cilData?.cilindros?.length || !S.clientesBase?.length) {
     try { const [c, cl] = await Promise.all([api('/api/cilindros/matriz'), api('/api/clientes')]); S.cilData = c; S.clientesBase = cl; } catch {}
   }
+  // Cilindro voltando da rota: o estoque recebe pela gaveta Receber.
+  const volta = pre.cilindro_retorno ? lrCil(codigoLidoFx(pre.cilindro_retorno)) : null;
+  if (modo === 'retirada' && volta?.localizacao === 'em_transporte' && gav.includes('receber')) return abrirLinha('receber', { codigo: volta.codigo });
   const rota = pre.canal === 'rota' || (pre.decor_ids || []).length > 0;
   let fluxo;
   let quer;
@@ -2543,6 +2550,275 @@ async function linhaDoAtalho(modo, pre = {}) {
   lrPularRespondidos(lr);
   if (S.aba !== 'gaveta' || S.gaveta !== LR_FLUXOS[fluxo].gaveta) ir('gaveta', LR_FLUXOS[fluxo].gaveta);
   else render();
+}
+
+
+// ======================== ESTOQUE: SEPARAR, RECEBER, ENCHER ========================
+const LR_FALTA_NOMES = { contrato: 'contrato assinado', nota: 'nota', separacao: 'separação do estoque' };
+function lrCampoBipe(acao) {
+  return `<div class="lr-linha"><input class="lr-campo mono" id="lr-cod" autocomplete="off" placeholder="Bipe ou digite o código (ex.: PB-0012)" onkeydown="if(event.key==='Enter'){event.preventDefault();${acao}(this.value)}" autofocus><button class="btn pri" onclick="${acao}(document.getElementById('lr-cod').value)">Adicionar</button></div>`;
+}
+function resumoItensOS(c) {
+  const n = new Map();
+  for (const x of c.itens || []) {
+    if (!['entrega', 'troca'].includes(x.tipo) || ['cancelado', 'concluido'].includes(x.status)) continue;
+    const t = x.capacidade_solicitada || x.cil_entrega_tipo || '?';
+    n.set(t, (n.get(t) || 0) + 1);
+  }
+  const partes = [...n].map(([t, q]) => `${q}× ${tamanhoLabelFx(t)}`);
+  if ((c.decoracoes || []).length) partes.push(`${c.decoracoes.length} decoração(ões)`);
+  if (String(c.itens_texto || '').trim()) partes.push('outros itens');
+  return partes.join(' · ') || 'Sem cilindro para levar';
+}
+
+// ---------- Separar (fila + linha por pedido) ----------
+function telaFilaSeparar() {
+  const fila = filaSeparar().slice().sort((a, b) => `${a.data_prevista}${a.turno === 'tarde' ? 2 : 1}`.localeCompare(`${b.data_prevista}${b.turno === 'tarde' ? 2 : 1}`));
+  const decor = separaDecorNaGaveta() ? decorPendentes() : 0;
+  return `<div class="gv-pag">
+    <div class="gv-pag-h"><div><h2>Separar</h2><p>Pedidos de hoje e amanhã que esperam os cilindros cheios.</p></div></div>
+    ${fila.length ? fila.map((c) => `<div class="gv-item">
+        <div class="gv-item-txt"><div class="gv-item-t">${esc(c.numero)} · ${esc(c.cliente_nome || '')}</div>
+          <div class="gv-item-s">${esc(rotuloQuandoPedido(c))} · ${esc(resumoItensOS(c))}</div></div>
+        <button class="btn pri" onclick="abrirLinha('separar',{os_id:${Number(c.id)}})">Separar</button>
+      </div>`).join('')
+      : `<div class="gv-vazio"><b>Nada para separar agora</b>Quando a vendedora lançar um pedido para a rota, ele aparece aqui.</div>`}
+    ${decor ? `<div class="gv-sec">Decoração</div><div class="gv-item"><div class="gv-item-txt"><div class="gv-item-t">Material de ${decor} decoração(ões) para hoje</div><div class="gv-item-s">A lista já vem somada, com a reserva.</div></div><button class="btn pri" onclick="ir('decoracao','separar')">Separar material</button></div>` : ''}
+  </div>`;
+}
+const sepItens = (d) => (d.os?.itens || []).filter((x) => ['entrega', 'troca'].includes(x.tipo) && !['cancelado', 'concluido'].includes(x.status));
+const sepCod = (d, x) => d.atrib?.[x.id] || x.cil_entrega_codigo || '';
+async function lrCarregarOSSeparar(lr) {
+  if (!lr) return;
+  try {
+    const os = await api(`/api/os/${lr.d.os_id}`);
+    if (S.lr !== lr) return;
+    lr.d.os = os;
+    lr.d.erroCarga = '';
+  } catch (e) {
+    if (S.lr === lr) lr.d.erroCarga = e.message;
+  }
+  if (S.lr !== lr) return;
+  lrPularRespondidos(lr);
+  render();
+}
+function lrSepararCil(valor) {
+  const lr = S.lr;
+  if (!lr || lr.fluxo !== 'separar' || !lr.d.os) return;
+  const d = lr.d;
+  const campo = document.getElementById('lr-cod');
+  if (campo) campo.value = '';
+  const cod = codigoLidoFx(valor);
+  if (!cod) return;
+  const c = lrCil(cod);
+  const erro = (m) => { lr.erro = m; render(); };
+  if (!c) return erro(`Não achei o cilindro ${cod}. Confira o código.`);
+  const itens = sepItens(d);
+  if (itens.some((x) => sepCod(d, x) === c.codigo)) return erro(`O ${c.codigo} já está neste pedido.`);
+  const livres = itens.filter((x) => !sepCod(d, x));
+  if (!livres.length) return erro('Todos os cilindros deste pedido já foram bipados. Toque em Continuar.');
+  const alvo = livres.find((x) => !x.capacidade_solicitada || x.capacidade_solicitada === c.tipo);
+  if (!alvo) return erro(`O ${c.codigo} é ${lrTipoNome(c)}; o pedido pede ${[...new Set(livres.map((x) => tamanhoLabelFx(x.capacidade_solicitada)))].join(' e ')}.`);
+  const prop = c.propriedade || 'play';
+  if (c.localizacao !== 'na_play') return erro(`O ${c.codigo} não está na Play (está ${LBL[c.localizacao] || c.localizacao}).`);
+  if (prop === 'play' ? c.condicao_op !== 'cheio' : !['cheio', 'parcial'].includes(c.condicao_op)) return erro(`O ${c.codigo} não está cheio (está ${LBL[c.condicao_op] || c.condicao_op}).`);
+  if (c.situacao_com === 'reservado') return erro(`O ${c.codigo} já está separado para outro pedido.`);
+  if (c.situacao_com === 'uso_interno') return erro(`O ${c.codigo} está em uso interno (Decoração).`);
+  if (c.bloqueado) return erro(`O ${c.codigo} está bloqueado e não pode sair.`);
+  if (prop !== 'play' && Number(c.dono_cliente_id) !== Number(d.os.cliente_id)) return erro(`O ${c.codigo} é casco de outro cliente.`);
+  d.atrib[alvo.id] = c.codigo;
+  lr.erro = '';
+  render();
+}
+function lrSepararTirar(itemId) {
+  const lr = S.lr;
+  if (!lr?.d.atrib) return;
+  delete lr.d.atrib[itemId];
+  lr.erro = '';
+  render();
+}
+function sepExtras(d) {
+  const dec = d.os?.decoracoes || [];
+  const txt = String(d.os?.itens_texto || '').trim();
+  if (!dec.length && !txt) return '';
+  return `<div class="lr-aviso"><b>Separe também:</b>${dec.map((x) => `<br>Decoração ${esc(x.codigo)} · ${esc(x.titulo || x.modelo_nome || '')}`).join('')}${txt ? `<br>${esc(txt)}` : ''}
+    ${dec.length ? `<div class="row"><button class="btn" onclick="ir('decoracao','separar')">Ver o material da decoração</button></div>` : ''}</div>`;
+}
+const LR_PASSOS_SEPARAR = {
+  bipar: (d) => {
+    if (!d.os) {
+      return {
+        q: 'Abrindo o pedido...',
+        corpo: d.erroCarga ? `<div class="lr-aviso err">Não consegui abrir o pedido: ${esc(d.erroCarga)}</div>` : '',
+        botao: 'Tentar de novo',
+        acao: 'lrCarregarOSSeparar(S.lr)',
+        falta: () => 'Espere o pedido abrir.',
+      };
+    }
+    const itens = sepItens(d);
+    const tamPend = [...new Set(itens.filter((x) => !sepCod(d, x)).map((x) => x.capacidade_solicitada).filter(Boolean))];
+    const usados = new Set(Object.values(d.atrib || {}));
+    const sug = tamPend.length ? lrCils().filter((c) => (c.propriedade || 'play') === 'play' && c.localizacao === 'na_play' && c.condicao_op === 'cheio'
+      && !c.bloqueado && !['uso_interno', 'reservado'].includes(c.situacao_com) && tamPend.includes(c.tipo) && !usados.has(c.codigo)) : [];
+    return {
+      q: `Separe os cilindros do ${d.os.numero}`,
+      ajuda: `${d.os.cliente_nome || ''} · rota da ${nomeJanelaFx(d.os.data_prevista, d.os.turno)}. Bipe cada cilindro cheio que vai sair.`,
+      corpo: `${itens.length ? lrCampoBipe('lrSepararCil') : ''}
+        <div class="lr-lista">${itens.map((x) => {
+          const cod = sepCod(d, x);
+          return `<div class="lr-cil"><b>${cod ? `✓ ${esc(cod)}` : 'Falta bipar'}</b><span class="lr-cil-s">${esc(tamanhoLabelFx(x.capacidade_solicitada || x.cil_entrega_tipo))}${x.tipo === 'troca' ? ` · troca${x.cil_recolha_codigo ? ` pelo ${esc(x.cil_recolha_codigo)}` : ''}` : ''}</span>${d.atrib?.[x.id] ? `<button onclick="lrSepararTirar(${Number(x.id)})">Tirar</button>` : ''}</div>`;
+        }).join('')}</div>
+        ${sug.length ? `<div class="gv-sec">Cheios na Play do tamanho que falta</div><div class="lr-sug">${sug.slice(0, 8).map((c) => `<button onclick="lrSepararCil('${esc(c.codigo)}')">${esc(c.codigo)} · ${esc(lrTipoNome(c))}</button>`).join('')}</div>` : ''}
+        ${!itens.length ? `<div class="lr-aviso">Este pedido não leva cilindro cheio. Separe o que está abaixo e continue.</div>` : ''}
+        ${sepExtras(d)}`,
+      falta: () => {
+        const f = itens.filter((x) => !sepCod(d, x));
+        return f.length ? `Falta bipar ${f.length} cilindro(s): ${f.map((x) => tamanhoLabelFx(x.capacidade_solicitada)).join(', ')}.` : '';
+      },
+      foco: 'lr-cod',
+    };
+  },
+  conferir: (d) => ({
+    q: 'Tudo separado?',
+    ajuda: 'Confira os cilindros na área de saída e toque em Pronto.',
+    corpo: `<div class="lr-conf"><div><span>Pedido</span><b>${esc(d.os?.numero || '')} · ${esc(d.os?.cliente_nome || '')}</b></div>
+      <div><span>Rota</span><b>${esc(nomeJanelaFx(d.os?.data_prevista, d.os?.turno))}</b></div>
+      ${sepItens(d).map((x) => `<div><span>${esc(tamanhoLabelFx(x.capacidade_solicitada || x.cil_entrega_tipo))}</span><b>${esc(sepCod(d, x))}</b></div>`).join('')}
+      ${(d.os?.decoracoes || []).length ? `<div><span>Decoração</span><b>${d.os.decoracoes.length} separada(s) junto</b></div>` : ''}</div>`,
+    botao: 'Pronto, separado',
+    falta: () => '',
+  }),
+};
+async function lrConcluirSeparar(lr) {
+  const d = lr.d;
+  const cilindros = {};
+  for (const x of sepItens(d)) if (d.atrib[x.id] && d.atrib[x.id] !== x.cil_entrega_codigo) cilindros[x.id] = d.atrib[x.id];
+  const r = await api(`/api/os/${d.os_id}/separacao`, { method: 'POST', body: { cilindros, concluir: true } });
+  const prox = filaSeparar().find((c) => Number(c.id) !== Number(d.os_id));
+  carregarQuadrosGaveta().catch(() => {});
+  api('/api/cilindros/matriz').then((c) => { S.cilData = c; }).catch(() => {});
+  const falta = (r.checklist?.faltando || []).filter((f) => f !== 'separacao');
+  return {
+    titulo: `${r.numero || d.os?.numero || 'Pedido'} separado`,
+    linhas: [falta.length ? `Ainda falta: ${falta.map((f) => LR_FALTA_NOMES[f] || f).join(', ')} (com a vendedora).` : 'Pronto para a rota.'],
+    botoes: [...(prox ? [['Separar o próximo', `abrirLinha('separar',{os_id:${Number(prox.id)}})`]] : []), ['Voltar para a fila', "lrSair(true,'separar')"]],
+  };
+}
+LR_FLUXOS.separar = {
+  titulo: 'Separar',
+  gaveta: 'separar',
+  inicio: (pre) => ({ os_id: Number(pre.os_id), atrib: {}, os: null }),
+  aoAbrir: lrCarregarOSSeparar,
+  ordem: ['bipar', 'conferir'],
+  ativo: () => true,
+  passo: (id, d) => LR_PASSOS_SEPARAR[id](d),
+  concluir: lrConcluirSeparar,
+  passoDoErro: (d, msg) => {
+    for (const [k, v] of Object.entries(d.atrib || {})) if (String(msg).includes(v)) delete d.atrib[k];
+    return 'bipar';
+  },
+};
+
+// ---------- Receber (o que voltou da rota) ----------
+function telaFilaReceber() {
+  const fila = filaVoltando();
+  return `<div class="gv-pag">
+    <div class="gv-pag-h"><div><h2>Receber</h2><p>O que o motorista trouxe da rota. Mede e entra na Play.</p></div>
+      ${fila.length > 1 ? `<button class="btn pri gv-btn" onclick="abrirLinha('receber',{codigos:${esc(JSON.stringify(fila.map((c) => c.codigo)))}})">Receber todos (${fila.length})</button>` : ''}</div>
+    ${fila.length ? fila.map((c) => `<div class="gv-item">
+        <div class="gv-item-txt"><div class="gv-item-t">${esc(c.codigo)} · ${esc(lrTipoNome(c))}</div>
+          <div class="gv-item-s">Voltando da rota${c.cliente_nome ? ` · veio de ${esc(c.cliente_nome)}` : ''}</div></div>
+        <button class="btn pri" onclick="abrirLinha('receber',{codigo:'${esc(c.codigo)}'})">Receber</button>
+      </div>`).join('')
+      : `<div class="gv-vazio"><b>Nada voltando da rota agora</b>Quando o motorista trouxer cilindros, eles aparecem aqui.<div><button class="btn" onclick="abrirLinha('receber')">Receber cilindro pelo código</button></div></div>`}
+    <div class="gv-sec">Carga do fornecedor</div>
+    <div class="gv-item"><div class="gv-item-txt"><div class="gv-item-t">Chegou carga do fornecedor?</div><div class="gv-item-s">Registre os cilindros que voltaram cheios da recarga.</div></div>
+      <button class="btn" onclick="abrirModalCargaFornecedor()">Registrar carga</button></div>
+  </div>`;
+}
+const LR_PASSOS_RECEBER = {
+  volta: (d) => {
+    const fila = filaVoltando().filter((c) => !(d.volta || []).some((x) => x.codigo === c.codigo));
+    return {
+      q: 'O que chegou da rota?',
+      ajuda: 'Bipe cada cilindro que o motorista trouxe ou toque na lista.',
+      corpo: `${lrCampoCodigo('volta')}${lrListaCils('volta', d)}
+        ${fila.length ? `<div class="gv-sec">Voltando da rota</div><div class="lr-sug">${fila.map((c) => `<button onclick="lrAddCil('volta','${esc(c.codigo)}')">${esc(c.codigo)} · ${esc(lrTipoNome(c))}</button>`).join('')}</div>` : ''}`,
+      falta: () => ((d.volta || []).length ? '' : 'Bipe ou toque no cilindro que chegou.'),
+      foco: 'lr-cod',
+    };
+  },
+  leitura: (d) => LR_PASSOS_BALCAO.leitura(d),
+  conferir: (d) => ({
+    q: 'Confira e receba',
+    ajuda: 'Os vazios e com sobra vão para a fila do Encher.',
+    corpo: `<div class="lr-conf">${(d.volta || []).map((x) => `<div><span>${esc(x.codigo)} · ${esc(x.tipo_nome || '')}</span><b>${x.nao_aferido ? 'não medido' : `${esc(String(x.bar).trim().replace('.', ','))} bar`}</b></div>`).join('')}</div>`,
+    botao: 'Receber na Play',
+    falta: () => '',
+  }),
+};
+async function lrConcluirReceber(lr) {
+  const d = lr.d;
+  d.recebidos = d.recebidos || [];
+  const grupos = new Map();
+  for (const x of d.volta || []) {
+    const k = Number(lrCil(x.codigo)?.cliente_id) || 0;
+    if (!grupos.has(k)) grupos.set(k, []);
+    grupos.get(k).push(x);
+  }
+  // Um registro por cliente; o que já entrou sai da lista, para tentar de novo só o que faltou.
+  for (const [cli, xs] of grupos) {
+    await api('/api/operacoes/lote', {
+      method: 'POST',
+      body: {
+        idempotency_key: `${d.idem}-${cli}`,
+        modo: 'retirada',
+        cliente_id: cli || undefined,
+        entradas: xs.map((x) => ({ codigo: x.codigo, ...(x.nao_aferido ? { nao_aferido: true, motivo: String(x.motivo || '').trim() } : { bar: Number(String(x.bar).trim().replace(',', '.')) }) })),
+      },
+    });
+    d.recebidos.push(...xs.map((x) => x.codigo));
+    d.volta = d.volta.filter((x) => !xs.includes(x));
+  }
+  try { S.cilData = await api('/api/cilindros/matriz'); } catch {}
+  return {
+    titulo: 'Recebido na Play',
+    linhas: [`${d.recebidos.join(', ')}.`, 'Os vazios e com sobra entraram na fila do Encher.'],
+    botoes: [['Encher agora', "lrSair(true,'encher')"], ['Voltar para a fila', "lrSair(true,'receber')"]],
+  };
+}
+LR_FLUXOS.receber = {
+  titulo: 'Receber',
+  gaveta: 'receber',
+  inicio: (pre) => ({ volta: [...new Set(pre.codigos || (pre.codigo ? [pre.codigo] : []))].map((cod) => lrItemVolta(cod)).filter(Boolean) }),
+  ordem: ['volta', 'leitura', 'conferir'],
+  ativo: (id, d) => ({ volta: true, leitura: lrMedir(d).length > 0, conferir: true })[id],
+  passo: (id, d) => LR_PASSOS_RECEBER[id](d),
+  concluir: lrConcluirReceber,
+  passoDoErro: (d, msg) => ((d.volta || []).some((x) => x.codigo && String(msg).includes(x.codigo)) ? 'volta' : null),
+};
+function lrItemVolta(cod) {
+  const c = lrCil(codigoLidoFx(cod));
+  return c ? { codigo: c.codigo, tipo: c.tipo, tipo_nome: lrTipoNome(c), propriedade: c.propriedade || 'play', bar: '' } : null;
+}
+
+// ---------- Encher (lista com um botão por cilindro) ----------
+function telaFilaEncher() {
+  const l = filaEncher();
+  const cascos = l.filter((c) => (c.propriedade || 'play') !== 'play');
+  const play = l.filter((c) => (c.propriedade || 'play') === 'play');
+  const linha = (c) => `<div class="gv-item">
+      <div class="gv-item-txt"><div class="gv-item-t">${esc(c.codigo)} · ${esc(lrTipoNome(c))}</div>
+        <div class="gv-item-s">${c.condicao_op === 'parcial' ? 'Com sobra' : 'Vazio'}${(c.propriedade || 'play') !== 'play' ? ` · casco de ${esc(c.dono_nome || c.cliente_nome || 'cliente')}` : ''}</div></div>
+      <button class="btn pri" onclick="abrirModalEncher('${esc(c.codigo)}')">Encher</button>
+    </div>`;
+  return `<div class="gv-pag">
+    <div class="gv-pag-h"><div><h2>Encher</h2><p>Cilindros vazios ou com sobra na Play. Toque em Encher em cada um.</p></div>
+      <button class="btn gv-btn" onclick="abrirModalEncherPequenos()">Encher vários pequenos</button></div>
+    ${!l.length ? `<div class="gv-vazio"><b>Nada para encher agora</b>Os cilindros que voltam vazios aparecem aqui.</div>` : ''}
+    ${cascos.length ? `<div class="gv-sec">Casco de cliente (ele está esperando)</div>${cascos.map(linha).join('')}` : ''}
+    ${play.length ? `<div class="gv-sec">Da Play (${play.length})</div>${play.slice(0, 60).map(linha).join('')}${play.length > 60 ? `<div class="gv-item-s" style="padding:8px 4px">Mais ${play.length - 60} na lista completa de cilindros.</div>` : ''}` : ''}
+  </div>`;
 }
 
 // ======================== SHELL (5 ÁREAS DIRETAS E SEM DUPLICAÇÃO) ========================

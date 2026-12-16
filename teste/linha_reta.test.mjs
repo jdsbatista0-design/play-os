@@ -15,6 +15,7 @@ import * as Cli from '../src/clientes_custodia.js';
 import * as Cil from '../src/cilindros.js';
 import * as Ctr from '../src/contratos.js';
 import * as Ops from '../src/operacoes.js';
+import * as Fluxo from '../src/fluxo.js';
 
 registerHooks({
   load(url, context, nextLoad) {
@@ -403,4 +404,62 @@ test('Atalhos antigos abrem a linha reta: troca no balcão já com cliente e cil
   assert.equal(p.rodar('S.lr.fluxo'), 'pedido');
   assert.equal(p.rodar('S.lr.d.quer'), 'entregar');
   assert.equal(p.passo(), 'tamanhos');
+});
+
+test('Separar: a fila mostra o pedido; bipa cada cilindro do tamanho pedido e o pedido fica separado', async () => {
+  const { env, jow, buffet, y, z } = await montarDados();
+  const g = (await Cil.criar(env, jow, { tipo: 'G', condicao_op: 'cheio' })).criados[0];
+  const os = await Fluxo.criarOSRota(env, jow, { cliente_id: buffet.id, pedido_gestor: 'G-70', itens: [{ tipo: 'entrega', tamanho: 'PP', quantidade: 2 }] });
+  const p = await abrirPagina(env, 'alvaro@play.test');
+  await p.gaveta('separar');
+  assert.match(p.tela(), new RegExp(os.numero), 'o pedido aparece na fila');
+  assert.match(p.tela(), /2× /);
+  p.rodar(`abrirLinha('separar',{os_id:${os.id}})`);
+  await p.rodar('lrCarregarOSSeparar(S.lr)');
+  assert.equal(p.passo(), 'bipar');
+  semErroDeTela(p.tela(), 'separar');
+  p.rodar(`lrSepararCil('${g}')`);
+  assert.match(p.erro(), /pede/, 'tamanho errado avisa na hora');
+  p.rodar(`lrSepararCil('${y}')`);
+  await p.rodar('lrContinuar()');
+  assert.equal(p.passo(), 'bipar', 'falta um cilindro: não segue');
+  assert.match(p.erro(), /Falta bipar 1/);
+  p.rodar(`lrSepararCil('${z}')`);
+  await p.rodar('lrContinuar()');
+  assert.equal(p.passo(), 'conferir');
+  await p.rodar('lrContinuar()');
+  assert.ok(p.rodar('S.lr.fim'), p.erro() || 'não terminou');
+  const o = await env.DB.prepare(`SELECT separado_em FROM ordens_servico WHERE id = ?`).bind(os.id).first();
+  assert.ok(o.separado_em, 'pedido separado');
+  const res = (await env.DB.prepare(`SELECT c.codigo, c.situacao_com FROM rotas_paradas p JOIN cilindros c ON c.id = p.cilindro_entrega_id WHERE p.os_id = ? ORDER BY c.codigo`).bind(os.id).all()).results;
+  assert.deepEqual(res.map((r) => r.codigo).sort(), [y, z].sort());
+  assert.ok(res.every((r) => r.situacao_com === 'reservado'), 'os cilindros ficam reservados para o pedido');
+});
+
+test('Receber: o que voltou da rota aparece na fila, mede e entra na Play; Encher mostra o vazio com um botão', async () => {
+  const { env, jow, x } = await montarDados();
+  await env.DB.prepare(`UPDATE cilindros SET localizacao = 'em_transporte', situacao_com = 'aguardando_retirada' WHERE codigo = ?`).bind(x).run();
+  const v = (await Cil.criar(env, jow, { tipo: 'PP', condicao_op: 'vazio' })).criados[0];
+  const p = await abrirPagina(env, 'alvaro@play.test');
+  p.rodar(`S.aba = 'inicio'`);
+  await p.rodar('carregarInicioGavetas()');
+  assert.match(p.tela(), new RegExp(`Receber o ${x}`), 'a próxima tarefa do estoque é receber o que voltou');
+  await p.gaveta('receber');
+  assert.match(p.tela(), new RegExp(x));
+  assert.match(p.tela(), /Carga do fornecedor/);
+  p.rodar(`abrirLinha('receber',{codigo:'${x}'})`);
+  assert.equal(p.passo(), 'leitura', 'já vem com o cilindro: pergunta a leitura');
+  p.rodar(`lrLeitura(0,'bar','12')`);
+  await p.rodar('lrContinuar()');
+  assert.equal(p.passo(), 'conferir');
+  await p.rodar('lrContinuar()');
+  assert.ok(p.rodar('S.lr.fim'), p.erro() || 'não terminou');
+  assert.equal((await cil(env, x)).localizacao, 'na_play');
+
+  await p.gaveta('encher');
+  const t = p.tela();
+  semErroDeTela(t, 'encher');
+  assert.match(t, new RegExp(v));
+  assert.match(t, new RegExp(`abrirModalEncher\\('${v}'\\)`), 'um botão por cilindro abre a tela de encher');
+  assert.match(t, new RegExp(x), 'o que acabou de voltar entra na fila do Encher');
 });
