@@ -222,7 +222,7 @@ test('Voltar para a etapa pelo menu depois de terminar mostra a fila, não a tel
 
 test('Uma porta só por tela: um botão Nova OS, e as telas com o nome da etapa', () => {
   const contaNova = (h) => (h.match(/onclick="abrirNovaOS\(\)"/g) || []).length;
-  // Gestão tem a Nova OS no topo; a barra das etapas não repete
+  // Gestão também tem a Nova OS na barra das etapas das ordens de serviço (o topo não tem, Jow 16/12/2026 20:27)
   const g = carregarPagina(FUNCOES.gestao);
   g.rodar(`ir('gaveta','pedidos')`);
   assert.equal(contaNova(g.html()), 1, 'gestão: um botão Nova OS na tela');

@@ -1521,8 +1521,8 @@ function barraArea(area) {
   if (!area || area.id === 'inicio') return '';
   if (S.aba === 'gaveta' && (['nova', 'balcao', 'pedido'].includes(S.gaveta) || (S.lr && S.lr.gaveta === S.gaveta))) return ''; // linha reta: sem distração
   const abas = area.abas || [];
-  // Uma porta só por tela: quem tem a Nova OS no topo (gestão) não vê outra na barra das etapas.
-  const nova = area.id === 'os' && podeNovaOS() && usaGavetas() ? `<button class="btn pri area-nova" onclick="abrirNovaOS()">${IC.plus} Nova OS</button>` : '';
+  // Uma porta só por tela: a Nova OS mora na barra das etapas das ordens de serviço (o topo não tem, Jow 16/12/2026 20:27).
+  const nova = area.id === 'os' && podeNovaOS() ? `<button class="btn pri area-nova" onclick="abrirNovaOS()">${IC.plus} Nova OS</button>` : '';
   if (abas.length < 2 && !nova) return '';
   return `<div class="area-top">
     ${abas.length > 1 ? `<nav class="abas-area" aria-label="Etapas de ${esc(tituloArea(area.id))}">${abas.map((x) => {
@@ -3167,14 +3167,11 @@ function render() {
         </div>
         <div class="row" style="gap:6px">
           <button class="mob-menu-btn" aria-label="Buscar" title="Buscar cilindro, cliente ou contrato" onclick="abrirBuscaMobile()">${IC.search}</button>
-          ${podeNovaOS() ? `<button class="btn sm pri top-nova" onclick="abrirNovaOS()">${IC.plus} Nova OS</button>` : ''}
-          <button class="btn sm" onclick="abrirLeitorQR()">${IC.qr} <span class="hide-sm">Identificar</span></button>
         </div>`}
       </header>
       <main class="wrap">${barraArea(areasMenu.find((a) => a.id === grpAtivo?.id))}${corpo}</main>
     </div>
     ${renderBarraLote()}
-    ${podeNovaOS() && !usaGavetas() && !(S.selCils || []).length && S.aba !== 'inicio' && S.aba !== 'gaveta' ? `<button class="fab" onclick="abrirNovaOS()">${IC.plus} Nova OS</button>` : ''}
     <nav class="mnav">
       ${mobTabs.map((a) => `<button class="${itemAtivo(a) ? 'on' : ''}" style="${estiloCorArea(a.id)}" onclick="${a.acao || `ir('${a.id}')`}">${a.ic}<span>${a.curto || a.label}</span>${a.badge ? `<span class="mdot">${a.badge}</span>` : ''}</button>`).join('')}
     </nav>
@@ -5216,6 +5213,7 @@ function telaGestaoVista() {
     <div class="between" style="margin-bottom:10px;gap:8px;flex-wrap:wrap">
       <div class="row" style="flex:1;min-width:220px">
         <input class="input" style="flex:1;min-width:160px;max-width:300px" placeholder="Buscar código, tamanho (2,2 / 7,8), série ou cliente..." value="${esc(S.gvF.q)}" oninput="S.gvF.q=this.value;atualizarGVCorpo()">
+        <button class="btn sm" onclick="abrirLeitorQR()" title="Ler o QR da etiqueta com a câmera ou o leitor">${IC.qr} Identificar</button>
         <select class="input" style="width:auto" onchange="S.gvF.cap=this.value;render()">
           <option value="">Todos tamanhos</option>
           ${tipos.map((t) => `<option value="${esc(t.codigo)}" ${S.gvF.cap === t.codigo ? 'selected' : ''}>${esc(tipoLabel(t))}</option>`).join('')}
