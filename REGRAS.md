@@ -62,10 +62,13 @@ Este arquivo é a fonte de verdade do sistema. Toda mudança no Play OS precisa 
 | **Álvaro — estoque** (hélio e cilindros) | Recebe do fornecedor, enche, separa, recebe a devolução na loja e **mede o gás**, e faz o fechamento do dia (o sistema bate com o físico) |
 | **Wagner — motorista** (entregas e coletas) | Entrega e retira na rua e coleta a assinatura. O cilindro que ele retira volta como "em transporte" até o Álvaro receber e medir |
 | **Alzira — coordenação e cobrança** | Cobra as diárias, acompanha contrato sem assinatura e pedido de prorrogação. **Não abona** |
+| **Karen e Dani — vendas** | Atendem o balcão (levar, trocar, devolver e casco do cliente), lançam o pedido para a rota com o nº do Gestor, mandam o contrato e marcam a nota. Vendem a decoração pelo catálogo |
+| **Josué e Matheus — produção** (montagem e personalização) | Separam o material da decoração. Não mexem em cilindro nem em pedido |
 | **Gestão (Jow)** | É o único que **prorroga prazo, abona diária, registra operação com data passada e encerra contrato com cilindro ainda no cliente**. Sempre com motivo no histórico |
 
 - O operador pode **pedir** prorrogação. O pedido fica pendente até o Jow aprovar pelo celular. **Enquanto não aprova, a diária continua correndo.**
 - Quem cobra o atraso não pode perdoar o atraso.
+- **Balcão: as duas funções atendem (16/12/2026).** A vendedora e o estoque atendem o cliente no balcão. Quem atende mede o manômetro do que volta ou marca "não medi" com o motivo, cadastra na hora o casco próprio do cliente (vazio para encher ou já cheio aqui) e recebe a devolução sem etiqueta. Cilindro da Play só o estoque e a gestão cadastram. Encher e carga do fornecedor continuam com o estoque.
 
 ## 6. Contrato
 
@@ -130,10 +133,30 @@ Pedido do Jow: "usar as fotos de referência nossa como catálogo, podendo reapr
 - **Hélio na decoração:** entra pelo custo do m³ (`custo_m3`) mais a margem (`decor_margem_pct`), sem preço mínimo de balcão (decisão do Jow em 14/12/2026).
 - **A CONFIRMAR pelo Jow:** lista de tipos (arco, painel, coluna, buquê, centro de mesa, bubble, número/letra, teto, kit festa, outro), custo real do vinil da personalização (hoje R$ 2,50 por peça, provisório), custo dos itens que não estão no Gestor e quem confere a composição dos modelos.
 
+## 12. Gavetas e linha reta (16/12/2026)
+
+Pedido do Jow: "o funcionário precisa seguir em uma linha reta, cada assunto numa gaveta separada".
+
+| Função | Gavetas |
+|---|---|
+| Vendas | Balcão · Pedido para entrega · Pedidos · Contratos · Decoração (catálogo e vendas) |
+| Estoque | Balcão · Separar · Receber · Encher (a separação da decoração entra pelo Separar) |
+| Motorista | Minha rota |
+| Coordenação e cobrança | Cobrar · Contratos · Prazos |
+| Produção | Decoração (separar o material) |
+| Gestão | Tudo o que já tinha, mais o grupo Gavetas no menu |
+
+- O início do funcionário mostra **uma tarefa só** (a próxima, com um botão) e as gavetas dele. Os números da gestão ficam só com a gestão.
+- Dentro da gaveta, **uma pergunta por tela**, com "passo X de Y". Voltar não apaga o que foi preenchido. Sair com algo preenchido pede confirmação. Erro do servidor volta ao passo que precisa de ajuste.
+- **Balcão:** o cilindro da Play só sai com contrato assinado. A tela gera o contrato, manda o link pelo WhatsApp e segue sozinha quando o cliente assina. Sem CPF/CNPJ, a tela pede para completar o cadastro.
+- **Pedido para entrega:** só aparecem as rotas que ainda aceitam pedido. Pede o endereço completo do cliente (regra de 06/12/2026) e o CPF/CNPJ quando sai cilindro da Play. O pedido nasce mesmo sem contrato ou nota; a tela final mostra o que falta, com o botão de cada coisa.
+- **Uma porta por assunto:** quem usa gavetas não vê "+ Nova OS", o botão flutuante, a busca geral nem o "Identificar". Os atalhos antigos ("Entregar", "Agendar entrega" da decoração etc.) abrem a gaveta certa. A janela antiga de OS fica só para a gestão.
+
 ---
 
 ### Histórico de decisões
 
+- 16/12/2026 — Pedido do Jow (09:37 e 09:48): menos botão, menos informação, cada assunto numa gaveta e o funcionário numa linha reta. Decisões do Jow nas respostas do mesmo dia: (1) **balcão "os dois"**: vendedora e estoque atendem, e a vendedora mede o manômetro ou marca "não medi" com motivo; (2) **função Produção** para o Josué (montagem) e o Matheus (personalização), só com a separação da decoração; (3) **Alzira passa para Coordenação/Cobrança** (feito na produção em 16/12 09:48, auditoria nº 86); (4) o aparelho é o **computador da loja**. Decorrência do item 1: quem atende o balcão cadastra o casco do cliente e recebe sem etiqueta (seção 5). Gavetas e linha reta na seção 12. Ramo `gavetas/linha-reta`, aguardando o Jow aprovar a publicação.
 - 14/12/2026 23:54 — **Jow aprovou a publicação** do ramo `ensaio/primeiro-dia` na produção: cilindro sem localização volta do cliente; troca do motorista sem medir (correção da seção 5); cilindro que voltou da rota aparece na hora para o estoque; cobrança com o nome do cliente; botões principais por função; cilindro separado fica com o pedido; aviso sem sinal em português sem duplicar na nova tentativa. Continuam com o Jow: função da Alzira, exceção da gestão no contrato, reposição R$ 3.000 x indenização R$ 2.000, função Produção (Josué e Matheus), "Sem localização" x "Extraviados" e banco de testes separado.
 - 14/12/2026 (noite) — Cenários do PDF de redesenho (cópia da produção, clientes fictícios). Corrigido no ramo `ensaio/primeiro-dia`, aguardando o Jow aprovar a publicação: cilindro separado fica com o pedido (seção 10); sem sinal a tela avisa em português e a nova tentativa não duplica. **A decidir pelo Jow:** a gestão consegue entregar cilindro da Play sem contrato assinado (exceção antiga do código, usada por 17 testes; contradiz a seção 6) e a Alzira está como gestão.
 - 14/12/2026 — Ensaio do primeiro dia (cópia da produção, celular de cada função). Pedido do Jow: botões principais maiores e no lugar de cada função. Propostas que aguardam o Jow aprovar a publicação: (1) cilindro sem localização pode voltar de um cliente; (2) troca do motorista sem medir, em transporte até o estoque medir (correção da seção 5); (3) cilindro que voltou da rota aparece na hora para o estoque; (4) mensagem de cobrança com o nome do cliente. A confirmar: função da Alzira (em produção está como Gestão, a seção 5 diz coordenação e cobrança, sem abonar), funções do Josué e do Matheus (montagem e personalização não existem no sistema), contrato com reposição de R$ 3.000 e termo das Configurações com indenização de R$ 2.000, e a pressão de cheio de 200 bar em todos os tamanhos.

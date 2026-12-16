@@ -153,3 +153,19 @@ A composição de cada modelo foi estimada pela foto e precisa ser conferida por
 - **Achados para o Jow decidir:** a gestão passa pela trava do contrato no balcão sem justificar (a Alzira está como gestão); os 157 cilindros sem localização da produção aparecem como "Extraviados" no quadro e nos indicadores da gestão; o link de teste dos ramos (preview) grava no banco de produção.
 - **Ficou para depois:** troca da rota e balcão gravam a volta, a saída e o histórico em etapas; se a conexão cair no meio (a Cloudflare pode cancelar o trabalho quando o celular desconecta), o histórico pode ficar incompleto. O servidor aceita confirmar a entrega de uma parada que não saiu (a tela não oferece). Novo envio de "Criar OS" depois de perder a resposta cria outra OS (a tela já trava o toque duplo).
 
+
+## Gavetas e linha reta — Ramo `gavetas/linha-reta` (16/12/2026 · 148/148 testes)
+
+- **Pedido do Jow:** "muito botão pra clicar, muita informação para o funcionário, fluxo travado sem saber por onde seguir". Ninguém da equipe tinha entrado ainda (o Jow não tinha liberado).
+- **Diagnóstico (cópia da produção, régua de 14/12):** a janela "Nova OS · Entrega" tinha 54 a 75 botões e campos e cerca de 600 palavras numa tela só; o mesmo assunto tinha cinco portas; e fluxos travavam pedindo um histórico que nunca foi lançado (o casco da cliente que nunca entrou no sistema, os 157 cilindros sem localização).
+- **O que mudou:** gavetas por função; início com a próxima tarefa; linha reta no Balcão, no Pedido para entrega, no Separar e no Receber; Encher com um botão por cilindro; casco que nunca entrou é cadastrado na hora; os atalhos antigos abrem a gaveta certa (seção 12 das regras).
+- **Medida (mesma régua, Karen no computador da loja):**
+
+| Tela | Antes | Agora |
+|---|---|---|
+| Início | 7 botões · 89 palavras | 5 botões · 53 palavras |
+| Lançar entrega / troca | 75 botões · 680 palavras numa tela | 5 a 17 botões · 44 a 114 palavras por passo |
+| Devolução | 33 botões · 206 palavras | 8 botões · 47 palavras no passo do cilindro |
+
+- **Validado:** dia inteiro simulado na cópia (1366×768) com Karen (troca, saída com contrato assinado pelo cliente no celular, pedido para a rota com cadastro completado no meio), Álvaro (separou bipando, viu Encher e Receber), Wagner, Alzira, Josué e a gestão. Nenhum erro de tela nem de JavaScript.
+- **Ficou para depois:** "Minha rota" do motorista continua com o quadro do dia; "Cobrar" e "Contratos" da coordenação abrem a mesma tela com filtros diferentes; os 6 clientes da produção estão sem endereço, então o primeiro pedido para a rota de cada um passa pelo cadastro.
