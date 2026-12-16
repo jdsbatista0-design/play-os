@@ -135,6 +135,8 @@ Pedido do Jow: "usar as fotos de referência nossa como catálogo, podendo reapr
 
 ## 12. Gavetas e linha reta (16/12/2026)
 
+A organização do menu mudou em 16/12/2026 16:55 (seção 13); a linha reta e as regras abaixo continuam.
+
 Pedido do Jow: "o funcionário precisa seguir em uma linha reta, cada assunto numa gaveta separada".
 
 | Função | Gavetas |
@@ -153,10 +155,34 @@ Pedido do Jow: "o funcionário precisa seguir em uma linha reta, cada assunto nu
 - **Pedido para entrega:** só aparecem as rotas que ainda aceitam pedido. Pede o endereço completo do cliente (regra de 06/12/2026) e o CPF/CNPJ quando sai cilindro da Play. O recado para o motorista é opcional, na última tela. O pedido nasce mesmo sem contrato ou nota; a tela final mostra o que falta, com o botão de cada coisa. Sem pendência, a próxima tarefa da vendedora é oferecer a próxima carga a quem está para vencer.
 - **Uma porta por assunto:** quem usa gavetas não vê "+ Nova OS", o botão flutuante, a busca geral nem o "Identificar". Os atalhos antigos ("Entregar", "Agendar entrega" da decoração etc.) abrem a gaveta certa. A janela antiga de OS fica só para a gestão.
 
+## 13. Menu por ordem de serviço (16/12/2026 16:55)
+
+Decisões do Jow: o sistema segue a ordem de serviço, da abertura ao acompanhamento, passando pela rota e pela cobrança. A OS nasce do gás ou da decoração.
+
+| Função | Menu | Etapas de cada área |
+|---|---|---|
+| Gestão | Hoje · Ordens de serviço · Cilindros · Clientes · Gestão | OS: Preparar · Rota · Voltou · Contratos · Cobrar · Decoração. Cilindros: Onde estão · Caça · Encher · Fornecedor · Inventário. Gestão: Números · Prazos · Equipe & Regras · Auditoria |
+| Vendas | Início · Ordens de serviço · Clientes | OS: Preparar · Contratos · Decoração |
+| Estoque | Início · Ordens de serviço · Cilindros | OS: Separar · Voltou. Cilindros: Encher · Fornecedor |
+| Motorista | Início · Minha rota | — |
+| Coordenação e cobrança | Início · Ordens de serviço · Cilindros | OS: Cobrar · Contratos · Prazos. Cilindros: Caça |
+| Produção | Início · Ordens de serviço | OS: Decoração |
+
+- O menu não abre submenus: as etapas de cada área ficam numa barra de abas na própria tela. A barra do celular tem as mesmas áreas (Hoje · OS · Cilindros · Clientes · Gestão).
+- **Nova OS é a porta única para abrir ordem de serviço:** pergunta se é de gás ou de decoração e, no gás, se o cliente está aqui (segue no Balcão) ou vai pela rota (segue no Pedido para entrega). A decoração segue no catálogo. O estoque só atende no balcão, então a Nova OS dele abre direto o Balcão. Há um botão Nova OS por tela: no topo para a gestão, no início e na barra das etapas para quem atende.
+- **Encher:** encher os cilindros da Play fica em Cilindros; encher o casco do cliente é uma OS (Balcão ou Pedido para entrega › Casco do cliente).
+- **Fornecedor:** a carga que chega da recarga tem etapa própria em Cilindros; Voltou é só o que voltou da rota.
+- **Hoje da gestão:** quatro números (OS de hoje prontas e travadas, clientes esperando, cilindros fora do controle, diárias a receber) e a lista do que está travado, cada item com o botão para resolver. Alertas de auditoria ficam na Auditoria e oportunidades de venda ficam com a vendedora.
+- **Contratos** deixa de ser item fixo do menu (substitui a decisão de 13/12/2026): é etapa das ordens de serviço, a um toque na barra de etapas.
+- O catálogo da decoração continua dentro de Decoração (catálogo, vendas, separar, números e insumos), para não ter duas portas para a mesma tela.
+- Na tela, escreve-se "endereço do cliente", não "casa": não sabemos se é casa ou loja.
+- Motorista: os botões que ele toca na rua têm de 52 a 62px de altura (Entreguei, Troquei, Recolhi, Sair com os prontos, Não atendida, Maps e Waze, e Confirmar na entrega).
+
 ---
 
 ### Histórico de decisões
 
+- 16/12/2026 — Menu por ordem de serviço construído no ramo `os/menu-por-ordem` (seção 13), com os botões grandes do motorista e "endereço do cliente"; testado também num banco igual ao da produção e no dia inteiro da equipe na cópia fiel. Aguardando o Jow aprovar a publicação.
 - 16/12/2026 16:55 — **Jow aprovou a publicação** do ramo `correcao/cliente-cpf` na produção. Erro do print do Jow (16:23, "Erro interno" ao completar o endereço no Pedido para entrega): o banco da produção só aceita os tipos de cliente decoradora, consumidor, revenda e empresa, e o código gravava "pessoa_fisica" para CPF. Agora CPF é consumidor, CNPJ é empresa e editar não troca o tipo que o cliente já tem. Mesma causa em diária paga ou abonada (coluna `pedido_olist` obrigatória na produção). O `npm test` passa a rodar também num banco igual ao da produção (`teste/esquema_producao.sql`). Nenhum dado da produção muda.
 - 16/12/2026 16:55 — Decisões do Jow para o **menu por ordem de serviço** (seção 13, ramo próprio, aguardando o Jow ver na cópia): menu da gestão com Hoje · Ordens de serviço · Cilindros · Clientes · Gestão, e cada função vê só a parte dela; a OS nasce do gás ou da decoração e anda por preparar → rota → voltou → com o cliente → cobrar; **Encher** os cilindros da Play fica em Cilindros, e encher o casco do cliente é uma OS; o Hoje da gestão fica com quatro números (OS de hoje prontas e travadas, clientes esperando, cilindros fora do controle, diárias a receber) e a lista do que está travado; "casa do cliente" vira "endereço do cliente"; botões do motorista maiores.
 - 16/12/2026 16:15 — **Jow aprovou a publicação** do ramo `gavetas/menu-principal` na produção (menu da gestão sem "Gavetas"). Nenhum dado da produção muda.

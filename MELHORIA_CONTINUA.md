@@ -175,3 +175,22 @@ A composição de cada modelo foi estimada pela foto e precisa ser conferida por
 - **Pedido do Jow:** "publicou errado nome 'gavetas'... o submenu que tá Balcão, Pedido... seria o menu principal".
 - **O que mudou:** na gestão, os 12 assuntos saem de dentro do grupo "Gavetas" e viram o menu principal, depois do Hoje. Os itens repetidos (Rotas, Contratos, Decoração, Caça, TMA) saíram; o que é só da gestão ficou no grupo Gestão. A palavra "gaveta" não aparece mais na tela.
 - **Achado na cópia (1366×768):** com o menu mais comprido, cada clique redesenhava o menu e ele voltava para o topo, escondendo o item aceso; e Contratos, depois de Cobrar, ficava preso no filtro de atrasados. Os dois foram corrigidos.
+
+## Menu por ordem de serviço — Ramo `os/menu-por-ordem` (16/12/2026 · 167/167 testes nos dois esquemas)
+
+- **Pedido do Jow (16:43):** concentrar o menu: pedidos, pedido para entrega, separar, receber e encher são todos da ordem de serviço, que passa pela rota e pela cobrança; juntar a gestão dos cilindros; o Hoje só com o principal; "casa ou loja"; botão do motorista pequeno.
+- **Erro da produção achado no caminho:** o banco da produção tem regras antigas que o esquema do código não tinha. Cliente com CPF dava "Erro interno" (tipo "pessoa_fisica" recusado) e diária paga ou abonada também (coluna `pedido_olist` obrigatória). Corrigido e publicado às 16:55. O `npm test` agora roda também num banco igual ao da produção, e a cópia de ensaio usa o esquema da produção.
+- **Medida (itens no menu lateral):**
+
+| Função | Antes (16:15) | Agora |
+|---|---|---|
+| Gestão | 14 | 5 |
+| Vendas | 6 | 3 |
+| Estoque | 5 | 3 |
+| Coordenação | 5 | 3 |
+| Motorista | 2 | 2 |
+| Produção | 2 | 2 |
+
+- **Validado:** dia inteiro na cópia fiel à produção (1366×768) com Karen (Nova OS › Gás › Está aqui, contrato assinado no celular do cliente; Nova OS › Gás › Vai pela rota com cadastro completado), Álvaro (separou, Encher, Fornecedor, Voltou), Wagner, Alzira (Cobrar, Prazos, Caça), Josué e a gestão (Hoje, OS, Rota, Cilindros, Gestão, Nova OS). Nenhum erro de tela, de JavaScript ou do servidor. Motorista no celular: Entreguei 62px, Não atendida e Maps/Waze 52px, Confirmar entrega 62px.
+- **Achado na cópia e corrigido:** voltar à etapa pelo menu depois de terminar deixava a pessoa na tela de fim, sem a barra das etapas; e a gestão via três botões de criar na mesma tela.
+
