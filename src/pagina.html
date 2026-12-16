@@ -755,6 +755,7 @@ button.fx-chip.falta:hover{background:var(--err-bg)}
 .lr-cil-med{flex-wrap:wrap}
 .lr-cil-med .lr-bar{max-width:170px;font-size:20px;padding:11px 14px}
 .lr-cil-med .lr-motivo{flex-basis:100%;font-size:17px;padding:12px 14px}
+.lr-aviso .lr-data{width:auto;display:inline-block;margin:0 8px}
 </style>
 </head>
 <body>
@@ -1445,7 +1446,6 @@ function telaGaveta() {
     if (!S.lr || S.lr.fim || !lrTemDados(S.lr)) { S.lr = lrNova(id); return telaLinha(); }
     return telaLinhaEmAberto(id);
   }
-  if (id === 'pedido') return telaGavetaInicioLinha('pedido');
   if (id === 'separar') return telaFilaSeparar();
   if (id === 'receber') return telaFilaReceber();
   if (id === 'encher') return telaFilaEncher();
@@ -1527,7 +1527,6 @@ function telaPedidosGaveta() {
   </div>`;
 }
 
-function telaGavetaInicioLinha(fluxo) { return `<div class="gv-vazio"><b>${esc(GAVETAS[fluxo]?.titulo || '')}</b>Em construção.</div>`; }
 function telaFilaSeparar() { return `<div class="gv-vazio"><b>Separar</b>Em construção.</div>`; }
 function telaFilaReceber() { return `<div class="gv-vazio"><b>Receber</b>Em construção.</div>`; }
 function telaFilaEncher() { return `<div class="gv-vazio"><b>Encher</b>Em construção.</div>`; }
@@ -1604,6 +1603,7 @@ function abrirLinha(fluxo, pre = {}) {
   const def = LR_FLUXOS[fluxo];
   if (!def) return;
   if (!gavetasDoUsuario(S.eu).includes(def.gaveta)) return toast('Esta tarefa é de outra função.', 'err');
+  if (S.lr && !S.lr.fim && lrTemDados(S.lr)) return lrConfirmarDescarte().then((ok) => ok && abrirLinha(fluxo, pre));
   S.lr = lrNova(fluxo, pre);
   if (S.aba !== 'gaveta' || S.gaveta !== def.gaveta) return ir('gaveta', def.gaveta);
   render();
@@ -1641,7 +1641,7 @@ function lrVoltar() {
   const i = ids.indexOf(lr.passo);
   if (i > 0) { lr.passo = ids[i - 1]; lr.erro = ''; render(); }
 }
-async function lrSair(forcar = false) {
+async function lrSair(forcar = false, destino = '') {
   const lr = S.lr;
   if (!lr) return;
   if (!forcar && !lr.fim && lrTemDados(lr)) {
@@ -1649,7 +1649,16 @@ async function lrSair(forcar = false) {
     if (!ok || S.lr !== lr) return;
   }
   S.lr = null;
-  ir('inicio');
+  if (destino) ir('gaveta', destino);
+  else ir('inicio');
+}
+// Começar outro atendimento com um em aberto (não registrado) pede confirmação antes de descartar.
+async function lrConfirmarDescarte() {
+  const lr = S.lr;
+  if (!lr || lr.fim || !lrTemDados(lr)) return true;
+  const ok = await pedirConfirmacao({ titulo: 'Descartar o atendimento em aberto?', descricao: `${GAVETAS[lr.gaveta]?.titulo || ''}${lr.d.cliente_nome ? ` · ${lr.d.cliente_nome}` : ''} ainda não foi registrado.`, botao: 'Descartar e começar', perigo: true });
+  if (ok && S.lr === lr) S.lr = null;
+  return !!ok;
 }
 async function lrConcluir(lr) {
   lr.salvando = true;
@@ -1889,7 +1898,7 @@ async function lrCarregarCtr() {
     if (S.lr === lr) lr.d.ctr = { erro: e.message };
   }
 }
-async function lrEscolherCliente(id) {
+async function lrEscolherCliente(id, avancar = true) {
   const lr = S.lr;
   if (!lr) return;
   const d = lr.d;
@@ -1902,7 +1911,7 @@ async function lrEscolherCliente(id) {
   lr.erro = '';
   await lrCarregarCtr();
   if (S.lr !== lr) return;
-  if (lr.passo === 'cliente') return lrContinuar();
+  if (avancar && lr.passo === 'cliente') return lrContinuar();
   render();
 }
 function lrClienteNovo() { abrirModalNovoCliente(null, lrClienteSalvo); }
@@ -1994,6 +2003,22 @@ function lrVigiarContrato() {
   }, 4000);
 }
 
+// Cadastro incompleto no meio da linha: diz o que falta e abre o cadastro do cliente; salvo, a tela segue.
+function lrPassoCadastro(d, precisaDoc, precisaEnd) {
+  const semDoc = precisaDoc && (Boolean(d.forcarCadastro) || !docValidoFx(d.cli?.documento));
+  const semEnd = precisaEnd && !enderecoOkFx(d.cli);
+  const nomes = [semDoc ? 'CPF ou CNPJ' : '', semEnd ? 'endereço' : ''].filter(Boolean);
+  const motivos = [semDoc ? 'Sem CPF/CNPJ válido o cilindro da Play não pode sair.' : '', semEnd ? 'Sem endereço o motorista não sabe aonde ir.' : ''].filter(Boolean);
+  return {
+    q: nomes.length === 1 ? `Falta o ${nomes[0]} do cliente` : 'Falta completar o cadastro do cliente',
+    ajuda: `${motivos.join(' ')} Complete o cadastro e a tela segue.`,
+    corpo: `<div class="lr-aviso"><b>${esc(d.cliente_nome)}</b><br>${semDoc ? (d.cli?.documento ? `CPF/CNPJ no cadastro: ${esc(d.cli.documento)} (não confere).` : 'Sem CPF/CNPJ no cadastro.') : ''}${semDoc && semEnd ? '<br>' : ''}${semEnd ? 'Sem endereço completo (rua, número, bairro e cidade).' : ''}</div>`,
+    botao: 'Completar cadastro',
+    acao: 'lrCompletarCadastro()',
+    falta: () => (nomes.length ? `Complete o ${nomes.join(' e o ')} do cliente para seguir.` : ''),
+  };
+}
+
 // ======================== BALCÃO (cliente aqui agora) ========================
 const LR_QUER = {
   levar: ['Levar cilindro cheio', 'Sai um cheio da Play para o cliente'],
@@ -2055,14 +2080,7 @@ const LR_PASSOS_BALCAO = {
     corpo: `<div class="lr-ops">${Object.entries(LR_CASCO).map(([k, [t, s]]) => `<button class="lr-op ${d.casco === k ? 'on' : ''}" onclick="lrSet('casco','${k}',true)">${t}<small>${s}</small></button>`).join('')}</div>`,
     falta: () => (d.casco ? '' : 'Toque no que ele quer com o casco.'),
   }),
-  cadastro: (d) => ({
-    q: 'Falta o CPF ou CNPJ do cliente',
-    ajuda: 'Sem CPF/CNPJ válido o cilindro da Play não pode sair. Complete o cadastro e a tela segue.',
-    corpo: `<div class="lr-aviso"><b>${esc(d.cliente_nome)}</b><br>${d.cli?.documento ? `Documento no cadastro: ${esc(d.cli.documento)} (não confere).` : 'Sem CPF/CNPJ no cadastro.'}</div>`,
-    botao: 'Completar cadastro',
-    acao: 'lrCompletarCadastro()',
-    falta: () => (lrCadastroFalta(d) ? 'Complete o CPF ou CNPJ do cliente para seguir.' : ''),
-  }),
+  cadastro: (d) => lrPassoCadastro(d, true, false),
   volta: (d) => {
     const casco = d.quer === 'casco';
     const sug = casco ? lrCascosDoCliente(d).filter((c) => c.localizacao !== 'na_play') : lrComCliente(d);
@@ -2250,6 +2268,282 @@ const LR_FLUXOS = {
     passoDoErro: lrPassoDoErroBalcao,
   },
 };
+
+
+// ======================== PEDIDO PARA ENTREGA (rota) ========================
+// Cliente → o que ele quer → (cadastro) → cilindros/tamanhos → quando (só rota aberta) → nº do Gestor → conferir.
+// O pedido nasce mesmo sem contrato ou nota: a tela final mostra o que falta, com o botão de cada coisa.
+const LR_QUER_PEDIDO = {
+  entregar: ['Entregar cilindro cheio', 'O motorista leva cheio(s) da Play'],
+  trocar: ['Trocar na casa do cliente', 'Leva um cheio e busca o vazio'],
+  buscar: ['Buscar cilindro de volta', 'O motorista busca e não deixa outro'],
+  casco: ['Casco do cliente', 'Buscar para encher ou levar cheio'],
+};
+const LR_CASCO_PEDIDO = {
+  buscar: ['Buscar o casco para encher', 'O motorista busca o casco vazio'],
+  levar: ['Levar o casco cheio', 'O casco já está cheio aqui e vai para o cliente'],
+};
+const pdVolta = (d) => ['trocar', 'buscar'].includes(d.quer) || (d.quer === 'casco' && d.casco === 'buscar');
+const pdSaiCasco = (d) => d.quer === 'casco' && d.casco === 'levar';
+const pdSaiPlay = (d) => ['entregar', 'trocar'].includes(d.quer);
+const pdLevaAlgo = (d) => pdSaiPlay(d) || d.quer === 'decoracao' || pdSaiCasco(d) || (d.quer === 'casco' && !!d.cascoNota);
+function enderecoOkFx(c) {
+  return !!(c && String(c.rua || c.endereco || '').trim() && String(c.numero || '').trim() && String(c.bairro || '').trim() && String(c.cidade || '').trim());
+}
+function enderecoCurtoFx(c) {
+  if (!c) return '';
+  return `${[c.rua || c.endereco, c.numero].filter(Boolean).join(', ')}${c.bairro ? ` · ${c.bairro}` : ''}`;
+}
+const pdCadastroFalta = (d) => !!d.cliente_id && (!enderecoOkFx(d.cli) || (pdSaiPlay(d) && (Boolean(d.forcarCadastro) || !docValidoFx(d.cli?.documento))));
+function lrJanelas(n = 6) {
+  const out = [];
+  let dia = agoraFx().data;
+  for (let i = 0; i < 14 && out.length < n; i++) {
+    for (const t of turnosDoDiaFx(dia)) if (out.length < n && situacaoJanelaFx(dia, t) === 'aberta') out.push({ data: dia, turno: t });
+    dia = somarDiasIso(dia, 1);
+  }
+  return out;
+}
+function lrEscolherJanela(data, turno) {
+  const lr = S.lr;
+  if (!lr) return;
+  lr.d.data = data;
+  lr.d.turno = turno;
+  lr.erro = '';
+  return lrContinuar();
+}
+function lrOutraData(v) {
+  if (!S.lr) return;
+  S.lr.d.outraData = v;
+  render();
+}
+function lrQtd(tam, delta) {
+  const lr = S.lr;
+  if (!lr) return;
+  const it = lr.d.itens = lr.d.itens || {};
+  it[tam] = Math.max(0, Math.min(30, (Number(it[tam]) || 0) + delta));
+  lr.erro = '';
+  render();
+}
+function lrNotaCasco(tipo) {
+  if (!S.lr) return;
+  S.lr.d.cascoNota = tipo;
+  S.lr.d.tam = '';
+  S.lr.erro = '';
+  render();
+}
+const LR_PASSOS_PEDIDO = {
+  cliente: (d) => LR_PASSOS_BALCAO.cliente(d),
+  quer: (d) => ({
+    q: 'O que o cliente quer?',
+    ajuda: Number(d.cli?.cilindros_posse) ? `${d.cliente_nome} está com ${Number(d.cli.cilindros_posse)} cilindro(s).` : '',
+    corpo: `<div class="lr-ops">${Object.entries(LR_QUER_PEDIDO).map(([k, [t, s]]) => `<button class="lr-op ${d.quer === k ? 'on' : ''}" onclick="lrSet('quer','${k}',true)">${t}<small>${s}</small></button>`).join('')}</div>`,
+    falta: () => (d.quer ? '' : 'Toque no que o cliente quer.'),
+  }),
+  casco: (d) => ({
+    q: 'O que fazer com o casco?',
+    corpo: `<div class="lr-ops">${Object.entries(LR_CASCO_PEDIDO).map(([k, [t, s]]) => `<button class="lr-op ${d.casco === k ? 'on' : ''}" onclick="lrSet('casco','${k}',true)">${t}<small>${s}</small></button>`).join('')}</div>`,
+    falta: () => (d.casco ? '' : 'Toque no que fazer com o casco.'),
+  }),
+  cadastro: (d) => lrPassoCadastro(d, pdSaiPlay(d), true),
+  volta: (d) => {
+    const casco = d.quer === 'casco';
+    const sug = casco ? lrCascosDoCliente(d).filter((c) => c.localizacao !== 'na_play') : lrComCliente(d);
+    const livres = sug.filter((c) => !(d.volta || []).some((x) => x.codigo === c.codigo));
+    let extra = '';
+    if (livres.length) extra = `<div class="gv-sec">${casco ? 'Cascos dele fora da Play' : `Com ${esc(d.cliente_nome)} agora`}</div><div class="lr-sug">${livres.map((c) => `<button onclick="lrAddCil('volta','${esc(c.codigo)}')">${esc(c.codigo)} · ${esc(lrTipoNome(c))}</button>`).join('')}</div>`;
+    else if (!sug.length && !(d.volta || []).length && !d.cascoNota) {
+      extra = casco
+        ? `<div class="lr-aviso">${esc(d.cliente_nome)} não tem casco registrado. Se o casco nunca veio à Play, anote abaixo: o estoque cadastra quando ele chegar.</div>`
+        : `<div class="lr-aviso">${esc(d.cliente_nome)} não tem cilindro registrado com ele. Digite o código do cilindro que está lá.</div>`;
+    }
+    if (casco) {
+      extra += d.cascoNota
+        ? `<div class="lr-lista"><div class="lr-cil"><b>Casco sem cadastro</b><span class="lr-cil-s">${esc(tamanhoLabelFx(d.cascoNota))}</span><button onclick="S.lr.d.cascoNota='';render()">Tirar</button></div></div>`
+        : lrBotaoTamanhos('casco_nota', 'Casco sem cadastro: anotar no pedido', 'Tamanho do casco: toque no tamanho', "lrNotaCasco('{T}')");
+    }
+    return {
+      q: casco ? 'Qual casco o motorista vai buscar?' : d.quer === 'trocar' ? 'Qual cilindro vazio o motorista busca?' : 'Qual cilindro o motorista vai buscar?',
+      ajuda: d.quer === 'trocar' ? 'Para cada um que volta, o motorista leva um cheio do mesmo tamanho.' : 'Toque no cilindro ou digite o código e aperte Enter.',
+      corpo: `${lrCampoCodigo('volta')}${lrListaCils('volta', d)}${extra}`,
+      falta: () => ((d.volta || []).length || (casco && d.cascoNota) ? '' : 'Escolha o cilindro que o motorista vai buscar.'),
+      foco: 'lr-cod',
+    };
+  },
+  tamanhos: (d) => {
+    const cheios = new Map();
+    for (const c of lrCils()) {
+      if ((c.propriedade || 'play') === 'play' && c.localizacao === 'na_play' && c.condicao_op === 'cheio' && !c.bloqueado && !['uso_interno', 'reservado'].includes(c.situacao_com)) cheios.set(c.tipo, (cheios.get(c.tipo) || 0) + 1);
+    }
+    const it = d.itens || {};
+    return {
+      q: 'Quantos cilindros de cada tamanho?',
+      ajuda: 'Toque no + do tamanho que o cliente pediu. O estoque separa os cilindros antes da rota.',
+      corpo: `<div class="lr-tam">${(S.tipos || []).map((t) => {
+        const n = Number(it[t.codigo]) || 0;
+        return `<div class="lr-tam-it ${n ? 'on' : ''}"><div><b>${esc(tipoLabelCurto(t))}</b><small>${cheios.get(t.codigo) || 0} cheio(s) na Play</small></div>
+          <div class="lr-mais"><button aria-label="Menos ${esc(t.codigo)}" onclick="lrQtd('${esc(t.codigo)}',-1)">−</button><span>${n}</span><button aria-label="Mais ${esc(t.codigo)}" onclick="lrQtd('${esc(t.codigo)}',1)">+</button></div></div>`;
+      }).join('')}</div>`,
+      falta: () => (Object.values(it).some((n) => Number(n) > 0) ? '' : 'Toque no + de pelo menos um tamanho.'),
+    };
+  },
+  sai: (d) => LR_PASSOS_BALCAO.sai(d),
+  quando: (d) => {
+    const js = lrJanelas();
+    if (d.data && d.turno && !js.some((j) => j.data === d.data && j.turno === d.turno) && situacaoJanelaFx(d.data, d.turno) === 'aberta') js.push({ data: d.data, turno: d.turno });
+    const reg = regrasFx();
+    const hoje = agoraFx().data;
+    const btn = (j) => `<button class="lr-op ${d.data === j.data && d.turno === j.turno ? 'on' : ''}" onclick="lrEscolherJanela('${j.data}','${j.turno}')">${esc(nomeDiaFx(j.data))} · ${esc(NOME_TURNO_FX[j.turno] || j.turno)}<small>${j.data === hoje ? `Aceita pedido até ${esc(reg[j.turno]?.corte || '')}` : esc(dataBR(j.data))}</small></button>`;
+    const outros = d.outraData ? turnosDoDiaFx(d.outraData).filter((t) => situacaoJanelaFx(d.outraData, t) === 'aberta') : [];
+    return {
+      q: 'Para quando?',
+      ajuda: 'Só aparecem as rotas que ainda aceitam pedido.',
+      corpo: `<div class="lr-ops">${js.map(btn).join('')}</div>
+        <div class="lr-aviso">Outra data: <input class="input lr-data" type="date" min="${esc(somarDiasIso(hoje, 1))}" value="${esc(d.outraData || '')}" onchange="lrOutraData(this.value)">
+          ${d.outraData ? (outros.map((t) => `<button class="btn ${d.data === d.outraData && d.turno === t ? 'pri' : ''}" onclick="lrEscolherJanela('${d.outraData}','${t}')">${esc(NOME_TURNO_FX[t])}</button>`).join(' ') || '<span>Sem rota neste dia.</span>') : ''}</div>`,
+      falta: () => (d.data && d.turno && situacaoJanelaFx(d.data, d.turno) === 'aberta' ? '' : 'Escolha a rota: o dia e o turno.'),
+    };
+  },
+  pedido: (d) => LR_PASSOS_BALCAO.pedido(d),
+  conferir: (d) => {
+    const linhas = [
+      ['Cliente', esc(d.cliente_nome)],
+      ['Endereço', esc(enderecoCurtoFx(d.cli))],
+      ['Pedido', esc(d.quer === 'casco' ? LR_CASCO_PEDIDO[d.casco]?.[0] : d.quer === 'decoracao' ? 'Entregar a decoração' : LR_QUER_PEDIDO[d.quer]?.[0])],
+    ];
+    if (d.quer === 'entregar') linhas.push(['Leva', Object.entries(d.itens || {}).filter(([, n]) => Number(n) > 0).map(([t, n]) => `${Number(n)}× ${esc(tamanhoLabelFx(t))}`).join('<br>')]);
+    if (pdVolta(d)) {
+      linhas.push([d.quer === 'trocar' ? 'Troca' : 'Busca', [...(d.volta || []).map((x) => `${esc(x.codigo)} · ${esc(x.tipo_nome)}`),
+        d.quer === 'casco' && d.cascoNota ? `Casco sem cadastro · ${esc(tamanhoLabelFx(d.cascoNota))}` : ''].filter(Boolean).join('<br>')]);
+    }
+    if (pdSaiCasco(d)) linhas.push(['Leva', (d.sai || []).map((x) => `${esc(x.codigo)} · ${esc(x.tipo_nome)}`).join('<br>')]);
+    if ((d.decor_ids || []).length) linhas.push(['Decoração', `${d.decor_ids.length} decoração(ões) vendida(s)`]);
+    linhas.push(['Rota', esc(`${nomeDiaFx(d.data)} · ${NOME_TURNO_FX[d.turno] || ''}`)]);
+    if (pdLevaAlgo(d)) linhas.push(['Pedido no Gestor', esc(String(d.pedido_gestor || '').trim())]);
+    return {
+      q: 'Confira e lance o pedido',
+      ajuda: 'Se algo estiver errado, toque em Voltar.',
+      corpo: `<div class="lr-conf">${linhas.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>`,
+      botao: 'Lançar o pedido',
+      falta: () => '',
+    };
+  },
+};
+async function lrConcluirPedido(lr) {
+  const d = lr.d;
+  const itens = [];
+  if (d.quer === 'entregar') for (const [t, n] of Object.entries(d.itens || {})) if (Number(n) > 0) itens.push({ tipo: 'entrega', tamanho: t, quantidade: Number(n) });
+  if (d.quer === 'trocar') for (const x of d.volta || []) itens.push({ tipo: 'troca', cilindro_recolha: x.codigo });
+  if (d.quer === 'buscar' || (d.quer === 'casco' && d.casco === 'buscar')) for (const x of d.volta || []) itens.push({ tipo: 'retirada', cilindro_recolha: x.codigo });
+  if (pdSaiCasco(d)) for (const x of d.sai || []) itens.push({ tipo: 'entrega', cilindro_entrega: x.codigo });
+  const nota = d.quer === 'casco' && d.casco === 'buscar' && d.cascoNota
+    ? `Buscar o casco do cliente (${tamanhoLabelFx(d.cascoNota)}) para encher. Casco ainda sem cadastro: cadastrar quando chegar.` : '';
+  const r = await api('/api/os/rota', {
+    method: 'POST',
+    body: {
+      cliente_id: d.cliente_id,
+      pedido_gestor: pdLevaAlgo(d) ? String(d.pedido_gestor || '').trim() : undefined,
+      data: d.data,
+      turno: d.turno,
+      itens,
+      decor_ids: d.decor_ids || [],
+      itens_texto: nota || undefined,
+      obs: d.quer === 'casco' ? `[Casco próprio · ${LR_CASCO_PEDIDO[d.casco]?.[0] || ''}]` : undefined,
+    },
+  });
+  const falta = r.checklist?.faltando || [];
+  const botoes = [];
+  if (falta.includes('contrato')) botoes.push(['Mandar o contrato', `acaoContratoOS(${Number(r.id)})`]);
+  if (falta.includes('nota')) botoes.push(['Marcar a nota', `abrirNotaOS(${Number(r.id)})`]);
+  botoes.push(['Lançar outro pedido', "abrirLinha('pedido')"], ['Ver os pedidos', "lrSair(true,'pedidos')"]);
+  const nomes = { contrato: 'contrato assinado', nota: 'nota', separacao: 'separação do estoque' };
+  return {
+    titulo: `Pedido ${r.numero} lançado`,
+    linhas: [`Rota da ${nomeJanelaFx(r.data_prevista || d.data, r.turno || d.turno)}.`, falta.length ? `Falta: ${falta.map((f) => nomes[f] || f).join(', ')}.` : 'Pronto para sair.'],
+    botoes,
+  };
+}
+function lrPassoDoErroPedido(d, msg) {
+  const m = String(msg || '');
+  if ((d.volta || []).some((x) => x.codigo && m.includes(x.codigo))) return 'volta';
+  if ((d.sai || []).some((x) => x.codigo && m.includes(x.codigo))) return 'sai';
+  if (/CPF|CNPJ/i.test(m)) { d.forcarCadastro = true; return 'cadastro'; }
+  if (/rota|janela|turno|fechou|encaixe/i.test(m)) { d.data = null; d.turno = null; return 'quando'; }
+  if (/Gestor/i.test(m)) return 'pedido';
+  if (/tamanho/i.test(m)) return 'tamanhos';
+  return null;
+}
+LR_FLUXOS.pedido = {
+  titulo: 'Pedido para entrega',
+  gaveta: 'pedido',
+  ordem: ['cliente', 'quer', 'casco', 'cadastro', 'volta', 'tamanhos', 'sai', 'quando', 'pedido', 'conferir'],
+  ativo: (id, d) => ({
+    cliente: true,
+    quer: d.quer !== 'decoracao',
+    casco: d.quer === 'casco',
+    cadastro: pdCadastroFalta(d),
+    volta: pdVolta(d),
+    tamanhos: d.quer === 'entregar',
+    sai: pdSaiCasco(d),
+    quando: true,
+    pedido: pdLevaAlgo(d),
+    conferir: true,
+  })[id],
+  passo: (id, d) => LR_PASSOS_PEDIDO[id](d),
+  concluir: lrConcluirPedido,
+  passoDoErro: lrPassoDoErroPedido,
+};
+
+// ---------- atalhos antigos ----------
+// Quem usa gavetas nunca cai na janela antiga de OS: os botões "Entregar", "Trocar", "Agendar entrega" etc.
+// abrem a linha reta certa, já com o que se sabe preenchido, e param na primeira pergunta em aberto.
+function lrPularRespondidos(lr) {
+  for (let k = 0; k < 12; k++) {
+    const ids = lrNormalizar(lr);
+    const i = ids.indexOf(lr.passo);
+    if (i < 0 || i >= ids.length - 1 || ['contrato', 'conferir'].includes(lr.passo)) return;
+    const P = LR_FLUXOS[lr.fluxo].passo(lr.passo, lr.d);
+    if (P.falta && P.falta()) return;
+    lr.passo = ids[i + 1];
+  }
+}
+async function linhaDoAtalho(modo, pre = {}) {
+  const gav = gavetasDoUsuario(S.eu);
+  if (!(await lrConfirmarDescarte())) return;
+  if (!S.cilData?.cilindros?.length || !S.clientesBase?.length) {
+    try { const [c, cl] = await Promise.all([api('/api/cilindros/matriz'), api('/api/clientes')]); S.cilData = c; S.clientesBase = cl; } catch {}
+  }
+  const rota = pre.canal === 'rota' || (pre.decor_ids || []).length > 0;
+  let fluxo;
+  let quer;
+  const extra = {};
+  if ((rota || !gav.includes('balcao')) && gav.includes('pedido')) {
+    fluxo = 'pedido';
+    quer = (pre.decor_ids || []).length ? 'decoracao' : modo === 'troca' ? 'trocar' : modo === 'retirada' ? 'buscar' : modo === 'enchimento' ? 'casco' : 'entregar';
+    if ((pre.decor_ids || []).length) extra.decor_ids = pre.decor_ids.map(Number);
+    if (modo === 'enchimento') extra.casco = pre.enchEtapa === 'devolver' ? 'levar' : 'buscar';
+    if (pre.data_programada && pre.turno && situacaoJanelaFx(pre.data_programada, pre.turno) === 'aberta') { extra.data = pre.data_programada; extra.turno = pre.turno; }
+  } else if (gav.includes('balcao')) {
+    fluxo = 'balcao';
+    quer = modo === 'troca' ? 'trocar' : modo === 'retirada' ? 'devolver' : modo === 'enchimento' ? 'casco' : 'levar';
+    if (modo === 'enchimento') extra.casco = pre.enchEtapa === 'devolver' ? 'buscar' : 'trouxe';
+  } else {
+    toast('Esta tarefa é de outra função.', 'err');
+    return;
+  }
+  const cil = (cod) => (cod ? lrCil(codigoLidoFx(cod)) : null);
+  const clienteId = pre.cliente_id || cil(pre.cilindro_retorno)?.cliente_id || cil(pre.cilindro_saida)?.dono_cliente_id || null;
+  S.lr = lrNova(fluxo, { quer, ...extra });
+  const lr = S.lr;
+  if (clienteId) await lrEscolherCliente(clienteId, false);
+  if (S.lr !== lr) return;
+  if (pre.cilindro_retorno && LR_FLUXOS[fluxo].ativo('volta', lr.d)) lrAddCil('volta', pre.cilindro_retorno);
+  if (pre.cilindro_saida && LR_FLUXOS[fluxo].ativo('sai', lr.d)) lrAddCil('sai', pre.cilindro_saida);
+  lr.erro = '';
+  lrPularRespondidos(lr);
+  if (S.aba !== 'gaveta' || S.gaveta !== LR_FLUXOS[fluxo].gaveta) ir('gaveta', LR_FLUXOS[fluxo].gaveta);
+  else render();
+}
 
 // ======================== SHELL (5 ÁREAS DIRETAS E SEM DUPLICAÇÃO) ========================
 function render() {

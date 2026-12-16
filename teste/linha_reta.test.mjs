@@ -309,3 +309,82 @@ test('Balcão · voltar não apaga, erro do servidor volta ao passo do cilindro,
   assert.ok(p.rodar('S.lr'), 'com dados, pede confirmação antes de sair');
   assert.match(p.el('confirm-root'), /Sair sem registrar/);
 });
+
+test('Pedido · entregar: tamanhos, só rotas abertas, nº do Gestor; o pedido nasce e a tela diz o que falta', async () => {
+  const { env, semCtr } = await montarDados();
+  const p = await abrirPagina(env, 'karen@play.test');
+  await p.gaveta('pedido');
+  assert.equal(p.passo(), 'cliente', 'a gaveta abre direto na primeira pergunta');
+  await p.rodar(`lrEscolherCliente(${semCtr.id})`);
+  for (const t of ['Entregar cilindro cheio', 'Trocar na casa do cliente', 'Buscar cilindro de volta', 'Casco do cliente']) assert.ok(p.tela().includes(t), `faltou "${t}"`);
+  await p.rodar(`lrSet('quer','entregar',true)`);
+  assert.equal(p.passo(), 'tamanhos');
+  await p.rodar('lrContinuar()');
+  assert.equal(p.passo(), 'tamanhos', 'sem tamanho não segue');
+  assert.match(p.erro(), /tamanho/);
+  p.rodar(`lrQtd('PP',1)`);
+  p.rodar(`lrQtd('PP',1)`);
+  assert.equal(p.rodar('S.lr.d.itens.PP'), 2);
+  await p.rodar('lrContinuar()');
+  assert.equal(p.passo(), 'quando');
+  const js = JSON.parse(p.rodar('JSON.stringify(lrJanelas())'));
+  assert.ok(js.length >= 1, 'há rota para escolher');
+  for (const j of js) assert.equal(p.rodar(`situacaoJanelaFx('${j.data}','${j.turno}')`), 'aberta', 'só aparece rota que ainda aceita pedido');
+  await p.rodar(`lrEscolherJanela('${js[0].data}','${js[0].turno}')`);
+  assert.equal(p.passo(), 'pedido');
+  p.rodar(`lrSet('pedido_gestor','G-55')`);
+  await p.rodar('lrContinuar()');
+  assert.equal(p.passo(), 'conferir');
+  semErroDeTela(p.tela(), 'conferir pedido');
+  assert.match(p.tela(), /2× /);
+  await p.rodar('lrContinuar()');
+  assert.ok(p.rodar('S.lr.fim'), p.erro() || 'não terminou');
+  const os = await env.DB.prepare(`SELECT id, numero, canal, data_prevista, turno FROM ordens_servico WHERE pedido_gestor = 'G-55'`).first();
+  assert.equal(os.canal, 'rota');
+  assert.equal(os.data_prevista, js[0].data);
+  assert.equal(os.turno, js[0].turno);
+  const n = await env.DB.prepare(`SELECT count(*) n FROM rotas_paradas WHERE os_id = ? AND tipo = 'entrega' AND capacidade_solicitada = 'PP'`).bind(os.id).first('n');
+  assert.equal(n, 2);
+  assert.match(p.tela(), new RegExp(os.numero));
+  assert.match(p.tela(), /Mandar o contrato/, 'cliente sem contrato: a tela final oferece mandar');
+});
+
+test('Pedido · buscar usa o cilindro que está com o cliente e não pede nº do Gestor; trocar pede', async () => {
+  const { env, buffet, x } = await montarDados();
+  const p = await abrirPagina(env, 'karen@play.test');
+  await p.gaveta('pedido');
+  await p.rodar(`lrEscolherCliente(${buffet.id})`);
+  await p.rodar(`lrSet('quer','buscar',true)`);
+  assert.equal(p.passo(), 'volta');
+  assert.match(p.tela(), new RegExp(x), 'o cilindro que está com o cliente aparece para tocar');
+  assert.ok(!p.rodar('lrPassos()').includes('pedido'), 'buscar não pede o nº do Gestor');
+  p.rodar(`lrAddCil('volta','${x}')`);
+  await p.rodar('lrContinuar()');
+  assert.equal(p.passo(), 'quando');
+  const j = JSON.parse(p.rodar('JSON.stringify(lrJanelas()[0])'));
+  await p.rodar(`lrEscolherJanela('${j.data}','${j.turno}')`);
+  assert.equal(p.passo(), 'conferir');
+  await p.rodar('lrContinuar()');
+  assert.ok(p.rodar('S.lr.fim'), p.erro() || 'não terminou');
+  const par = await env.DB.prepare(`SELECT p.tipo, c.codigo FROM rotas_paradas p JOIN cilindros c ON c.id = p.cilindro_recolha_id`).first();
+  assert.deepEqual({ ...par }, { tipo: 'retirada', codigo: x });
+
+  p.rodar(`abrirLinha('pedido')`);
+  await p.rodar(`lrEscolherCliente(${buffet.id})`);
+  await p.rodar(`lrSet('quer','trocar',true)`);
+  assert.ok(p.rodar('lrPassos()').includes('pedido'), 'trocar leva cheio: pede o nº do Gestor');
+});
+
+test('Pedido · cliente sem endereço: a linha pede o cadastro antes de lançar', async () => {
+  const { env } = await montarDados();
+  const r = await env.DB.prepare(`INSERT INTO clientes (nome, whatsapp) VALUES ('Sem Endereco Teste', '41988880000')`).run();
+  const p = await abrirPagina(env, 'karen@play.test');
+  await p.gaveta('pedido');
+  await p.rodar(`lrEscolherCliente(${r.meta.last_row_id})`);
+  await p.rodar(`lrSet('quer','buscar',true)`);
+  assert.equal(p.passo(), 'cadastro');
+  assert.match(p.tela(), /endereço/);
+  await p.rodar('lrContinuar()');
+  assert.equal(p.passo(), 'cadastro', 'sem endereço não segue');
+});
+
