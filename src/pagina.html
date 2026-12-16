@@ -1409,6 +1409,10 @@ function proximaTarefa() {
   }
   if (gav.includes('cobrar') && contagemGaveta('cobrar')) return { titulo: `Cobrar ${contagemGaveta('cobrar')} diária(s) em atraso`, sub: 'A mensagem do WhatsApp já vem pronta.', botao: 'Cobrar agora', acao: acaoGaveta('cobrar') };
   if (gav.includes('encher') && filaEncher().length) return { titulo: `Encher ${filaEncher().length} cilindro(s) vazio(s) ou com sobra`, sub: '', botao: 'Encher', acao: `ir('gaveta','encher')` };
+  if (gav.includes('pedido')) {
+    const op = (S.centralData?.itens || []).find((i) => i.nivel === 'prevenir' && i.dono_papel === 'vendas');
+    if (op) return { titulo: op.titulo, sub: op.detalhe || '', botao: op.acao_label || 'Abrir', acao: `executarAcaoCentral('${esc(op.id)}')` };
+  }
   if (separaDecorNaGaveta() && decorPendentes()) return { titulo: `Separar o material de ${decorPendentes()} decoração(ões)`, sub: 'A lista já vem somada, com a reserva.', botao: 'Separar', acao: `ir('decoracao','separar')` };
   return null;
 }
@@ -1478,6 +1482,8 @@ async function carregarInicioGavetas() {
   if (gav.some((g) => ['separar', 'pedidos', 'rota'].includes(g))) tarefas.push(carregarQuadrosGaveta());
   if (gav.includes('cobrar')) tarefas.push(api('/api/diarias?status=todos').then((d) => { S.diariasDados = d; }));
   if (separaDecorNaGaveta()) tarefas.push(api(`/api/decoracao/separacao?data=${hojeIso()}`).then((r) => { S.decorSep = r; }));
+  // Vendas: sem pendência, a próxima tarefa é oferecer a próxima carga a quem está para vencer.
+  if (gav.includes('pedido')) tarefas.push(api('/api/central?dono=vendas').then((c) => { S.centralData = c; }));
   await Promise.allSettled(tarefas);
   render();
 }
