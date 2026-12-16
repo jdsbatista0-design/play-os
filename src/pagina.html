@@ -1338,6 +1338,7 @@ const GAVETAS = {
   encher: { titulo: 'Encher', sub: 'Cilindros vazios ou com sobra', ic: () => IC.cil },
   rota: { titulo: 'Minha rota', curto: 'Rota', sub: 'Paradas de hoje', ic: () => IC.out, destino: ['rotas'], ativo: () => S.aba === 'rotas' },
   contratos: { titulo: 'Contratos', sub: 'Para assinar e assinados', ic: () => IC.tag, destino: ['clientes', 'contratos'], ativo: () => S.aba === 'clientes' && S.cliSub === 'contratos' && (S.ctrSit !== 'atrasado' || !gavetasDoUsuario(S.eu).includes('cobrar')) },
+  caca: { titulo: 'Caça-cilindros', sub: 'Cilindros fora do prazo com o cliente', ic: () => IC.search, destino: ['cilindros', 'caca'], ativo: () => S.aba === 'cilindros' },
   cobrar: { titulo: 'Cobrar', sub: 'Diárias em atraso', ic: () => IC.send, destino: ['clientes', 'diarias'], ativo: () => S.aba === 'clientes' && S.cliSub === 'contratos' && S.ctrSit === 'atrasado' },
   prazos: { titulo: 'Prazos', sub: 'Prorrogações e prazos dos pedidos', ic: () => IC.chart, destino: ['gestao', 'tma'], ativo: () => S.aba === 'gestao' },
   // Vendedora: catálogo e vendas. Produção: separar o material (a tela abre só no que a pessoa faz).
@@ -1345,12 +1346,12 @@ const GAVETAS = {
 };
 function gavetasDoUsuario(eu) {
   if (!eu) return [];
-  if (eu.gestao) return ['balcao', 'pedido', 'pedidos', 'separar', 'receber', 'encher', 'rota', 'contratos', 'cobrar', 'prazos', 'decoracao'];
+  if (eu.gestao) return ['balcao', 'pedido', 'pedidos', 'separar', 'receber', 'encher', 'rota', 'contratos', 'cobrar', 'caca', 'prazos', 'decoracao'];
   const f = eu.funcao;
   if (['vendas', 'comercial'].includes(f)) return ['balcao', 'pedido', 'pedidos', 'contratos', 'decoracao'];
   if (['estoque', 'operacao'].includes(f)) return ['balcao', 'separar', 'receber', 'encher'];
   if (['motorista', 'entrega'].includes(f)) return ['rota'];
-  if (f === 'coordenacao') return ['cobrar', 'contratos', 'prazos'];
+  if (f === 'coordenacao') return ['cobrar', 'caca', 'contratos', 'prazos'];
   if (['producao', 'montagem', 'personalizacao'].includes(f)) return ['decoracao'];
   return [];
 }

@@ -42,11 +42,11 @@ test('Gavetas: cada função vê só as gavetas do seu trabalho', () => {
   assert.deepEqual(g('estoque'), ['balcao', 'separar', 'receber', 'encher']);
   assert.deepEqual(g('entrega'), ['rota']);
   assert.deepEqual(g('motorista'), ['rota']);
-  assert.deepEqual(g('coordenacao'), ['cobrar', 'contratos', 'prazos']);
+  assert.deepEqual(g('coordenacao'), ['cobrar', 'caca', 'contratos', 'prazos']);
   assert.deepEqual(g('montagem'), ['decoracao']);
   assert.deepEqual(g('personalizacao'), ['decoracao']);
   assert.deepEqual(g('producao'), ['decoracao']);
-  assert.deepEqual(g('gestao', true), ['balcao', 'pedido', 'pedidos', 'separar', 'receber', 'encher', 'rota', 'contratos', 'cobrar', 'prazos', 'decoracao']);
+  assert.deepEqual(g('gestao', true), ['balcao', 'pedido', 'pedidos', 'separar', 'receber', 'encher', 'rota', 'contratos', 'cobrar', 'caca', 'prazos', 'decoracao']);
 });
 
 test('Início do funcionário: só as gavetas dele e a próxima tarefa, sem números da gestão nem atalhos repetidos', () => {
