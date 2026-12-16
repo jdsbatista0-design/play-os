@@ -4055,6 +4055,7 @@ function telaVisaoGeral() {
   const isMot = !S.eu?.gestao && ['motorista', 'entrega'].includes(S.eu?.funcao);
   const faltasTxt = (sig.tamanhos_em_falta || []).map((t) => tipoLabel(t)).join(', ');
   // Ações principais na ordem do trabalho de cada função (pedido do Jow, 14/12/2026): a primeira ocupa a linha toda.
+  // A gestão não tem esses botões: o Hoje dela fica com números e pendências e o trabalho se faz pelo menu (Jow, 16/12/2026 16:15).
   const btnNovaOS = (cls) => `<button class="act-big pri ${cls}" onclick="iniciarFluxo('entrega')"><span class="act-ic">${IC.out}</span><div><b>Nova OS (Entrega / Troca)</b><span>Abrir atendimento (${sig.cheios_prontos || 0} prontos)</span></div></button>`;
   const btnRetirada = (cls) => `<button class="act-big ok ${cls}" onclick="iniciarFluxo('retirada')"><span class="act-ic">${IC.in}</span><div><b>Nova OS (Retirada)</b><span>Recolher ou receber devolução</span></div></button>`;
   const btnCarga = (cls) => `<button class="act-big acc ${cls}" onclick="abrirModalCargaFornecedor()"><span class="act-ic">${IC.dl}</span><div><b>Carga White Martins</b><span>Entrada de fornecedor com NF</span></div></button>`;
@@ -4100,7 +4101,7 @@ function telaVisaoGeral() {
 
   return `
     ${faixaFluxoHoje()}
-    ${podeCriarOS ? `<div class="hero-actions">${acoesHoje.join('')}</div>` : ''}
+    ${podeCriarOS && !S.eu?.gestao ? `<div class="hero-actions">${acoesHoje.join('')}</div>` : ''}
 
     <div class="central-hero ${cnt.agora ? 'urg' : ''}">${esc(c?.frase || 'Carregando resumo do dia...')}
       ${primeiro ? `<button class="btn central-go" onclick="executarAcaoCentral('${esc(primeiro.id)}')">Começar: ${esc(primeiro.acao_label)} →</button>` : ''}

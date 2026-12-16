@@ -138,6 +138,21 @@ test('Menu lateral comprido: redesenhar a tela não volta o menu para o topo e m
   assert.equal(nav.rolouAte, 'item aceso', 'o item aceso ficou escondido embaixo do menu');
 });
 
+test('Hoje da gestão: sem os botões grandes antigos de OS; números e pendências continuam', () => {
+  // Decisão do Jow (16/12/2026 16:15): "Tirar do Hoje". O Hoje da gestão fica com números e pendências; o trabalho se faz pelo menu.
+  const central = {
+    itens: [{ id: 'p1', nivel: 'agora', tipo: 'os_atrasada', titulo: 'Cliente esperando a entrega', detalhe: 'Pedido de ontem', dono_nome: 'Vendas', acao_label: 'Abrir pedido', acao: 'abrir_os', ref: {} }],
+    contadores: { agora: 1, hoje: 0, prevenir: 0, total: 1 },
+    sinais: { clientes_esperando: 1, fora_do_controle: 3, diarias_a_receber: 0, cheios_prontos: 9, tamanhos_em_falta: [] },
+    frase: '1 pendência agora.',
+  };
+  const { ctx, html } = carregarPagina(eu('gestao', true), { dados: { central } });
+  vm.runInContext(`S.aba = 'inicio'; render();`, ctx);
+  const h = html();
+  for (const t of ['Nova OS (Entrega / Troca)', 'Nova OS (Retirada)', 'Carga White Martins', 'Encher cilindro', 'hero-actions']) assert.ok(!h.includes(t), `o Hoje da gestão ainda mostra "${t}"`);
+  for (const t of ['Fora do controle', 'Cheios prontos', '1 pendência agora.', 'Começar: Abrir pedido', 'Cliente esperando a entrega']) assert.ok(h.includes(t), `o Hoje da gestão perdeu "${t}"`);
+});
+
 test('Gestão: chegar em Clientes ou Cilindros por um atalho abre o grupo Gestão do menu', () => {
   for (const destino of [`ir('clientes')`, `ir('cilindros','frota')`]) {
     const { ctx, html } = carregarPagina(eu('gestao', true));
