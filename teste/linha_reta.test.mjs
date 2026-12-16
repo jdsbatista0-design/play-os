@@ -488,3 +488,23 @@ test('Cada gaveta de cada função abre sem erro e sem tela de acesso negado', a
   }
 });
 function acaoDe(p, g) { return p.rodar(`acaoGaveta('${g}')`); }
+
+test('Pedido · marcar a nota na tela final atualiza o que falta', async () => {
+  const { env, buffet } = await montarDados();
+  const p = await abrirPagina(env, 'karen@play.test');
+  await p.gaveta('pedido');
+  await p.rodar(`lrEscolherCliente(${buffet.id})`);
+  await p.rodar(`lrSet('quer','entregar',true)`);
+  p.rodar(`lrQtd('PP',1)`);
+  await p.rodar('lrContinuar()');
+  const j = JSON.parse(p.rodar('JSON.stringify(lrJanelas()[0])'));
+  await p.rodar(`lrEscolherJanela('${j.data}','${j.turno}')`);
+  p.rodar(`lrSet('pedido_gestor','G-61')`);
+  await p.rodar('lrContinuar()');
+  await p.rodar('lrContinuar()');
+  assert.match(p.tela(), /Falta: nota/);
+  const id = (await env.DB.prepare(`SELECT id FROM ordens_servico WHERE pedido_gestor = 'G-61'`).first()).id;
+  await p.rodar(`api('/api/os/${id}/nota',{method:'POST',body:{numero:'7001'}}).then(() => atualizarFluxoTela())`);
+  assert.ok(!/Falta: nota/.test(p.tela()), 'depois da nota, a tela final não pede mais a nota');
+  assert.ok(!/Marcar a nota/.test(p.tela()));
+});

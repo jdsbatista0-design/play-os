@@ -1462,7 +1462,7 @@ async function carregarGaveta() {
     tarefas.push(api('/api/cilindros/matriz').then((c) => { S.cilData = c; S.tipos = c.tipos || S.tipos; }));
   }
   if (['balcao', 'pedido'].includes(id) || !S.clientesBase?.length) tarefas.push(api('/api/clientes').then((cl) => { S.clientesBase = cl; }));
-  if (['separar', 'pedidos'].includes(id)) tarefas.push(carregarQuadrosGaveta());
+  if (['separar', 'pedidos'].includes(id) || S.lr?.fim?.os_id) tarefas.push(carregarQuadrosGaveta());
   if (id === 'separar' && separaDecorNaGaveta()) tarefas.push(api(`/api/decoracao/separacao?data=${hojeIso()}`).then((r) => { S.decorSep = r; }));
   await Promise.allSettled(tarefas);
   render();
@@ -1724,6 +1724,7 @@ function telaLinha() {
   </div>`;
 }
 function telaLinhaFim(lr) {
+  if (lr.fim.os_id) { const c = cardsGaveta().find((x) => Number(x.id) === lr.fim.os_id); if (c) lr.fim = lrFimPedido(c); }
   const f = lr.fim;
   return `<div class="lr"><div class="lr-fim">
     <div class="lr-ok">✓</div>
@@ -2455,16 +2456,20 @@ async function lrConcluirPedido(lr) {
       obs: d.quer === 'casco' ? `[Casco próprio · ${LR_CASCO_PEDIDO[d.casco]?.[0] || ''}]` : undefined,
     },
   });
-  const falta = r.checklist?.faltando || [];
+  return lrFimPedido(r);
+}
+// Tela final do pedido: o que falta vem do pedido (atualiza quando a nota ou o contrato chegam).
+function lrFimPedido(os) {
+  const falta = os.checklist?.faltando || [];
   const botoes = [];
-  if (falta.includes('contrato')) botoes.push(['Mandar o contrato', `acaoContratoOS(${Number(r.id)})`]);
-  if (falta.includes('nota')) botoes.push(['Marcar a nota', `abrirNotaOS(${Number(r.id)})`]);
+  if (falta.includes('contrato')) botoes.push(['Mandar o contrato', `acaoContratoOS(${Number(os.id)})`]);
+  if (falta.includes('nota')) botoes.push(['Marcar a nota', `abrirNotaOS(${Number(os.id)})`]);
   botoes.push(['Lançar outro pedido', "abrirLinha('pedido')"], ['Ver os pedidos', "lrSair(true,'pedidos')"]);
-  const nomes = { contrato: 'contrato assinado', nota: 'nota', separacao: 'separação do estoque' };
   return {
-    titulo: `Pedido ${r.numero} lançado`,
-    linhas: [`Rota da ${nomeJanelaFx(r.data_prevista || d.data, r.turno || d.turno)}.`, falta.length ? `Falta: ${falta.map((f) => nomes[f] || f).join(', ')}.` : 'Pronto para sair.'],
+    titulo: `Pedido ${os.numero} lançado`,
+    linhas: [`Rota da ${nomeJanelaFx(os.data_prevista, os.turno)}.`, falta.length ? `Falta: ${falta.map((f) => LR_FALTA_NOMES[f] || f).join(', ')}.` : 'Pronto para sair.'],
     botoes,
+    os_id: Number(os.id),
   };
 }
 function lrPassoDoErroPedido(d, msg) {
