@@ -151,7 +151,7 @@ Pedido do Jow: "o funcionário precisa seguir em uma linha reta, cada assunto nu
 - Dentro da gaveta, **uma pergunta por tela**, com "passo X de Y". Voltar não apaga o que foi preenchido. Sair com algo preenchido pede confirmação. Erro do servidor volta ao passo que precisa de ajuste.
 - **Balcão:** o cilindro da Play só sai com contrato assinado. A tela gera o contrato, manda o link pelo WhatsApp e segue sozinha quando o cliente assina. Sem CPF/CNPJ, a tela pede para completar o cadastro.
 - **Pedido para entrega:** só aparecem as rotas que ainda aceitam pedido. Pede o endereço completo do cliente (regra de 06/12/2026) e o CPF/CNPJ quando sai cilindro da Play. O recado para o motorista é opcional, na última tela. O pedido nasce mesmo sem contrato ou nota; a tela final mostra o que falta, com o botão de cada coisa. Sem pendência, a próxima tarefa da vendedora é oferecer a próxima carga a quem está para vencer.
-- **Uma porta por assunto:** quem usa gavetas não vê "+ Nova OS", o botão flutuante, a busca geral nem o "Identificar". Os atalhos antigos ("Entregar", "Agendar entrega" da decoração etc.) abrem a gaveta certa. A janela antiga de OS fica só para a gestão.
+- **Uma porta por assunto:** quem usa gavetas não vê "+ Nova OS", o botão flutuante, a busca geral nem o "Identificar". Os atalhos antigos ("Entregar", "Agendar entrega" da decoração etc.) abrem a gaveta certa. A janela antiga de OS fica só para a gestão, pelos botões dentro das telas (ficha do cilindro, pendências do Hoje); a gestão também não tem o "+ Nova OS" do topo nem o botão flutuante (proposta de 16/12/2026, aguardando o Jow).
 
 ---
 
