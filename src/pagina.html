@@ -9553,6 +9553,7 @@ function telaConfiguracoes() {
           </div>
           <div class="grid g2">
             <div class="field"><label>Rota no sábado</label><select class="input" name="rota_sabado"><option value="nao" ${(pMap.rota_sabado || 'nao') !== 'manha' ? 'selected' : ''}>Sem rota no sábado</option><option value="manha" ${pMap.rota_sabado === 'manha' ? 'selected' : ''}>Só de manhã</option></select></div>
+            <div class="field"><label>Entrega precisa de nota?</label><select class="input" name="nota_exige_entrega"><option value="0" ${pMap.nota_exige_entrega !== '1' ? 'selected' : ''}>Não</option><option value="1" ${pMap.nota_exige_entrega === '1' ? 'selected' : ''}>Sim</option></select></div>
             <div class="field"><label>Coleta precisa de nota?</label><select class="input" name="nota_exige_retirada"><option value="0" ${pMap.nota_exige_retirada !== '1' ? 'selected' : ''}>Não</option><option value="1" ${pMap.nota_exige_retirada === '1' ? 'selected' : ''}>Sim</option></select></div>
           </div>
           <button class="btn sm pri">Salvar horários</button>

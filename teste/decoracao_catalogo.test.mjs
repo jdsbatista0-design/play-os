@@ -141,7 +141,7 @@ test('Separação: o Álvaro vê o que pôr na rua (balões somados por cor + re
   const v = await Decor.venderModelo(env, karen, m.id, { quantidade: 1, cliente_id: festa.id, data_evento: DIA, fechada: true });
   const os = await Fluxo.criarOSRota(env, karen, { cliente_id: festa.id, pedido_gestor: '7100', decor_ids: [v.id] }, { agora: as('08:00') });
   assert.equal(os.decoracoes.length, 1);
-  assert.deepEqual(os.checklist.faltando.sort(), ['nota', 'separacao']);
+  assert.deepEqual(os.checklist.faltando.sort(), ['separacao'], 'a nota não trava o pedido (Jow, 16/12/2026 20:32)');
 
   const sep = await Decor.listaSeparacaoDecor(env, alvaro, new URLSearchParams({ os_id: String(os.id) }));
   assert.equal(sep.decoracoes.length, 1);

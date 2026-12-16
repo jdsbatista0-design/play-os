@@ -498,6 +498,9 @@ function acaoDe(p, g) { return p.rodar(`acaoGaveta('${g}')`); }
 
 test('Pedido · marcar a nota na tela final atualiza o que falta', async () => {
   const { env, buffet } = await montarDados();
+  // A nota só trava o pedido com a chave "Entrega precisa de nota?" ligada (desligada por padrão desde 16/12/2026 20:32).
+  await env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES ('nota_exige_entrega', '1')`).run();
+  await (await import('../src/util.js')).params(env, { forcar: true });
   const p = await abrirPagina(env, 'karen@play.test');
   await p.gaveta('pedido');
   await p.rodar(`lrEscolherCliente(${buffet.id})`);

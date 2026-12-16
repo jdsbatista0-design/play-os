@@ -43,11 +43,15 @@ function diaUtil(base = hojeBR()) {
 const DIA = diaUtil();
 const as = (hora, data = DIA) => ({ data, hora });
 const R = regrasRota({});
+const RN = regrasRota({ nota_exige_entrega: '1' }); // gestão ligou "Entrega precisa de nota?"
 
-async function setup() {
+async function setup(opts = {}) {
   const env = criarEnvMemoria();
   await garantirEsquema(env);
   await env.DB.prepare(`UPDATE cilindro_tipos SET bar_cheio = 200`).run();
+  // Estes cenários testam a nota ligada (Configurações › Entrega precisa de nota? = Sim). Desligada é o padrão
+  // desde 16/12/2026 20:32 e tem cenário próprio no fim do arquivo.
+  if (opts.nota !== false) await env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES ('nota_exige_entrega', '1')`).run();
   const mk = async (nome, perfil, funcao) => {
     const r = await env.DB.prepare(`INSERT INTO usuarios (nome, email, senha_hash, sal, perfil, funcao, ativo) VALUES (?,?,'x','y',?,?,1)`)
       .bind(nome, `${nome.toLowerCase()}@play.test`, perfil, funcao).run();
@@ -96,12 +100,18 @@ test('Regras puras: corte das 10h, fim das 12h, tarde, sábado sem rota e próxi
 
 test('Regras puras: conferência (nota, separação, contrato) e o que o corte faz com cada pedido', () => {
   const entrega = { tipos: ['entrega'], exige_contrato: true, contrato_ok: true, nota_status: 'pendente', separado_em: null };
+  // Jow (16/12/2026 20:32): "não precisa se preocupar com a nota". Sem a chave ligada, a nota não trava o pedido.
   let chk = checklistOS(entrega, R);
+  assert.deepEqual(chk.faltando, ['separacao']);
+  assert.equal(chk.nota, 'nao_se_aplica');
+  assert.equal(checklistOS({ ...entrega, separado_em: '2026-12-14 11:00:00' }, R).pronto, true, 'contrato assinado e separado: pronto, sem nota');
+  // Com a chave "Entrega precisa de nota?" ligada, volta a valer a nota
+  chk = checklistOS(entrega, RN);
   assert.deepEqual(chk.faltando, ['nota', 'separacao']);
   assert.equal(chk.pronto, false);
   assert.equal(textoFaltando(chk.faltando), 'faltou nota e separação');
 
-  chk = checklistOS({ ...entrega, nota_status: 'emitida', separado_em: '2026-12-14 11:00:00' }, R);
+  chk = checklistOS({ ...entrega, nota_status: 'emitida', separado_em: '2026-12-14 11:00:00' }, RN);
   assert.equal(chk.pronto, true);
 
   chk = checklistOS({ tipos: ['retirada'], nota_status: 'pendente' }, R);
@@ -113,7 +123,7 @@ test('Regras puras: conferência (nota, separação, contrato) e o que o corte f
   assert.deepEqual(chk.faltando, ['separacao'], 'Decoração/balões também precisam ser separados');
 
   const aberta = { status: 'aberta', data_prevista: DIA, turno: 'manha' };
-  const naoPronto = checklistOS(entrega, R);
+  const naoPronto = checklistOS(entrega, RN);
   const pronto = { pronto: true, faltando: [] };
   assert.equal(decidirCorte(aberta, naoPronto, as('09:59'), R), null, 'Antes do corte, nada muda');
   const d1 = decidirCorte(aberta, naoPronto, as('10:01'), R);
@@ -289,4 +299,15 @@ test('Coleta não precisa de nota; pedido só de balões sai e é entregue sem c
   assert.equal(r2.data_prevista, amanha);
   const par = await env.DB.prepare(`SELECT data_programada FROM rotas_paradas WHERE os_id = ?`).bind(re.id).first('data_programada');
   assert.equal(par, amanha, 'A parada acompanha a data da OS');
+});
+
+test('Padrão (Jow, 16/12/2026 20:32): a nota não trava o pedido; contrato assinado e separado, ele vai sozinho para a rota', async () => {
+  const { env, karen, alvaro, buffet } = await setup({ nota: false });
+  const os = await Fluxo.criarOSRota(env, karen, {
+    cliente_id: buffet.id, pedido_gestor: 'G-900', data: DIA, turno: 'manha', itens: [{ tipo: 'entrega', tamanho: 'T', quantidade: 1 }],
+  }, { agora: as('08:30') });
+  assert.ok(!os.checklist.faltando.includes('nota'), 'sem a chave ligada, a nota não entra no que falta');
+  assert.equal(os.checklist.nota, 'nao_se_aplica');
+  const sep = await Fluxo.marcarSeparacaoOS(env, alvaro, os.id, {}, { agora: as('08:45') }).catch((e) => e);
+  if (!(sep instanceof Error)) assert.ok(!sep.checklist.faltando.includes('nota'));
 });

@@ -484,6 +484,8 @@ const PARAMETROS_PADRAO = {
   rota_tarde_fim: '18:00',
   rota_sabado: 'nao',
   nota_exige_retirada: '0',
+  // Jow (16/12/2026 20:32): "não precisa se preocupar com a nota". A nota não trava o pedido, a não ser que a gestão ligue.
+  nota_exige_entrega: '0',
 };
 
 // As 7 capacidades oficiais da Play Balão (m³)

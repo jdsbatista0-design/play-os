@@ -428,7 +428,7 @@ async function salvarParametros(env, u, b) {
       ops.push(env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES (?, ?)`).bind(k, h));
     } else if (k === 'rota_sabado') {
       ops.push(env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES (?, ?)`).bind(k, v === 'manha' ? 'manha' : 'nao'));
-    } else if (k === 'nota_exige_retirada') {
+    } else if (k === 'nota_exige_retirada' || k === 'nota_exige_entrega') {
       ops.push(env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES (?, ?)`).bind(k, v === true || v === '1' || v === 1 ? '1' : '0'));
     }
   }

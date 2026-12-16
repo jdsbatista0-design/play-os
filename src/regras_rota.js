@@ -1,7 +1,8 @@
 // Regras da rota em turnos (pedido do Jow, 14/12/2026). Funções puras, sem banco.
 //
 // O dia tem duas rotas: MANHÃ e TARDE. Cada uma tem:
-//   - CORTE: hora limite para o pedido estar pronto (nota emitida, separado e contrato assinado);
+//   - CORTE: hora limite para o pedido estar pronto (separado e contrato assinado; a nota só se a gestão ligar
+//     "Entrega precisa de nota?" — desligada por padrão desde 16/12/2026 20:32, pedido do Jow);
 //   - FIM: hora até a qual o motorista entrega.
 // No corte, o pedido que não está pronto passa sozinho para a próxima rota, com o motivo registrado.
 // A rota sai com o que está pronto: um pedido não segura o outro.
@@ -34,6 +35,7 @@ export function regrasRota(p = {}) {
     tarde: { corte: hora(p.rota_tarde_corte, '14:00'), fim: hora(p.rota_tarde_fim, '18:00') },
     sabado: String(p.rota_sabado || 'nao') === 'manha' ? 'manha' : 'nao',
     nota_retirada: String(p.nota_exige_retirada ?? '0') === '1',
+    nota_entrega: String(p.nota_exige_entrega ?? '0') === '1',
   };
 }
 
@@ -149,7 +151,7 @@ export function minutosParaCorte(data, turno, agora, regras) {
 export function checklistOS(os, regras) {
   const tipos = os.tipos || [];
   const levaAlgo = tipos.some((t) => t === 'entrega' || t === 'troca') || !!os.tem_extras;
-  const notaExigida = levaAlgo || (tipos.includes('retirada') && regras.nota_retirada);
+  const notaExigida = (levaAlgo && !!regras.nota_entrega) || (tipos.includes('retirada') && !!regras.nota_retirada);
   const contrato = os.exige_contrato ? (os.contrato_ok ? 'ok' : 'pendente') : 'nao_se_aplica';
   const nota = notaExigida ? (['emitida', 'dispensada'].includes(os.nota_status) ? 'ok' : 'pendente') : 'nao_se_aplica';
   const separacao = levaAlgo ? (os.separado_em ? 'ok' : 'pendente') : 'nao_se_aplica';
