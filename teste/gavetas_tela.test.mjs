@@ -40,28 +40,29 @@ const acesos = (h) => [...menuLateral(h).matchAll(/<button class="sb-btn on"[^>]
 test('Gavetas: cada função vê só as gavetas do seu trabalho', () => {
   const { ctx } = carregarPagina(eu('vendas'));
   const g = (f, gestao = false) => Array.from(vm.runInContext(`gavetasDoUsuario(${JSON.stringify(eu(f, gestao))})`, ctx));
-  assert.deepEqual(g('vendas'), ['balcao', 'pedido', 'pedidos', 'contratos', 'decoracao']);
-  assert.deepEqual(g('estoque'), ['balcao', 'separar', 'receber', 'encher']);
+  assert.deepEqual(g('vendas'), ['nova', 'balcao', 'pedido', 'pedidos', 'contratos', 'decoracao']);
+  assert.deepEqual(g('estoque'), ['nova', 'balcao', 'separar', 'receber', 'encher', 'fornecedor']);
   assert.deepEqual(g('entrega'), ['rota']);
   assert.deepEqual(g('motorista'), ['rota']);
   assert.deepEqual(g('coordenacao'), ['cobrar', 'caca', 'contratos', 'prazos']);
   assert.deepEqual(g('montagem'), ['decoracao']);
   assert.deepEqual(g('personalizacao'), ['decoracao']);
   assert.deepEqual(g('producao'), ['decoracao']);
-  assert.deepEqual(g('gestao', true), ['balcao', 'pedido', 'pedidos', 'separar', 'receber', 'encher', 'rota', 'contratos', 'cobrar', 'caca', 'prazos', 'decoracao']);
+  assert.deepEqual(g('gestao', true), ['nova', 'balcao', 'pedido', 'pedidos', 'separar', 'receber', 'encher', 'fornecedor', 'rota', 'contratos', 'cobrar', 'caca', 'prazos', 'decoracao']);
 });
 
-test('Início do funcionário: só as gavetas dele e a próxima tarefa, sem números da gestão nem atalhos repetidos', () => {
+test('Início do funcionário: a próxima tarefa, a Nova OS e as etapas dele, sem números da gestão nem atalhos repetidos', () => {
+  // Menu por ordem de serviço (Jow, 16/12/2026 16:55): as etapas da vendedora são Preparar, Contratos e Decoração.
   const { ctx, html } = carregarPagina(eu('vendas'));
   vm.runInContext(`S.aba = 'inicio'; render();`, ctx);
   const h = html();
-  for (const t of ['Balcão', 'Pedido para entrega', 'Pedidos', 'Contratos', 'Próxima tarefa']) assert.ok(h.includes(t), `faltou "${t}"`);
+  for (const t of ['Próxima tarefa', 'Nova OS', 'Preparar', 'Contratos', 'Decoração']) assert.ok(h.includes(t), `faltou "${t}"`);
   for (const t of ['Fora do controle', 'Nova OS (Entrega / Troca)', 'top-nova', '<span>Rotas</span>', '<span>Cilindros</span>', 'class="fab"', 'id="g-search"', 'Identificar']) assert.ok(!h.includes(t), `não deveria mostrar "${t}"`);
   assert.ok(!h.includes('Não foi possível exibir esta tela'));
 
   const est = carregarPagina(eu('estoque'));
   vm.runInContext(`S.aba = 'inicio'; render();`, est.ctx);
-  for (const t of ['Balcão', 'Separar', 'Receber', 'Encher']) assert.ok(est.html().includes(t), `estoque: faltou "${t}"`);
+  for (const t of ['Nova OS', 'Separar', 'Voltou', 'Encher', 'Fornecedor']) assert.ok(est.html().includes(t), `estoque: faltou "${t}"`);
 
   // Nenhuma gaveta sai com ícone ou texto quebrado, em nenhuma função
   for (const f of ['vendas', 'estoque', 'motorista', 'coordenacao', 'montagem']) {
@@ -77,28 +78,6 @@ test('Início do funcionário: só as gavetas dele e a próxima tarefa, sem núm
   }
 });
 
-test('Gestão: os assuntos são o menu principal, sem o nome "Gavetas"; o que é só da gestão fica no grupo Gestão', () => {
-  // Pedido do Jow (16/12/2026 15:45): "o submenu que tá Balcão, Pedido... seria o menu principal".
-  const { ctx, html } = carregarPagina(eu('gestao', true));
-  vm.runInContext(`S.aba = 'inicio'; render();`, ctx);
-  const h = html();
-  assert.ok(h.includes('Fora do controle'), 'a gestão continua com o Hoje completo');
-  const texto = h.replace(/<[^>]+>/g, ' ');
-  assert.ok(!/gaveta/i.test(texto), 'o nome Gavetas não aparece na tela');
-  const nav = h.split('<nav class="sb-nav">')[1].split('</nav>')[0];
-  const principais = [...nav.matchAll(/<span class="sb-btn-l">[\s\S]*?<span>([^<]+)<\/span>/g)].map((m) => m[1]);
-  assert.deepEqual(principais, ['Hoje', 'Balcão', 'Pedido para entrega', 'Pedidos', 'Separar', 'Receber', 'Encher', 'Rotas', 'Contratos', 'Cobrar', 'Caça-cilindros', 'Prazos', 'Decoração', 'Gestão']);
-  for (const t of ['Clientes', 'Inventário e histórico', 'Balanço & Giro', 'Equipe & Regras', 'Auditoria']) assert.ok(nav.includes(`<span>${t}</span>`), `grupo Gestão sem "${t}"`);
-  const barra = h.split('<nav class="mnav">')[1] || '';
-  for (const t of ["ir('inicio')", "ir('gaveta','pedidos')", "ir('rotas')", "ir('contratos')", "ir('gestao')"]) assert.ok(barra.includes(t), `barra do celular da gestão sem ${t}`);
-  assert.ok(barra.includes('<span>Rotas</span>'), 'na barra do celular a gestão vê "Rotas", como no menu');
-
-  // Só um assunto aceso por vez
-  vm.runInContext(`ir('gestao','indicadores')`, ctx);
-  const acesos = [...html().split('<nav class="sb-nav">')[1].split('</nav>')[0].matchAll(/<button class="sb-btn on"[^>]*>\s*<span class="sb-btn-l">[\s\S]*?<span>([^<]+)<\/span>/g)].map((m) => m[1]);
-  assert.deepEqual(acesos, ['Gestão']);
-});
-
 test('Funcionário: o nome "gaveta" não aparece na tela', () => {
   for (const f of ['vendas', 'estoque', 'coordenacao', 'montagem']) {
     const p = carregarPagina(eu(f));
@@ -112,11 +91,14 @@ test('Funcionário: o nome "gaveta" não aparece na tela', () => {
 test('Contratos depois de Cobrar: abre a lista de contratos e acende Contratos, não Cobrar', () => {
   for (const [f, gestao] of [['gestao', true], ['coordenacao', false]]) {
     const { ctx, html } = carregarPagina(eu(f, gestao));
-    vm.runInContext(vm.runInContext(`acaoGaveta('cobrar')`, ctx), ctx);
-    assert.deepEqual(acesos(html()), ['Cobrar'], `${f}: Cobrar aceso`);
-    vm.runInContext(vm.runInContext(`acaoGaveta('contratos')`, ctx), ctx);
+    // As duas são etapas das ordens de serviço: acende a etapa na barra de etapas.
+    const etapaAcesa = () => ((html().split('<nav class="abas-area"')[1] || '').match(/<button class="on"[^>]*>\s*<span>([^<]+)<\/span>/) || [])[1];
+    vm.runInContext(vm.runInContext(`acaoAba('cobrar')`, ctx), ctx);
+    assert.equal(etapaAcesa(), 'Cobrar', `${f}: Cobrar aceso`);
+    vm.runInContext(vm.runInContext(`acaoAba('contratos')`, ctx), ctx);
     assert.equal(vm.runInContext(`S.ctrSit`, ctx), 'abertos', `${f}: Contratos ficou preso no filtro de cobrança`);
-    assert.deepEqual(acesos(html()), ['Contratos'], `${f}: Contratos aceso`);
+    assert.equal(etapaAcesa(), 'Contratos', `${f}: Contratos aceso`);
+    assert.deepEqual(acesos(html()), ['Ordens de serviço'], `${f}: no menu, acende a área`);
   }
 });
 
@@ -136,14 +118,6 @@ test('Menu lateral comprido: redesenhar a tela não volta o menu para o topo e m
   item = { getBoundingClientRect: () => ({ top: 760, bottom: 796 }), scrollIntoView: () => { nav.rolouAte = 'item aceso'; } };
   vm.runInContext(`render()`, ctx);
   assert.equal(nav.rolouAte, 'item aceso', 'o item aceso ficou escondido embaixo do menu');
-});
-
-test('Gestão: chegar em Clientes ou Cilindros por um atalho abre o grupo Gestão do menu', () => {
-  for (const destino of [`ir('clientes')`, `ir('cilindros','frota')`]) {
-    const { ctx, html } = carregarPagina(eu('gestao', true));
-    vm.runInContext(destino, ctx);
-    assert.match(menuLateral(html()), /<div class="sb-grp open" style="--c:#475569;/, `${destino}: grupo Gestão fechado`);
-  }
 });
 
 test('Gaveta: abre pelo menu, guarda o endereço e não abre gaveta de outra função', () => {

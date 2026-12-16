@@ -767,6 +767,22 @@ button.fx-chip.falta:hover{background:var(--err-bg)}
 .modal.mot .df .btn{min-height:56px;font-size:16px;flex:1;justify-content:center}
 .modal.mot .df .btn.ok{min-height:62px;font-size:18px;flex:2}
 .modal.mot .db .btn{min-height:48px;font-size:15px}
+/* Áreas e etapas (menu por ordem de serviço, 16/12/2026) e o Hoje da gestão */
+.area-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;flex-wrap:wrap}
+.abas-area{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;min-width:0}
+.abas-area button{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:8px 14px;border:1px solid var(--line-2);border-radius:999px;background:#fff;font-size:14px;font-weight:700;color:var(--ink-2);cursor:pointer}
+.abas-area button.on{background:var(--c,var(--brand));border-color:var(--c,var(--brand));color:#fff}
+.area-qtd{font-style:normal;font-size:11.5px;font-weight:800;min-width:20px;padding:1px 6px;border-radius:999px;background:var(--acc-bg,#fff3e6);color:var(--acc,#c2410c)}
+.abas-area button.on .area-qtd{background:rgba(255,255,255,.25);color:#fff}
+.area-nova{min-height:40px}
+.gv-nova{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:64px;margin:0 0 16px;border:0;border-radius:16px;background:var(--brand);color:#fff;font-size:19px;font-weight:800;cursor:pointer}
+.hj-nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.hj-num{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:#fff;text-align:left;cursor:pointer}
+.hj-num b{font-size:28px;font-weight:800;line-height:1.1}
+.hj-l{font-size:13px;font-weight:700;color:var(--ink-2)}
+.hj-s{font-size:12.5px;color:var(--muted)}
+.hj-tit{padding:12px 16px;font-size:15px;font-weight:800;border-bottom:1px solid var(--line)}
+@media (max-width:920px){.hj-nums{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -853,6 +869,8 @@ const numBR = (v, dec = 2) => (Number(v) || 0).toLocaleString('pt-BR', { minimum
 const COR_AREA = {
   inicio: ['#B45309', '#FDF0DF'],
   rotas: ['#2563EB', '#E6EEFD'],
+  os: ['#2563EB', '#E6EEFD'],
+  rota: ['#2563EB', '#E6EEFD'],
   cilindros: ['#0F766E', '#E2F3F1'],
   clientes: ['#15803D', '#E5F5EA'],
   contratos: ['#7C3AED', '#EFE9FD'],
@@ -1152,8 +1170,6 @@ function ir(aba, sub = '') {
   }
   if (aba === 'rotas' && ['dia', 'os'].includes(sub)) S.rotasSub = sub;
   if (aba === 'clientes' && ['clientes', 'contratos'].includes(sub)) S.cliSub = sub;
-  // Gestão: Clientes e Cilindros ficam dentro do grupo Gestão do menu; o grupo abre ao chegar neles.
-  if (S.eu?.gestao && ((aba === 'clientes' && S.cliSub !== 'contratos') || (aba === 'cilindros' && S.cilSub !== 'caca'))) S.sbAbertos.gestao = true;
   if (aba === 'decoracao') { sub = subDecorNormal(sub); if (DECOR_SUBS.includes(sub)) S.decorSub = sub; }
   if (aba === 'gestao') {
     if (sub === 'indicadores') S.cfgSub = 'indicadores';
@@ -1355,8 +1371,10 @@ const GAVETAS = {
   pedido: { titulo: 'Pedido para entrega', curto: 'Pedido', sub: 'Lançar um pedido para a rota', ic: () => IC.plus },
   pedidos: { titulo: 'Pedidos', sub: 'O que falta em cada pedido', ic: () => IC.gv },
   separar: { titulo: 'Separar', sub: 'Bipar os cilindros dos pedidos', ic: () => IC.qr, ativo: () => (S.aba === 'gaveta' && S.gaveta === 'separar') || (S.aba === 'decoracao' && !gavetasDoUsuario(S.eu).includes('decoracao')) },
-  receber: { titulo: 'Receber', sub: 'O que voltou da rota e carga do fornecedor', ic: () => IC.in },
+  receber: { titulo: 'Receber', sub: 'O que voltou da rota', ic: () => IC.in },
   encher: { titulo: 'Encher', sub: 'Cilindros vazios ou com sobra', ic: () => IC.cil },
+  fornecedor: { titulo: 'Fornecedor', sub: 'Carga que chegou da recarga', ic: () => IC.dl },
+  nova: { titulo: 'Nova OS', sub: 'Gás ou decoração', ic: () => IC.plus },
   rota: { titulo: 'Minha rota', tituloGestao: 'Rotas', curto: 'Rota', sub: 'Paradas de hoje', ic: () => IC.out, destino: ['rotas'], ativo: () => S.aba === 'rotas' },
   contratos: { titulo: 'Contratos', sub: 'Para assinar e assinados', ic: () => IC.tag, destino: ['contratos'], ativo: () => S.aba === 'clientes' && S.cliSub === 'contratos' && (S.ctrSit !== 'atrasado' || !gavetasDoUsuario(S.eu).includes('cobrar')) },
   caca: { titulo: 'Caça-cilindros', sub: 'Cilindros fora do prazo com o cliente', ic: () => IC.search, destino: ['cilindros', 'caca'], ativo: () => S.aba === 'cilindros' && (S.cilSub === 'caca' || !S.eu?.gestao) },
@@ -1367,10 +1385,10 @@ const GAVETAS = {
 };
 function gavetasDoUsuario(eu) {
   if (!eu) return [];
-  if (eu.gestao) return ['balcao', 'pedido', 'pedidos', 'separar', 'receber', 'encher', 'rota', 'contratos', 'cobrar', 'caca', 'prazos', 'decoracao'];
+  if (eu.gestao) return ['nova', 'balcao', 'pedido', 'pedidos', 'separar', 'receber', 'encher', 'fornecedor', 'rota', 'contratos', 'cobrar', 'caca', 'prazos', 'decoracao'];
   const f = eu.funcao;
-  if (['vendas', 'comercial'].includes(f)) return ['balcao', 'pedido', 'pedidos', 'contratos', 'decoracao'];
-  if (['estoque', 'operacao'].includes(f)) return ['balcao', 'separar', 'receber', 'encher'];
+  if (['vendas', 'comercial'].includes(f)) return ['nova', 'balcao', 'pedido', 'pedidos', 'contratos', 'decoracao'];
+  if (['estoque', 'operacao'].includes(f)) return ['nova', 'balcao', 'separar', 'receber', 'encher', 'fornecedor'];
   if (['motorista', 'entrega'].includes(f)) return ['rota'];
   if (f === 'coordenacao') return ['cobrar', 'caca', 'contratos', 'prazos'];
   if (['producao', 'montagem', 'personalizacao'].includes(f)) return ['decoracao'];
@@ -1386,6 +1404,127 @@ function subGaveta(id) { const v = GAVETAS[id]?.sub; return typeof v === 'functi
 // Material de decoração ainda por separar hoje (estoque e produção; a vendedora não separa pela gaveta).
 function separaDecorNaGaveta() { return podeDecorSepararUI() && !podeDecorVendasUI(); }
 function decorPendentes() { return (S.decorSep?.decoracoes || []).filter((d) => !d.separado_em).length; }
+
+// ======================== ÁREAS E ETAPAS (decisões do Jow, 16/12/2026 16:55) ========================
+// O sistema segue a ordem de serviço: Hoje · Ordens de serviço · Cilindros · Clientes · Gestão. A OS nasce do gás ou
+// da decoração e anda por preparar → rota → voltou → contratos → cobrar. Cada área tem etapas (abas); cada etapa abre
+// uma tela que já existe. Cada função vê só as áreas e as etapas do trabalho dela.
+const AREAS = {
+  inicio: { titulo: 'Início', tituloGestao: 'Hoje', ic: () => IC.home },
+  os: { titulo: 'Ordens de serviço', curto: 'OS', ic: () => IC.gv },
+  rota: { titulo: 'Minha rota', curto: 'Rota', ic: () => IC.out },
+  cilindros: { titulo: 'Cilindros', ic: () => IC.cil },
+  clientes: { titulo: 'Clientes', ic: () => IC.tag },
+  gestao: { titulo: 'Gestão', ic: () => IC.cog },
+};
+const ABAS = {
+  preparar: { titulo: 'Preparar', sub: 'O que falta em cada pedido', gaveta: 'pedidos' },
+  separar: { titulo: 'Separar', sub: 'Bipar os cilindros dos pedidos', gaveta: 'separar' },
+  rota: { titulo: 'Rota', tituloMot: 'Minha rota', sub: 'Pedidos do dia na rua', gaveta: 'rota' },
+  voltou: { titulo: 'Voltou', sub: 'Receber o que voltou da rota', gaveta: 'receber' },
+  contratos: { titulo: 'Contratos', sub: 'Para assinar e assinados', gaveta: 'contratos' },
+  cobrar: { titulo: 'Cobrar', sub: 'Diárias em atraso', gaveta: 'cobrar' },
+  prazos: { titulo: 'Prazos', sub: 'Prazos dos pedidos', gaveta: 'prazos' },
+  decoracao: { titulo: 'Decoração', gaveta: 'decoracao' },
+  onde: { titulo: 'Onde estão', sub: 'Todos os cilindros', ir: "ir('cilindros','frota')", ativo: () => S.aba === 'cilindros' && !['caca', 'controle', 'inventario', 'historico'].includes(S.cilSub) },
+  caca: { titulo: 'Caça', sub: 'Fora do prazo com o cliente', gaveta: 'caca' },
+  encher: { titulo: 'Encher', sub: 'Vazios ou com sobra da Play', gaveta: 'encher' },
+  fornecedor: { titulo: 'Fornecedor', sub: 'Carga que chegou da recarga', gaveta: 'fornecedor' },
+  inventario: { titulo: 'Inventário', sub: 'Contagem e movimentações', ir: "ir('cilindros','controle')", ativo: () => S.aba === 'cilindros' && ['controle', 'inventario', 'historico'].includes(S.cilSub) },
+  clientes: { titulo: 'Clientes', sub: 'Cadastro dos clientes', ir: "ir('clientes')", ativo: () => S.aba === 'clientes' && S.cliSub !== 'contratos' },
+  numeros: { titulo: 'Números', ir: "ir('gestao','indicadores')", ativo: () => S.aba === 'gestao' && S.cfgSub === 'indicadores' },
+  regras: { titulo: 'Equipe & Regras', ir: "ir('gestao','regras')", ativo: () => S.aba === 'gestao' && S.cfgSub === 'regras' },
+  auditoria: { titulo: 'Auditoria', ir: "ir('gestao','auditoria')", ativo: () => S.aba === 'gestao' && S.cfgSub === 'auditoria' },
+};
+function areasDoUsuario(eu) {
+  if (!eu) return [];
+  const inicio = { id: 'inicio', abas: [] };
+  if (eu.gestao) {
+    return [inicio,
+      { id: 'os', abas: ['preparar', 'rota', 'voltou', 'contratos', 'cobrar', 'decoracao'] },
+      { id: 'cilindros', abas: ['onde', 'caca', 'encher', 'fornecedor', 'inventario'] },
+      { id: 'clientes', abas: ['clientes'] },
+      { id: 'gestao', abas: ['numeros', 'prazos', 'regras', 'auditoria'] }];
+  }
+  const f = eu.funcao;
+  if (['vendas', 'comercial'].includes(f)) return [inicio, { id: 'os', abas: ['preparar', 'contratos', 'decoracao'] }, { id: 'clientes', abas: ['clientes'] }];
+  if (['estoque', 'operacao'].includes(f)) return [inicio, { id: 'os', abas: ['separar', 'voltou'] }, { id: 'cilindros', abas: ['encher', 'fornecedor'] }];
+  if (['motorista', 'entrega'].includes(f)) return [inicio, { id: 'rota', abas: ['rota'] }];
+  if (f === 'coordenacao') return [inicio, { id: 'os', abas: ['cobrar', 'contratos', 'prazos'] }, { id: 'cilindros', abas: ['caca'] }];
+  if (['producao', 'montagem', 'personalizacao'].includes(f)) return [inicio, { id: 'os', abas: ['decoracao'] }];
+  return [];
+}
+function tituloArea(id) { const a = AREAS[id]; return (S.eu?.gestao && a?.tituloGestao) || a?.titulo || ''; }
+function tituloAba(id) { const a = ABAS[id]; return (visaoMotoristaFx() && !S.eu?.gestao && a?.tituloMot) || a?.titulo || ''; }
+function subAba(id) { const a = ABAS[id]; return a?.sub || (a?.gaveta ? subGaveta(a.gaveta) : ''); }
+function acaoAba(id) { const a = ABAS[id]; return a?.ir || acaoGaveta(a?.gaveta); }
+function abaAtiva(id) { const a = ABAS[id]; return a?.ativo ? !!a.ativo() : gavetaAtiva(a?.gaveta); }
+function contagemAba(id) { const a = ABAS[id]; return a?.gaveta ? contagemGaveta(a.gaveta) : 0; }
+// A Nova OS e as linhas que ela abre (balcão e pedido para entrega) ficam na área de ordens de serviço.
+function areaAtiva(area) {
+  if (area.id === 'inicio') return S.aba === 'inicio';
+  if (area.id === 'os' && S.aba === 'gaveta' && ['nova', 'balcao', 'pedido'].includes(S.gaveta)) return true;
+  return area.abas.some(abaAtiva);
+}
+
+// ---------- Nova OS: uma porta só para abrir ordem de serviço (gás ou decoração; cliente aqui ou pela rota) ----------
+function podeNovaOS() { return gavetasDoUsuario(S.eu).includes('nova'); }
+function abrirNovaOS() {
+  if (!podeNovaOS()) return;
+  const g = gavetasDoUsuario(S.eu);
+  if (!g.includes('pedido') && !g.includes('decoracao')) return ir('gaveta', 'balcao'); // estoque: só atende no balcão
+  S.novaOS = { origem: '' };
+  ir('gaveta', 'nova');
+}
+function escolherNovaOS(op) {
+  if (op === 'gas') { S.novaOS = { origem: 'gas' }; return render(); }
+  S.novaOS = null;
+  if (op === 'decoracao') return ir('decoracao', 'catalogo');
+  if (op === 'aqui') return ir('gaveta', 'balcao');
+  if (op === 'rota') return ir('gaveta', 'pedido');
+}
+function telaNovaOS() {
+  const n = S.novaOS || { origem: '' };
+  const opc = (op, titulo, sub) => `<button class="lr-op" onclick="escolherNovaOS('${op}')">${esc(titulo)}<small>${esc(sub)}</small></button>`;
+  const passo = n.origem ? 2 : 1;
+  const corpo = n.origem
+    ? `<h2 class="lr-q">Onde está o cliente?</h2>
+       <div class="lr-ops">${opc('aqui', 'Está aqui na loja', 'Atender no balcão agora: levar, trocar, devolver ou encher o casco')}${opc('rota', 'Vai pela rota', 'Lançar o pedido para o motorista entregar, trocar ou buscar')}</div>`
+    : `<h2 class="lr-q">A OS é de quê?</h2>
+       <div class="lr-ops">${opc('gas', 'Gás', 'Cilindro: levar, trocar, buscar ou encher o casco do cliente')}${gavetasDoUsuario(S.eu).includes('decoracao') && podeDecorVendasUI() ? opc('decoracao', 'Decoração', 'Escolher no catálogo e vender') : ''}</div>`;
+  return `<div class="lr">
+    <div class="lr-top"><div class="lr-tit">Nova OS</div><button class="lr-sair" onclick="S.novaOS=null;ir('inicio')">Sair</button></div>
+    <div class="lr-barra"><i style="width:${passo * 50}%"></i></div>
+    <div class="lr-passo">Passo ${passo} de 2</div>
+    ${corpo}
+    ${passo === 2 ? `<div class="lr-foot"><button class="lr-voltar" onclick="S.novaOS={origem:''};render()">Voltar</button><div class="lr-falta"></div></div>` : ''}
+  </div>`;
+}
+
+// ---------- Fornecedor (Cilindros): a carga que chegou da recarga ----------
+function telaFornecedor() {
+  return `<div class="gv-pag">
+    <div class="gv-pag-h"><div><h2>Carga do fornecedor</h2><p>Registre os cilindros que chegaram cheios da recarga, com a nota fiscal.</p></div></div>
+    <div class="gv-item"><div class="gv-item-txt"><div class="gv-item-t">Chegou carga do fornecedor?</div><div class="gv-item-s">Fornecedor, número da nota e cada cilindro que chegou cheio.</div></div>
+      <button class="btn pri gv-btn" onclick="abrirModalCargaFornecedor()">Registrar carga do fornecedor</button></div>
+  </div>`;
+}
+
+// Barra das etapas da área aberta (e o botão de Nova OS na área de ordens de serviço).
+function barraArea(area) {
+  if (!area || area.id === 'inicio') return '';
+  if (S.aba === 'gaveta' && (['nova', 'balcao', 'pedido'].includes(S.gaveta) || (S.lr && S.lr.gaveta === S.gaveta))) return ''; // linha reta: sem distração
+  const abas = area.abas || [];
+  const nova = area.id === 'os' && podeNovaOS() ? `<button class="btn pri area-nova" onclick="abrirNovaOS()">${IC.plus} Nova OS</button>` : '';
+  if (abas.length < 2 && !nova) return '';
+  return `<div class="area-top">
+    ${abas.length > 1 ? `<nav class="abas-area" aria-label="Etapas de ${esc(tituloArea(area.id))}">${abas.map((x) => {
+      const n = contagemAba(x);
+      return `<button class="${abaAtiva(x) ? 'on' : ''}" onclick="${acaoAba(x)}"><span>${esc(tituloAba(x))}</span>${n ? `<i class="area-qtd">${n}</i>` : ''}</button>`;
+    }).join('')}</nav>` : '<div></div>'}
+    ${nova}
+  </div>`;
+}
 
 // O que cada gaveta tem para fazer agora (contagem no menu e no início).
 function cardsGaveta() {
@@ -1449,19 +1588,21 @@ function telaInicioGavetas() {
         <div class="gv-prox-txt"><div class="gv-prox-l">Próxima tarefa</div><div class="gv-prox-t">${esc(pt.titulo)}</div>${pt.sub ? `<div class="gv-prox-s">${esc(pt.sub)}</div>` : ''}</div>
         <button class="gv-prox-btn" onclick="${pt.acao}">${esc(pt.botao)}</button>
       </div>`
-    : `<div class="gv-prox vazio"><div class="gv-prox-txt"><div class="gv-prox-l">Próxima tarefa</div><div class="gv-prox-t">Nada pendente agora</div><div class="gv-prox-s">Quando chegar trabalho, ele aparece aqui. Para atender alguém, escolha abaixo o que vai fazer.</div></div></div>`;
-  const tiles = gavetasDoUsuario(S.eu).map((id) => {
-    const g = GAVETAS[id];
-    const n = contagemGaveta(id);
-    return `<button class="gv-tile" onclick="${acaoGaveta(id)}">
+    : `<div class="gv-prox vazio"><div class="gv-prox-txt"><div class="gv-prox-l">Próxima tarefa</div><div class="gv-prox-t">Nada pendente agora</div><div class="gv-prox-s">Quando chegar trabalho, ele aparece aqui.${podeNovaOS() ? ' Para atender alguém, toque em Nova OS.' : ''}</div></div></div>`;
+  // As etapas das áreas da pessoa, na ordem do trabalho (pedido do Jow, 16/12/2026 16:55).
+  const tiles = areasDoUsuario(S.eu).filter((a) => a.id !== 'inicio').flatMap((a) => a.abas.map((x) => [a.id, x])).map(([area, x]) => {
+    const g = GAVETAS[ABAS[x].gaveta];
+    const n = contagemAba(x);
+    return `<button class="gv-tile" onclick="${acaoAba(x)}">
       ${n ? `<span class="gv-qtd">${n}</span>` : ''}
-      <span class="gv-tile-ic">${g.ic()}</span>
-      <b>${esc(g.titulo)}</b><span>${esc(subGaveta(id))}</span>
+      <span class="gv-tile-ic">${g ? g.ic() : AREAS[area].ic()}</span>
+      <b>${esc(tituloAba(x))}</b><span>${esc(subAba(x))}</span>
     </button>`;
   }).join('');
   return `<div class="gv-home">
     <div class="gv-saud">${saud}${nome ? `, ${esc(nome)}` : ''}</div>
     ${prox}
+    ${podeNovaOS() ? `<button class="gv-nova" onclick="abrirNovaOS()">${IC.plus} Nova OS</button>` : ''}
     <div class="gv-grid">${tiles}</div>
   </div>`;
 }
@@ -1474,6 +1615,8 @@ function telaGaveta() {
     if (!S.lr || S.lr.fim || !lrTemDados(S.lr)) { S.lr = lrNova(id); return telaLinha(); }
     return telaLinhaEmAberto(id);
   }
+  if (id === 'nova') return telaNovaOS();
+  if (id === 'fornecedor') return telaFornecedor();
   if (id === 'separar') return telaFilaSeparar();
   if (id === 'receber') return telaFilaReceber();
   if (id === 'encher') return telaFilaEncher();
@@ -2766,9 +2909,6 @@ function telaFilaReceber() {
         <button class="btn pri" onclick="abrirLinha('receber',{codigo:'${esc(c.codigo)}'})">Receber</button>
       </div>`).join('')
       : `<div class="gv-vazio"><b>Nada voltando da rota agora</b>Quando o motorista trouxer cilindros, eles aparecem aqui.<div><button class="btn" onclick="abrirLinha('receber')">Receber cilindro pelo código</button></div></div>`}
-    <div class="gv-sec">Carga do fornecedor</div>
-    <div class="gv-item"><div class="gv-item-txt"><div class="gv-item-t">Chegou carga do fornecedor?</div><div class="gv-item-s">Registre os cilindros que voltaram cheios da recarga.</div></div>
-      <button class="btn" onclick="abrirModalCargaFornecedor()">Registrar carga</button></div>
   </div>`;
 }
 const LR_PASSOS_RECEBER = {
@@ -2916,40 +3056,27 @@ function render() {
       subs: [],
     },
   ].filter((x) => x.show);
-  // Um assunto por item do menu (16/12/2026): o funcionário vê Início + os assuntos dele. Na gestão (pedido do Jow,
-  // 16/12 15:45) os mesmos assuntos são o menu principal, depois do Hoje; o que é só da gestão fica no grupo Gestão.
-  const gavsMenu = gavetasDoUsuario(S.eu);
-  const itemGaveta = (id, badge) => ({ id: 'gv-' + id, label: (S.eu.gestao && GAVETAS[id].tituloGestao) || GAVETAS[id].titulo, curto: (S.eu.gestao && GAVETAS[id].tituloGestao) || GAVETAS[id].curto || GAVETAS[id].titulo, ic: GAVETAS[id].ic(), show: true, badge: badge || '', subs: [], acao: acaoGaveta(id), on: gavetaAtiva(id) });
-  if (usaGavetas()) {
-    menu = [{ id: 'inicio', label: 'Início', ic: IC.home, show: true, badge: '', subs: [] }, ...gavsMenu.map((id) => itemGaveta(id, contagemGaveta(id)))];
-  } else if (S.eu.gestao) {
-    const contGestao = { rota: rotasQtd, caca: cacaQtd, contratos: ctrPend, decoracao: decorAb };
-    const cilOn = S.aba === 'cilindros' && S.cilSub !== 'caca';
-    menu = [
-      { id: 'inicio', label: 'Hoje', ic: IC.home, show: true, badge: agoraQtd, subs: [] },
-      ...gavsMenu.map((id) => itemGaveta(id, contGestao[id] ?? contagemGaveta(id))),
-      {
-        id: 'gestao', label: 'Gestão', ic: IC.cog, show: true, badge: '',
-        on: (S.aba === 'gestao' && S.cfgSub !== 'tma') || (S.aba === 'clientes' && S.cliSub !== 'contratos') || cilOn,
-        subs: [
-          { id: 'clientes', label: 'Clientes', on: S.aba === 'clientes' && S.cliSub !== 'contratos', go: () => "ir('clientes')" },
-          { id: 'frota', label: cilsQtd ? `Cilindros (${cilsQtd})` : 'Cilindros', on: S.aba === 'cilindros' && S.cilSub === 'frota', go: () => "ir('cilindros','frota')" },
-          { id: 'controle', label: 'Inventário e histórico', on: cilOn && S.cilSub !== 'frota', go: () => "ir('cilindros','controle')" },
-          { id: 'indicadores', label: 'Balanço & Giro', on: S.aba === 'gestao' && S.cfgSub === 'indicadores', go: () => "ir('gestao','indicadores')" },
-          { id: 'regras', label: 'Equipe & Regras', on: S.aba === 'gestao' && S.cfgSub === 'regras', go: () => "ir('gestao','regras')" },
-          { id: 'auditoria', label: 'Auditoria', on: S.aba === 'gestao' && S.cfgSub === 'auditoria', go: () => "ir('gestao','auditoria')" },
-        ],
-      },
-    ];
+  // Menu por ordem de serviço (decisões do Jow, 16/12/2026 16:55): as áreas do trabalho de cada função; as etapas de
+  // cada área ficam numa barra de abas na própria tela, e o menu não abre submenus.
+  const areasMenu = areasDoUsuario(S.eu);
+  if (areasMenu.length) {
+    menu = areasMenu.map((a) => {
+      const contaArea = a.id === 'inicio' ? (S.eu.gestao ? agoraQtd : '') : (S.eu.gestao ? '' : a.abas.reduce((t, x) => t + (Number(contagemAba(x)) || 0), 0));
+      return {
+        id: a.id, label: tituloArea(a.id), curto: AREAS[a.id].curto || tituloArea(a.id), ic: AREAS[a.id].ic(), show: true,
+        badge: contaArea || '', subs: [], abas: a.abas, acao: a.id === 'inicio' ? "ir('inicio')" : acaoAba(a.abas[0]), on: areaAtiva(a),
+      };
+    });
   }
 
   const itemAtivo = (m) => (m.on ?? (m.id === S.aba));
   const grpAtivo = menu.find(itemAtivo);
-  const subAtivo = grpAtivo?.subs?.find((s) => s.on);
+  const abaNoTopo = (grpAtivo?.abas || []).find(abaAtiva);
+  const subAtivo = grpAtivo?.subs?.find((s) => s.on) || (abaNoTopo && tituloAba(abaNoTopo) !== grpAtivo.label ? { label: tituloAba(abaNoTopo) } : null);
 
   let corpo = '';
   try {
-    if (S.aba === 'inicio') corpo = usaGavetas() ? telaInicioGavetas() : telaVisaoGeral();
+    if (S.aba === 'inicio') corpo = usaGavetas() ? telaInicioGavetas() : telaHojeGestao();
     else if (S.aba === 'gaveta') corpo = telaGaveta();
     else if (S.aba === 'rotas') corpo = telaRotasUnificada();
     else if (S.aba === 'cilindros') corpo = telaCilindros();
@@ -2961,10 +3088,8 @@ function render() {
     corpo = `<div class="card"><b>Não foi possível exibir esta tela</b><p class="sub">${esc(err?.message || 'Erro inesperado')}</p><button class="btn sm pri" onclick="carregar(S.aba)">Tentar novamente</button></div>`;
   }
 
-  // Barra do celular: as primeiras do funcionário; na gestão, Hoje, Pedidos, Rotas, Contratos, Decoração e Gestão.
-  const mobTabs = S.eu.gestao
-    ? ['inicio', 'gv-pedidos', 'gv-rota', 'gv-contratos', 'gv-decoracao', 'gestao'].map((id) => menu.find((m) => m.id === id)).filter(Boolean)
-    : menu.slice(0, 6);
+  // Barra do celular: as áreas de cada função, com nomes curtos (Hoje · OS · Cilindros · Clientes · Gestão).
+  const mobTabs = menu.slice(0, 6);
 
   const menuTopo = rolagemMenu();
   root.innerHTML = `<div class="shell ${S.sbFechado ? 'sb-closed' : ''}">
@@ -3036,14 +3161,14 @@ function render() {
         </div>
         <div class="row" style="gap:6px">
           <button class="mob-menu-btn" aria-label="Buscar" title="Buscar cilindro, cliente ou contrato" onclick="abrirBuscaMobile()">${IC.search}</button>
-          ${podeNovaOSFx() ? `<button class="btn sm pri top-nova" onclick="iniciarFluxo('entrega')">${IC.plus} Nova OS</button>` : ''}
+          ${podeNovaOS() ? `<button class="btn sm pri top-nova" onclick="abrirNovaOS()">${IC.plus} Nova OS</button>` : ''}
           <button class="btn sm" onclick="abrirLeitorQR()">${IC.qr} <span class="hide-sm">Identificar</span></button>
         </div>`}
       </header>
-      <main class="wrap">${corpo}</main>
+      <main class="wrap">${barraArea(areasMenu.find((a) => a.id === grpAtivo?.id))}${corpo}</main>
     </div>
     ${renderBarraLote()}
-    ${podeNovaOSFx() && !usaGavetas() && !(S.selCils || []).length && S.aba !== 'inicio' ? `<button class="fab" onclick="iniciarFluxo('entrega',{canal:'rota'})">${IC.plus} Nova OS</button>` : ''}
+    ${podeNovaOS() && !usaGavetas() && !(S.selCils || []).length && S.aba !== 'inicio' && S.aba !== 'gaveta' ? `<button class="fab" onclick="abrirNovaOS()">${IC.plus} Nova OS</button>` : ''}
     <nav class="mnav">
       ${mobTabs.map((a) => `<button class="${itemAtivo(a) ? 'on' : ''}" style="${estiloCorArea(a.id)}" onclick="${a.acao || `ir('${a.id}')`}">${a.ic}<span>${a.curto || a.label}</span>${a.badge ? `<span class="mdot">${a.badge}</span>` : ''}</button>`).join('')}
     </nav>
@@ -4040,6 +4165,58 @@ async function excluirContratoNoFluxo(id, codigo) {
     if (_W) { _W.ctrGerado = null; await verificarContratoClienteOS(_W.cliente_id); }
     toast(`Contrato ${codigo} excluído!`, 'ok');
   } catch (e) { toast(e.message, 'err'); }
+}
+
+// ======================== HOJE DA GESTÃO (decisão do Jow, 16/12/2026 16:55) ========================
+// Só o que importa: quatro números (OS de hoje prontas e travadas, clientes esperando, cilindros fora do controle e
+// diárias a receber) e a lista do que está travado, cada item com o botão para resolver. Alertas de auditoria ficam na
+// Auditoria, oportunidades ficam com a vendedora e os atalhos de OS ficam no botão Nova OS.
+function telaHojeGestao() {
+  const c = S.centralData;
+  const v = S.visao;
+  if (!c && !v) return `<div class="card"><div class="sub">Carregando seu dia...</div></div>`;
+  const sig = c?.sinais || {
+    clientes_esperando: v?.operacional?.entregas_atrasadas || 0,
+    fora_do_controle: v?.patrimonial?.extraviados || 0,
+    diarias_a_receber: v?.operacional?.diarias_a_cobrar_valor || 0,
+  };
+  const cs = S.quadro?.eh_hoje ? (S.quadro.cards || []) : [];
+  const prontas = cs.filter((x) => ['pronto', 'na_rua', 'entregue'].includes(x.etapa)).length;
+  const travadas = cs.filter((x) => x.etapa === 'preparar').length;
+  const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+  const numero = (rotulo, valor, sub, cor, acao) => `<button class="hj-num" onclick="${acao}">
+      <span class="hj-l">${esc(rotulo)}</span><b style="color:${cor}">${valor}</b><span class="hj-s">${sub}</span></button>`;
+  const travado = (c?.itens || []).filter((i) => ['agora', 'hoje'].includes(i.nivel) && i.tipo !== 'acesso_bloqueado');
+  const linha = (it) => {
+    const wppCod = it.cilindro_codigo || it.ref?.codigos || it.ref?.codigo || '';
+    const wppNome = esc(it.ref?.cliente_nome || '').replace(/'/g, '').trim();
+    const wppOla = wppNome ? `Olá ${wppNome}!` : 'Olá!';
+    const wppMsg = it.tipo === 'diaria_devolvido'
+      ? `${wppOla} Estamos falando da Play Balão sobre as diárias pendentes do cilindro ${esc(wppCod)}.`
+      : wppCod ? `${wppOla} Estamos falando da Play Balão sobre o(s) cilindro(s) ${esc(wppCod)}.` : `${wppOla} Estamos falando da Play Balão sobre seus cilindros.`;
+    return `<div class="item-row hoje-it">
+      <div style="flex:1;min-width:210px">
+        <div class="row" style="gap:6px;flex-wrap:wrap"><span class="badge ${it.nivel === 'agora' ? 'err' : 'warn'}">${esc(it.dono_nome)}</span><b>${esc(it.titulo)}</b></div>
+        <div class="small" style="margin-top:3px">${esc(it.detalhe)}</div>
+      </div>
+      <div class="row" style="gap:6px;flex-wrap:wrap">
+        ${it.ref?.whatsapp && it.acao !== 'whatsapp' ? `<button class="btn sm ghost" onclick="abrirWhatsApp('${esc(it.ref.whatsapp)}','${wppMsg}','${wppNome}')">WhatsApp</button>` : ''}
+        <button class="btn sm ${it.nivel === 'agora' ? 'pri' : ''}" onclick="executarAcaoCentral('${esc(it.id)}')">${esc(it.acao_label)}</button>
+      </div>
+    </div>`;
+  };
+  return `<div class="hj">
+    <div class="hj-nums">
+      ${numero('OS de hoje', cs.length, `${plural(prontas, 'pronta', 'prontas')} · ${plural(travadas, 'travada', 'travadas')}`, travadas ? 'var(--warn)' : 'var(--ink)', "ir('gaveta','pedidos')")}
+      ${numero('Clientes esperando', sig.clientes_esperando || 0, 'OS abertas fora do prazo', sig.clientes_esperando ? 'var(--err)' : 'var(--ok)', "ir('rotas','os')")}
+      ${numero('Cilindros fora do controle', sig.fora_do_controle || 0, 'Vencidos, perdidos e no caminhão', sig.fora_do_controle ? 'var(--err)' : 'var(--ok)', "ir('cilindros','caca')")}
+      ${numero('Diárias a receber', brl(sig.diarias_a_receber || 0), 'Saldo em aberto dos clientes', sig.diarias_a_receber ? 'var(--warn)' : 'var(--ok)', "ir('clientes','diarias')")}
+    </div>
+    <div class="card flush">
+      <div class="hj-tit">O que está travado${travado.length ? ` <span class="badge err">${travado.length}</span>` : ''}</div>
+      ${travado.map(linha).join('') || `<div class="empty"><b>Nada travado agora</b>Quando algo travar a operação, aparece aqui com o botão para resolver.</div>`}
+    </div>
+  </div>`;
 }
 
 // ======================== 1. HOJE (CENTRAL INTELIGENTE POR DONO EM 3 NÍVEIS) ========================

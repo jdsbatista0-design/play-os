@@ -449,7 +449,11 @@ test('Receber: o que voltou da rota aparece na fila, mede e entra na Play; Enche
   assert.match(p.tela(), new RegExp(`Receber o ${x}`), 'a próxima tarefa do estoque é receber o que voltou');
   await p.gaveta('receber');
   assert.match(p.tela(), new RegExp(x));
-  assert.match(p.tela(), /Carga do fornecedor/);
+  // A carga do fornecedor tem etapa própria em Cilindros (Jow, 16/12/2026 16:55); Voltou é só o que voltou da rota.
+  assert.doesNotMatch(p.tela(), /Carga do fornecedor/);
+  await p.gaveta('fornecedor');
+  assert.match(p.tela(), /Registrar carga do fornecedor/);
+  await p.gaveta('receber');
   p.rodar(`abrirLinha('receber',{codigo:'${x}'})`);
   assert.equal(p.passo(), 'leitura', 'já vem com o cilindro: pergunta a leitura');
   p.rodar(`lrLeitura(0,'bar','12')`);

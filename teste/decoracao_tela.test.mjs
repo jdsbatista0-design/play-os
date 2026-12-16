@@ -123,9 +123,11 @@ test('Tela Decoração (vendedora): catálogo com foto, vender pelo modelo, vend
   const { env, arco } = await montarDados();
   const p = await abrirPagina(env, 'karen@play.test');
 
+  // Menu por ordem de serviço (Jow, 16/12/2026 16:55): a Decoração é etapa das ordens de serviço da vendedora.
   p.rodar(`ir('inicio')`);
-  const barra = p.tela().split('<nav class="mnav">')[1] || '';
-  assert.match(barra, /ir\('decoracao'\)/, 'na barra do celular da vendedora aparece Decoração');
+  assert.match(p.tela(), /<button class="gv-tile" onclick="ir\('decoracao'\)">/, 'no início da vendedora aparece Decoração');
+  p.rodar(`ir('gaveta','pedidos')`);
+  assert.match(p.tela().split('<nav class="abas-area"')[1] || '', /onclick="ir\('decoracao'\)"><span>Decoração<\/span>/, 'Decoração na barra de etapas das OS da vendedora');
 
   const cat = await p.aba('catalogo');
   semErroDeTela(cat, 'catálogo');
@@ -214,15 +216,16 @@ test('Navegação colorida (14/12/2026): cada área tem a sua cor no menu, na ba
   const j = await abrirPagina(env, 'jow@play.test');
   j.rodar(`ir('rotas')`);
   const html = j.tela();
-  const cores = { inicio: '#B45309', rotas: '#2563EB', cilindros: '#0F766E', clientes: '#15803D', contratos: '#7C3AED', gestao: '#475569', decoracao: '#DB2777' };
+  // Menu por ordem de serviço (Jow, 16/12/2026 16:55): as áreas são Hoje · Ordens de serviço · Cilindros · Clientes · Gestão.
+  const cores = { Hoje: '#B45309', 'Ordens de serviço': '#2563EB', Cilindros: '#0F766E', Clientes: '#15803D', Gestão: '#475569' };
   const usadas = new Set();
   for (const [area, cor] of Object.entries(cores)) {
-    assert.match(html, new RegExp(`style="--c:${cor};--c-soft:#[0-9A-F]{6}" onclick="(toggleMenuGrp|ir)\\('${area}'`), `menu lateral: ${area} com a cor ${cor}`);
+    assert.match(html, new RegExp(`style="--c:${cor};--c-soft:#[0-9A-F]{6}" onclick="[^"]*">\\s*<span class="sb-btn-l">[\\s\\S]*?<span>${area}</span>`), `menu lateral: ${area} com a cor ${cor}`);
     assert.ok(!usadas.has(cor), 'cada área tem uma cor diferente');
     usadas.add(cor);
   }
   const barra = html.split('<nav class="mnav">')[1] || '';
-  assert.match(barra, /class="on" style="--c:#2563EB;/, 'na barra do celular, a aba ativa (Rotas) usa a cor de Rotas');
+  assert.match(barra, /class="on" style="--c:#2563EB;/, 'na barra do celular, a área ativa (OS, com a rota aberta) usa a cor das ordens de serviço');
   assert.match(html, /<div class="main-area" style="--c:#2563EB;/, 'a área aberta pinta o título e as abas com a sua cor');
   assert.match(html, /class="crumb-dot"/);
 });
