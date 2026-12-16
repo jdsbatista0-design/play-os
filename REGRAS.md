@@ -144,8 +144,9 @@ Pedido do Jow: "o funcionário precisa seguir em uma linha reta, cada assunto nu
 | Motorista | Minha rota |
 | Coordenação e cobrança | Cobrar · Caça-cilindros · Contratos · Prazos |
 | Produção | Decoração (separar o material) |
-| Gestão | Tudo o que já tinha, mais o grupo Gavetas no menu |
+| Gestão | Menu principal: Hoje, os 12 assuntos acima ("Rotas" no lugar de "Minha rota") e o grupo Gestão com Clientes, Cilindros, Inventário e histórico, Balanço & Giro, Equipe & Regras e Auditoria (16/12/2026 15:45) |
 
+- **Na tela, cada item tem o nome do assunto** (Balcão, Pedidos, Cobrar...). "Gaveta" é só o nome usado neste documento e não aparece na tela (pedido do Jow, 16/12/2026 15:45).
 - O início do funcionário mostra **uma tarefa só** (a próxima, com um botão) e as gavetas dele. Os números da gestão ficam só com a gestão.
 - Dentro da gaveta, **uma pergunta por tela**, com "passo X de Y". Voltar não apaga o que foi preenchido. Sair com algo preenchido pede confirmação. Erro do servidor volta ao passo que precisa de ajuste.
 - **Balcão:** o cilindro da Play só sai com contrato assinado. A tela gera o contrato, manda o link pelo WhatsApp e segue sozinha quando o cliente assina. Sem CPF/CNPJ, a tela pede para completar o cadastro.
@@ -156,6 +157,7 @@ Pedido do Jow: "o funcionário precisa seguir em uma linha reta, cada assunto nu
 
 ### Histórico de decisões
 
+- 16/12/2026 15:45 — Pedido do Jow: na gestão, sem o grupo "Gavetas"; os assuntos (Balcão, Pedido...) são o menu principal. Ramo `gavetas/menu-principal`, aguardando o Jow aprovar a publicação. Junto: Contratos depois de Cobrar abre a lista de contratos, e o menu lateral não volta para o topo a cada clique (seção 12).
 - 16/12/2026 15:34 — **Jow aprovou a publicação** do ramo `gavetas/linha-reta` na produção: gavetas por função, início com a próxima tarefa, linha reta no Balcão, no Pedido para entrega, no Separar e no Receber, Encher com um botão por cilindro, Caça-cilindros da coordenação, recado para o motorista, oportunidade de próxima carga para a vendedora e as decisões de balcão e Produção (seções 5 e 12). Nenhum dado da produção muda.
 - 16/12/2026 — Pedido do Jow (09:37 e 09:48): menos botão, menos informação, cada assunto numa gaveta e o funcionário numa linha reta. Decisões do Jow nas respostas do mesmo dia: (1) **balcão "os dois"**: vendedora e estoque atendem, e a vendedora mede o manômetro ou marca "não medi" com motivo; (2) **função Produção** para o Josué (montagem) e o Matheus (personalização), só com a separação da decoração; (3) **Alzira passa para Coordenação/Cobrança** (feito na produção em 16/12 09:48, auditoria nº 86); (4) o aparelho é o **computador da loja**. Decorrência do item 1: quem atende o balcão cadastra o casco do cliente e recebe sem etiqueta (seção 5). Gavetas e linha reta na seção 12. Ramo `gavetas/linha-reta`, aguardando o Jow aprovar a publicação.
 - 14/12/2026 23:54 — **Jow aprovou a publicação** do ramo `ensaio/primeiro-dia` na produção: cilindro sem localização volta do cliente; troca do motorista sem medir (correção da seção 5); cilindro que voltou da rota aparece na hora para o estoque; cobrança com o nome do cliente; botões principais por função; cilindro separado fica com o pedido; aviso sem sinal em português sem duplicar na nova tentativa. Continuam com o Jow: função da Alzira, exceção da gestão no contrato, reposição R$ 3.000 x indenização R$ 2.000, função Produção (Josué e Matheus), "Sem localização" x "Extraviados" e banco de testes separado.
