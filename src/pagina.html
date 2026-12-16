@@ -705,6 +705,7 @@ button.fx-chip.falta:hover{background:var(--err-bg)}
 .lr-campo{font-size:22px;padding:15px 18px;border:2px solid var(--line-2);border-radius:14px;width:100%;background:#fff;color:var(--ink)}
 .lr-campo:focus{border-color:var(--brand);outline:none}
 .lr-campo.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em}
+.lr-campo.mono::placeholder{font-family:inherit;letter-spacing:0}
 .lr-linha{display:flex;gap:10px;align-items:stretch}
 .lr-linha .lr-campo{flex:1}
 .lr-linha .btn{border-radius:14px;padding:0 22px;font-size:17px;font-weight:800}
@@ -2401,16 +2402,16 @@ function render() {
             ${subAtivo ? `<span style="opacity:.5">/</span><b>${esc(subAtivo.label)}</b>` : ''}
           </div>
         </div>
-        <div class="gsearch">
+        ${usaGavetas() ? '' : `<div class="gsearch">
           <span class="gsearch-ic">${IC.search}</span>
           <input id="g-search" placeholder="Buscar PB-..., cliente ou contrato..." value="${esc(S.gBusca)}" oninput="atualizarBuscaGlobal(this.value)" onfocus="atualizarBuscaGlobal(this.value)" autocomplete="off">
           <div id="g-drop"></div>
         </div>
         <div class="row" style="gap:6px">
           <button class="mob-menu-btn" aria-label="Buscar" title="Buscar cilindro, cliente ou contrato" onclick="abrirBuscaMobile()">${IC.search}</button>
-          ${podeNovaOSFx() && !usaGavetas() ? `<button class="btn sm pri top-nova" onclick="iniciarFluxo('entrega')">${IC.plus} Nova OS</button>` : ''}
+          ${podeNovaOSFx() ? `<button class="btn sm pri top-nova" onclick="iniciarFluxo('entrega')">${IC.plus} Nova OS</button>` : ''}
           <button class="btn sm" onclick="abrirLeitorQR()">${IC.qr} <span class="hide-sm">Identificar</span></button>
-        </div>
+        </div>`}
       </header>
       <main class="wrap">${corpo}</main>
     </div>

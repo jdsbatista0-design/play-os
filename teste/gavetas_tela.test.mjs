@@ -54,7 +54,7 @@ test('Início do funcionário: só as gavetas dele e a próxima tarefa, sem núm
   vm.runInContext(`S.aba = 'inicio'; render();`, ctx);
   const h = html();
   for (const t of ['Balcão', 'Pedido para entrega', 'Pedidos', 'Contratos', 'Próxima tarefa']) assert.ok(h.includes(t), `faltou "${t}"`);
-  for (const t of ['Fora do controle', 'Nova OS (Entrega / Troca)', 'top-nova', '<span>Rotas</span>', '<span>Cilindros</span>', 'class="fab"']) assert.ok(!h.includes(t), `não deveria mostrar "${t}"`);
+  for (const t of ['Fora do controle', 'Nova OS (Entrega / Troca)', 'top-nova', '<span>Rotas</span>', '<span>Cilindros</span>', 'class="fab"', 'id="g-search"', 'Identificar']) assert.ok(!h.includes(t), `não deveria mostrar "${t}"`);
   assert.ok(!h.includes('Não foi possível exibir esta tela'));
 
   const est = carregarPagina(eu('estoque'));
