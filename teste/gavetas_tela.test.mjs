@@ -156,6 +156,13 @@ test('Gaveta: abre pelo menu, guarda o endereço e não abre gaveta de outra fun
   assert.equal(vm.runInContext(`S.aba`, ctx), 'inicio', 'Separar é do estoque, não da vendedora');
 });
 
+test('Pedido para entrega não fala em "casa": não sabemos se o cliente é casa ou loja (Jow, 16/12/2026)', () => {
+  const { ctx } = carregarPagina(eu('vendas'));
+  const textos = vm.runInContext(`JSON.stringify([LR_QUER_PEDIDO, LR_CASCO_PEDIDO])`, ctx);
+  assert.ok(!/\bcasa\b/i.test(textos), 'aparece "casa" nas opções do pedido');
+  assert.match(textos, /Trocar no endereço do cliente/);
+});
+
 test('Vendedora sem pendência: a próxima tarefa é oferecer a próxima carga a quem está para vencer', async () => {
   const item = { id: 'prev-9', nivel: 'prevenir', dono_papel: 'vendas', titulo: 'PB-0202 com Buffet Estrela vence em 20/12/2026', detalhe: 'Oferecer a próxima carga de hélio antes de encerrar', acao: 'whatsapp', acao_label: 'WhatsApp', ref: { cliente_id: 1 } };
   const { ctx, html, enviados } = carregarPagina(eu('vendas'), { resposta: (url) => (url.startsWith('/api/central') ? { itens: [item], contadores: { prevenir: 1 } } : url.startsWith('/api/cilindros/matriz') ? { cilindros: [] } : {}) });
