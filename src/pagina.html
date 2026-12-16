@@ -1410,10 +1410,11 @@ function subGaveta(id) { const v = GAVETAS[id]?.sub; return typeof v === 'functi
 function separaDecorNaGaveta() { return podeDecorSepararUI() && !podeDecorVendasUI(); }
 function decorPendentes() { return (S.decorSep?.decoracoes || []).filter((d) => !d.separado_em).length; }
 
-// ======================== ÁREAS E ETAPAS (decisões do Jow, 16/12/2026 16:55) ========================
+// ======================== ÁREAS E ETAPAS (decisões do Jow, 16/12/2026 16:55 e 20:25) ========================
 // O sistema segue a ordem de serviço: Hoje · Ordens de serviço · Cilindros · Clientes · Gestão. A OS nasce do gás ou
-// da decoração e anda por preparar → rota → voltou → contratos → cobrar. Cada área tem etapas (abas); cada etapa abre
-// uma tela que já existe. Cada função vê só as áreas e as etapas do trabalho dela.
+// da decoração e anda por preparar → rota → voltou. Contrato e cobrança (diárias) são do cliente: ficam em Clientes.
+// Cada área tem etapas (abas); cada etapa abre uma tela que já existe e mora numa área só, igual para todo mundo.
+// Cada função vê só as áreas e as etapas do trabalho dela.
 const AREAS = {
   inicio: { titulo: 'Início', tituloGestao: 'Hoje', ic: () => IC.home },
   os: { titulo: 'Ordens de serviço', curto: 'OS', ic: () => IC.gv },
@@ -1429,14 +1430,14 @@ const ABAS = {
   voltou: { titulo: 'Voltou', sub: 'Receber o que voltou da rota', gaveta: 'receber' },
   contratos: { titulo: 'Contratos', sub: 'Para assinar e assinados', gaveta: 'contratos' },
   cobrar: { titulo: 'Cobrar', sub: 'Diárias em atraso', gaveta: 'cobrar' },
-  prazos: { titulo: 'Prazos', sub: 'Prazos dos pedidos', gaveta: 'prazos' },
+  prazos: { titulo: 'Prazos', sub: 'Pedidos fora do prazo', gaveta: 'prazos' },
   decoracao: { titulo: 'Decoração', gaveta: 'decoracao' },
   onde: { titulo: 'Onde estão', sub: 'Todos os cilindros', ir: "ir('cilindros','frota')", ativo: () => S.aba === 'cilindros' && !['caca', 'controle', 'inventario', 'historico'].includes(S.cilSub) },
   caca: { titulo: 'Caça', sub: 'Fora do prazo com o cliente', gaveta: 'caca' },
   encher: { titulo: 'Encher', sub: 'Vazios ou com sobra da Play', gaveta: 'encher' },
   fornecedor: { titulo: 'Fornecedor', sub: 'Carga que chegou da recarga', gaveta: 'fornecedor' },
   inventario: { titulo: 'Inventário', sub: 'Contagem e movimentações', ir: "ir('cilindros','controle')", ativo: () => S.aba === 'cilindros' && ['controle', 'inventario', 'historico'].includes(S.cilSub) },
-  clientes: { titulo: 'Clientes', sub: 'Cadastro dos clientes', ir: "ir('clientes')", ativo: () => S.aba === 'clientes' && S.cliSub !== 'contratos' },
+  clientes: { titulo: 'Cadastro', sub: 'Cadastro dos clientes', ir: "ir('clientes')", ativo: () => S.aba === 'clientes' && S.cliSub !== 'contratos' },
   numeros: { titulo: 'Números', ir: "ir('gestao','indicadores')", ativo: () => S.aba === 'gestao' && S.cfgSub === 'indicadores' },
   regras: { titulo: 'Equipe & Regras', ir: "ir('gestao','regras')", ativo: () => S.aba === 'gestao' && S.cfgSub === 'regras' },
   auditoria: { titulo: 'Auditoria', ir: "ir('gestao','auditoria')", ativo: () => S.aba === 'gestao' && S.cfgSub === 'auditoria' },
@@ -1446,16 +1447,16 @@ function areasDoUsuario(eu) {
   const inicio = { id: 'inicio', abas: [] };
   if (eu.gestao) {
     return [inicio,
-      { id: 'os', abas: ['preparar', 'rota', 'voltou', 'contratos', 'cobrar', 'decoracao'] },
+      { id: 'os', abas: ['preparar', 'rota', 'voltou', 'decoracao', 'prazos'] },
       { id: 'cilindros', abas: ['onde', 'caca', 'encher', 'fornecedor', 'inventario'] },
-      { id: 'clientes', abas: ['clientes'] },
-      { id: 'gestao', abas: ['numeros', 'prazos', 'regras', 'auditoria'] }];
+      { id: 'clientes', abas: ['clientes', 'contratos', 'cobrar'] },
+      { id: 'gestao', abas: ['numeros', 'regras', 'auditoria'] }];
   }
   const f = eu.funcao;
-  if (['vendas', 'comercial'].includes(f)) return [inicio, { id: 'os', abas: ['preparar', 'contratos', 'decoracao'] }, { id: 'clientes', abas: ['clientes'] }];
+  if (['vendas', 'comercial'].includes(f)) return [inicio, { id: 'os', abas: ['preparar', 'decoracao'] }, { id: 'clientes', abas: ['clientes', 'contratos'] }];
   if (['estoque', 'operacao'].includes(f)) return [inicio, { id: 'os', abas: ['separar', 'voltou'] }, { id: 'cilindros', abas: ['encher', 'fornecedor'] }];
   if (['motorista', 'entrega'].includes(f)) return [inicio, { id: 'rota', abas: ['rota'] }];
-  if (f === 'coordenacao') return [inicio, { id: 'os', abas: ['cobrar', 'contratos', 'prazos'] }, { id: 'cilindros', abas: ['caca'] }];
+  if (f === 'coordenacao') return [inicio, { id: 'os', abas: ['prazos'] }, { id: 'cilindros', abas: ['caca'] }, { id: 'clientes', abas: ['cobrar', 'contratos'] }];
   if (['producao', 'montagem', 'personalizacao'].includes(f)) return [inicio, { id: 'os', abas: ['decoracao'] }];
   return [];
 }

@@ -94,7 +94,7 @@ test('Envio pelo WhatsApp grava data e canal na coluna enviado_via (antes falhav
   assert.equal(c.enviado_via, 'whatsapp');
 });
 
-test('Tela: Contratos é etapa das ordens de serviço, a um toque na barra de etapas, e cada contrato assinado abre em 1 toque', async () => {
+test('Tela: Contratos é etapa de Clientes, a um toque na barra de etapas, e cada contrato assinado abre em 1 toque', async () => {
   const { env } = await envComContratoAssinado();
   const ctrs = await Ctr.listar(env, gestao, new URLSearchParams());
 
@@ -125,16 +125,16 @@ test('Tela: Contratos é etapa das ordens de serviço, a um toque na barra de et
     S.ctrDados = __ctrs; S.ctrSit = 'abertos';
   `, ctx);
 
-  // Menu por ordem de serviço (Jow, 16/12/2026 16:55): a barra do celular tem as áreas; Contratos é uma etapa das
-  // ordens de serviço (substitui o atalho fixo de 13/12/2026).
+  // Menu por ordem de serviço (Jow, 16/12/2026 16:55 e 20:25): a barra do celular tem as áreas; o contrato é do
+  // cliente, então Contratos é uma etapa de Clientes (substitui o atalho fixo de 13/12/2026).
   vm.runInContext(`ir('inicio')`, ctx);
   const raiz = () => document.getElementById('root').innerHTML;
   const barra = raiz().split('<nav class="mnav">')[1] || '';
   assert.match(barra, /<span>OS<\/span>/, 'A barra do celular tem as ordens de serviço');
   assert.match(barra, /ir\('gestao',/, 'A Gestão continua na barra do celular');
-  vm.runInContext(`ir('gaveta','pedidos')`, ctx);
+  vm.runInContext(`ir('clientes')`, ctx);
   const etapas = raiz().split('<nav class="abas-area"')[1] || '';
-  assert.match(etapas, /onclick="ir\('contratos'\)"><span>Contratos<\/span>/, 'Contratos a um toque na barra de etapas das OS');
+  assert.match(etapas, /onclick="ir\('contratos'\)"><span>Contratos<\/span>/, 'Contratos a um toque na barra de etapas de Clientes');
 
   vm.runInContext(`ir('contratos')`, ctx);
   assert.equal(vm.runInContext('S.aba', ctx), 'clientes');

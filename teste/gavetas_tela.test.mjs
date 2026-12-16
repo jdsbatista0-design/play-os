@@ -91,14 +91,14 @@ test('Funcionário: o nome "gaveta" não aparece na tela', () => {
 test('Contratos depois de Cobrar: abre a lista de contratos e acende Contratos, não Cobrar', () => {
   for (const [f, gestao] of [['gestao', true], ['coordenacao', false]]) {
     const { ctx, html } = carregarPagina(eu(f, gestao));
-    // As duas são etapas das ordens de serviço: acende a etapa na barra de etapas.
+    // As duas são etapas de Clientes (o contrato e a diária são do cliente, Jow 16/12/2026 20:25): acende a etapa.
     const etapaAcesa = () => ((html().split('<nav class="abas-area"')[1] || '').match(/<button class="on"[^>]*>\s*<span>([^<]+)<\/span>/) || [])[1];
     vm.runInContext(vm.runInContext(`acaoAba('cobrar')`, ctx), ctx);
     assert.equal(etapaAcesa(), 'Cobrar', `${f}: Cobrar aceso`);
     vm.runInContext(vm.runInContext(`acaoAba('contratos')`, ctx), ctx);
     assert.equal(vm.runInContext(`S.ctrSit`, ctx), 'abertos', `${f}: Contratos ficou preso no filtro de cobrança`);
     assert.equal(etapaAcesa(), 'Contratos', `${f}: Contratos aceso`);
-    assert.deepEqual(acesos(html()), ['Ordens de serviço'], `${f}: no menu, acende a área`);
+    assert.deepEqual(acesos(html()), ['Clientes'], `${f}: no menu, acende a área`);
   }
 });
 

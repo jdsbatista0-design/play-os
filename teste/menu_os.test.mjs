@@ -1,6 +1,7 @@
-// Menu por ordem de serviço (decisões do Jow, 16/12/2026 16:55): Hoje · Ordens de serviço · Cilindros · Clientes ·
-// Gestão; a OS nasce do gás ou da decoração e anda por preparar → rota → voltou → contratos → cobrar; cada função vê
-// só a parte dela; Encher da Play fica em Cilindros; o Hoje da gestão tem quatro números e a lista do que está travado.
+// Menu por ordem de serviço (decisões do Jow, 16/12/2026 16:55 e 20:25): Hoje · Ordens de serviço · Cilindros · Clientes ·
+// Gestão; a OS nasce do gás ou da decoração e anda por preparar → rota → voltou; contrato e cobrança (diárias) são do
+// cliente e ficam em Clientes; cada etapa mora numa área só, igual para todo mundo; cada função vê só a parte dela;
+// Encher da Play fica em Cilindros; o Hoje da gestão tem quatro números e a lista do que está travado.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -49,7 +50,7 @@ test('Menu: Hoje · Ordens de serviço · Cilindros · Clientes · Gestão, e ca
     vendas: ['Início', 'Ordens de serviço', 'Clientes'],
     estoque: ['Início', 'Ordens de serviço', 'Cilindros'],
     motorista: ['Início', 'Minha rota'],
-    coordenacao: ['Início', 'Ordens de serviço', 'Cilindros'],
+    coordenacao: ['Início', 'Ordens de serviço', 'Cilindros', 'Clientes'],
     producao: ['Início', 'Ordens de serviço'],
   };
   for (const [f, u] of Object.entries(FUNCOES)) {
@@ -62,11 +63,11 @@ test('Menu: Hoje · Ordens de serviço · Cilindros · Clientes · Gestão, e ca
 
 test('Abas de cada área: a ordem de serviço anda por etapas, e cada função vê só as etapas dela', () => {
   const esperado = {
-    gestao: { os: ['Preparar', 'Rota', 'Voltou', 'Contratos', 'Cobrar', 'Decoração'], cilindros: ['Onde estão', 'Caça', 'Encher', 'Fornecedor', 'Inventário'], clientes: ['Clientes'], gestao: ['Números', 'Prazos', 'Equipe & Regras', 'Auditoria'] },
-    vendas: { os: ['Preparar', 'Contratos', 'Decoração'], clientes: ['Clientes'] },
+    gestao: { os: ['Preparar', 'Rota', 'Voltou', 'Decoração', 'Prazos'], cilindros: ['Onde estão', 'Caça', 'Encher', 'Fornecedor', 'Inventário'], clientes: ['Cadastro', 'Contratos', 'Cobrar'], gestao: ['Números', 'Equipe & Regras', 'Auditoria'] },
+    vendas: { os: ['Preparar', 'Decoração'], clientes: ['Cadastro', 'Contratos'] },
     estoque: { os: ['Separar', 'Voltou'], cilindros: ['Encher', 'Fornecedor'] },
     motorista: { rota: ['Minha rota'] },
-    coordenacao: { os: ['Cobrar', 'Contratos', 'Prazos'], cilindros: ['Caça'] },
+    coordenacao: { os: ['Prazos'], cilindros: ['Caça'], clientes: ['Cobrar', 'Contratos'] },
     producao: { os: ['Decoração'] },
   };
   for (const [f, u] of Object.entries(FUNCOES)) {
@@ -79,18 +80,50 @@ test('Abas de cada área: a ordem de serviço anda por etapas, e cada função v
 test('Na tela, a área mostra a barra das etapas com a etapa acesa e o caminho no topo; com uma etapa só, sem barra', () => {
   const v = carregarPagina(FUNCOES.vendas);
   v.rodar(`ir('gaveta','pedidos')`);
-  assert.deepEqual(abasNaTela(v.html()), ['Preparar', 'Contratos', 'Decoração']);
+  assert.deepEqual(abasNaTela(v.html()), ['Preparar', 'Decoração']);
   assert.equal(abaAcesa(v.html()), 'Preparar');
   assert.match(v.html(), /<span class="crumb-area">Ordens de serviço<\/span>\s*<span[^>]*>\/<\/span><b>Preparar<\/b>/);
   const acesos = [...menuLateral(v.html()).matchAll(/<button class="sb-btn on"[^>]*>\s*<span class="sb-btn-l">[\s\S]*?<span>([^<]+)<\/span>/g)].map((m) => m[1]);
   assert.deepEqual(acesos, ['Ordens de serviço']);
   v.rodar(`ir('contratos')`);
+  assert.deepEqual(abasNaTela(v.html()), ['Cadastro', 'Contratos']);
   assert.equal(abaAcesa(v.html()), 'Contratos');
+  assert.match(v.html(), /<span class="crumb-area">Clientes<\/span>\s*<span[^>]*>\/<\/span><b>Contratos<\/b>/);
 
   const c = carregarPagina(FUNCOES.coordenacao);
   c.rodar(`ir('cilindros','caca')`);
   assert.equal(barraAbas(c.html()), '', 'coordenação: Cilindros só tem Caça, então não tem barra');
   assert.match(c.html(), /<span class="crumb-area">Cilindros<\/span>/);
+  c.rodar(`ir('clientes','diarias')`);
+  assert.deepEqual(abasNaTela(c.html()), ['Cobrar', 'Contratos']);
+  assert.equal(abaAcesa(c.html()), 'Cobrar');
+  assert.match(c.html(), /<span class="crumb-area">Clientes<\/span>/);
+});
+
+test('Contrato e cobrança são do cliente; cada etapa mora numa área só, igual para todo mundo', () => {
+  // Pedido do Jow (16/12/2026 20:25): "ordem de serviço ter contrato, cobrar tá errado".
+  const casa = new Map();
+  for (const [f, u] of Object.entries(FUNCOES)) {
+    const p = carregarPagina(u);
+    for (const [id, abas] of JSON.parse(p.rodar(`JSON.stringify(areasDoUsuario(S.eu).map((a) => [a.id, a.abas]))`))) {
+      const area = id === 'rota' ? 'os' : id; // "Minha rota" é a área de OS do motorista, com o nome do trabalho dele
+      for (const x of abas) {
+        if (casa.has(x)) assert.equal(casa.get(x), area, `${f}: a etapa "${x}" está em ${area}, para outra função em ${casa.get(x)}`);
+        else casa.set(x, area);
+      }
+    }
+  }
+  assert.equal(casa.get('contratos'), 'clientes');
+  assert.equal(casa.get('cobrar'), 'clientes');
+  assert.equal(casa.get('prazos'), 'os');
+  // Na tela da gestão: Cobrar e Contratos acendem Clientes; Prazos acende Ordens de serviço
+  const g = carregarPagina(FUNCOES.gestao);
+  g.rodar(`ir('clientes','diarias')`);
+  assert.deepEqual(abasNaTela(g.html()), ['Cadastro', 'Contratos', 'Cobrar']);
+  assert.equal(abaAcesa(g.html()), 'Cobrar');
+  g.rodar(`ir('gestao','tma')`);
+  assert.equal(abaAcesa(g.html()), 'Prazos');
+  assert.match(g.html(), /<span class="crumb-area">Ordens de serviço<\/span>\s*<span[^>]*>\/<\/span><b>Prazos<\/b>/);
 });
 
 test('Barra do celular: as áreas de cada função, com nomes curtos', () => {

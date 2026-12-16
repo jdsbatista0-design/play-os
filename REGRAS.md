@@ -157,15 +157,15 @@ Pedido do Jow: "o funcionário precisa seguir em uma linha reta, cada assunto nu
 
 ## 13. Menu por ordem de serviço (16/12/2026 16:55)
 
-Decisões do Jow: o sistema segue a ordem de serviço, da abertura ao acompanhamento, passando pela rota e pela cobrança. A OS nasce do gás ou da decoração.
+Decisões do Jow: o sistema segue a ordem de serviço, da abertura ao acompanhamento, passando pela rota. A OS nasce do gás ou da decoração. Contrato e cobrança (diárias) são do cliente e ficam em Clientes; o pagamento do pedido fica no Gestor (16/12/2026 20:25).
 
 | Função | Menu | Etapas de cada área |
 |---|---|---|
-| Gestão | Hoje · Ordens de serviço · Cilindros · Clientes · Gestão | OS: Preparar · Rota · Voltou · Contratos · Cobrar · Decoração. Cilindros: Onde estão · Caça · Encher · Fornecedor · Inventário. Gestão: Números · Prazos · Equipe & Regras · Auditoria |
-| Vendas | Início · Ordens de serviço · Clientes | OS: Preparar · Contratos · Decoração |
+| Gestão | Hoje · Ordens de serviço · Cilindros · Clientes · Gestão | OS: Preparar · Rota · Voltou · Decoração · Prazos. Cilindros: Onde estão · Caça · Encher · Fornecedor · Inventário. Clientes: Cadastro · Contratos · Cobrar. Gestão: Números · Equipe & Regras · Auditoria |
+| Vendas | Início · Ordens de serviço · Clientes | OS: Preparar · Decoração. Clientes: Cadastro · Contratos |
 | Estoque | Início · Ordens de serviço · Cilindros | OS: Separar · Voltou. Cilindros: Encher · Fornecedor |
 | Motorista | Início · Minha rota | — |
-| Coordenação e cobrança | Início · Ordens de serviço · Cilindros | OS: Cobrar · Contratos · Prazos. Cilindros: Caça |
+| Coordenação e cobrança | Início · Ordens de serviço · Cilindros · Clientes | OS: Prazos. Cilindros: Caça. Clientes: Cobrar · Contratos |
 | Produção | Início · Ordens de serviço | OS: Decoração |
 
 - O menu não abre submenus: as etapas de cada área ficam numa barra de abas na própria tela. A barra do celular tem as mesmas áreas (Hoje · OS · Cilindros · Clientes · Gestão).
@@ -173,7 +173,8 @@ Decisões do Jow: o sistema segue a ordem de serviço, da abertura ao acompanham
 - **Encher:** encher os cilindros da Play fica em Cilindros; encher o casco do cliente é uma OS (Balcão ou Pedido para entrega › Casco do cliente).
 - **Fornecedor:** a carga que chega da recarga tem etapa própria em Cilindros; Voltou é só o que voltou da rota.
 - **Hoje da gestão:** quatro números (OS de hoje prontas e travadas, clientes esperando, cilindros fora do controle, diárias a receber) e a lista do que está travado, cada item com o botão para resolver. Alertas de auditoria ficam na Auditoria e oportunidades de venda ficam com a vendedora.
-- **Contratos** deixa de ser item fixo do menu (substitui a decisão de 13/12/2026): é etapa das ordens de serviço, a um toque na barra de etapas.
+- **Contrato e cobrança são do cliente (16/12/2026 20:25, substitui a versão das 16:55):** Contratos e Cobrar (diárias) são etapas de Clientes, não da OS. O contrato-mãe vale para todas as entregas e a diária corre depois que a OS fechou; a OS só confere se o contrato está assinado antes de o cilindro sair. Prazos (pedidos fora do prazo) é etapa das ordens de serviço, para a gestão e para a coordenação.
+- **Cada etapa mora numa área só, igual para todo mundo.** A área Minha rota do motorista é a área de OS dele, com o nome do trabalho dele. Na área Clientes, a etapa da lista se chama Cadastro.
 - O catálogo da decoração continua dentro de Decoração (catálogo, vendas, separar, números e insumos), para não ter duas portas para a mesma tela.
 - Na tela, escreve-se "endereço do cliente", não "casa": não sabemos se é casa ou loja.
 - Motorista: os botões que ele toca na rua têm de 52 a 62px de altura (Entreguei, Troquei, Recolhi, Sair com os prontos, Não atendida, Maps e Waze, e Confirmar na entrega).
@@ -182,6 +183,7 @@ Decisões do Jow: o sistema segue a ordem de serviço, da abertura ao acompanham
 
 ### Histórico de decisões
 
+- 16/12/2026 20:25 — Jow: "ordem de serviço ter contrato, cobrar tá errado". Decidiu: Contratos e Cobrar (diárias) vão para Clientes; Prazos fica em Ordens de serviço para todos; o pagamento do pedido continua no Gestor (a OS não registra pagamento). **Aprovou publicar** quando os testes passarem.
 - 16/12/2026 20:17 — **Jow aprovou a publicação** do ramo `os/menu-por-ordem` na produção: menu por ordem de serviço (seção 13), Nova OS como porta única, Fornecedor em Cilindros, Hoje da gestão com quatro números, botões grandes do motorista e "endereço do cliente". Nenhum dado da produção muda.
 - 16/12/2026 — Menu por ordem de serviço construído no ramo `os/menu-por-ordem` (seção 13), com os botões grandes do motorista e "endereço do cliente"; testado também num banco igual ao da produção e no dia inteiro da equipe na cópia fiel.
 - 16/12/2026 16:55 — **Jow aprovou a publicação** do ramo `correcao/cliente-cpf` na produção. Erro do print do Jow (16:23, "Erro interno" ao completar o endereço no Pedido para entrega): o banco da produção só aceita os tipos de cliente decoradora, consumidor, revenda e empresa, e o código gravava "pessoa_fisica" para CPF. Agora CPF é consumidor, CNPJ é empresa e editar não troca o tipo que o cliente já tem. Mesma causa em diária paga ou abonada (coluna `pedido_olist` obrigatória na produção). O `npm test` passa a rodar também num banco igual ao da produção (`teste/esquema_producao.sql`). Nenhum dado da produção muda.
