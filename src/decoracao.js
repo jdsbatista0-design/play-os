@@ -575,7 +575,7 @@ function validarFoto(v, max, rotulo) {
 }
 
 function podeSepararDecor(u) {
-  return !!(u?.gestao || pode(u, 'separacao') || pode(u, 'cotacoes'));
+  return !!(u?.gestao || pode(u, 'separacao') || pode(u, 'cotacoes') || pode(u, 'producao_decor'));
 }
 
 async function itensDosModelos(env, ids) {

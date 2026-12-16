@@ -173,13 +173,14 @@ test('P0-4: estorno real para preparacao, troca, retorno_fornecedor e uso_intern
 });
 
 test('P1: listarOS traz contadores reais de todos os status; registrarOperacaoLote bloqueia sem permissão antes de criar OS; buscarCilindro vazio dá 400; matriz não infla parcial', async () => {
-  const { env, jow, alvaro, wagner, karen, cliA } = await setup();
+  const { env, jow, alvaro, wagner, alzira, cliA } = await setup();
 
-  // 1) Usuário sem permissão operacoes (vendas/karen) NÃO pode criar OS fantasma no lote
+  // 1) Usuário sem permissão de movimentar cilindro NÃO pode criar OS fantasma no lote.
+  // Desde 16/12/2026 a vendedora atende no balcão (decisão do Jow: "os dois"); quem não movimenta é a coordenação.
   const c1 = (await Cil.criar(env, jow, { tipo: 'G', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01', motivo: 'base' })).criados[0];
   const osAntes = await env.DB.prepare(`SELECT count(*) n FROM ordens_servico`).first('n');
   await assert.rejects(
-    () => Ops.registrarOperacaoLote(env, karen, { modo: 'entrega', cliente_id: cliA.id, pedido_gestor: 'PED-NO-PERM', saidas: [{ codigo: c1 }] }),
+    () => Ops.registrarOperacaoLote(env, alzira, { modo: 'entrega', cliente_id: cliA.id, pedido_gestor: 'PED-NO-PERM', saidas: [{ codigo: c1 }] }),
     (err) => err.status === 403,
   );
   const osDepois = await env.DB.prepare(`SELECT count(*) n FROM ordens_servico`).first('n');

@@ -9,12 +9,16 @@ export const FUNCOES = {
   estoque: { nome: 'Estoque', perfil: 'operacao', descricao: 'Fornecedor c/ NF, enchimento c/ origem, manômetro no retorno e contagem de inventário' },
   motorista: { nome: 'Motorista', perfil: 'operacao', descricao: 'Rotas do dia, entregas, coletas (volta em transporte p/ conferência) e assinatura' },
   coordenacao: { nome: 'Coordenação / Cobrança', perfil: 'operacao', descricao: 'Clientes, contratos, cobrança de diárias e acompanhamento (não abona, não estorna)' },
-  vendas: { nome: 'Vendas / Balcão', perfil: 'operacao', descricao: 'Consulta de frota, clientes, contratos e registro de faltas' },
+  vendas: { nome: 'Vendas / Balcão', perfil: 'operacao', descricao: 'Pedidos, clientes, contratos e atendimento no balcão (entregar, trocar e receber devolução)' },
+  // Decisão do Jow (16/12/2026): Josué e Matheus entram só na separação da decoração.
+  producao: { nome: 'Produção (decoração)', perfil: 'operacao', descricao: 'Separa o material da decoração' },
   // Retrocompatibilidade para usuários já existentes no D1
   operacao: { nome: 'Operação / Estoque', perfil: 'operacao', descricao: 'Operação de estoque e movimentações de pátio' },
   entrega: { nome: 'Motorista / Entrega', perfil: 'operacao', descricao: 'Entregas e coletas em rota' },
   comercial: { nome: 'Atendimento / Contratos', perfil: 'operacao', descricao: 'Atendimento, clientes e contratos' },
   financeiro: { nome: 'Auditoria / Consulta', perfil: 'operacao', descricao: 'Consulta e relatórios' },
+  montagem: { nome: 'Produção / Montagem', perfil: 'operacao', descricao: 'Separa o material da decoração' },
+  personalizacao: { nome: 'Produção / Personalização', perfil: 'operacao', descricao: 'Separa o material da decoração' },
 };
 
 export const PERFIS = {
@@ -40,6 +44,7 @@ export const CATALOGO_PERMISSOES = [
   { chave: 'cilindros', nome: 'Consultar Frota e Ficha de Cilindros', grupo: 'Estoque' },
   { chave: 'cilindros_criar', nome: 'Cadastrar Novos Cilindros', grupo: 'Estoque' },
   { chave: 'operacoes', nome: 'Registrar Entradas, Saídas, Trocas e Enchimentos', grupo: 'Estoque' },
+  { chave: 'balcao', nome: 'Atender no Balcão: Entregar, Trocar e Receber Devolução', grupo: 'Estoque' },
   { chave: 'inventario', nome: 'Abrir e Bipar Contagens de Inventário', grupo: 'Estoque' },
   { chave: 'logistica', nome: 'Gerenciar Rotas do Dia e Concluir Paradas', grupo: 'Logística' },
   { chave: 'operacoes_externas', nome: 'Executar Entregas e Coletas em Rua (Motorista)', grupo: 'Logística' },
@@ -50,6 +55,7 @@ export const CATALOGO_PERMISSOES = [
   { chave: 'contratos', nome: 'Criar e Enviar Contratos p/ Assinatura', grupo: 'Clientes e Contratos' },
   { chave: 'cobranca_diarias', nome: 'Cobrar Diárias em Atraso (sem abonar)', grupo: 'Clientes e Contratos' },
   { chave: 'cotacoes', nome: 'Criar e Enviar Orçamentos de Decoração com Balões', grupo: 'Decoração' },
+  { chave: 'producao_decor', nome: 'Separar o Material da Decoração (Produção)', grupo: 'Decoração' },
   { chave: 'exportar', nome: 'Exportar Planilhas CSV', grupo: 'Auditoria' },
   { chave: 'auditoria', nome: 'Visualizar Trilha de Auditoria', grupo: 'Auditoria' },
 ];
@@ -63,8 +69,12 @@ export const PERMISSOES = {
   entrega: ['logistica', 'operacoes_externas', 'cilindros'],
   coordenacao: ['visao', 'cilindros', 'clientes', 'contratos', 'cobranca_diarias', 'logistica_solicitar', 'cotacoes', 'nota_fiscal'],
   comercial: ['visao', 'cilindros', 'clientes', 'contratos', 'logistica_solicitar', 'cotacoes', 'nota_fiscal'],
-  vendas: ['visao', 'cilindros', 'clientes', 'contratos', 'logistica_solicitar', 'cotacoes', 'nota_fiscal'],
+  // Balcão: "os dois" (decisão do Jow, 16/12/2026) — a vendedora também entrega, troca e recebe devolução no balcão.
+  vendas: ['visao', 'cilindros', 'clientes', 'contratos', 'logistica_solicitar', 'cotacoes', 'nota_fiscal', 'balcao'],
   financeiro: ['visao', 'cilindros', 'clientes', 'contratos', 'cobranca_diarias', 'exportar', 'auditoria'],
+  producao: ['producao_decor'],
+  montagem: ['producao_decor'],
+  personalizacao: ['producao_decor'],
 };
 
 export function parsePermissoesCustom(raw) {

@@ -128,7 +128,7 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     throw new Erro(403, 'Extravio, ajuste de inventário e baixa patrimonial exigem perfil Gestor ou Administrador.');
   }
   if (['entrega', 'troca', 'retirada', 'devolucao'].includes(tipo)) {
-    if (!pode(u, 'operacoes') && !pode(u, 'operacoes_externas') && !pode(u, 'logistica')) {
+    if (!pode(u, 'operacoes') && !pode(u, 'operacoes_externas') && !pode(u, 'logistica') && !pode(u, 'balcao')) {
       await registrar(env, u?.id, 'acesso_negado', `operacao:${tipo}`, `Função ${u?.funcao || 'desconhecida'} sem permissão para movimentação`);
       throw new Erro(403, 'Sem permissão para registrar esta movimentação.');
     }
@@ -1922,7 +1922,7 @@ export async function regularizarProvisorio(env, u, id, b) {
 export async function registrarOperacaoLote(env, u, b, opc = {}) {
   const modo = String(b.modo || '').trim(); // 'entrega' | 'retirada' | 'troca'
   if (!['entrega', 'retirada', 'troca'].includes(modo)) throw new Erro(400, 'Modo de operação inválido.');
-  if (!u?.gestao && !pode(u, 'operacoes') && !pode(u, 'operacoes_externas')) {
+  if (!u?.gestao && !pode(u, 'operacoes') && !pode(u, 'operacoes_externas') && !pode(u, 'balcao')) {
     await registrar(env, u?.id, 'acesso_negado', `operacao_lote:${modo}`, `Sem permissão para movimentar cilindros (${u?.funcao || ''})`);
     throw new Erro(403, 'Sem permissão para registrar movimentações de cilindros.');
   }
