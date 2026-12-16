@@ -2469,7 +2469,7 @@ const LR_FLUXOS = {
 const LR_QUER_PEDIDO = {
   entregar: ['Entregar cheio', 'Deixa um cilindro cheio da Play'],
   trocar: ['Trocar', 'Deixa um cheio e traz o vazio'],
-  buscar: ['Buscar', 'Traz o cilindro de volta, sem deixar outro'],
+  buscar: ['Buscar', 'Traz o cilindro de volta'],
   casco: ['Casco do cliente', 'Buscar para encher ou levar cheio'],
 };
 const LR_CASCO_PEDIDO = {
@@ -5813,10 +5813,10 @@ async function confirmarParadaSub(id, f) {
 }
 
 // ======================== FLUXO DA ROTA EM TURNOS — QUADRO DO DIA (pedido do Jow, 14/12/2026) ========================
-// Nova OS → Preparar (nota · separação · contrato) → Pronto p/ sair → Na rua → Entregue.
+// Nova OS → Preparar (separação · contrato; a nota só se a gestão ligar) → Pronto p/ sair → Na rua → Entregue.
 // No corte de cada rota, o que não está pronto vai sozinho para a próxima rota. A rota sai com o que está pronto.
 const ETAPAS_FX = {
-  preparar: { nome: 'Preparar', sub: 'Falta nota, separação ou contrato' },
+  preparar: { nome: 'Preparar', sub: 'Falta separação ou contrato' },
   pronto: { nome: 'Pronto p/ sair', sub: 'Tudo certo: é só carregar' },
   na_rua: { nome: 'Na rua', sub: 'Saiu com o motorista' },
   entregue: { nome: 'Entregue', sub: 'Atendidos neste turno' },
