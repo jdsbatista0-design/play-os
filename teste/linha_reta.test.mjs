@@ -388,3 +388,19 @@ test('Pedido · cliente sem endereço: a linha pede o cadastro antes de lançar'
   assert.equal(p.passo(), 'cadastro', 'sem endereço não segue');
 });
 
+test('Atalhos antigos abrem a linha reta: troca no balcão já com cliente e cilindro; entrega pela rota', async () => {
+  const { env, buffet, x } = await montarDados();
+  const p = await abrirPagina(env, 'karen@play.test');
+  await p.rodar(`iniciarFluxo('troca',{cliente_id:${buffet.id},cilindro_retorno:'${x}'})`);
+  assert.equal(p.rodar('S.lr.fluxo'), 'balcao');
+  assert.equal(p.rodar('S.lr.d.quer'), 'trocar');
+  assert.equal(p.rodar('S.lr.d.volta[0].codigo'), x);
+  assert.equal(p.passo(), 'leitura', 'pula o que já foi respondido e para na primeira pergunta aberta');
+  assert.ok(!/Nova OS/.test(p.modal()), 'a janela antiga não abre');
+
+  p.rodar('S.lr = null');
+  await p.rodar(`iniciarFluxo('entrega',{canal:'rota',cliente_id:${buffet.id}})`);
+  assert.equal(p.rodar('S.lr.fluxo'), 'pedido');
+  assert.equal(p.rodar('S.lr.d.quer'), 'entregar');
+  assert.equal(p.passo(), 'tamanhos');
+});

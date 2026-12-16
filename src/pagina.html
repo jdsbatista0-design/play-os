@@ -2888,6 +2888,7 @@ function elegivelFluxo(c, op) {
 }
 
 async function iniciarFluxo(modo, pre = {}) {
+  if (usaGavetas()) return linhaDoAtalho(modo, pre);
   if (!S.cilData?.cilindros?.length) {
     try { const [c, cl] = await Promise.all([api('/api/cilindros/matriz'), api('/api/clientes')]); S.cilData = c; S.clientesBase = cl; } catch {}
   }
