@@ -338,10 +338,13 @@ test('Pedido · entregar: tamanhos, só rotas abertas, nº do Gestor; o pedido n
   assert.equal(p.passo(), 'conferir');
   semErroDeTela(p.tela(), 'conferir pedido');
   assert.match(p.tela(), /2× /);
+  assert.match(p.tela(), /Recado para o motorista/, 'campo opcional para o motorista');
+  p.rodar(`lrSet('obs','Portaria dos fundos')`);
   await p.rodar('lrContinuar()');
   assert.ok(p.rodar('S.lr.fim'), p.erro() || 'não terminou');
-  const os = await env.DB.prepare(`SELECT id, numero, canal, data_prevista, turno FROM ordens_servico WHERE pedido_gestor = 'G-55'`).first();
+  const os = await env.DB.prepare(`SELECT id, numero, canal, data_prevista, turno, obs FROM ordens_servico WHERE pedido_gestor = 'G-55'`).first();
   assert.equal(os.canal, 'rota');
+  assert.match(os.obs || '', /Portaria dos fundos/, 'o recado vai para o motorista');
   assert.equal(os.data_prevista, js[0].data);
   assert.equal(os.turno, js[0].turno);
   const n = await env.DB.prepare(`SELECT count(*) n FROM rotas_paradas WHERE os_id = ? AND tipo = 'entrega' AND capacidade_solicitada = 'PP'`).bind(os.id).first('n');

@@ -757,6 +757,8 @@ button.fx-chip.falta:hover{background:var(--err-bg)}
 .lr-cil-med .lr-motivo{flex-basis:100%;font-size:17px;padding:12px 14px}
 .lr-aviso .lr-data{width:auto;display:inline-block;margin:0 8px}
 .gv-btn{padding:13px 18px;font-size:15px;border-radius:12px}
+.lr-recado{display:block;margin-top:16px;font-size:14px;font-weight:700;color:var(--muted)}
+.lr-recado .lr-campo{margin-top:6px;font-size:17px;padding:12px 14px;font-weight:400}
 </style>
 </head>
 <body>
@@ -2435,7 +2437,8 @@ const LR_PASSOS_PEDIDO = {
     return {
       q: 'Confira e lance o pedido',
       ajuda: 'Se algo estiver errado, toque em Voltar.',
-      corpo: `<div class="lr-conf">${linhas.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>`,
+      corpo: `<div class="lr-conf">${linhas.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>
+        <label class="lr-recado">Recado para o motorista (opcional)<input class="lr-campo" maxlength="300" placeholder="Ex.: portaria dos fundos, recolher o vazio" value="${esc(d.obs || '')}" oninput="S.lr.d.obs=this.value"></label>`,
       botao: 'Lançar o pedido',
       falta: () => '',
     };
@@ -2460,7 +2463,7 @@ async function lrConcluirPedido(lr) {
       itens,
       decor_ids: d.decor_ids || [],
       itens_texto: nota || undefined,
-      obs: d.quer === 'casco' ? `[Casco próprio · ${LR_CASCO_PEDIDO[d.casco]?.[0] || ''}]` : undefined,
+      obs: [d.quer === 'casco' ? `[Casco próprio · ${LR_CASCO_PEDIDO[d.casco]?.[0] || ''}]` : '', String(d.obs || '').trim()].filter(Boolean).join(' ') || undefined,
     },
   });
   return lrFimPedido(r);
