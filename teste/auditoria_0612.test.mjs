@@ -237,8 +237,9 @@ test('Sem LIMIT cego: com 220 comodatos encerrados pagos, vencido antigo continu
   const cilId2 = (await env.DB.prepare(`SELECT id FROM cilindros WHERE codigo = ?`).bind(cil2Cod).first('id'));
   const stmts = [];
   for (let i = 0; i < 220; i++) {
-    stmts.push(env.DB.prepare(`INSERT INTO comodatos (cilindro_id, cliente_id, entregue_em, dias_livres, diaria, devolvido_em, recolhido_em, status) VALUES (?,?,?,5,30,?,?,'encerrado')`)
-      .bind(cilId2, cli.id, somarDias(hoje, -3), somarDias(hoje, -1), somarDias(hoje, -1)));
+    // termo_token: na produção é obrigatório (teste/esquema_producao.sql).
+    stmts.push(env.DB.prepare(`INSERT INTO comodatos (cilindro_id, cliente_id, entregue_em, dias_livres, diaria, devolvido_em, recolhido_em, status, termo_token) VALUES (?,?,?,5,30,?,?,'encerrado',?)`)
+      .bind(cilId2, cli.id, somarDias(hoje, -3), somarDias(hoje, -1), somarDias(hoje, -1), `tk-encerrado-${i}`));
   }
   await env.DB.batch(stmts);
 

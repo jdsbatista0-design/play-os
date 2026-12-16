@@ -9,7 +9,7 @@
     "deploy": "wrangler deploy",
     "dev": "wrangler dev",
     "start": "wrangler dev",
-    "test": "node --test teste/*.test.mjs",
+    "test": "node --test teste/*.test.mjs && npm run -s test:producao",
     "test:producao": "node --import ./teste/com_esquema_producao.mjs --test teste/*.test.mjs"
   },
   "devDependencies": {

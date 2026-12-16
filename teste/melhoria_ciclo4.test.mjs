@@ -63,7 +63,7 @@ test('Ciclo 4.2: Central Hoje usa conferir_manometro para cilindro na Play sem l
   const rCli = await env.DB.prepare(`INSERT INTO clientes (nome, documento, documento_limpo, bairro) VALUES ('Cliente Ext','11.222.333/0001-81','11222333000181','Batel')`).run();
   await env.DB.prepare(`INSERT INTO cilindros (codigo, tipo, local, gas, gas_m3, localizacao, condicao_op, situacao_com, propriedade) VALUES ('PB-4001','G','loja','vazio',NULL,'na_play','vazio','disponivel','play')`).run();
   const rCilExt = await env.DB.prepare(`INSERT INTO cilindros (codigo, tipo, local, gas, localizacao, condicao_op, situacao_com, cliente_id, propriedade) VALUES ('PB-4002','T','cliente','cheio','desconhecida','extraviado','sem_vinculo',?,'play')`).bind(rCli.meta.last_row_id).run();
-  await env.DB.prepare(`INSERT INTO comodatos (cilindro_id, cliente_id, entregue_em, dias_livres, diaria, status) VALUES (?,?,'2026-11-01',5,30,'encerrado')`).bind(rCilExt.meta.last_row_id, rCli.meta.last_row_id).run();
+  await env.DB.prepare(`INSERT INTO comodatos (cilindro_id, cliente_id, entregue_em, dias_livres, diaria, status, termo_token) VALUES (?,?,'2026-11-01',5,30,'encerrado','tk-ciclo4-ext')`).bind(rCilExt.meta.last_row_id, rCli.meta.last_row_id).run();
 
   const central = await OS.centralHoje(env, gestor, new URLSearchParams());
   const itemMed = central.itens.find((i) => i.tipo === 'sem_medicao' && i.cilindro_codigo === 'PB-4001');
