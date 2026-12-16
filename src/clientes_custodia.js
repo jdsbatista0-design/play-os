@@ -192,6 +192,19 @@ export async function detalheClienteCustodia(env, u, id) {
   };
 }
 
+// Tipos de cliente que o banco da produção aceita (regra CHECK da tabela clientes). O código gravava
+// "pessoa_fisica" para CPF e a produção recusava com "Erro interno" (Jow, 16/12/2026 16:23).
+const TIPOS_CLIENTE = new Set(['decoradora', 'consumidor', 'revenda', 'empresa']);
+function tipoDoCliente(informado, docLimpo, atual) {
+  const t = String(informado || '').trim();
+  if (t) {
+    if (!TIPOS_CLIENTE.has(t)) throw new Erro(400, 'Tipo de cliente inválido. Use decoradora, consumidor, revenda ou empresa.');
+    return t;
+  }
+  if (atual && TIPOS_CLIENTE.has(atual)) return atual; // editar o cadastro não troca o tipo que o cliente já tem
+  return docLimpo?.length === 14 ? 'empresa' : 'consumidor';
+}
+
 export async function salvarClienteCustodia(env, u, id, b) {
   if (!pode(u, 'clientes') && !u.gestao) throw new Erro(403, 'Sem permissão para cadastrar/editar clientes.');
   const nome = String(b.nome || '').trim();
@@ -250,7 +263,8 @@ export async function salvarClienteCustodia(env, u, id, b) {
     if (atualReg) regimeCli = atualReg;
   }
 
-  const tipoCli = b.tipo || (docLimpo?.length === 11 ? 'pessoa_fisica' : 'empresa');
+  const tipoAtual = id ? await env.DB.prepare(`SELECT tipo FROM clientes WHERE id = ?`).bind(Number(id)).first('tipo') : null;
+  const tipoCli = tipoDoCliente(b.tipo, docLimpo, tipoAtual);
   const resp = limpo(b.representante) || limpo(b.responsavel_compras);
   const vals = [
     nome, limpo(b.nome_fantasia), doc, docLimpo, tel, wa,
@@ -314,7 +328,7 @@ export async function importarClientesCustodia(env, u, b) {
         if (!b.permitir_nome_parecido) continue;
       }
     }
-    const tipoCli = raw.tipo || (docLimpo?.length === 11 ? 'pessoa_fisica' : 'empresa');
+    const tipoCli = tipoDoCliente(TIPOS_CLIENTE.has(String(raw.tipo || '').trim()) ? raw.tipo : '', docLimpo);
     const ruaImp = limpo(raw.rua);
     const numImp = limpo(raw.numero);
     const compImp = limpo(raw.complemento);

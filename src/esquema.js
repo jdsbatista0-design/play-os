@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS clientes (
   segmento TEXT,
   responsavel_compras TEXT,
   vendedor_id INTEGER,
-  tipo TEXT NOT NULL DEFAULT 'empresa',
+  tipo TEXT NOT NULL DEFAULT 'consumidor' CHECK (tipo IN ('decoradora','consumidor','revenda','empresa')),
   regime_cilindros TEXT NOT NULL DEFAULT 'comodato',
   tabela TEXT NOT NULL DEFAULT 'final',
   obs TEXT,
