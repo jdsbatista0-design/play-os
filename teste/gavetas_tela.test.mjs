@@ -109,6 +109,17 @@ test('Funcionário: o nome "gaveta" não aparece na tela', () => {
   assert.ok(!/gaveta/i.test(vm.runInContext(`telaGaveta('nada')`, p.ctx).replace(/<[^>]+>/g, ' ')), 'aviso de tela inexistente fala em "gaveta"');
 });
 
+test('Contratos depois de Cobrar: abre a lista de contratos e acende Contratos, não Cobrar', () => {
+  for (const [f, gestao] of [['gestao', true], ['coordenacao', false]]) {
+    const { ctx, html } = carregarPagina(eu(f, gestao));
+    vm.runInContext(vm.runInContext(`acaoGaveta('cobrar')`, ctx), ctx);
+    assert.deepEqual(acesos(html()), ['Cobrar'], `${f}: Cobrar aceso`);
+    vm.runInContext(vm.runInContext(`acaoGaveta('contratos')`, ctx), ctx);
+    assert.equal(vm.runInContext(`S.ctrSit`, ctx), 'abertos', `${f}: Contratos ficou preso no filtro de cobrança`);
+    assert.deepEqual(acesos(html()), ['Contratos'], `${f}: Contratos aceso`);
+  }
+});
+
 test('Gestão: chegar em Clientes ou Cilindros por um atalho abre o grupo Gestão do menu', () => {
   for (const destino of [`ir('clientes')`, `ir('cilindros','frota')`]) {
     const { ctx, html } = carregarPagina(eu('gestao', true));

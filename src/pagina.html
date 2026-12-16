@@ -1106,7 +1106,8 @@ document.addEventListener('keydown', (e) => {
 function ir(aba, sub = '') {
   fecharTodosModais();
   // Contratos é item próprio do menu, mas continua sendo a aba de contratos dentro de Clientes
-  if (aba === 'contratos') { aba = 'clientes'; sub = 'contratos'; }
+  // O item Contratos abre a lista de contratos; o filtro de atrasados é do item Cobrar.
+  if (aba === 'contratos') { aba = 'clientes'; sub = 'contratos'; if (S.ctrSit === 'atrasado') S.ctrSit = 'abertos'; }
   else if (aba === 'clientes' && !sub) sub = 'clientes';
   // Compatibilidade com atalhos e hashes legados
   if (aba === 'rotas' && sub === 'caca') { aba = 'cilindros'; sub = 'caca'; }
