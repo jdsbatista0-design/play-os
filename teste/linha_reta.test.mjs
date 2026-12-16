@@ -463,3 +463,28 @@ test('Receber: o que voltou da rota aparece na fila, mede e entra na Play; Enche
   assert.match(t, new RegExp(`abrirModalEncher\\('${v}'\\)`), 'um botão por cilindro abre a tela de encher');
   assert.match(t, new RegExp(x), 'o que acabou de voltar entra na fila do Encher');
 });
+
+test('Cada gaveta de cada função abre sem erro e sem tela de acesso negado', async () => {
+  const { env, jow } = await montarDados();
+  const { hash, sal } = await hashSenha('demo1234');
+  for (const [nome, funcao] of [['Wagner', 'motorista'], ['Alzira', 'coordenacao'], ['Josue', 'montagem']]) {
+    await env.DB.prepare(`INSERT INTO usuarios (nome, email, senha_hash, sal, perfil, funcao, ativo) VALUES (?,?,?,?,'operacao',?,1)`)
+      .bind(nome, `${nome.toLowerCase()}@play.test`, hash, sal, funcao).run();
+  }
+  assert.ok(jow);
+  for (const email of ['karen', 'alvaro', 'wagner', 'alzira', 'josue']) {
+    const p = await abrirPagina(env, `${email}@play.test`);
+    const gavs = Array.from(p.rodar('gavetasDoUsuario(S.eu)'));
+    assert.ok(gavs.length, `${email} sem gaveta`);
+    for (const g of gavs) {
+      p.rodar('S.lr = null');
+      p.rodar(acaoDe(p, g));
+      await p.rodar(`carregar(S.aba)`);
+      const t = p.tela();
+      semErroDeTela(t, `${email} › ${g}`);
+      assert.ok(!/Sem acesso|Somente a gestão|exige outra permissão/i.test(t), `${email} › ${g}: acesso negado na tela`);
+      assert.ok(!p.toasts.some((x) => /permiss|Sem acesso|Somente a gestão/i.test(x)), `${email} › ${g}: ${p.toasts.join(' | ')}`);
+    }
+  }
+});
+function acaoDe(p, g) { return p.rodar(`acaoGaveta('${g}')`); }
