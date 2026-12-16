@@ -174,3 +174,15 @@ test('Fornecedor: etapa própria em Cilindros; Voltou só com o que voltou da ro
   assert.ok(!textoDe(e.html()).includes('Carga do fornecedor'), 'Voltou não mistura a carga do fornecedor');
   assert.match(e.html(), /<span class="crumb-area">Ordens de serviço<\/span>\s*<span[^>]*>\/<\/span><b>Voltou<\/b>/);
 });
+
+test('Voltar para a etapa pelo menu depois de terminar mostra a fila, não a tela de fim', () => {
+  // Visto no dia simulado (16/12/2026): o estoque separou, tocou em Ordens de serviço e ficou na tela "separado".
+  const e = carregarPagina(FUNCOES.estoque);
+  e.rodar(`S.lr = { fluxo: 'separar', gaveta: 'separar', passo: 'bipar', d: {}, fim: { titulo: 'OS-00009 separado', linhas: [], botoes: [] } }; ir('gaveta','separar')`);
+  assert.equal(e.rodar('S.lr'), null, 'a linha terminada fica para trás');
+  assert.ok(!textoDe(e.html()).includes('OS-00009 separado'));
+  assert.deepEqual(abasNaTela(e.html()), ['Separar', 'Voltou'], 'a barra das etapas volta');
+  // Uma linha em andamento continua guardada
+  e.rodar(`S.lr = { fluxo: 'separar', gaveta: 'separar', passo: 'bipar', d: { os_id: 9, cils: [{ codigo: 'PB-0001' }] }, fim: null }; ir('gaveta','separar')`);
+  assert.ok(e.rodar('S.lr && S.lr.d.os_id === 9'), 'atendimento em andamento não se perde');
+});

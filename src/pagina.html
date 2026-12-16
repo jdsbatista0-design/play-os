@@ -1159,7 +1159,11 @@ function ir(aba, sub = '') {
     const g = GAVETAS[sub];
     if (!g || !gavetasDoUsuario(S.eu).includes(sub)) { aba = 'inicio'; sub = ''; }
     else if (g.destino) return ir(...g.destino);
-    else S.gaveta = sub;
+    else {
+      S.gaveta = sub;
+      // Voltar à etapa pelo menu depois de terminar mostra a fila, não a tela de fim (o que está em andamento fica guardado).
+      if (S.lr?.fim && S.lr.gaveta === sub) S.lr = null;
+    }
   }
   S.aba = aba;
   S.sbAbertos[aba] = true;
