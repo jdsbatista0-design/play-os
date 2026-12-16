@@ -142,14 +142,14 @@ Pedido do Jow: "o funcionário precisa seguir em uma linha reta, cada assunto nu
 | Vendas | Balcão · Pedido para entrega · Pedidos · Contratos · Decoração (catálogo e vendas) |
 | Estoque | Balcão · Separar · Receber · Encher (a separação da decoração entra pelo Separar) |
 | Motorista | Minha rota |
-| Coordenação e cobrança | Cobrar · Contratos · Prazos |
+| Coordenação e cobrança | Cobrar · Caça-cilindros · Contratos · Prazos |
 | Produção | Decoração (separar o material) |
 | Gestão | Tudo o que já tinha, mais o grupo Gavetas no menu |
 
 - O início do funcionário mostra **uma tarefa só** (a próxima, com um botão) e as gavetas dele. Os números da gestão ficam só com a gestão.
 - Dentro da gaveta, **uma pergunta por tela**, com "passo X de Y". Voltar não apaga o que foi preenchido. Sair com algo preenchido pede confirmação. Erro do servidor volta ao passo que precisa de ajuste.
 - **Balcão:** o cilindro da Play só sai com contrato assinado. A tela gera o contrato, manda o link pelo WhatsApp e segue sozinha quando o cliente assina. Sem CPF/CNPJ, a tela pede para completar o cadastro.
-- **Pedido para entrega:** só aparecem as rotas que ainda aceitam pedido. Pede o endereço completo do cliente (regra de 06/12/2026) e o CPF/CNPJ quando sai cilindro da Play. O pedido nasce mesmo sem contrato ou nota; a tela final mostra o que falta, com o botão de cada coisa.
+- **Pedido para entrega:** só aparecem as rotas que ainda aceitam pedido. Pede o endereço completo do cliente (regra de 06/12/2026) e o CPF/CNPJ quando sai cilindro da Play. O recado para o motorista é opcional, na última tela. O pedido nasce mesmo sem contrato ou nota; a tela final mostra o que falta, com o botão de cada coisa. Sem pendência, a próxima tarefa da vendedora é oferecer a próxima carga a quem está para vencer.
 - **Uma porta por assunto:** quem usa gavetas não vê "+ Nova OS", o botão flutuante, a busca geral nem o "Identificar". Os atalhos antigos ("Entregar", "Agendar entrega" da decoração etc.) abrem a gaveta certa. A janela antiga de OS fica só para a gestão.
 
 ---
