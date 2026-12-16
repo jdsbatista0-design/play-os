@@ -102,3 +102,17 @@ test('Produção: não cria pedido da rota nem movimenta cilindro', async () => 
   }), (e) => e.status === 403);
   await assert.rejects(Ops.registrarOperacaoLote(env, josue, { idempotency_key: 'p-1', modo: 'entrega', cliente_id: buffet.id, saidas: [{ codigo: x }], pedido_gestor: 'G-9' }), (e) => e.status === 403);
 });
+
+test('Balcão: a vendedora recebe devolução sem etiqueta e cadastra só o casco do cliente', async () => {
+  const { env, karen, buffet } = await setup();
+  const r = await Ops.registrarOperacaoLote(env, karen, {
+    idempotency_key: 'b-prov', modo: 'retirada', cliente_id: buffet.id, entradas: [{ sem_identificacao: true, tipo_estimado: 'PP' }],
+  });
+  assert.equal(r.provisorios.length, 1, 'o sem etiqueta fica para identificar');
+  assert.equal(Cil.balcaoCadastraCasco(karen, { propriedade: 'cliente', dono_cliente_id: buffet.id }), true);
+  assert.equal(Cil.balcaoCadastraCasco(karen, { propriedade: 'play' }), false, 'cilindro da Play continua com o estoque');
+  const casco = await Cil.criar(env, karen, { tipo: 'PP', propriedade: 'cliente', dono_cliente_id: buffet.id, condicao_op: 'vazio', localizacao: 'no_cliente' }, { balcao: true });
+  const c = await env.DB.prepare(`SELECT localizacao, propriedade, dono_cliente_id FROM cilindros WHERE codigo = ?`).bind(casco.criados[0]).first();
+  assert.deepEqual({ ...c }, { localizacao: 'na_play', propriedade: 'cliente', dono_cliente_id: buffet.id }, 'casco cadastrado no balcão fica na Play');
+  await assert.rejects(Cil.criar(env, karen, { tipo: 'PP', propriedade: 'cliente', dono_cliente_id: buffet.id, condicao_op: 'em_manutencao' }, { balcao: true }), /vazio, cheio ou com sobra/);
+});

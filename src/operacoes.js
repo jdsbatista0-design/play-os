@@ -1789,7 +1789,8 @@ export async function listarProvisorios(env, q) {
 }
 
 export async function criarProvisorio(env, u, b) {
-  if (!pode(u, 'operacoes') && !pode(u, 'operacoes_externas') && !pode(u, 'logistica') && !u.gestao) {
+  // Balcão (decisão do Jow, 16/12/2026): quem atende o balcão também recebe a devolução sem etiqueta.
+  if (!pode(u, 'operacoes') && !pode(u, 'operacoes_externas') && !pode(u, 'logistica') && !pode(u, 'balcao') && !u.gestao) {
     throw new Erro(403, 'Sem permissão para registrar recebimento provisório.');
   }
   const ult = await env.DB.prepare(`SELECT COALESCE(max(id), 0) m FROM cilindros_provisorios`).first('m');

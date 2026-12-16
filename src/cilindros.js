@@ -99,7 +99,18 @@ export async function detalhe(env, u, codigo) {
   };
 }
 
+// Decisão do Jow (16/12/2026, balcão "os dois"): quem atende o balcão cadastra o casco próprio do cliente que
+// chega — vazio para encher ou já cheio aqui na Play. Cilindro da Play continua só com o estoque e a gestão.
+export function balcaoCadastraCasco(u, b) {
+  return !!u && !u.gestao && pode(u, 'balcao') && b?.propriedade === 'cliente' && !!b?.dono_cliente_id;
+}
+
 export async function criar(env, u, b, opc = {}) {
+  if (opc.balcao) {
+    if (!balcaoCadastraCasco(u, b)) throw new Erro(403, 'Esta ação exige outra permissão.');
+    if (!['vazio', 'cheio', 'parcial'].includes(b.condicao_op)) throw new Erro(400, 'Informe se o casco está vazio, cheio ou com sobra.');
+    b = { ...b, quantidade: 1, localizacao: 'na_play', situacao_com: undefined, cliente_id: undefined };
+  }
   const p = await params(env);
   const tipo = await env.DB.prepare(`SELECT codigo, m3, bar_cheio FROM cilindro_tipos WHERE codigo = ?`).bind(b.tipo).first();
   if (!tipo) throw new Erro(400, 'Escolha a capacidade do cilindro.');
