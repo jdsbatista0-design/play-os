@@ -153,6 +153,17 @@ test('Hoje da gestão: sem os botões grandes antigos de OS; números e pendênc
   for (const t of ['Fora do controle', 'Cheios prontos', '1 pendência agora.', 'Começar: Abrir pedido', 'Cliente esperando a entrega']) assert.ok(h.includes(t), `o Hoje da gestão perdeu "${t}"`);
 });
 
+test('Gestão: sem o "+ Nova OS" do topo nem o botão flutuante; a busca e o Identificar continuam', () => {
+  const { ctx, html } = carregarPagina(eu('gestao', true));
+  for (const tela of [`S.aba = 'inicio'; render();`, `ir('rotas')`, `ir('clientes')`]) {
+    vm.runInContext(tela, ctx);
+    const h = html();
+    assert.ok(!h.includes('top-nova'), `${tela}: ainda tem "+ Nova OS" no topo`);
+    assert.ok(!h.includes('class="fab"'), `${tela}: ainda tem o botão flutuante Nova OS`);
+    assert.ok(h.includes('Identificar') && h.includes('id="g-search"'), `${tela}: a busca e o Identificar sumiram`);
+  }
+});
+
 test('Gestão: chegar em Clientes ou Cilindros por um atalho abre o grupo Gestão do menu', () => {
   for (const destino of [`ir('clientes')`, `ir('cilindros','frota')`]) {
     const { ctx, html } = carregarPagina(eu('gestao', true));

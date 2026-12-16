@@ -3028,14 +3028,14 @@ function render() {
         </div>
         <div class="row" style="gap:6px">
           <button class="mob-menu-btn" aria-label="Buscar" title="Buscar cilindro, cliente ou contrato" onclick="abrirBuscaMobile()">${IC.search}</button>
-          ${podeNovaOSFx() ? `<button class="btn sm pri top-nova" onclick="iniciarFluxo('entrega')">${IC.plus} Nova OS</button>` : ''}
+          ${podeNovaOSFx() && !S.eu?.gestao ? `<button class="btn sm pri top-nova" onclick="iniciarFluxo('entrega')">${IC.plus} Nova OS</button>` : ''}
           <button class="btn sm" onclick="abrirLeitorQR()">${IC.qr} <span class="hide-sm">Identificar</span></button>
         </div>`}
       </header>
       <main class="wrap">${corpo}</main>
     </div>
     ${renderBarraLote()}
-    ${podeNovaOSFx() && !usaGavetas() && !(S.selCils || []).length && S.aba !== 'inicio' ? `<button class="fab" onclick="iniciarFluxo('entrega',{canal:'rota'})">${IC.plus} Nova OS</button>` : ''}
+    ${podeNovaOSFx() && !usaGavetas() && !S.eu?.gestao && !(S.selCils || []).length && S.aba !== 'inicio' ? `<button class="fab" onclick="iniciarFluxo('entrega',{canal:'rota'})">${IC.plus} Nova OS</button>` : ''}
     <nav class="mnav">
       ${mobTabs.map((a) => `<button class="${itemAtivo(a) ? 'on' : ''}" style="${estiloCorArea(a.id)}" onclick="${a.acao || `ir('${a.id}')`}">${a.ic}<span>${a.curto || a.label}</span>${a.badge ? `<span class="mdot">${a.badge}</span>` : ''}</button>`).join('')}
     </nav>
