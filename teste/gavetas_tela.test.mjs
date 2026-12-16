@@ -67,6 +67,12 @@ test('Início do funcionário: só as gavetas dele e a próxima tarefa, sem núm
     vm.runInContext(`S.aba = 'inicio'; render();`, p.ctx);
     assert.ok(!/undefined|NaN|\[object /.test(p.html()), `${f}: texto quebrado na tela`);
   }
+  // A função aparece pelo nome, não pela chave interna
+  for (const [f, nome] of [['montagem', 'Produção · Montagem'], ['personalizacao', 'Produção · Personalização'], ['producao', 'Produção']]) {
+    const p = carregarPagina(eu(f));
+    vm.runInContext(`S.aba = 'inicio'; render();`, p.ctx);
+    assert.ok(p.html().includes(`<div class="sb-urole">${nome}</div>`), `${f}: devia mostrar "${nome}"`);
+  }
 });
 
 test('Gestão: continua com o Hoje completo e ganha as gavetas no menu', () => {
