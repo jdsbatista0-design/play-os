@@ -588,8 +588,9 @@ export async function atualizarDiaria(env, u, comodatoId, b = {}) {
     const novoSaldo = round2(Math.max(0, cc.devido - cc.valorPago - novoAbonado));
     const novoStatus = novoSaldo <= 0 ? 'abonado' : (k.diaria_status === 'cobrado' ? 'cobrado' : 'aberta');
     await env.DB.batch([
-      env.DB.prepare(`INSERT INTO diarias_lancamentos (comodato_id, tipo, valor, motivo, pedido_gestor, usuario_id) VALUES (?, 'abono', ?, ?, ?, ?)`)
-        .bind(comodatoId, valAbono, motivo, pedGestor, u.id),
+      // pedido_olist: na produção a coluna é obrigatória (sem ela, "Erro interno" ao abonar). Vai o pedido do Gestor ou vazio.
+      env.DB.prepare(`INSERT INTO diarias_lancamentos (comodato_id, tipo, valor, motivo, pedido_gestor, pedido_olist, usuario_id) VALUES (?, 'abono', ?, ?, ?, ?, ?)`)
+        .bind(comodatoId, valAbono, motivo, pedGestor, pedGestor || '', u.id),
       env.DB.prepare(`UPDATE comodatos SET diaria_status = ?, diaria_abonada_em = datetime('now'), diaria_abonada_por = ?, diaria_abono_motivo = ?, diaria_abonada_valor = ? WHERE id = ?`)
         .bind(novoStatus, u.id, motivo, novoAbonado, comodatoId),
     ]);
@@ -618,8 +619,9 @@ export async function atualizarDiaria(env, u, comodatoId, b = {}) {
   const novoSaldo = round2(Math.max(0, cc.devido - novoPago - cc.valorAbonado));
   const novoStatus = novoSaldo <= 0 ? 'pago' : (k.diaria_status === 'cobrado' ? 'cobrado' : 'aberta');
   await env.DB.batch([
-    env.DB.prepare(`INSERT INTO diarias_lancamentos (comodato_id, tipo, valor, motivo, pedido_gestor, usuario_id) VALUES (?, 'pagamento', ?, ?, ?, ?)`)
-      .bind(comodatoId, valPago, limpo(b.obs) || limpo(b.motivo), pedGestor, u.id),
+    // pedido_olist: na produção a coluna é obrigatória (sem ela, "Erro interno" ao marcar pago). Vai o pedido do Gestor ou vazio.
+    env.DB.prepare(`INSERT INTO diarias_lancamentos (comodato_id, tipo, valor, motivo, pedido_gestor, pedido_olist, usuario_id) VALUES (?, 'pagamento', ?, ?, ?, ?, ?)`)
+      .bind(comodatoId, valPago, limpo(b.obs) || limpo(b.motivo), pedGestor, pedGestor || '', u.id),
     env.DB.prepare(`UPDATE comodatos SET diaria_status = ?, diaria_paga_em = datetime('now'), diaria_valor_pago = ?, diarias_lancadas = ? WHERE id = ?`)
       .bind(novoStatus, novoPago, novoPago, comodatoId),
   ]);
