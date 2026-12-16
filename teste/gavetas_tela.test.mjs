@@ -134,7 +134,7 @@ test('Pedido para entrega não fala em "casa": não sabemos se o cliente é casa
   const { ctx } = carregarPagina(eu('vendas'));
   const textos = vm.runInContext(`JSON.stringify([LR_QUER_PEDIDO, LR_CASCO_PEDIDO])`, ctx);
   assert.ok(!/\bcasa\b/i.test(textos), 'aparece "casa" nas opções do pedido');
-  assert.match(textos, /Trocar no endereço do cliente/);
+  assert.match(textos, /Deixa um cheio e traz o vazio/);
 });
 
 test('Motorista: botões grandes na rota e na confirmação da entrega (Jow, 16/12/2026: "o botão tá pequeno")', () => {

@@ -702,6 +702,9 @@ button.fx-chip.falta:hover{background:var(--err-bg)}
 .lr-op:hover,.lr-op:focus-visible{border-color:var(--brand);outline:none}
 .lr-op.on{border-color:var(--brand);background:var(--brand-soft)}
 .lr-op:disabled{opacity:.45;cursor:not-allowed}
+.lr-outra{margin-top:14px;font-size:15px;color:var(--muted)}
+.lr-link{background:none;border:0;padding:4px 2px;font:inherit;font-weight:700;color:var(--brand);text-decoration:underline;cursor:pointer}
+.lr-link.on{color:var(--ink)}
 .lr-campo{font-size:22px;padding:15px 18px;border:2px solid var(--line-2);border-radius:14px;width:100%;background:#fff;color:var(--ink)}
 .lr-campo:focus{border-color:var(--brand);outline:none}
 .lr-campo.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em}
@@ -2201,12 +2204,17 @@ function lrPassoCadastro(d, precisaDoc, precisaEnd) {
 }
 
 // ======================== BALCÃO (cliente aqui agora) ========================
+// Passo 2 (Jow, 16/12/2026 20:27: "muitas opções, confunde"): três respostas curtas; o casco do cliente fica à parte.
 const LR_QUER = {
-  levar: ['Levar cilindro cheio', 'Sai um cheio da Play para o cliente'],
-  trocar: ['Trocar o vazio por um cheio', 'Volta o vazio e sai um cheio'],
-  devolver: ['Devolver cilindro', 'Volta para a Play, sem levar outro'],
+  levar: ['Levar cheio', 'Sai um cheio da Play'],
+  trocar: ['Trocar', 'Entra o vazio e sai um cheio'],
+  devolver: ['Devolver', 'Entra o cilindro e não sai outro'],
   casco: ['Casco do cliente', 'O cilindro é dele: trouxe para encher ou veio buscar cheio'],
 };
+function lrOpsQuer(mapa, d) {
+  return `<div class="lr-ops">${Object.entries(mapa).filter(([k]) => k !== 'casco').map(([k, [t, s]]) => `<button class="lr-op ${d.quer === k ? 'on' : ''}" onclick="lrSet('quer','${k}',true)">${t}<small>${s}</small></button>`).join('')}</div>
+    <div class="lr-outra">O cilindro é do cliente? <button type="button" class="lr-link${d.quer === 'casco' ? ' on' : ''}" onclick="lrSet('quer','casco',true)">Casco do cliente</button></div>`;
+}
 const LR_CASCO = {
   trouxe: ['Trouxe o casco para encher', 'Entra vazio na Play e vai para a fila do Encher'],
   buscar: ['Veio buscar o casco cheio', 'O casco já está cheio aqui e sai para o cliente'],
@@ -2253,7 +2261,7 @@ const LR_PASSOS_BALCAO = {
   quer: (d) => ({
     q: 'O que o cliente quer?',
     ajuda: Number(d.cli?.cilindros_posse) ? `${d.cliente_nome} está com ${Number(d.cli.cilindros_posse)} cilindro(s).` : '',
-    corpo: `<div class="lr-ops">${Object.entries(LR_QUER).map(([k, [t, s]]) => `<button class="lr-op ${d.quer === k ? 'on' : ''}" onclick="lrSet('quer','${k}',true)">${t}<small>${s}</small></button>`).join('')}</div>`,
+    corpo: lrOpsQuer(LR_QUER, d),
     falta: () => (d.quer ? '' : 'Toque no que o cliente quer.'),
   }),
   casco: (d) => ({
@@ -2456,9 +2464,9 @@ const LR_FLUXOS = {
 // Cliente → o que ele quer → (cadastro) → cilindros/tamanhos → quando (só rota aberta) → nº do Gestor → conferir.
 // O pedido nasce mesmo sem contrato ou nota: a tela final mostra o que falta, com o botão de cada coisa.
 const LR_QUER_PEDIDO = {
-  entregar: ['Entregar cilindro cheio', 'O motorista leva cheio(s) da Play'],
-  trocar: ['Trocar no endereço do cliente', 'Leva um cheio e busca o vazio'],
-  buscar: ['Buscar cilindro de volta', 'O motorista busca e não deixa outro'],
+  entregar: ['Entregar cheio', 'Deixa um cilindro cheio da Play'],
+  trocar: ['Trocar', 'Deixa um cheio e traz o vazio'],
+  buscar: ['Buscar', 'Traz o cilindro de volta, sem deixar outro'],
   casco: ['Casco do cliente', 'Buscar para encher ou levar cheio'],
 };
 const LR_CASCO_PEDIDO = {
@@ -2519,7 +2527,7 @@ const LR_PASSOS_PEDIDO = {
   quer: (d) => ({
     q: 'O que o cliente quer?',
     ajuda: Number(d.cli?.cilindros_posse) ? `${d.cliente_nome} está com ${Number(d.cli.cilindros_posse)} cilindro(s).` : '',
-    corpo: `<div class="lr-ops">${Object.entries(LR_QUER_PEDIDO).map(([k, [t, s]]) => `<button class="lr-op ${d.quer === k ? 'on' : ''}" onclick="lrSet('quer','${k}',true)">${t}<small>${s}</small></button>`).join('')}</div>`,
+    corpo: lrOpsQuer(LR_QUER_PEDIDO, d),
     falta: () => (d.quer ? '' : 'Toque no que o cliente quer.'),
   }),
   casco: (d) => ({

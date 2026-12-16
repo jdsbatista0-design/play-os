@@ -131,7 +131,7 @@ test('Balcão · trocar: escolhe o cliente, bipa o vazio, mede, bipa o cheio, p�
   await p.rodar(`lrEscolherCliente(${buffet.id})`);
   assert.equal(p.passo(), 'quer');
   assert.match(p.tela(), /O que o cliente quer\?/);
-  for (const t of ['Levar cilindro cheio', 'Trocar o vazio por um cheio', 'Devolver cilindro', 'Casco do cliente']) assert.ok(p.tela().includes(t), `faltou "${t}"`);
+  for (const t of ['Levar cheio', 'Trocar', 'Devolver', 'Casco do cliente']) assert.ok(p.tela().includes(t), `faltou "${t}"`);
 
   await p.rodar(`lrSet('quer','trocar',true)`);
   assert.equal(p.passo(), 'volta');
@@ -317,7 +317,7 @@ test('Pedido · entregar: tamanhos, só rotas abertas, nº do Gestor; o pedido n
   await p.gaveta('pedido');
   assert.equal(p.passo(), 'cliente', 'a gaveta abre direto na primeira pergunta');
   await p.rodar(`lrEscolherCliente(${semCtr.id})`);
-  for (const t of ['Entregar cilindro cheio', 'Trocar no endereço do cliente', 'Buscar cilindro de volta', 'Casco do cliente']) assert.ok(p.tela().includes(t), `faltou "${t}"`);
+  for (const t of ['Entregar cheio', 'Trocar', 'Buscar', 'Casco do cliente']) assert.ok(p.tela().includes(t), `faltou "${t}"`);
   await p.rodar(`lrSet('quer','entregar',true)`);
   assert.equal(p.passo(), 'tamanhos');
   await p.rodar('lrContinuar()');
