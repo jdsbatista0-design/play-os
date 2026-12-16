@@ -775,6 +775,7 @@ button.fx-chip.falta:hover{background:var(--err-bg)}
 .area-qtd{font-style:normal;font-size:11.5px;font-weight:800;min-width:20px;padding:1px 6px;border-radius:999px;background:var(--acc-bg,#fff3e6);color:var(--acc,#c2410c)}
 .abas-area button.on .area-qtd{background:rgba(255,255,255,.25);color:#fff}
 .area-nova{min-height:40px}
+.gv-nova svg{width:24px;height:24px;flex:0 0 auto}
 .gv-nova{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:64px;margin:0 0 16px;border:0;border-radius:16px;background:var(--brand);color:#fff;font-size:19px;font-weight:800;cursor:pointer}
 .hj-nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
 .hj-num{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:#fff;text-align:left;cursor:pointer}
@@ -1519,7 +1520,8 @@ function barraArea(area) {
   if (!area || area.id === 'inicio') return '';
   if (S.aba === 'gaveta' && (['nova', 'balcao', 'pedido'].includes(S.gaveta) || (S.lr && S.lr.gaveta === S.gaveta))) return ''; // linha reta: sem distração
   const abas = area.abas || [];
-  const nova = area.id === 'os' && podeNovaOS() ? `<button class="btn pri area-nova" onclick="abrirNovaOS()">${IC.plus} Nova OS</button>` : '';
+  // Uma porta só por tela: quem tem a Nova OS no topo (gestão) não vê outra na barra das etapas.
+  const nova = area.id === 'os' && podeNovaOS() && usaGavetas() ? `<button class="btn pri area-nova" onclick="abrirNovaOS()">${IC.plus} Nova OS</button>` : '';
   if (abas.length < 2 && !nova) return '';
   return `<div class="area-top">
     ${abas.length > 1 ? `<nav class="abas-area" aria-label="Etapas de ${esc(tituloArea(area.id))}">${abas.map((x) => {
@@ -1695,10 +1697,9 @@ function telaPedidosGaveta() {
   const podePedido = gavetasDoUsuario(S.eu).includes('pedido');
   return `<div class="gv-pag">
     <div class="gv-pag-h">
-      <div><h2>Pedidos</h2><p>Hoje e amanhã. O que falta para cada pedido sair.</p></div>
-      ${podePedido ? `<button class="btn pri" style="padding:13px 18px;font-size:15px;border-radius:12px" onclick="ir('gaveta','pedido')">${IC.plus} Pedido para entrega</button>` : ''}
+      <div><h2>Preparar</h2><p>Hoje e amanhã. O que falta para cada pedido sair.</p></div>
     </div>
-    ${!cards.length ? `<div class="gv-vazio"><b>Nenhum pedido para hoje ou amanhã</b>Quando um pedido for lançado, ele aparece aqui com o que falta.${podePedido ? `<div><button class="btn pri" onclick="ir('gaveta','pedido')">Lançar pedido para entrega</button></div>` : ''}</div>` : ''}
+    ${!cards.length ? `<div class="gv-vazio"><b>Nenhum pedido para hoje ou amanhã</b>Quando um pedido for lançado, ele aparece aqui com o que falta.${podePedido ? ' Para lançar, use Nova OS.' : ''}</div>` : ''}
     ${faltando.length ? `<div class="gv-sec">Faltando algo (${faltando.length})</div>${faltando.map(linha).join('')}` : ''}
     ${resto.length ? `<div class="gv-sec">Andando (${resto.length})</div>${resto.map(linha).join('')}` : ''}
   </div>`;
@@ -2905,7 +2906,7 @@ LR_FLUXOS.separar = {
 function telaFilaReceber() {
   const fila = filaVoltando();
   return `<div class="gv-pag">
-    <div class="gv-pag-h"><div><h2>Receber</h2><p>O que o motorista trouxe da rota. Mede e entra na Play.</p></div>
+    <div class="gv-pag-h"><div><h2>Voltou da rota</h2><p>O que o motorista trouxe. Mede e entra na Play.</p></div>
       ${fila.length > 1 ? `<button class="btn pri gv-btn" onclick="abrirLinha('receber',{codigos:${esc(JSON.stringify(fila.map((c) => c.codigo)))}})">Receber todos (${fila.length})</button>` : ''}</div>
     ${fila.length ? fila.map((c) => `<div class="gv-item">
         <div class="gv-item-txt"><div class="gv-item-t">${esc(c.codigo)} · ${esc(lrTipoNome(c))}</div>

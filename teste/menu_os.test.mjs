@@ -186,3 +186,24 @@ test('Voltar para a etapa pelo menu depois de terminar mostra a fila, não a tel
   e.rodar(`S.lr = { fluxo: 'separar', gaveta: 'separar', passo: 'bipar', d: { os_id: 9, cils: [{ codigo: 'PB-0001' }] }, fim: null }; ir('gaveta','separar')`);
   assert.ok(e.rodar('S.lr && S.lr.d.os_id === 9'), 'atendimento em andamento não se perde');
 });
+
+test('Uma porta só por tela: um botão Nova OS, e as telas com o nome da etapa', () => {
+  const contaNova = (h) => (h.match(/onclick="abrirNovaOS\(\)"/g) || []).length;
+  // Gestão tem a Nova OS no topo; a barra das etapas não repete
+  const g = carregarPagina(FUNCOES.gestao);
+  g.rodar(`ir('gaveta','pedidos')`);
+  assert.equal(contaNova(g.html()), 1, 'gestão: um botão Nova OS na tela');
+  assert.ok(!g.html().includes(`onclick="ir('gaveta','pedido')"`), 'Preparar não tem outra porta para lançar pedido');
+  assert.match(g.html(), /<h2>Preparar<\/h2>/);
+  // Funcionário não tem o topo: a Nova OS fica na barra das etapas
+  const v = carregarPagina(FUNCOES.vendas);
+  v.rodar(`ir('gaveta','pedidos')`);
+  assert.equal(contaNova(v.html()), 1, 'vendas: um botão Nova OS na tela');
+  assert.ok(!v.html().includes(`onclick="ir('gaveta','pedido')"`));
+  const e = carregarPagina(FUNCOES.estoque);
+  e.rodar(`ir('gaveta','receber')`);
+  assert.match(e.html(), /<h2>Voltou da rota<\/h2>/);
+  // O ícone do botão grande de Nova OS tem tamanho de ícone
+  const pagina = fs.readFileSync(new URL('../src/pagina.html', import.meta.url), 'utf8');
+  assert.match(pagina, /\.gv-nova svg\{width:2\dpx;height:2\dpx/);
+});
