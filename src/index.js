@@ -117,6 +117,12 @@ async function rotear(req, env) {
     return new Response(html || 'Seleção não encontrada.', { status: html ? 200 : 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', ...seguranca() } });
   }
 
+  // Catálogo Digital Exportável p/ Cliente (Link público + Salvar PDF / Imprimir)
+  if (caminho === '/catalogo-cliente' && metodo === 'GET') {
+    const html = await Cat.paginaCatalogoExportavel(env, url.searchParams);
+    return new Response(html, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', ...seguranca() } });
+  }
+
   // Termo de comodato (retrocompatível para links já enviados)
   m = caminho.match(/^\/t\/([a-f0-9]{32})$/);
   if (m && metodo === 'GET') return paginaTermo(env, m[1]);

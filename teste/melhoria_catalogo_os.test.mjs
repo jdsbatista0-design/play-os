@@ -132,15 +132,23 @@ test('Etapa 2: Catálogo Digital (1.323 SKUs, 62 esgotados, filtros combinados, 
   const htmlVitPos = await Cat.paginaVitrinePublica(env, sel.token);
   assert.ok(!htmlVitPos.includes(alvo.codigo), 'Item esgotado após envio deve sumir da vitrine pública');
 
-  // 178 modelos reais do caderno (composição vs tabela fixa + fotos reais de preview sem caixas vazias)
+  // 178 modelos reais do caderno (composição vs tabela fixa + fotos reais de preview + zero itens R$ 0,00!)
   const mods = await Cat.listarModelos(env, uGestao);
   assert.equal(mods.total, 178, 'Deve conter as 178 receitas reais do caderno');
   const comPreview = mods.itens.filter((x) => (x.fotos_preview || []).length > 0).length;
   assert.ok(comPreview >= 150, `Esperado >= 150 decorações com preview real de balões, veio ${comPreview}`);
+  const itensZerados = mods.itens.flatMap((x) => x.itens).filter((it) => !it.subtotal_venda || it.subtotal_venda <= 0).length;
+  assert.equal(itensZerados, 0, 'Nenhum item das 178 decorações deve ficar com preço R$ 0,00');
   const detP = await Cat.detalheProduto(env, uVendas, alvo.id);
   assert.equal(detP.codigo, alvo.codigo);
   assert.ok(Array.isArray(detP.variantes));
   const m1 = await Cat.detalheModelo(env, uGestao, 'DEC-001');
+  assert.ok(!/^2\s+/.test(m1.itens[0].item), 'Nome do item na composição não deve repetir a quantidade na frente');
+
+  // Catálogo Digital Exportável para Cliente (/catalogo-cliente)
+  const htmlExp = await Cat.paginaCatalogoExportavel(env, new URLSearchParams('precos=1'));
+  assert.ok(htmlExp.includes('Play Balão · Catálogo Digital') && htmlExp.includes('Salvar PDF') && !htmlExp.includes('custo_unit'));
+  assert.ok(!htmlExp.includes(alvo.codigo), 'Item esgotado não pode aparecer no catálogo exportável do cliente');
   assert.equal(m1.preco_modo, 'composicao');
   const mTab = await Cat.salvarModelo(env, uGestao, m1.id, { nome: m1.nome, preco_modo: 'tabela', preco_tabela: 249.90 });
   assert.equal(mTab.preco_modo, 'tabela');

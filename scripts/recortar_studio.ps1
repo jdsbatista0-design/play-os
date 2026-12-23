@@ -188,18 +188,23 @@ public class StudioCropperV3
         }
     }
 
-    // Extrai o balão dentro de uma célula (removendo legenda + etiqueta de código + bleed de vizinhos nas bordas!)
-    public static Box ExtractBalloonFromCell(Bitmap bmp, Box cell)
+    // Extrai o balão dentro de uma célula usando janela expandida (+10% lateral) + seleção do componente central
+    // Garante que NUNCA corta orelha/ponta de balão inclinado E NUNCA inclui barra verde de código da fileira acima!
+    public static Box ExtractBalloonFromCell(Bitmap bmp, Box cell, Box sheet)
     {
-        int x0 = Math.Max(0, cell.X);
-        int y0 = Math.Max(0, cell.Y);
-        int cw = Math.Min(bmp.Width - x0, cell.W);
+        int padOvX = (int)(cell.W * 0.11);
+        int x0 = Math.Max(sheet.X, cell.X - padOvX);
+        int x1Lim = Math.Min(sheet.X + sheet.W, cell.X + cell.W + padOvX);
+        int y0 = Math.Max(sheet.Y, cell.Y);
+        int cw = Math.Min(bmp.Width - x0, x1Lim - x0);
         int ch = Math.Min(bmp.Height - y0, cell.H);
         if (cw < 20 || ch < 20) return cell;
 
-        double scale = 180.0 / Math.Max(cw, ch);
+        double targetCxRel = (cell.X + cell.W * 0.5 - x0) / (double)cw;
+        double scale = 190.0 / Math.Max(cw, ch);
         int sw = Math.Max(16, (int)(cw * scale));
         int sh = Math.Max(16, (int)(ch * scale));
+        double targetCx = targetCxRel * sw;
 
         using (var small = new Bitmap(sw, sh, PixelFormat.Format24bppRgb))
         {
@@ -246,53 +251,21 @@ public class StudioCropperV3
                 rowDens[y] = (double)cnt / sw;
             }
 
-            // Agrupa blocos verticais separados por faixas brancas
-            var blocks = new List<int[]>();
-            int bs = -1;
-            for (int y = 0; y < sh; y++)
+            // Encontra o corte inferior antes da legenda (tipicamente entre 54% e 80% da altura da célula)
+            int bBot = (int)(sh * 0.74);
+            double minD = 999;
+            for (int y = (int)(sh * 0.54); y <= (int)(sh * 0.80); y++)
             {
-                if (rowDens[y] >= 0.025) { if (bs < 0) bs = y; }
-                else if (bs >= 0) { blocks.Add(new[] { bs, y - 1 }); bs = -1; }
+                if (rowDens[y] < minD) { minD = rowDens[y]; bBot = y; }
             }
-            if (bs >= 0) blocks.Add(new[] { bs, sh - 1 });
+            if (minD > 0.05) bBot = (int)(sh * 0.74);
 
-            var merged = new List<int[]>();
-            foreach (var b in blocks)
-            {
-                if (merged.Count > 0 && (b[0] - merged[merged.Count - 1][1]) <= 2)
-                    merged[merged.Count - 1][1] = b[1];
-                else
-                    merged.Add(new[] { b[0], b[1] });
-            }
-
-            int bTop = 0, bBot = (int)(sh * 0.62);
-            int bestScore = -1;
-            foreach (var bl in merged)
-            {
-                int y1 = bl[0], y2 = bl[1], h = y2 - y1 + 1;
-                double cy = (y1 + y2) / 2.0 / sh;
-                if (cy <= 0.60 && h >= sh * 0.16)
-                {
-                    int score = h * 10 - (int)(cy * 38);
-                    if (score > bestScore) { bestScore = score; bTop = y1; bBot = y2; }
-                }
-            }
-            if (bBot > sh * 0.70)
-            {
-                int bestY = (int)(sh * 0.63); double minD = 999;
-                for (int y = (int)(sh * 0.46); y <= (int)(sh * 0.68); y++)
-                    if (rowDens[y] < minD) { minD = rowDens[y]; bestY = y; }
-                bBot = bestY;
-            }
-
-            // Connected Components na faixa do balão [bTop..bBot]: MANTÉM o objeto central principal e DESCARTA invasões de vizinhos/bordas!
-            int hReg = Math.Max(1, bBot - bTop + 1);
+            // Connected Components na faixa do balão [0..bBot]
             var vis = new bool[sw * sh];
             var q = new int[sw * sh];
-            var comps = new List<int[]>(); // { minX, minY, maxX, maxY, area, touchesEdge }
-            int maxArea = 0;
+            var comps = new List<int[]>(); // { minX, minY, maxX, maxY, area }
 
-            for (int y = bTop; y <= Math.Min(sh - 1, bBot); y++)
+            for (int y = 0; y <= Math.Min(sh - 1, bBot); y++)
             {
                 for (int x = 0; x < sw; x++)
                 {
@@ -310,49 +283,76 @@ public class StudioCropperV3
                         if (cy < mnY) mnY = cy; if (cy > mxY) mxY = cy;
                         if (cx > 0 && mask[cur - 1] == 1 && !vis[cur - 1]) { vis[cur - 1] = true; q[tl++] = cur - 1; }
                         if (cx + 1 < sw && mask[cur + 1] == 1 && !vis[cur + 1]) { vis[cur + 1] = true; q[tl++] = cur + 1; }
-                        if (cy > bTop && mask[cur - sw] == 1 && !vis[cur - sw]) { vis[cur - sw] = true; q[tl++] = cur - sw; }
+                        if (cy > 0 && mask[cur - sw] == 1 && !vis[cur - sw]) { vis[cur - sw] = true; q[tl++] = cur - sw; }
                         if (cy < Math.Min(sh - 1, bBot) && mask[cur + sw] == 1 && !vis[cur + sw]) { vis[cur + sw] = true; q[tl++] = cur + sw; }
                     }
-                    int edge = (mnX <= 1 || mxX >= sw - 2) ? 1 : 0;
-                    comps.Add(new[] { mnX, mnY, mxX, mxY, area, edge });
-                    if (area > maxArea && !(edge == 1 && ((mnX + mxX) / 2.0 < sw * 0.14 || (mnX + mxX) / 2.0 > sw * 0.86)))
-                        maxArea = area;
+                    comps.Add(new[] { mnX, mnY, mxX, mxY, area });
                 }
             }
 
-            // Filtra fora pedaços de balões vizinhos, faixas verticais/horizontais coloridas da página e linhas finas de texto na base
-            int bx1 = sw - 1, bx2 = 0, by1 = bBot, by2 = bTop;
-            bool any = false;
+            // Escolhe o componente PRINCIPAL do balão (descarta barras verdes de código no topo, texto na base e balões vizinhos laterais!)
+            int[] best = null;
+            double bestScore = -1e9;
             foreach (var c in comps)
             {
+                int cW = c[2] - c[0] + 1, cH = c[3] - c[1] + 1;
                 double midX = (c[0] + c[2]) / 2.0;
                 double midY = (c[1] + c[3]) / 2.0;
-                int cW = c[2] - c[0] + 1, cH = c[3] - c[1] + 1;
-                bool isEdgeBleed = c[5] == 1 && (midX < sw * 0.18 || midX > sw * 0.82) && c[4] < maxArea * 0.50;
-                bool isVertBorderStripe = (c[0] <= 5 || c[2] >= sw - 6) && cW <= Math.Max(7, (int)(sw * 0.08)) && cH > sh * 0.18;
-                bool isHorizBorderStripe = (c[1] <= 4 || c[3] >= bBot - 3) && cH <= Math.Max(6, (int)(sh * 0.07)) && cW > sw * 0.35;
-                bool isTopBorderBar = c[1] <= 2 && cW > sw * 0.55 && cH < sh * 0.12;
-                bool isBottomCaption = midY > sh * 0.58 && cH < sh * 0.10 && c[4] < maxArea * 0.20;
-                bool isTinyNoise = c[4] < Math.Max(18, maxArea * 0.02);
-                if (isEdgeBleed || isVertBorderStripe || isHorizBorderStripe || isTopBorderBar || isBottomCaption || isTinyNoise) continue;
-                if (c[0] < bx1) bx1 = c[0];
-                if (c[2] > bx2) bx2 = c[2];
-                if (c[1] < by1) by1 = c[1];
-                if (c[3] > by2) by2 = c[3];
-                any = true;
+                // Descarta barra de código da fileira acima (colada no topo e achatada)
+                bool isTopCodeBar = c[1] <= 5 && cH < sh * 0.19 && (cW > cH * 1.9 || midY < sh * 0.11);
+                // Descarta texto/legenda na base
+                bool isBotText = midY > sh * 0.60 && cH < sh * 0.11;
+                // Descarta faixa vertical de borda
+                bool isVertStripe = (c[0] <= 4 || c[2] >= sw - 5) && cW < sw * 0.10 && cH > sh * 0.20;
+                if (isTopCodeBar || isBotText || isVertStripe || c[4] < 35) continue;
+
+                double dx = Math.Abs(midX - targetCx) / sw;
+                // Rejeita balões claramente do slot vizinho
+                if (dx > 0.44) continue;
+                double dy = Math.Abs(midY - sh * 0.40) / sh;
+                double score = c[4] * Math.Max(0.15, 1.0 - dx * 1.8 - dy * 0.6);
+                if (score > bestScore) { bestScore = score; best = c; }
             }
 
-            if (!any || bx2 <= bx1 + 4 || by2 <= by1 + 4)
+            if (best == null)
             {
-                return new Box { X = x0 + (int)(cw * 0.08), Y = y0 + (int)(ch * 0.02), W = (int)(cw * 0.84), H = (int)(ch * 0.60) };
+                return new Box { X = cell.X + (int)(cell.W * 0.08), Y = cell.Y + (int)(cell.H * 0.05), W = (int)(cell.W * 0.84), H = (int)(cell.H * 0.58) };
             }
 
-            int resX = x0 + (int)(bx1 / scale);
-            int resY = y0 + (int)(by1 / scale);
-            int resW = Math.Max(12, (int)((bx2 - bx1 + 1) / scale));
-            int resH = Math.Max(12, (int)((by2 - by1 + 1) / scale));
+            // Inclui somente sub-componentes próximos ao balão principal (ex: brilhos, fitas, letras internas), NUNCA barras no topo ou vizinhos!
+            int bx1 = best[0], by1 = best[1], bx2 = best[2], by2 = best[3];
+            int gapTolX = Math.Max(5, (int)(sw * 0.06));
+            int gapTolY = Math.Max(5, (int)(sh * 0.06));
+            foreach (var c in comps)
+            {
+                if (c == best) continue;
+                int cW = c[2] - c[0] + 1, cH = c[3] - c[1] + 1;
+                double midX = (c[0] + c[2]) / 2.0;
+                double midY = (c[1] + c[3]) / 2.0;
+                bool isTopCodeBar = c[1] <= 5 && cH < sh * 0.19 && (cW > cH * 1.9 || midY < sh * 0.12);
+                bool isBotText = midY > sh * 0.58 && cH < sh * 0.10 && c[4] < best[4] * 0.25;
+                bool isNeighbor = Math.Abs(midX - targetCx) > sw * 0.36;
+                bool isTiny = c[4] < Math.Max(16, (int)(best[4] * 0.015));
+                if (isTopCodeBar || isBotText || isNeighbor || isTiny) continue;
+                // Precisa estar próximo do bounding box do balão principal
+                bool nearX = c[2] >= bx1 - gapTolX && c[0] <= bx2 + gapTolX;
+                bool nearY = c[3] >= by1 - gapTolY && c[1] <= by2 + gapTolY;
+                if (nearX && nearY)
+                {
+                    if (c[0] < bx1) bx1 = c[0];
+                    if (c[2] > bx2) bx2 = c[2];
+                    if (c[1] < by1) by1 = c[1];
+                    if (c[3] > by2) by2 = c[3];
+                }
+            }
 
-            return new Box { X = resX, Y = resY, W = resW, H = resH };
+            return new Box
+            {
+                X = x0 + (int)(bx1 / scale),
+                Y = y0 + (int)(by1 / scale),
+                W = Math.Max(12, (int)((bx2 - bx1 + 1) / scale)),
+                H = Math.Max(12, (int)((by2 - by1 + 1) / scale)),
+            };
         }
     }
 
@@ -448,15 +448,17 @@ public class StudioCropperV3
                     if (area > fgMax) fgMax = area;
                 }
             }
-            // Apaga poeira/listras laterais que não pertencem ao objeto principal
+            // Apaga poeira, listras laterais e QUALQUER barra de código verde/azul solta no topo ou legenda solta na base
             foreach (var fc in fgComps)
             {
                 int mnX = fc[1], mnY = fc[2], mxX = fc[3], mxY = fc[4], area = fc[5];
                 int fcW = mxX - mnX + 1, fcH = mxY - mnY + 1;
                 bool touchesLR = (mnX <= 6 || mxX >= cw - 7);
                 bool thinEdgeStripe = touchesLR && fcW <= Math.Max(18, (int)(cw * 0.16)) && fcH > ch * 0.25 && area < fgMax * 0.65;
+                bool topCodeBar = mnY <= 10 && fcH < ch * 0.26 && area < fgMax * 0.60;
+                bool botCaption = mxY >= ch - 10 && fcH < ch * 0.16 && area < fgMax * 0.35;
                 bool tinyDust = area < Math.Max(45, (int)(fgMax * 0.012));
-                if (thinEdgeStripe || tinyDust)
+                if (thinEdgeStripe || topCodeBar || botCaption || tinyDust)
                 {
                     int hd = 0, tl = 0;
                     fgQ[tl++] = fc[0]; isBg[fc[0]] = true;
@@ -752,7 +754,7 @@ function Process-SheetRows($bmp, $sheet, $rowCounts, $figuras, $startIdx, $prodD
       $cell.W = [int]$slotW
       $cell.H = [int]$rowH
 
-      $bBox = [StudioCropperV3]::ExtractBalloonFromCell($bmp, $cell)
+      $bBox = [StudioCropperV3]::ExtractBalloonFromCell($bmp, $cell, $sheet)
       $fig = $figuras[$cur]
       foreach ($cod in $fig.codigos) {
         [StudioCropperV3]::SaveStudioProduct($bmp, $bBox, (Join-Path $prodDir "$cod.jpg"), 460)

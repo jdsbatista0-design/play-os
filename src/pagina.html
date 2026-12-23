@@ -7129,6 +7129,7 @@ function telaCatalogo() {
         <div class="sub">${subTit}</div>
       </div>
       <div class="row" style="gap:6px;flex-wrap:wrap">
+        ${!isPers && !isMont ? `<button class="btn sm" onclick="abrirExportarCatalogoCliente()">📤 Exportar Catálogo Cliente</button>` : ''}
         ${S.eu?.gestao && sub === 'modelos' ? `<button class="btn sm pri" onclick="abrirEditarModelo(null)">+ Nova decoração</button>` : ''}
         ${!isPers && !isMont && sub !== 'configurador' && qtdMont > 0
           ? `<button class="btn sm" style="background:#f58220;color:#fff;border:0;font-weight:700" onclick="abrirMinhaMontagem()">Ver orçamento (${qtdMont} · ${brl(totMont)}) →</button>`
@@ -7139,6 +7140,59 @@ function telaCatalogo() {
       ${tabs.map(([k, l]) => `<button class="${sub === k ? 'on' : ''}" style="${k === 'configurador' && qtdMont && sub !== 'configurador' ? 'border-color:#f58220;color:#c2410c;background:#fff7ed;font-weight:700' : ''}" onclick="ir('catalogo','${k}')">${l}</button>`).join('')}
     </div>` : ''}
     ${conteudo}`;
+}
+
+function abrirExportarCatalogoCliente() {
+  const f = S.catProdFiltros || {};
+  const temFiltro = Boolean(f.categoria || f.marca || f.tema || f.q);
+  const montarUrl = (usarFiltro, comPrecos) => {
+    const p = new URLSearchParams();
+    if (!comPrecos) p.set('precos', '0');
+    if (usarFiltro) {
+      if (f.categoria) p.set('categoria', f.categoria);
+      if (f.marca) p.set('marca', f.marca);
+      if (f.tema) p.set('tema', f.tema);
+      if (f.q) p.set('q', f.q);
+    }
+    const qs = p.toString();
+    return `${location.origin}/catalogo-cliente${qs ? '?' + qs : ''}`;
+  };
+  window._expCat = { usarFiltro: temFiltro, comPrecos: true };
+  const atualizarLink = () => {
+    const u = montarUrl(window._expCat.usarFiltro, window._expCat.comPrecos);
+    const inp = document.getElementById('exp-cat-url');
+    if (inp) inp.value = u;
+    return u;
+  };
+  const urlInit = montarUrl(temFiltro, true);
+  abrirModal(`
+    <div class="dh">
+      <div><h3>📤 Exportar Catálogo para o Cliente</h3><div class="small">Somente itens disponíveis em estoque · sem custos internos · pronto para WhatsApp ou PDF</div></div>
+      <button class="btn xs ghost" onclick="fecharModal()">Fechar</button>
+    </div>
+    <div class="db">
+      <div class="field">
+        <label>O que incluir no catálogo</label>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <label class="row small" style="cursor:pointer;font-weight:600"><input type="radio" name="exp_esc" ${!temFiltro ? 'checked' : ''} onchange="window._expCat.usarFiltro=false;document.getElementById('exp-cat-url').value='${location.origin}/catalogo-cliente'+(window._expCat.comPrecos?'':'?precos=0')"> Catálogo completo (todos disponíveis)</label>
+          ${temFiltro ? `<label class="row small" style="cursor:pointer;font-weight:600"><input type="radio" name="exp_esc" checked onchange="window._expCat.usarFiltro=true;document.getElementById('exp-cat-url').value='${esc(urlInit)}'.replace(/&?precos=0/,'')+(window._expCat.comPrecos?'':('${esc(urlInit)}'.includes('?')?'&precos=0':'?precos=0'))"> Apenas o filtro atual (${esc([f.categoria, f.marca, f.tema, f.q].filter(Boolean).join(' · '))})</label>` : ''}
+        </div>
+      </div>
+      <div class="field">
+        <label class="row small" style="cursor:pointer;font-weight:700"><input type="checkbox" checked onchange="window._expCat.comPrecos=this.checked;const el=document.getElementById('exp-cat-url');if(el){let v=el.value.replace(/[?&]precos=0/,'');el.value=this.checked?v:v+(v.includes('?')?'&precos=0':'?precos=0')}"> Exibir preços de venda (Gás / Ar / Vazio)</label>
+      </div>
+      <div class="field" style="margin:0">
+        <label>Link direto do catálogo para enviar ao cliente</label>
+        <input id="exp-cat-url" class="input mono" readonly value="${esc(urlInit)}" onclick="this.select()">
+      </div>
+    </div>
+    <div class="df">
+      <button class="btn sm" onclick="copiar(document.getElementById('exp-cat-url').value,'Link do catálogo copiado!')">Copiar link</button>
+      <div class="row" style="gap:6px;flex-wrap:wrap">
+        <button class="btn sm ok" onclick="abrirWhatsApp('','Olá! Segue o catálogo digital atualizado da Play Balão com os balões disponíveis: '+document.getElementById('exp-cat-url').value,'Cliente')">${IC.send} Enviar no WhatsApp</button>
+        <button class="btn sm pri" onclick="window.open(document.getElementById('exp-cat-url').value,'_blank')">🖨 Abrir Catálogo / Salvar PDF →</button>
+      </div>
+    </div>`);
 }
 
 function renderCatProdutos() {
@@ -7482,8 +7536,11 @@ async function abrirDetalheModelo(codigo) {
         <button class="btn xs ghost" onclick="fecharModal()">Fechar</button>
       </div>
       <div class="db">
-        ${fotosShow.length ? `<div class="row" style="justify-content:center;gap:10px;margin-bottom:14px;flex-wrap:wrap">
-          ${fotosShow.map((u) => `<img src="${esc(u)}" style="height:${fotosShow.length === 1 ? '220px' : '120px'};max-width:100%;object-fit:contain;border:1px solid var(--line);border-radius:12px;padding:6px;background:#fff;cursor:zoom-in" onclick="verImagemAmpliada('${esc(u)}','${esc(m.codigo + ' · ' + m.nome)}')">`).join('')}
+        ${fotosShow.length ? `<div style="margin-bottom:14px">
+          <div class="small" style="text-align:center;margin-bottom:6px;font-weight:600;color:var(--muted)">${m.foto_real ? 'Foto real da decoração (Play Balão)' : 'Balões do estoque utilizados nesta composição (subir foto real da montagem em Editar)'}</div>
+          <div class="row" style="justify-content:center;gap:10px;flex-wrap:wrap">
+            ${fotosShow.map((u) => `<img src="${esc(u)}" style="height:${fotosShow.length === 1 ? '190px' : '115px'};max-width:100%;object-fit:contain;border:1px solid var(--line);border-radius:12px;padding:6px;background:#fff;cursor:zoom-in" onclick="verImagemAmpliada('${esc(u)}','${esc(m.codigo + ' · ' + m.nome)}')">`).join('')}
+          </div>
         </div>` : ''}
         ${m.descricao ? `<div class="card" style="padding:10px;margin-bottom:10px;background:#f8fafc"><b>Descrição / Montagem:</b> ${esc(m.descricao)}</div>` : ''}
         <div class="between" style="margin-bottom:8px;flex-wrap:wrap;gap:6px">

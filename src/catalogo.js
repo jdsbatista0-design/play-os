@@ -400,6 +400,13 @@ async function carregarMapaPricing(env) {
   return new Map(rows.map((r) => [r.codigo, r]));
 }
 
+const FOTO_VER = '20261223c';
+function comVersaoFoto(url) {
+  if (!url || typeof url !== 'string') return url || null;
+  if (url.startsWith('data:') || url.includes('?v=')) return url;
+  return `${url}?v=${FOTO_VER}`;
+}
+
 function enriquecerProduto(row, pricingMap) {
   const p = row.pricing_codigo ? pricingMap.get(row.pricing_codigo) : null;
   const temas = parseJson(row.temas_json, []);
@@ -424,7 +431,7 @@ function enriquecerProduto(row, pricingMap) {
     preco_gas_override: row.preco_gas_override,
     preco_vazio_override: row.preco_vazio_override,
     tempo_sustentacao: row.tempo_sustentacao || p?.tempo_sustentacao || null,
-    foto_url: row.foto_url || `/catalogo/prod/${row.codigo}.jpg`,
+    foto_url: comVersaoFoto(row.foto_url || `/catalogo/prod/${row.codigo}.jpg`),
     esgotado: Number(row.esgotado) === 1,
     obs: row.obs,
   };
@@ -715,6 +722,91 @@ function construirIndiceFotosEstoque(prodList) {
   return { buscarFotoItem };
 }
 
+function limparNomeItemReceita(nomeRaw, qtd) {
+  let s = String(nomeRaw || 'Insumo').trim();
+  const m = s.match(/^(\d+(?:[.,]\d+)?)\s*(?:x|×)?\s+(.+)$/i);
+  if (m && Math.abs(num(m[1]) - num(qtd)) < 0.01) {
+    s = m[2].trim();
+  }
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function inferirPricingFallbackReceita(it, sku, modo, pricingMap) {
+  const txt = normTextoBusca(`${it.item || ''} ${sku?.nome || ''} ${it.tamanho || ''}`);
+  // 1) Se o caderno já traz o valor explícito no texto (ex: "Personalização R$ 35,00" ou "25,20 R$")
+  const mRs = String(it.item || '').match(/R\$\s*(\d+[.,]\d{2})|(\d+[.,]\d{2})\s*R\$/i);
+  if (mRs) {
+    const val = num(mRs[1] || mRs[2]);
+    if (val > 0) return { pCode: null, precoUnit: round2(val) };
+  }
+  const usar = (code, fallbackAr, fallbackGas = null) => {
+    const pr = code ? pricingMap.get(code) : null;
+    if (pr) {
+      const v = modo === 'gas' ? (pr.preco_gas ?? pr.preco_ar ?? 0) : (pr.preco_ar ?? pr.preco_gas ?? 0);
+      if (v > 0) return { pCode: code, precoUnit: round2(v) };
+    }
+    return { pCode: code || null, precoUnit: round2(modo === 'gas' && fallbackGas != null ? fallbackGas : fallbackAr) };
+  };
+  // 2) Bolhas e Bubbles
+  if (/bolha/.test(txt)) {
+    if (/70/.test(txt)) return usar('BOLHA-70CM', 75, 106.37);
+    if (/50/.test(txt)) return usar('BOLHA-50CM', 57.5, 50.3);
+    if (/40|30/.test(txt)) return usar('BOLHA-40CM', 38.6, 39.96);
+    if (/18|20|24/.test(txt)) return usar('BOLHA-18', 35, 32.3);
+    if (/13|14|15/.test(txt)) return usar('BOLHA-13-COMP', 26, 32.3);
+    return usar('BOLHA-10', 17, 28.25);
+  }
+  if (/bubble|deco\b/.test(txt)) {
+    if (/20/.test(txt)) return usar('BUB-20-DECO', 44, 44);
+    return usar('BUB-24-DECO', 55, 76.4);
+  }
+  // 3) Arcos, estruturas, painéis e caixas
+  if (/metro.*arco|arco.*organico|arco\b/.test(txt)) {
+    if (/reflex|chrome|glossy/.test(txt)) return usar('ARCO-ORG-M-REFL', 161);
+    if (/silk/.test(txt)) return usar('ARCO-ORG-M-SILK', 116);
+    return usar('ARCO-ORG-M-IMP', 93.5);
+  }
+  if (/caixa/.test(txt)) return usar('ESP-CX-REV-P', 65.6);
+  if (/painel/.test(txt)) return usar(null, 120);
+  if (/estrutura|vergalhao/.test(txt)) return usar(null, 45);
+  // 4) Personalização
+  if (/personaliza/.test(txt)) {
+    if (/36|70/.test(txt)) return usar('PERS-36-70', 47.8);
+    if (/bubble|24/.test(txt)) return usar('PERS-BUB-24-L', 31.1);
+    if (/topo/.test(txt)) return usar('PERS-TOPO', 4.7);
+    return usar('PERS-FOIL-18', 16.1);
+  }
+  // 5) Bases e acessórios de montagem
+  if (/base.*11/.test(txt)) return usar('BASE-11-LISO', 35);
+  if (/base.*(5|05|balao|baloes)/.test(txt)) return usar('BASE-05-LISO', 26);
+  if (/base.*plast|suporte/.test(txt)) return usar(null, 12);
+  if (/peso/.test(txt)) return usar(null, 4.5);
+  if (/vareta/.test(txt)) return usar(null, 3.5);
+  if (/laco|fita|fitilho|celofane|guardanapo|seda|lamina|flor|rosa\s*(art|orig)/.test(txt)) return usar(null, 6);
+  // 6) Números, Letras e Metalizados / Foil
+  if (/numero|letra/.test(txt)) {
+    if (/64/.test(txt)) return usar('FOIL-NUM-64', 15, 37.7);
+    if (/14|16/.test(txt)) return usar('FOIL-AR-P', 12, 12);
+    return usar('FOIL-NUM-24-40', 22, 42);
+  }
+  if (/coracao|estrela|unicornio|foil|metaliz|dia das maes|aniversario|chaves|hello kitty|dinossauro|princesa|mickey|minnie|urso|sol\b|lua\b|kit\b/.test(txt)) {
+    if (/4"|4\b|9"|09/.test(txt)) return usar(null, 8, 12);
+    if (/32|36|40|50|gigante/.test(txt)) return usar('FOIL-21-50', 28, 48);
+    return usar('FOIL-18-20', 18, 28);
+  }
+  // 7) Látex por tamanho
+  if (/260/.test(txt)) return usar('LATEX-260-LISO', 2);
+  if (/36/.test(txt)) return usar('LATEX-36-LISO', 65, 233);
+  if (/24/.test(txt)) return usar('LATEX-24-LISO', 25, 89.9);
+  if (/17|18/.test(txt)) return usar('LATEX-17-CTI', 12, 35);
+  if (/16/.test(txt)) return usar(/reflex|chrome/.test(txt) ? 'LATEX-16-REFLEX' : 'LATEX-16-LISO', 8, 29.6);
+  if (/11|12/.test(txt)) return usar(/reflex|chrome|glossy/.test(txt) ? 'LATEX-11-REFLEX' : /silk/.test(txt) ? 'LATEX-12-SILK' : 'LATEX-11-LISO', 3, 13.13);
+  if (/9"|09/.test(txt)) return usar('LATEX-09-NAC', 2, 7.1);
+  if (/5"|05/.test(txt)) return usar(/reflex|chrome|glossy/.test(txt) ? 'LATEX-05-REFLEX' : 'LATEX-05-LISO', 1.5);
+  // Fallback genérico de insumo de loja
+  return usar('FOIL-18-20', 12, 22);
+}
+
 function calcularModelo(row, pricingMap, prodMap, fotoIdx = null) {
   const itensRaw = parseJson(row.itens_json, []);
   let totalInsumos = 0;
@@ -725,25 +817,30 @@ function calcularModelo(row, pricingMap, prodMap, fotoIdx = null) {
 
   const itens = itensRaw.map((it) => {
     const qtd = num(it.qtd) > 0 ? num(it.qtd) : 1;
-    const modo = it.modo === 'gas' ? 'gas' : 'ar';
+    const modo = (it.modo === 'gas' || /gas|helio|hélio/i.test(String(it.item || ''))) ? 'gas' : 'ar';
     if (modo === 'gas') temGas = true;
     const sku = it.codigo_sku ? prodMap.get(String(it.codigo_sku)) : null;
     if (sku && Number(sku.esgotado) === 1) temItemEsgotado = true;
-    const fotoItem = sku?.foto_url || (fotoIdx ? fotoIdx.buscarFotoItem(it.item) : null);
-    if (!fotoSkuFallback && sku?.foto_url) fotoSkuFallback = sku.foto_url;
+    const fotoItem = comVersaoFoto(sku?.foto_url || (fotoIdx ? fotoIdx.buscarFotoItem(it.item) : null));
+    if (!fotoSkuFallback && sku?.foto_url) fotoSkuFallback = comVersaoFoto(sku.foto_url);
     if (fotoItem && fotosPreviewSet.size < 4) fotosPreviewSet.add(fotoItem);
 
-    const pCode = it.pricing_codigo || sku?.pricing_codigo || null;
+    let pCode = it.pricing_codigo || sku?.pricing_codigo || null;
     const pr = pCode ? pricingMap.get(pCode) : null;
-    const precoUnit = modo === 'gas'
+    let precoUnit = modo === 'gas'
       ? (sku?.preco_gas_override ?? pr?.preco_gas ?? pr?.preco_ar ?? 0)
       : (sku?.preco_ar_override ?? pr?.preco_ar ?? pr?.preco_gas ?? 0);
+    if (!precoUnit || precoUnit <= 0) {
+      const fb = inferirPricingFallbackReceita(it, sku, modo, pricingMap);
+      pCode = pCode || fb.pCode;
+      precoUnit = fb.precoUnit;
+    }
     const subtotal = round2(qtd * precoUnit);
     totalInsumos = round2(totalInsumos + subtotal);
 
     return {
       qtd,
-      item: it.item || sku?.nome || 'Insumo',
+      item: limparNomeItemReceita(it.item || sku?.nome || 'Insumo', qtd),
       codigo_sku: it.codigo_sku || null,
       sku_nome: sku?.nome || null,
       sku_foto: fotoItem,
@@ -757,7 +854,7 @@ function calcularModelo(row, pricingMap, prodMap, fotoIdx = null) {
   });
 
   if (!fotoSkuFallback && fotoIdx) {
-    const fTit = fotoIdx.buscarFotoItem(`${row.nome} ${row.tema || ''}`);
+    const fTit = comVersaoFoto(fotoIdx.buscarFotoItem(`${row.nome} ${row.tema || ''}`));
     if (fTit) fotosPreviewSet.add(fTit);
   }
   const fotosPreview = [...fotosPreviewSet].slice(0, 4);
@@ -1725,4 +1822,201 @@ export async function gerarExemploIA(env, u, b = {}, fetchImpl = fetch) {
     itens_usados: itensUsados.map((p) => ({ codigo: p.codigo, nome: p.nome, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor })),
     prompt_resumo: prompt,
   };
+}
+
+// =====================================================================
+// CATÁLOGO DIGITAL EXPORTÁVEL PARA O CLIENTE (/catalogo-cliente · Link + PDF)
+// =====================================================================
+export async function paginaCatalogoExportavel(env, q = null) {
+  await garantirCatalogoPopulado(env);
+  const mostrarPrecos = q?.get('precos') !== '0';
+  const filtroCat = limpo(q?.get('categoria')) || '';
+  const filtroMarca = limpo(q?.get('marca')) || '';
+  const filtroTema = limpo(q?.get('tema')) || '';
+  const filtroBusca = String(q?.get('q') || '').trim().toLowerCase();
+
+  const [pricingMap, prodRows] = await Promise.all([
+    carregarMapaPricing(env),
+    env.DB.prepare(`SELECT * FROM catalogo_produtos WHERE ativo = 1 AND esgotado = 0 ORDER BY codigo ASC`).all(),
+  ]);
+
+  const ORD_CAT = { bubble: 1, metalizado: 2, numero_letra: 3, kit_acessorio: 4, latex_liso: 5 };
+  let produtos = (prodRows.results || []).map((r) => enriquecerProduto(r, pricingMap)).sort((a, b) => {
+    const ca = ORD_CAT[a.categoria] || 9, cb = ORD_CAT[b.categoria] || 9;
+    if (ca !== cb) return ca - cb;
+    return String(a.marca || '').localeCompare(String(b.marca || ''), 'pt-BR')
+      || String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR');
+  });
+
+  if (filtroCat) produtos = produtos.filter((p) => p.categoria === filtroCat);
+  if (filtroMarca) produtos = produtos.filter((p) => p.marca === filtroMarca);
+  if (filtroTema) produtos = produtos.filter((p) => (p.temas || []).includes(filtroTema));
+  if (filtroBusca) {
+    produtos = produtos.filter((p) => `${p.codigo} ${p.nome} ${p.marca} ${p.linha_tipo} ${(p.temas || []).join(' ')} ${p.cor || ''}`.toLowerCase().includes(filtroBusca));
+  }
+
+  const dadosCliente = produtos.map((p) => ({
+    cod: p.codigo,
+    n: p.nome,
+    cat: p.categoria,
+    mk: p.marca,
+    ln: p.linha_tipo,
+    tam: p.tamanho || '',
+    cor: p.cor || '',
+    sust: p.tempo_sustentacao || '',
+    img: p.foto_url,
+    ar: mostrarPrecos ? p.preco_ar : null,
+    gas: mostrarPrecos ? p.preco_gas : null,
+    vaz: mostrarPrecos ? p.preco_vazio : null,
+  }));
+
+  const subtitulo = [
+    filtroCat ? (CATEGORIAS_PRODUTO[filtroCat] || filtroCat) : 'Catálogo Oficial de Balões',
+    filtroMarca || '',
+    filtroTema || '',
+  ].filter(Boolean).join(' · ');
+
+  return `<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Play Balão · ${esc(subtitulo)}</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f8fafc;color:#0f172a}
+  .top{background:#0B3D52;color:#fff;padding:18px 20px;position:sticky;top:0;z-index:20;box-shadow:0 4px 16px rgba(11,61,82,.18)}
+  .top-in{max-width:1180px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:12px}
+  .brand img{height:38px;border-radius:8px;background:#fff;padding:3px}
+  .brand h1{margin:0;font-size:20px;line-height:1.15}
+  .brand small{opacity:.85;font-size:12.5px}
+  .act{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{border:0;border-radius:10px;padding:9px 14px;font-weight:700;font-size:13px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+  .btn.pdf{background:#f58220;color:#fff}
+  .btn.wpp{background:#16a34a;color:#fff}
+  .wrap{max-width:1180px;margin:0 auto;padding:16px 18px 40px}
+  .bar{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:12px;margin-bottom:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .inp{border:1px solid #cbd5e1;border-radius:10px;padding:9px 12px;font-size:14px;flex:1;min-width:180px}
+  .pills{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  .pills button{border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:99px;padding:7px 14px;font-size:13px;font-weight:700;cursor:pointer}
+  .pills button.on{background:#0B3D52;color:#fff;border-color:#0B3D52}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:14px}
+  .card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;break-inside:avoid}
+  .imgw{background:#fff;height:200px;display:flex;align-items:center;justify-content:center;padding:12px;border-bottom:1px solid #f1f5f9;position:relative;cursor:zoom-in}
+  .imgw img{max-width:100%;max-height:100%;object-fit:contain}
+  .tam{position:absolute;top:10px;right:10px;background:#f1f5f9;color:#0B3D52;font-size:11px;font-weight:800;padding:3px 7px;border-radius:6px}
+  .bd{padding:12px;display:flex;flex-direction:column;gap:5px;flex:1}
+  .mk{font-size:11.5px;font-weight:700;color:#0B3D52}
+  .nm{font-size:14px;font-weight:700;line-height:1.25}
+  .mt{font-size:12px;color:#64748b}
+  .st{font-size:11.5px;color:#0369a1;font-weight:600}
+  .prs{display:flex;gap:5px;flex-wrap:wrap;margin-top:auto;padding-top:6px}
+  .pc{font-size:12px;font-weight:700;padding:4px 8px;border-radius:7px;background:#f1f5f9;color:#0f172a}
+  .pc.g{background:#eff6ff;color:#1d4ed8}
+  .pc.a{background:#ecfdf5;color:#047857}
+  .lb{position:fixed;inset:0;background:rgba(15,23,42,.82);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+  .lb.on{display:flex}
+  .lb-box{background:#fff;border-radius:18px;padding:18px;max-width:520px;width:100%;text-align:center}
+  .lb-box img{max-width:100%;max-height:60vh;object-fit:contain}
+  @media print{
+    body{background:#fff}
+    .top{position:static;box-shadow:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .act,.bar,.pills,#more-wrap{display:none!important}
+    .grid{grid-template-columns:repeat(4,1fr);gap:10px}
+    .imgw{height:140px;padding:6px}
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <div class="brand">
+      <img src="/logo.png" alt="Play Balão">
+      <div>
+        <h1>Play Balão · Catálogo Digital</h1>
+        <small>${esc(subtitulo)} · <span id="cnt-lbl">${dadosCliente.length}</span> itens disponíveis em estoque</small>
+      </div>
+    </div>
+    <div class="act">
+      <button class="btn pdf" onclick="mostrarTodosEImprimir()">🖨 Salvar PDF / Imprimir</button>
+      <a class="btn wpp" href="https://wa.me/?text=${encodeURIComponent('Olá Play Balão! Gostaria de fazer um orçamento pelo catálogo digital.')}" target="_blank" rel="noopener">💬 Pedir Orçamento</a>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="pills" id="cat-pills">
+    <button class="on" onclick="setCat('',this)">Todos (${dadosCliente.length})</button>
+    <button onclick="setCat('bubble',this)">🫧 Bubbles & Bolhas</button>
+    <button onclick="setCat('metalizado',this)">✨ Metalizados & Personagens</button>
+    <button onclick="setCat('numero_letra',this)">🔢 Números & Letras</button>
+    <button onclick="setCat('latex_liso',this)">🎈 Látex Lisos</button>
+  </div>
+  <div class="bar">
+    <input class="inp" id="q-inp" placeholder="Buscar por tema, personagem, cor, marca ou código..." oninput="lim=60;desenhar()">
+    <select class="inp" style="max-width:200px" id="mk-sel" onchange="lim=60;desenhar()">
+      <option value="">Todas as marcas</option>
+    </select>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div id="more-wrap" style="text-align:center;margin-top:18px"></div>
+</main>
+<div class="lb" id="lb" onclick="this.classList.remove('on')">
+  <div class="lb-box" onclick="event.stopPropagation()">
+    <img id="lb-img" src="">
+    <h3 id="lb-tit" style="margin:10px 0 4px"></h3>
+    <div id="lb-meta" class="mt" style="margin-bottom:10px"></div>
+    <button class="btn pdf" onclick="document.getElementById('lb').classList.remove('on')">Fechar</button>
+  </div>
+</div>
+<script>
+const ITENS = ${JSON.stringify(dadosCliente)};
+const brl = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+let cat = '', lim = 60;
+const mks = [...new Set(ITENS.map(x => x.mk).filter(Boolean))].sort();
+const mkSel = document.getElementById('mk-sel');
+mks.forEach(m => { const o = document.createElement('option'); o.value = m; o.textContent = m; mkSel.appendChild(o); });
+function setCat(c, el) {
+  cat = c; lim = 60;
+  document.querySelectorAll('#cat-pills button').forEach(b => b.classList.remove('on'));
+  el.classList.add('on');
+  desenhar();
+}
+function abrirZoom(i) {
+  const p = filtradosAtual[i]; if (!p) return;
+  document.getElementById('lb-img').src = p.img;
+  document.getElementById('lb-tit').textContent = p.n + (p.tam ? ' (' + p.tam + ')' : '');
+  document.getElementById('lb-meta').textContent = [p.mk, p.ln, p.cor, 'Cód. ' + p.cod, p.sust ? '⏱ ' + p.sust : ''].filter(Boolean).join(' · ');
+  document.getElementById('lb').classList.add('on');
+}
+let filtradosAtual = ITENS;
+function desenhar() {
+  const q = (document.getElementById('q-inp').value || '').trim().toLowerCase();
+  const mk = mkSel.value;
+  filtradosAtual = ITENS.filter(p => (!cat || p.cat === cat) && (!mk || p.mk === mk) && (!q || (p.cod + ' ' + p.n + ' ' + p.mk + ' ' + p.ln + ' ' + p.cor + ' ' + p.tam).toLowerCase().includes(q)));
+  document.getElementById('cnt-lbl').textContent = filtradosAtual.length;
+  const vis = filtradosAtual.slice(0, lim);
+  document.getElementById('grid').innerHTML = vis.map((p, idx) => '<div class="card">'
+    + '<div class="imgw" onclick="abrirZoom(' + idx + ')">' + (p.tam ? '<span class="tam">' + p.tam + '</span>' : '') + '<img src="' + p.img + '" loading="lazy" alt=""></div>'
+    + '<div class="bd"><div class="mk">' + p.mk + (p.ln ? ' · ' + p.ln : '') + '</div>'
+    + '<div class="nm">' + p.n + '</div>'
+    + '<div class="mt">Cód. ' + p.cod + (p.cor ? ' · ' + p.cor : '') + '</div>'
+    + (p.sust ? '<div class="st">⏱ ' + p.sust + '</div>' : '')
+    + '<div class="prs">'
+    + (p.gas != null ? '<span class="pc g">Gás ' + brl(p.gas) + '</span>' : '')
+    + (p.ar != null ? '<span class="pc a">Ar ' + brl(p.ar) + '</span>' : '')
+    + (p.vaz != null ? '<span class="pc">Vazio ' + brl(p.vaz) + '</span>' : '')
+    + '</div></div></div>').join('') || '<div style="grid-column:1/-1;text-align:center;padding:30px;color:#64748b">Nenhum produto encontrado.</div>';
+  document.getElementById('more-wrap').innerHTML = filtradosAtual.length > lim
+    ? '<button class="btn pdf" onclick="lim+=60;desenhar()">Carregar mais (' + (filtradosAtual.length - lim) + ' restantes)</button>'
+    : '';
+}
+function mostrarTodosEImprimir() {
+  lim = Math.min(filtradosAtual.length, 300);
+  desenhar();
+  setTimeout(() => window.print(), 350);
+}
+desenhar();
+</script>
+</body>
+</html>`;
 }
