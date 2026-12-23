@@ -42,7 +42,7 @@ export const SITUACOES_COM = [
 
 export const LABELS_LOCALIZACAO = {
   na_play: 'Na Play',
-  no_cliente: 'No cliente',
+  no_cliente: 'Em cliente',
   em_transporte: 'Em transporte',
   no_fornecedor: 'No fornecedor',
   em_manutencao: 'Em manutenção',
@@ -406,11 +406,11 @@ export const ETAPAS_GESTAO_VISTA = [
   { id: 'prontos', nome: 'Prontos', grupo: 'ciclo', cor: '#047857' },
   { id: 'reservados', nome: 'Reservados', grupo: 'ciclo', cor: '#2563eb' },
   { id: 'em_entrega', nome: 'Em entrega', grupo: 'ciclo', cor: '#d97706' },
-  { id: 'nos_clientes', nome: 'Nos clientes', grupo: 'ciclo', cor: '#0B3D52' },
-  { id: 'em_retorno', nome: 'Em retorno', grupo: 'ciclo', cor: '#ea580c' },
+  { id: 'nos_clientes', nome: 'Em cliente', grupo: 'ciclo', cor: '#0B3D52' },
+  { id: 'em_retorno', nome: 'Para retirar', grupo: 'ciclo', cor: '#ea580c' },
   { id: 'em_conferencia', nome: 'Em conferência', grupo: 'ciclo', cor: '#b45309' },
   { id: 'aguardando_id', nome: 'Aguardando identificação', grupo: 'ramificacao', cor: '#7c3aed' },
-  { id: 'residual', nome: 'Com gás residual', grupo: 'ciclo', cor: '#0891b2' },
+  { id: 'residual', nome: 'Para encher (c/ sobra)', grupo: 'ciclo', cor: '#0891b2' },
   { id: 'uso_interno', nome: 'Uso interno', grupo: 'ramificacao', cor: '#6d28d9' },
   { id: 'manutencao', nome: 'Em manutenção', grupo: 'ramificacao', cor: '#c2410c' },
   { id: 'extraviados', nome: 'Extraviados', grupo: 'ramificacao', cor: '#b91c1c' },
@@ -507,7 +507,7 @@ export function descreverEstadoCilindro(c, hoje = hojeBR(), avisoTesteDias = 90)
   else if (etapa === 'prontos') proxima_acao = { acao: 'entrega', label: 'Entregar', estilo: 'pri' };
   else if (etapa === 'vazios') proxima_acao = { acao: 'preparacao', label: 'Registrar enchimento', estilo: 'sec' };
   else if (etapa === 'preparacao') proxima_acao = { acao: est.localizacao === 'no_fornecedor' ? 'retorno_fornecedor' : 'preparacao', label: est.localizacao === 'no_fornecedor' ? 'Confirmar retorno' : 'Marcar pronto', estilo: 'pri' };
-  else if (etapa === 'residual') proxima_acao = { acao: 'uso_interno', label: 'Usar na Loja', estilo: 'sec' };
+  else if (etapa === 'residual') proxima_acao = { acao: 'preparacao', label: 'Registrar enchimento', estilo: 'sec' };
   else if (etapa === 'nos_clientes') proxima_acao = { acao: 'retirada', label: 'Receber devolução', estilo: 'pri' };
   else if (etapa === 'em_entrega') proxima_acao = { acao: 'confirmar_entrega', label: 'Confirmar entrega', estilo: 'pri' };
   else if (etapa === 'em_retorno') proxima_acao = { acao: 'retirada', label: 'Confirmar recebimento', estilo: 'pri' };

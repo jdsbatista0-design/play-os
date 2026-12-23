@@ -532,6 +532,39 @@ details.more[open] > summary{margin-bottom:10px;padding-bottom:8px;border-bottom
 .var-chip img{width:24px;height:24px;object-fit:contain;border-radius:4px}
 .orc-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;display:grid;grid-template-columns:84px 1fr auto;gap:14px;align-items:center}
 .orc-thumb{width:84px;height:84px;border-radius:10px;border:1px solid var(--line);object-fit:contain;background:#fff;padding:4px;cursor:pointer}
+/* Motor de Pricing em Reais */
+.rs-wrap{display:inline-flex;align-items:center;border:1px solid var(--line-2);border-radius:8px;background:#fff;overflow:hidden;min-width:96px}
+.rs-wrap:focus-within{border-color:var(--brand);box-shadow:0 0 0 2px rgba(11,61,82,.12)}
+.rs-wrap span{background:#f1f5f9;color:var(--muted);font-size:11.5px;font-weight:700;padding:5px 6px;border-right:1px solid var(--line);user-select:none}
+.rs-wrap input{border:0;outline:0;width:70px;padding:5px 6px;font-size:13px;font-family:var(--mono);text-align:right;background:transparent;color:var(--ink)}
+.rs-wrap.sm input{width:54px}
+/* Produção Kanban Esteira (4 colunas) */
+.prod-kanban{display:grid;grid-template-columns:repeat(4,minmax(255px,1fr));gap:12px;align-items:start;overflow-x:auto;padding-bottom:8px}
+.pk-col{background:#f8fafc;border:1px solid var(--line);border-radius:14px;padding:10px;min-height:360px}
+.pk-col.focus{background:#f0f9ff;border-color:#7dd3fc}
+.pk-hd{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 4px 10px;border-bottom:2px solid var(--line);margin-bottom:10px}
+.pk-hd b{font-size:13.5px;color:var(--ink)}
+.pk-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px;margin-bottom:9px;box-shadow:0 2px 6px rgba(15,23,42,.04);display:flex;flex-direction:column;gap:7px}
+.pk-card:hover{border-color:#93c5fd;box-shadow:0 6px 14px rgba(11,61,82,.08)}
+.pk-thumb{width:100%;height:110px;object-fit:contain;border-radius:8px;border:1px solid #f1f5f9;background:#fff;cursor:pointer;padding:4px}
+/* Rotas segmented bar uniforme (botão Modo Motorista integrado e proporcional) */
+.rota-seg{display:inline-flex;background:#f1f5f9;border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;flex-wrap:wrap}
+.rota-seg button{border:0;background:transparent;color:var(--ink-2);font-size:13.5px;font-weight:700;padding:9px 16px;border-radius:9px;cursor:pointer;transition:.15s;display:inline-flex;align-items:center;gap:6px;min-height:40px}
+.rota-seg button:hover{color:var(--brand);background:rgba(255,255,255,.65)}
+.rota-seg button.on{background:var(--brand);color:#fff;box-shadow:0 3px 10px rgba(11,61,82,.20)}
+/* Bancada de Montagem de Balcão + IA sob demanda */
+.mont-grid{display:grid;grid-template-columns:minmax(340px,1.2fr) minmax(300px,1fr);gap:16px;align-items:start}
+.mont-item{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 11px}
+.mont-item img{width:48px;height:48px;object-fit:contain;border:1px solid #f1f5f9;border-radius:8px;background:#fff;flex-shrink:0;cursor:pointer}
+.mode-mini{display:inline-flex;border:1px solid var(--line-2);border-radius:8px;overflow:hidden;background:#f8fafc}
+.mode-mini button{border:0;background:transparent;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;color:var(--muted)}
+.mode-mini button.on{background:var(--brand);color:#fff}
+@media (max-width:1080px){
+  .prod-kanban{grid-template-columns:repeat(4,minmax(275px,1fr))}
+}
+@media (max-width:960px){
+  .mont-grid{grid-template-columns:1fr}
+}
 @media (max-width:760px){
   .prod-detail-grid{grid-template-columns:1fr}
   .orc-card{grid-template-columns:64px 1fr;gap:10px}
@@ -673,7 +706,7 @@ const S = {
   },
   get catCarrinho() { return this.cfgStudio.itens; },
   set catCarrinho(v) { this.cfgStudio.itens = Array.isArray(v) ? v : []; },
-  prodData: null, prodSetor: '', prodBusca: '',
+  prodData: null, prodSetor: '', prodBusca: '', prodModo: 'kanban',
 };
 
 const IC = {
@@ -706,7 +739,7 @@ const somarDiasIso = (iso, dias) => { const [a, m, d] = iso.split('-').map(Numbe
 const uuidIdem = () => 'm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
 
 const LBL = {
-  na_play: 'Na Play', no_cliente: 'No cliente', em_transporte: 'Em rota', no_fornecedor: 'No fornecedor', em_manutencao: 'Manutenção', desconhecida: 'Extraviado',
+  na_play: 'Na Play', no_cliente: 'Em cliente', em_transporte: 'Em rota', no_fornecedor: 'No fornecedor', em_manutencao: 'Manutenção', desconhecida: 'Extraviado',
   cheio: 'Pronto', parcial: 'Parcial', vazio: 'Vazio', aguardando_envase: 'Vazio', bloqueado_inspecao: 'Bloqueado', inapto: 'Inapto', extraviado: 'Extraviado', baixado: 'Baixado',
   entrega: 'Entrega', troca: 'Troca', retirada: 'Retirada', devolucao: 'Devolução', recebimento: 'Recebimento', preparacao: 'Enchimento / Pronto',
   uso_interno: 'Uso interno (Decoração)', encerrar_uso_interno: 'Fim uso interno',
@@ -720,8 +753,8 @@ const LBL = {
   comercial: 'Comercial', financeiro: 'Financeiro',
   // Rótulos humanos para auditoria, inventário, provisórios e contratos
   ativo: 'Ativo', devolvido: 'Devolvido', substituido: 'Substituído',
-  nao_aferido: 'Não aferido', residual: 'Com gás residual', boa: 'Boa', avaria: 'Com avaria',
-  nos_clientes: 'No cliente', em_conferencia: 'Em conferência', em_entrega: 'Em entrega', em_retorno: 'Em retirada',
+  nao_aferido: 'Não aferido', residual: 'Para encher (c/ sobra)', boa: 'Boa', avaria: 'Com avaria',
+  nos_clientes: 'Em cliente', em_conferencia: 'Em conferência', em_entrega: 'Em entrega', em_retorno: 'Para retirar',
   prontos: 'Prontos', vazios: 'Vazios', reservados: 'Reservados', extraviados: 'Extraviados',
   acesso_negado: 'Acesso bloqueado', usuario_criado: 'Funcionário cadastrado', usuario_alterado: 'Funcionário editado',
   usuario_permissoes_alteradas: 'Permissões alteradas', usuario_desativado: 'Funcionário bloqueado', usuario_reativado: 'Funcionário reativado',
@@ -927,6 +960,10 @@ function ir(aba, sub = '') {
     else if (sub === 'auditoria') { S.cfgSub = 'auditoria'; sub = 'auditoria'; }
     else sub = 'regras';
   }
+  if (aba === 'catalogo' && (sub === 'pricing' || sub === 'tecnico')) {
+    if (S.eu?.gestao) { aba = 'gestao'; sub = 'pricing'; }
+    else sub = 'produtos';
+  }
   S.aba = aba;
   S.sbAbertos[aba] = true;
   S.sbMob = false;
@@ -936,15 +973,16 @@ function ir(aba, sub = '') {
   }
   if (aba === 'rotas' && ['dia', 'os'].includes(sub)) S.rotasSub = sub;
   if (aba === 'clientes' && ['clientes', 'contratos'].includes(sub)) S.cliSub = sub;
-  if (aba === 'catalogo' && ['produtos', 'modelos', 'configurador', 'fontes', 'pricing', 'tecnico', 'selecoes'].includes(sub)) S.catSub = sub;
+  if (aba === 'catalogo' && ['produtos', 'modelos', 'configurador', 'fontes', 'selecoes'].includes(sub)) S.catSub = sub;
   if (aba === 'producao' && ['separacao', 'personalizacao', 'montagem', 'prontos', 'todos'].includes(sub)) S.prodSetor = sub;
   if (aba === 'decoracao' && ['cotacoes', 'insumos'].includes(sub)) S.decorSub = sub;
   if (aba === 'gestao') {
     if (sub === 'indicadores') S.cfgSub = 'indicadores';
+    else if (sub === 'pricing') S.cfgSub = 'pricing';
     else if (sub === 'tma') S.cfgSub = 'tma';
     else if (sub === 'regras' || sub === 'geral' || sub === 'modelos') { S.cfgSub = 'regras'; if (sub === 'modelos') S.cfgTab = 'modelos'; else if (sub === 'geral') S.cfgTab = 'geral'; }
     else if (sub === 'auditoria') S.cfgSub = 'auditoria';
-    else if (!['indicadores', 'tma', 'regras', 'auditoria'].includes(S.cfgSub)) S.cfgSub = 'indicadores';
+    else if (!['indicadores', 'pricing', 'tma', 'regras', 'auditoria'].includes(S.cfgSub)) S.cfgSub = 'indicadores';
   }
   const h = '#/' + aba + (sub ? '/' + sub : '');
   if (location.hash !== h) location.hash = h;
@@ -1000,9 +1038,13 @@ async function aplicarHash() {
     aba = 'catalogo';
     S.catSub = r1 === 'insumos' ? 'pricing' : 'modelos';
   } else if (r0 === 'catalogo' || r0 === 'pricing') {
-    aba = 'catalogo';
-    if (r0 === 'pricing') S.catSub = 'pricing';
-    else if (['produtos', 'modelos', 'configurador', 'fontes', 'pricing', 'tecnico', 'selecoes'].includes(r1)) S.catSub = r1;
+    if (r0 === 'pricing' || r1 === 'pricing' || r1 === 'tecnico') {
+      if (S.eu.gestao) { aba = 'gestao'; S.cfgSub = 'pricing'; }
+      else { aba = 'catalogo'; S.catSub = 'produtos'; }
+    } else {
+      aba = 'catalogo';
+      if (['produtos', 'modelos', 'configurador', 'fontes', 'selecoes'].includes(r1)) S.catSub = r1;
+    }
   } else if (r0 === 'producao') {
     aba = 'producao';
     if (['separacao', 'personalizacao', 'montagem', 'prontos', 'todos'].includes(r1)) S.prodSetor = r1;
@@ -1012,6 +1054,7 @@ async function aplicarHash() {
     aba = 'gestao';
     if (r1 === 'modelos') { S.cfgSub = 'regras'; S.cfgTab = 'modelos'; }
     else if (r1 === 'geral' || r1 === 'regras') { S.cfgSub = 'regras'; S.cfgTab = 'geral'; }
+    else if (r1 === 'pricing') S.cfgSub = 'pricing';
     else if (r1 === 'auditoria') S.cfgSub = 'auditoria';
     else if (r1 === 'tma') S.cfgSub = 'tma';
     else S.cfgSub = S.eu.funcao === 'coordenacao' && !S.eu.gestao ? 'tma' : 'indicadores';
@@ -1141,8 +1184,10 @@ async function carregar(aba) {
         S.eu?.gestao ? api('/api/contratos/modelos') : Promise.resolve(null),
         S.eu?.gestao ? api('/api/auditoria?limit=80') : Promise.resolve(null),
         S.eu?.gestao ? api('/api/gestao/excecoes?dias=30') : Promise.resolve(null),
+        S.eu?.gestao ? api('/api/pricing' + (S.catPricingGrupo || S.catPricingBusca ? '?' + new URLSearchParams({ ...(S.catPricingGrupo ? { grupo: S.catPricingGrupo } : {}), ...(S.catPricingBusca ? { q: S.catPricingBusca } : {}) }).toString() : '')) : Promise.resolve(null),
+        S.eu?.gestao && !S.catSustData ? api('/api/catalogo/sustentacao') : Promise.resolve(null),
       ];
-      const [v, c, bg, osi, ut, p, us, pm, mods, au, ex] = await Promise.allSettled(reqs);
+      const [v, c, bg, osi, ut, p, us, pm, mods, au, ex, pr, su] = await Promise.allSettled(reqs);
       if (v.status === 'fulfilled') S.visao = v.value;
       if (c.status === 'fulfilled') { S.cilData = c.value; S.tipos = c.value.tipos || S.tipos; }
       if (bg.status === 'fulfilled' && bg.value) S.balancoData = bg.value;
@@ -1154,6 +1199,8 @@ async function carregar(aba) {
       if (mods.status === 'fulfilled' && mods.value) S.ctrModelos = mods.value;
       if (au.status === 'fulfilled' && au.value) S.auditLista = au.value;
       if (ex.status === 'fulfilled' && ex.value) S.cfgExcecoes = ex.value;
+      if (pr.status === 'fulfilled' && pr.value) S.catPricingData = pr.value;
+      if (su.status === 'fulfilled' && su.value) S.catSustData = su.value;
     }
     render();
   } catch (e) { toast(e.message, 'err'); }
@@ -1227,6 +1274,7 @@ function render() {
     {
       id: 'gestao', label: 'Gestão', ic: S.eu.gestao ? IC.cog : IC.chart, show: !isMot && !isSetorProd && !isVendas && podeBalanco,
       subs: S.eu.gestao ? [
+        { id: 'pricing', label: 'Central de Pricing', on: S.aba === 'gestao' && S.cfgSub === 'pricing', go: () => "ir('gestao','pricing')" },
         { id: 'indicadores', label: 'Balanço & Giro', on: S.aba === 'gestao' && S.cfgSub === 'indicadores', go: () => "ir('gestao','indicadores')" },
         { id: 'tma', label: 'TMA e prazos', on: S.aba === 'gestao' && S.cfgSub === 'tma', go: () => "ir('gestao','tma')" },
         { id: 'regras', label: 'Equipe & Regras', on: S.aba === 'gestao' && S.cfgSub === 'regras', go: () => "ir('gestao','regras')" },
@@ -2577,11 +2625,11 @@ const ETAPAS_GV_FALLBACK = [
   { id: 'prontos', nome: 'Prontos', cor: '#047857' },
   { id: 'reservados', nome: 'Reservados', cor: '#2563eb' },
   { id: 'em_entrega', nome: 'Em entrega', cor: '#d97706' },
-  { id: 'nos_clientes', nome: 'Nos clientes', cor: '#0B3D52' },
-  { id: 'em_retorno', nome: 'Em retorno', cor: '#ea580c' },
+  { id: 'nos_clientes', nome: 'Em cliente', cor: '#0B3D52' },
+  { id: 'em_retorno', nome: 'Para retirar', cor: '#ea580c' },
   { id: 'em_conferencia', nome: 'Em conferência', cor: '#b45309' },
   { id: 'aguardando_id', nome: 'Aguardando identificação', cor: '#7c3aed' },
-  { id: 'residual', nome: 'Com gás residual', cor: '#0891b2' },
+  { id: 'residual', nome: 'Para encher (c/ sobra)', cor: '#0891b2' },
   { id: 'uso_interno', nome: 'Uso interno', cor: '#6d28d9' },
   { id: 'manutencao', nome: 'Em manutenção', cor: '#c2410c' },
   { id: 'extraviados', nome: 'Extraviados', cor: '#b91c1c' },
@@ -3399,7 +3447,7 @@ function filtrarGestaoVista() {
     if (c.condicao_op === 'baixado') return false;
     if (S.gvMacro && S.gvMacro !== 'todos' && !f.etapa && macroLocCil(c) !== S.gvMacro) return false;
     if (f.cap && c.tipo !== f.cap) return false;
-    if (f.etapa && c.etapa !== f.etapa) return false;
+    if (f.etapa && (f.etapa === 'vazios' ? !['vazios', 'residual'].includes(c.etapa) : c.etapa !== f.etapa)) return false;
     if (f.cliente_id && String(c.cliente_id || '') !== String(f.cliente_id)) return false;
     const gSit = c.gas_info?.gas_situacao || 'nao_aferido';
     if (f.gas && gSit !== f.gas) return false;
@@ -3704,15 +3752,15 @@ function renderGVCorpo() {
       </button>
       <div class="loc-arrow">→</div>
       <button class="loc-node ${macroEfetivo === 'cliente' ? 'on' : ''}" onclick="S.gvMacro=S.gvMacro==='cliente'&&!S.gvF.etapa?'todos':'cliente';S.gvF.etapa='';render()">
-        <div class="loc-h"><span>3. No Cliente</span><span class="sdot" style="background:var(--brand)"></span></div>
+        <div class="loc-h"><span>3. Em Cliente</span><span class="sdot" style="background:var(--brand)"></span></div>
         <div class="loc-n">${noCliCils.length}</div>
         <div class="loc-s num">${numBR(tCli.nominal)} m³${tCli.pendencias ? ` · <b style="color:var(--err)">${tCli.pendencias} pend.</b>` : ''}</div>
       </button>
       <div class="loc-arrow">→</div>
       <button class="loc-node ${macroEfetivo === 'retirada' ? 'on' : ''}" onclick="S.gvMacro=S.gvMacro==='retirada'&&!S.gvF.etapa?'todos':'retirada';S.gvF.etapa='';render()">
-        <div class="loc-h"><span>4. Em Retirada</span><span class="sdot" style="background:#ea580c"></span></div>
+        <div class="loc-h"><span>4. Para Retirar</span><span class="sdot" style="background:#ea580c"></span></div>
         <div class="loc-n">${emRetCils.length}</div>
-        <div class="loc-s">Voltando p/ Play</div>
+        <div class="loc-s">Recolhendo / retorno</div>
       </button>
       <div class="loc-sep"></div>
       <button class="loc-node err ${macroEfetivo === 'extraviado' ? 'on' : ''}" onclick="S.gvMacro=S.gvMacro==='extraviado'&&!S.gvF.etapa?'todos':'extraviado';S.gvF.etapa='';render()">
@@ -3722,23 +3770,30 @@ function renderGVCorpo() {
       </button>
     </div>`;
 
-  // Sub-estados contextuais
-  const playSubIds = ['prontos', 'reservados', 'vazios', 'residual', 'preparacao', 'uso_interno', 'em_conferencia', 'manutencao', 'aguardando_id'];
+  // Sub-estados contextuais (cilindro que voltou com sobra entra direto em "Para encher" — mede no retorno e vai encher!)
+  const playSubIds = ['prontos', 'reservados', 'vazios', 'preparacao', 'uso_interno', 'em_conferencia', 'manutencao', 'aguardando_id'];
+  const qtdParaEncher = naPlayCils.filter((c) => c.etapa === 'vazios' || c.etapa === 'residual').length;
   let subBarHtml = '';
   if (macroEfetivo === 'play') {
-    const subs = pipeAll.etapas.filter((e) => playSubIds.includes(e.id) && (S.gvMostrarVazias || e.qtd > 0 || etapaAtiva === e.id));
+    const subs = pipeAll.etapas.filter((e) => playSubIds.includes(e.id) && (S.gvMostrarVazias || (e.id === 'vazios' ? qtdParaEncher > 0 : e.qtd > 0) || etapaAtiva === e.id));
     subBarHtml = `<div class="pills" style="margin-bottom:10px">
       <button class="${!etapaAtiva ? 'on' : ''}" onclick="S.gvF.etapa='';render()">Todos na Play (${naPlayCils.length})</button>
-      ${subs.map((e) => `<button class="${etapaAtiva === e.id ? 'on' : ''}" onclick="S.gvF.etapa=S.gvF.etapa==='${esc(e.id)}'?'':'${esc(e.id)}';render()"><span class="sdot" style="background:${e.cor};width:7px;height:7px;margin-right:5px"></span>${esc(e.nome)} (${e.qtd})</button>`).join('')}
+      ${subs.map((e) => {
+        const ehEncher = e.id === 'vazios';
+        const lblSub = ehEncher ? 'Para encher' : e.nome;
+        const qtdSub = ehEncher ? qtdParaEncher : e.qtd;
+        const onSub = ehEncher ? (etapaAtiva === 'vazios' || etapaAtiva === 'residual') : (etapaAtiva === e.id);
+        return `<button class="${onSub ? 'on' : ''}" onclick="S.gvF.etapa=S.gvF.etapa==='${esc(e.id)}'?'':'${esc(e.id)}';render()"><span class="sdot" style="background:${e.cor};width:7px;height:7px;margin-right:5px"></span>${esc(lblSub)} (${qtdSub})</button>`;
+      }).join('')}
     </div>`;
   } else if (macroEfetivo === 'entrega' || macroEfetivo === 'retirada') {
     subBarHtml = `<div class="between" style="margin-bottom:10px">
-      <span class="small">${macroEfetivo === 'entrega' ? 'Cilindros na van saindo para entrega.' : 'Cilindros sendo recolhidos de clientes para retornar à Play.'}</span>
+      <span class="small">${macroEfetivo === 'entrega' ? 'Cilindros na van saindo para entrega.' : 'Cilindros para retirar ou em retorno para a Play.'}</span>
       <button class="btn xs pri" onclick="ir('fluxo','rotas')">Abrir Rotas do Dia (${paradasAtivas.length}) →</button>
     </div>`;
   } else if (macroEfetivo === 'cliente') {
     subBarHtml = `<div class="pills" style="margin-bottom:10px">
-      ${[['', `Todos nos clientes (${noCliCils.length})`], ['assinado', 'Assinados'], ['sem_assinatura', 'Sem assinatura'], ['atrasado', 'Em atraso']].map(([k, l]) => `<button class="${S.gvF.contrato === k ? 'on' : ''}" onclick="S.gvF.contrato='${k}';render()">${l}</button>`).join('')}
+      ${[['', `Todos em cliente (${noCliCils.length})`], ['assinado', 'Assinados'], ['sem_assinatura', 'Sem assinatura'], ['atrasado', 'Em atraso']].map(([k, l]) => `<button class="${S.gvF.contrato === k ? 'on' : ''}" onclick="S.gvF.contrato='${k}';render()">${l}</button>`).join('')}
     </div>`;
   } else if (provs.length) {
     subBarHtml = `<div class="notice" style="padding:8px 12px;margin-bottom:10px;border-color:#ddd6fe;background:#f5f3ff;color:#5b21b6;font-size:13px">
@@ -3785,15 +3840,28 @@ function renderGVCorpo() {
 }
 
 function telaRotasUnificada() {
-  const isMot = ['motorista', 'entrega'].includes(S.eu?.funcao);
+  const isMot = !S.eu?.gestao && ['motorista', 'entrega'].includes(S.eu?.funcao);
   const podeCriarOS = S.eu?.gestao || ['estoque', 'operacao', 'coordenacao'].includes(S.eu?.funcao);
   const paradasAtivas = (S.gvData?.paradas || []).filter((p) => p.status !== 'concluido' && p.status !== 'cancelado').length;
   const osAbertas = S.osData?.contadores?.abertas || 0;
+  if (isMot) {
+    S.rotasSub = 'dia';
+    S.modoMotorista = true;
+    return `
+      <div class="between" style="margin-bottom:12px;gap:8px;flex-wrap:wrap">
+        <div>
+          <h1 class="h1" style="margin:0">Minhas Rotas · ${paradasAtivas} parada(s)</h1>
+          <div class="sub">Abra o endereço no Maps ou Waze, tire a foto e confirme a entrega/retirada</div>
+        </div>
+        <button class="btn sm" onclick="carregar('rotas')">↻ Atualizar</button>
+      </div>
+      ${telaRotasDia()}`;
+  }
   return `
-    <div class="between" style="margin-bottom:12px;gap:8px;flex-wrap:wrap">
-      <div class="pills">
+    <div class="between" style="margin-bottom:14px;gap:10px;flex-wrap:wrap">
+      <div class="rota-seg">
         <button class="${S.rotasSub !== 'os' && !S.modoMotorista ? 'on' : ''}" onclick="S.rotasSub='dia';S.modoMotorista=false;render()">Rotas do dia${paradasAtivas ? ` (${paradasAtivas})` : ''}</button>
-        <button class="${S.rotasSub !== 'os' && S.modoMotorista ? 'on' : ''}" onclick="S.rotasSub='dia';S.modoMotorista=true;render()">Modo Motorista</button>
+        <button class="${S.rotasSub !== 'os' && S.modoMotorista ? 'on' : ''}" onclick="S.rotasSub='dia';S.modoMotorista=true;render()">🚚 Modo Motorista</button>
         <button class="${S.rotasSub === 'os' ? 'on' : ''}" onclick="S.rotasSub='os';S.modoMotorista=false;render()">Todas as OS${osAbertas ? ` (${osAbertas})` : ''}</button>
       </div>
       <div class="row" style="gap:8px">
@@ -3871,12 +3939,7 @@ function telaRotasDia() {
 
   if (S.modoMotorista) {
     const lista = [...c2, ...c1];
-    return `
-      <div class="between" style="margin-bottom:12px">
-        <span class="badge brand">Modo Motorista · ${lista.length} parada(s)</span>
-        <button class="btn sm" onclick="S.modoMotorista=false;render()">Ver quadro completo</button>
-      </div>
-      ${lista.map((p) => telaRotasModoMotoristaCard(p, rotaTipoInfo(p.tipo), p.status === 'em_rota', podeExecutarRota)).join('') || `<div class="card empty"><b>Nenhuma parada ativa na rota</b></div>`}`;
+    return lista.map((p) => telaRotasModoMotoristaCard(p, rotaTipoInfo(p.tipo), p.status === 'em_rota', podeExecutarRota)).join('') || `<div class="card empty"><b>Nenhuma parada ativa na rota</b></div>`;
   }
 
   return `
@@ -6438,6 +6501,9 @@ async function enviarOrcamentoWhatsApp(id) {
 }
 
 function telaConfiguracoes() {
+  if (S.cfgSub === 'pricing' && S.eu?.gestao) {
+    return renderCatPricing();
+  }
   if (S.cfgSub === 'tma' || (!S.eu?.gestao && S.eu?.funcao === 'coordenacao')) {
     return telaTmaPrazos();
   }
@@ -6974,22 +7040,6 @@ function buscarListaCatalogoFluxo(val) {
   }, 180);
 }
 
-async function carregarProducao() {
-  try {
-    const setor = S.prodSetor || (
-      S.eu?.funcao === 'personalizacao' ? 'personalizacao'
-        : S.eu?.funcao === 'montagem' ? 'montagem'
-        : (!S.eu?.gestao && S.eu?.funcao === 'estoque') ? 'separacao'
-        : 'todos'
-    );
-    S.prodSetor = setor;
-    const p = new URLSearchParams({ setor });
-    if (S.prodBusca) p.set('q', S.prodBusca);
-    S.prodData = await api('/api/producao?' + p.toString());
-    render();
-  } catch (e) { toast(e.message, 'err'); }
-}
-
 function addCarrinhoCat(item) {
   if (item.esgotado) return toast('Item esgotado não pode ser incluído para o cliente.', 'err');
   const tipo = item.tipo || 'produto';
@@ -7044,18 +7094,17 @@ function telaCatalogo() {
   const qtdMont = S.cfgStudio.itens.reduce((s, x) => s + (Number(x.qtd) || 1), 0);
   const totMont = calcularTotalCfgStudio().total;
 
-  // Trilho único sem duplicidade: Personalização só vê Fontes; Montagem só vê Decorações; Vendas/Estoque/Gestão veem o fluxo direto 1->4
+  // Trilho único sem duplicidade: Pricing agora fica exclusivamente em Gestão!
   const tabs = isPers
     ? [['fontes', 'Fontes (88)']]
     : isMont
       ? [['modelos', 'Decorações & Arranjos']]
       : [
-          ['produtos', '1. Produtos (1.323)'],
+          ['produtos', '1. Vitrine (1.323)'],
           ['modelos', '2. Decorações & Arranjos'],
-          ['configurador', qtdMont ? `3. Minha Montagem (${qtdMont})` : '3. Montar c/ IA'],
+          ['configurador', qtdMont ? `3. Montar Orçamento (${qtdMont})` : '3. Montar Orçamento'],
           ['selecoes', '4. Orçamentos (ORC)'],
           ['fontes', 'Fontes (88)'],
-          ['pricing', 'Tabela de Preços'],
         ];
 
   let conteudo = '';
@@ -7063,15 +7112,15 @@ function telaCatalogo() {
   else if (sub === 'modelos') conteudo = renderCatModelos();
   else if (sub === 'configurador') conteudo = renderCatConfigurador();
   else if (sub === 'fontes') conteudo = renderCatFontes();
-  else if (sub === 'pricing' || sub === 'tecnico') conteudo = renderCatPricing();
   else if (sub === 'selecoes') conteudo = renderCatSelecoes();
+  else conteudo = renderCatProdutos();
 
   const tit = isPers ? 'Catálogo de Fontes (88)' : isMont ? 'Decorações & Arranjos · Referências' : 'Catálogo Digital · Play Balão';
   const subTit = isPers
     ? 'Digite a frase do cliente para testar ao vivo em qualquer uma das 88 fontes'
     : isMont
       ? 'Composição e instruções de montagem das 178 decorações oficiais'
-      : '1. Escolha os balões → 2. Veja sua montagem e simule com IA → 3. Gere o código ORC e envie o link';
+      : 'Escolha os balões na vitrine → monte o orçamento na hora (com foto IA se o cliente pedir) → gere o código ORC e envie no WhatsApp';
 
   return `
     <div class="between" style="margin-bottom:12px;gap:10px;flex-wrap:wrap">
@@ -7080,15 +7129,14 @@ function telaCatalogo() {
         <div class="sub">${subTit}</div>
       </div>
       <div class="row" style="gap:6px;flex-wrap:wrap">
-        ${S.eu?.gestao && (sub === 'pricing' || sub === 'tecnico') ? `<button class="btn sm pri" onclick="abrirNovoPricing()">+ Novo preço</button>` : ''}
         ${S.eu?.gestao && sub === 'modelos' ? `<button class="btn sm pri" onclick="abrirEditarModelo(null)">+ Nova decoração</button>` : ''}
         ${!isPers && !isMont && sub !== 'configurador' && qtdMont > 0
-          ? `<button class="btn sm" style="background:#f58220;color:#fff;border:0;font-weight:700" onclick="abrirMinhaMontagem()">Ver montagem (${qtdMont} · ${brl(totMont)}) →</button>`
+          ? `<button class="btn sm" style="background:#f58220;color:#fff;border:0;font-weight:700" onclick="abrirMinhaMontagem()">Ver orçamento (${qtdMont} · ${brl(totMont)}) →</button>`
           : ''}
       </div>
     </div>
     ${tabs.length > 1 ? `<div class="pills" style="margin-bottom:12px">
-      ${tabs.map(([k, l]) => `<button class="${(sub === k || (sub === 'tecnico' && k === 'pricing')) ? 'on' : ''}" style="${k === 'configurador' && qtdMont && sub !== 'configurador' ? 'border-color:#f58220;color:#c2410c;background:#fff7ed;font-weight:700' : ''}" onclick="ir('catalogo','${k}')">${l}</button>`).join('')}
+      ${tabs.map(([k, l]) => `<button class="${sub === k ? 'on' : ''}" style="${k === 'configurador' && qtdMont && sub !== 'configurador' ? 'border-color:#f58220;color:#c2410c;background:#fff7ed;font-weight:700' : ''}" onclick="ir('catalogo','${k}')">${l}</button>`).join('')}
     </div>` : ''}
     ${conteudo}`;
 }
@@ -7179,8 +7227,8 @@ function renderCatProdutos() {
             </div>
             <div class="row" style="gap:5px;margin-top:auto;padding-top:6px;flex-wrap:wrap">
               ${!p.esgotado ? `
-                ${p.preco_gas != null ? `<button class="btn xs pri" style="flex:1" onclick='addCarrinhoCat(${JSON.stringify({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'gas', preco_unit: p.preco_gas, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor }).replace(/'/g, '&#39;')})'>+ Gás</button>` : ''}
-                ${p.preco_ar != null ? `<button class="btn xs" style="flex:1" onclick='addCarrinhoCat(${JSON.stringify({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'ar', preco_unit: p.preco_ar, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor }).replace(/'/g, '&#39;')})'>+ Ar</button>` : ''}
+                ${p.preco_gas != null ? `<button class="btn xs pri" style="flex:1" onclick='addCarrinhoCat(${JSON.stringify({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'gas', preco_unit: p.preco_gas, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor }).replace(/'/g, '&#39;')})'>+ Gás</button>` : ''}
+                ${p.preco_ar != null ? `<button class="btn xs" style="flex:1" onclick='addCarrinhoCat(${JSON.stringify({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'ar', preco_unit: p.preco_ar, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor }).replace(/'/g, '&#39;')})'>+ Ar</button>` : ''}
               ` : `<span class="small" style="color:var(--err);font-weight:600">Oculto p/ cliente</span>`}
               ${podeEsg ? `<button class="btn xs ${p.esgotado ? 'ok' : 'ghost'}" onclick="alternarEsgotadoProd(${p.id},${p.esgotado ? 'false' : 'true'})">${p.esgotado ? 'Reativar' : 'Esg.'}</button>` : ''}
             </div>
@@ -7290,7 +7338,7 @@ function adicionarDaFichaProduto() {
   const preco = _FP.modo === 'gas' ? p.preco_gas : _FP.modo === 'vazio' ? p.preco_vazio : p.preco_ar;
   const idx = S.cfgStudio.itens.findIndex((x) => (x.tipo || 'produto') === 'produto' && x.codigo === p.codigo && x.modo === _FP.modo);
   if (idx >= 0) S.cfgStudio.itens[idx].qtd += _FP.qtd;
-  else S.cfgStudio.itens.push({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: _FP.modo, preco_unit: Number(preco) || 0, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor, qtd: _FP.qtd });
+  else S.cfgStudio.itens.push({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: _FP.modo, preco_unit: Number(preco) || 0, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor, qtd: _FP.qtd });
   fecharModal();
   toast(`${_FP.qtd}× ${p.nome} adicionado à montagem!`, 'ok');
   render();
@@ -7537,22 +7585,82 @@ async function salvarModeloForm(f, id) {
   } catch (e) { toast(e.message, 'err'); }
 }
 
+async function carregarPricingGestao() {
+  try {
+    const p = new URLSearchParams();
+    if (S.catPricingGrupo) p.set('grupo', S.catPricingGrupo);
+    if (S.catPricingBusca) p.set('q', S.catPricingBusca);
+    const [pr, su] = await Promise.all([
+      api('/api/pricing?' + p.toString()),
+      S.catSustData ? Promise.resolve(S.catSustData) : api('/api/catalogo/sustentacao'),
+    ]);
+    S.catPricingData = pr;
+    S.catSustData = su;
+    render();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+function recalcLinhaPricing(id, fonte = 'pacote', gasLitros = 0, custoM3 = 165) {
+  const qtdEl = document.getElementById(`pr-qpct-${id}`);
+  const cpEl = document.getElementById(`pr-cpct-${id}`);
+  const cuEl = document.getElementById(`pr-cus-${id}`);
+  const arEl = document.getElementById(`pr-ar-${id}`);
+  const gasEl = document.getElementById(`pr-gas-${id}`);
+  const marArEl = document.getElementById(`pr-mar-ar-${id}`);
+  const marGasEl = document.getElementById(`pr-mar-gas-${id}`);
+  const qtd = Math.max(1, Math.round(Number(qtdEl?.value) || 1));
+  let cu = cuEl && cuEl.value !== '' ? Number(cuEl.value) : null;
+  let cp = cpEl && cpEl.value !== '' ? Number(cpEl.value) : null;
+  if (fonte === 'pacote' && cp != null && Number.isFinite(cp)) {
+    cu = Number((cp / qtd).toFixed(2));
+    if (cuEl) cuEl.value = cu.toFixed(2);
+  } else if (fonte === 'unit' && cu != null && Number.isFinite(cu)) {
+    cp = Number((cu * qtd).toFixed(2));
+    if (cpEl) cpEl.value = cp.toFixed(2);
+  } else if (fonte === 'qtd' && cp != null && Number.isFinite(cp)) {
+    cu = Number((cp / qtd).toFixed(2));
+    if (cuEl) cuEl.value = cu.toFixed(2);
+  }
+  const pAr = arEl && arEl.value !== '' ? Number(arEl.value) : null;
+  const pGas = gasEl && gasEl.value !== '' ? Number(gasEl.value) : null;
+  const custoGas = gasLitros > 0 ? (gasLitros / 1000) * custoM3 : 0;
+  const fmtMar = (m) => m == null ? '' : `<span class="badge ${m < 0 ? 'err' : m < 35 ? 'warn' : 'ok'}" style="font-size:10px;margin-top:3px">Margem ${m.toFixed(0)}%</span>`;
+  if (marArEl) marArEl.innerHTML = (cu != null && pAr > 0) ? fmtMar(((pAr - cu) / pAr) * 100) : '';
+  if (marGasEl) marGasEl.innerHTML = (cu != null && pGas > 0) ? fmtMar(((pGas - (cu + custoGas)) / pGas) * 100) : '';
+}
+
 function renderCatPricing() {
   const d = S.catPricingData;
-  if (!d) return `<div class="card"><div class="sub">Carregando Tabela de Preços...</div></div>`;
-  const podeEd = Boolean(d.pode_editar);
+  if (!d) return `<div class="card"><div class="sub">Carregando Central de Pricing...</div></div>`;
+  const podeEd = Boolean(d.pode_editar && S.eu?.gestao);
   const grupos = d.grupos || {};
+  const custoM3 = Number(d.custo_m3 || 165);
+  const fmtMarBadge = (m) => m == null ? '' : `<span class="badge ${m < 0 ? 'err' : m < 35 ? 'warn' : 'ok'}" style="font-size:10px;margin-top:3px">Margem ${Number(m).toFixed(0)}%</span>`;
 
   return `
+    <div class="between" style="margin-bottom:12px;gap:10px;flex-wrap:wrap">
+      <div>
+        <h1 class="h1" style="margin:0">Central de Pricing · Motor de Preços (R$)</h1>
+        <div class="sub">Configure quantidade no pacote, custo e preços em Reais — qualquer ajuste atualiza automaticamente o Catálogo (1.323 itens) e as 178 Decorações</div>
+      </div>
+      ${podeEd ? `<button class="btn sm pri" onclick="abrirNovoPricing()">+ Novo item de pricing</button>` : ''}
+    </div>
+
+    ${podeEd ? `<div class="kpi-strip" style="margin-bottom:12px">
+      <div class="kpi-cell"><div class="kpi-l">Itens no motor</div><div class="kpi-v">${(d.itens || []).length}</div><div class="kpi-s">Linhas ativas de precificação</div></div>
+      <div class="kpi-cell"><div class="kpi-l">Custo do gás hélio</div><div class="kpi-v" style="color:var(--brand)">${brl(custoM3)}</div><div class="kpi-s">por m³ (usado na margem Gás)</div></div>
+      <div class="kpi-cell"><div class="kpi-l">Cascata automática</div><div class="kpi-v" style="color:var(--ok)">100%</div><div class="kpi-s">Catálogo + 178 receitas ao vivo</div></div>
+    </div>` : ''}
+
     <div class="pills" style="margin-bottom:10px">
-      <button class="${!S.catPricingGrupo ? 'on' : ''}" onclick="S.catPricingGrupo='';carregarCatalogo('pricing')">Todas as seções</button>
-      ${Object.entries(grupos).map(([k, v]) => `<button class="${S.catPricingGrupo === k ? 'on' : ''}" onclick="S.catPricingGrupo='${esc(k)}';carregarCatalogo('pricing')">${esc(v)}</button>`).join('')}
+      <button class="${!S.catPricingGrupo ? 'on' : ''}" onclick="S.catPricingGrupo='';carregarPricingGestao()">Todas as seções</button>
+      ${Object.entries(grupos).map(([k, v]) => `<button class="${S.catPricingGrupo === k ? 'on' : ''}" onclick="S.catPricingGrupo='${esc(k)}';carregarPricingGestao()">${esc(v)}</button>`).join('')}
     </div>
 
     <div class="card" style="padding:12px;margin-bottom:12px">
       <div class="between" style="gap:8px;flex-wrap:wrap">
-        <input class="input" style="max-width:320px" placeholder="Buscar balão, tamanho, arco, gás..." value="${esc(S.catPricingBusca)}" oninput="S.catPricingBusca=this.value;clearTimeout(_catBuscaTimer);_catBuscaTimer=setTimeout(()=>carregarCatalogo('pricing'),220)">
-        <div class="small">${podeEd ? 'Alterou um valor aqui → atualiza automaticamente o Catálogo e as 178 decorações!' : 'Tabela oficial de preços de venda (somente Gestão altera valores)'}</div>
+        <input class="input" style="max-width:340px" placeholder="Buscar balão, tamanho, arco, gás..." value="${esc(S.catPricingBusca)}" oninput="S.catPricingBusca=this.value;clearTimeout(_catBuscaTimer);_catBuscaTimer=setTimeout(()=>carregarPricingGestao(),220)">
+        <div class="small"><b>Dica:</b> informe <b>Qtd/Pct</b> e <b>Custo Pacote (R$)</b> → o sistema calcula automaticamente o <b>Custo Unitário (R$)</b> e a <b>Margem %</b>!</div>
       </div>
     </div>
 
@@ -7560,29 +7668,49 @@ function renderCatPricing() {
       <table class="price-tbl">
         <thead>
           <tr>
-            <th>Seção / Item</th>
-            <th>Tam.</th>
-            <th>Cheio c/ Ar</th>
-            <th>Cheio c/ Gás</th>
-            <th>Vazio / Pct</th>
-            ${podeEd ? '<th>Custo (Gestão)</th><th>Ação</th>' : ''}
+            <th style="min-width:210px">Item / Seção / Tam.</th>
+            <th style="width:76px">Qtd/Pct</th>
+            ${podeEd ? `<th>Custo Pct (R$)</th><th>Custo Un. (R$)</th>` : ''}
+            <th>Venda c/ Ar (R$)</th>
+            <th>Venda c/ Gás (R$)</th>
+            <th>Vazio / Pct (R$)</th>
+            ${podeEd ? '<th></th>' : ''}
           </tr>
         </thead>
         <tbody>
           ${(d.itens || []).map((p) => `
             <tr id="pr-row-${p.id}">
               <td>
-                <div style="font-weight:700">${esc(p.nome)}</div>
-                <div class="small"><span class="mono">${esc(p.codigo)}</span> · ${esc(grupos[p.grupo] || p.grupo)}${p.marca ? ' · ' + esc(p.marca) : ''}${p.tempo_sustentacao ? ' · ⏱ ' + esc(p.tempo_sustentacao) : ''}</div>
+                <div style="font-weight:700">${esc(p.nome)} ${p.tamanho ? `<span class="badge" style="font-size:10px">${esc(p.tamanho)}</span>` : ''}</div>
+                <div class="small"><span class="mono">${esc(p.codigo)}</span> · ${esc(grupos[p.grupo] || p.grupo)}${p.gas_litros_un ? ` · ${p.gas_litros_un}L gás` : ''}${p.tempo_sustentacao ? ' · ⏱ ' + esc(p.tempo_sustentacao) : ''}</div>
               </td>
-              <td><span class="badge">${esc(p.tamanho || p.unidade)}</span></td>
-              <td>${podeEd ? `<input class="price-inp" type="number" step="0.01" id="pr-ar-${p.id}" value="${p.preco_ar ?? ''}" placeholder="—">` : `<b>${p.preco_ar != null ? brl(p.preco_ar) : '—'}</b>`}</td>
-              <td>${podeEd ? `<input class="price-inp" type="number" step="0.01" id="pr-gas-${p.id}" value="${p.preco_gas ?? ''}" placeholder="—">` : `<b style="color:#1d4ed8">${p.preco_gas != null ? brl(p.preco_gas) : '—'}</b>`}</td>
-              <td>${podeEd ? `<input class="price-inp" type="number" step="0.01" id="pr-vaz-${p.id}" value="${p.preco_vazio ?? ''}" placeholder="—">` : `${p.preco_vazio != null ? brl(p.preco_vazio) : '—'}`}</td>
+              <td>
+                ${podeEd ? `<input class="price-inp" style="width:62px" type="number" step="1" min="1" id="pr-qpct-${p.id}" value="${p.qtd_pacote || 1}" oninput="recalcLinhaPricing(${p.id},'qtd',${Number(p.gas_litros_un || 0)},${custoM3})" title="Quantidade de balões no pacote">` : `<span class="badge">${p.qtd_pacote || 1} un</span>`}
+              </td>
               ${podeEd ? `
-                <td><input class="price-inp" type="number" step="0.01" id="pr-cus-${p.id}" value="${p.custo_unit ?? ''}" placeholder="—"></td>
-                <td><button class="btn xs pri" onclick="salvarLinhaPricing(${p.id})">Salvar</button></td>
+                <td>
+                  <div class="rs-wrap sm"><span>R$</span><input type="number" step="0.01" id="pr-cpct-${p.id}" value="${p.custo_pacote != null ? Number(p.custo_pacote).toFixed(2) : ''}" placeholder="0,00" oninput="recalcLinhaPricing(${p.id},'pacote',${Number(p.gas_litros_un || 0)},${custoM3})"></div>
+                </td>
+                <td>
+                  <div class="rs-wrap sm"><span>R$</span><input type="number" step="0.01" id="pr-cus-${p.id}" value="${p.custo_unit != null ? Number(p.custo_unit).toFixed(2) : ''}" placeholder="0,00" oninput="recalcLinhaPricing(${p.id},'unit',${Number(p.gas_litros_un || 0)},${custoM3})"></div>
+                </td>
               ` : ''}
+              <td>
+                ${podeEd
+                  ? `<div><div class="rs-wrap sm"><span>R$</span><input type="number" step="0.01" id="pr-ar-${p.id}" value="${p.preco_ar != null ? Number(p.preco_ar).toFixed(2) : ''}" placeholder="—" oninput="recalcLinhaPricing(${p.id},'venda',${Number(p.gas_litros_un || 0)},${custoM3})"></div><div id="pr-mar-ar-${p.id}">${fmtMarBadge(p.margem_ar_pct)}</div></div>`
+                  : `<b>${p.preco_ar != null ? brl(p.preco_ar) : '—'}</b>`}
+              </td>
+              <td>
+                ${podeEd
+                  ? `<div><div class="rs-wrap sm"><span>R$</span><input type="number" step="0.01" id="pr-gas-${p.id}" value="${p.preco_gas != null ? Number(p.preco_gas).toFixed(2) : ''}" placeholder="—" oninput="recalcLinhaPricing(${p.id},'venda',${Number(p.gas_litros_un || 0)},${custoM3})"></div><div id="pr-mar-gas-${p.id}">${fmtMarBadge(p.margem_gas_pct)}</div></div>`
+                  : `<b style="color:#1d4ed8">${p.preco_gas != null ? brl(p.preco_gas) : '—'}</b>`}
+              </td>
+              <td>
+                ${podeEd
+                  ? `<div class="rs-wrap sm"><span>R$</span><input type="number" step="0.01" id="pr-vaz-${p.id}" value="${p.preco_vazio != null ? Number(p.preco_vazio).toFixed(2) : ''}" placeholder="—"></div>`
+                  : `${p.preco_vazio != null ? brl(p.preco_vazio) : '—'}`}
+              </td>
+              ${podeEd ? `<td><button class="btn xs pri" onclick="salvarLinhaPricing(${p.id})">Salvar</button></td>` : ''}
             </tr>
           `).join('')}
         </tbody>
@@ -7610,34 +7738,39 @@ async function salvarLinhaPricing(id) {
     await api(`/api/pricing/${id}`, {
       method: 'POST',
       body: {
+        qtd_pacote: val(`pr-qpct-${id}`) || 1,
+        custo_pacote: val(`pr-cpct-${id}`),
+        custo_unit: val(`pr-cus-${id}`),
         preco_ar: val(`pr-ar-${id}`),
         preco_gas: val(`pr-gas-${id}`),
         preco_vazio: val(`pr-vaz-${id}`),
-        custo_unit: val(`pr-cus-${id}`),
       },
     });
-    toast('Preço atualizado e refletido no catálogo!', 'ok');
+    toast('Preço salvo e refletido automaticamente no Catálogo!', 'ok');
+    await carregarPricingGestao();
   } catch (e) { toast(e.message, 'err'); }
 }
 
 function abrirNovoPricing() {
   const grupos = S.catPricingData?.grupos || {};
   abrirModal(`
-    <div class="dh"><h3>Novo item na Central de Pricing</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <div class="dh"><h3>Novo item no Motor de Pricing</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <form class="db" onsubmit="event.preventDefault();criarItemPricing(this)">
       <div class="grid g2" style="gap:10px">
         <div class="field"><label>Código único *</label><input class="input mono" name="codigo" placeholder="Ex.: LATEX-18-LISO" required></div>
         <div class="field"><label>Seção *</label><select class="input" name="grupo">${Object.entries(grupos).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('')}</select></div>
         <div class="field"><label>Nome *</label><input class="input" name="nome" required placeholder="Ex.: Balão Látex 18&quot; Liso"></div>
         <div class="field"><label>Tamanho</label><input class="input" name="tamanho" placeholder="Ex.: 18&quot;"></div>
-        <div class="field"><label>Preço Cheio c/ Ar (R$)</label><input class="input num" name="preco_ar" type="number" step="0.01"></div>
-        <div class="field"><label>Preço Cheio c/ Gás (R$)</label><input class="input num" name="preco_gas" type="number" step="0.01"></div>
-        <div class="field"><label>Preço Vazio (R$)</label><input class="input num" name="preco_vazio" type="number" step="0.01"></div>
-        <div class="field"><label>Custo unitário (Gestão)</label><input class="input num" name="custo_unit" type="number" step="0.01"></div>
+        <div class="field"><label>Qtd no pacote *</label><input class="input num" name="qtd_pacote" type="number" step="1" min="1" value="50" required></div>
+        <div class="field"><label>Custo do pacote (R$)</label><input class="input num" name="custo_pacote" type="number" step="0.01" placeholder="Ex.: 38.00"></div>
+        <div class="field"><label>Venda Cheio c/ Ar (R$)</label><input class="input num" name="preco_ar" type="number" step="0.01"></div>
+        <div class="field"><label>Venda Cheio c/ Gás (R$)</label><input class="input num" name="preco_gas" type="number" step="0.01"></div>
+        <div class="field"><label>Venda Vazio / Pct (R$)</label><input class="input num" name="preco_vazio" type="number" step="0.01"></div>
+        <div class="field"><label>Consumo gás / un (litros)</label><input class="input num" name="gas_litros_un" type="number" step="1" min="0" value="0"></div>
       </div>
       <div class="row" style="justify-content:flex-end;gap:8px;margin-top:10px">
         <button type="button" class="btn sm ghost" onclick="fecharModal()">Cancelar</button>
-        <button class="btn sm pri">Cadastrar preço ✓</button>
+        <button class="btn sm pri">Cadastrar no Motor ✓</button>
       </div>
     </form>`);
 }
@@ -7648,7 +7781,7 @@ async function criarItemPricing(f) {
     await api('/api/pricing', { method: 'POST', body: b });
     fecharModal();
     toast('Item adicionado à Central de Pricing!', 'ok');
-    await carregarCatalogo('pricing');
+    await carregarPricingGestao();
   } catch (e) { toast(e.message, 'err'); }
 }
 
@@ -7772,180 +7905,192 @@ async function buscarProdutosCfgStudio(opts = {}) {
   } catch (e) { toast(e.message, 'err'); }
 }
 
+function trocarModoItemCfg(idx, novoModo) {
+  const it = S.cfgStudio.itens[idx];
+  if (!it) return;
+  const p = novoModo === 'gas' ? it.preco_gas : novoModo === 'vazio' ? it.preco_vazio : it.preco_ar;
+  if (p == null) return;
+  it.modo = novoModo;
+  it.preco_unit = Number(p);
+  render();
+}
+
 function renderCatConfigurador() {
   const c = S.cfgStudio;
   const fontes = S.catFontesData?.itens || [];
   const fonteObj = fontes.find((f) => Number(f.numero) === Number(c.fonte_numero)) || { numero: 31, nome: 'Great vibes', estilo: 'cursiva', web_font: "'Great Vibes', cursive" };
   const tot = calcularTotalCfgStudio();
-  const res = c.resultadosBusca || { itens: [], filtros: {} };
-  const fl = res.filtros || {};
-
-  let passoHtml = '';
-  if (c.passo === 1) {
-    passoHtml = `
-      <div class="small" style="margin-bottom:8px;font-weight:700;color:var(--brand)">Passo 1 · Escolha o formato da decoração</div>
-      <div class="grid g2" style="gap:8px">
-        ${FORMATOS_CFG.map((fm) => `<button type="button" class="card" style="padding:11px;margin:0;text-align:left;cursor:pointer;border:${c.formato === fm.nome ? '2px solid var(--brand);background:var(--brand-soft)' : '1px solid var(--line)'}" onclick="S.cfgStudio.formato='${esc(fm.nome)}';S.cfgStudio.valor_pers=${fm.pers};S.cfgStudio.passo=2;render()">
-          <div style="font-weight:700;font-size:13.5px">${esc(fm.nome)}</div>
-          <div class="small">${esc(fm.sub)}</div>
-        </button>`).join('')}
-      </div>`;
-  } else if (c.passo === 2 || c.passo === 3) {
-    const ehLatex = c.passo === 3;
-    passoHtml = `
-      <div class="small" style="margin-bottom:8px;font-weight:700;color:var(--brand)">${ehLatex ? 'Passo 3 · Paleta de Cores & Látex (Estoque Real)' : 'Passo 2 · Balões Principais (Estoque Real Disponível)'}</div>
-      <div class="row" style="gap:6px;margin-bottom:8px;flex-wrap:wrap">
-        <input class="input" style="flex:1;min-width:150px" placeholder="${ehLatex ? 'Buscar cor (rose gold, dourado, candy...)' : 'Buscar personagem, tema, número, bubble...'}" value="${esc(c.qBusca)}" oninput="S.cfgStudio.qBusca=this.value;clearTimeout(_cfgBuscaTimer);_cfgBuscaTimer=setTimeout(()=>buscarProdutosCfgStudio({cat:'${ehLatex ? 'latex_liso' : ''}'}),220)">
-        ${ehLatex ? `
-          <div class="row" style="gap:4px;flex-wrap:wrap;width:100%">
-            ${['', 'Belbal', 'Qualatex', 'Sempertex', 'São Roque'].map((mk) => `<button type="button" class="btn xs ${c.marcaBusca === mk ? 'pri' : ''}" onclick="buscarProdutosCfgStudio({marca:'${mk}',cat:'latex_liso'})">${mk || 'Todas marcas'}</button>`).join('')}
-          </div>`
-          : `<select class="input" style="max-width:170px" onchange="buscarProdutosCfgStudio({tema:this.value,cat:''})">
-            <option value="">Todos temas</option>
-            ${(fl.temas || []).map((t) => `<option value="${esc(t)}" ${c.temaBusca === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
-          </select>`}
-      </div>
-      <div class="cat-grid" style="grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px;max-height:460px;overflow-y:auto;padding-right:2px">
-        ${(res.itens || []).map((p) => `<div class="cat-card">
-          <div class="cat-img-wrap" style="height:105px;padding:4px" onclick="abrirFichaProduto(${p.id})" title="Ver detalhes do balão"><img src="${esc(p.foto_url)}" alt="${esc(p.nome)}" loading="lazy"></div>
-          <div class="cat-body" style="padding:7px 8px">
-            <div class="cat-title" style="font-size:12px;line-height:1.2" onclick="abrirFichaProduto(${p.id})">${esc(p.nome)}</div>
-            <div class="small" style="font-size:11px">${esc(p.marca)} · ${esc(p.tamanho || p.linha_tipo)}</div>
-            <div class="row" style="gap:4px;margin-top:auto;padding-top:4px">
-              ${p.preco_gas != null ? `<button type="button" class="btn xs pri" style="flex:1;padding:4px 5px;font-size:11px" onclick='addItemCfgStudio(${JSON.stringify({ codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'gas', preco_unit: p.preco_gas, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor }).replace(/'/g, '&#39;')})'>+ Gás ${brl(p.preco_gas)}</button>` : ''}
-              ${p.preco_ar != null ? `<button type="button" class="btn xs" style="flex:1;padding:4px 5px;font-size:11px" onclick='addItemCfgStudio(${JSON.stringify({ codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'ar', preco_unit: p.preco_ar, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor }).replace(/'/g, '&#39;')})'>+ Ar ${brl(p.preco_ar)}</button>` : ''}
-            </div>
-          </div>
-        </div>`).join('') || `<div class="small" style="grid-column:1/-1;padding:16px;text-align:center">Nenhum item disponível neste filtro.</div>`}
-      </div>`;
-  } else if (c.passo === 4) {
-    const qF = (c.fonteBusca || '').toLowerCase();
-    const estF = c.fonteEstilo || '';
-    const fFiltradas = fontes.filter((f) => (!estF || f.estilo === estF) && (!qF || `${f.numero} ${f.nome}`.toLowerCase().includes(qF)));
-    const fundoEscuro = c.cor_hex === '#ffffff';
-    passoHtml = `
-      <div class="between" style="margin-bottom:8px">
-        <span class="small" style="font-weight:700;color:var(--brand)">Passo 4 · Personalização (Vinil / Adesivo)</span>
-        <label class="row small" style="cursor:pointer;font-weight:700"><input type="checkbox" ${c.personalizacao ? 'checked' : ''} onchange="S.cfgStudio.personalizacao=this.checked;render()"> Incluir personalização</label>
-      </div>
-      ${c.personalizacao ? `
-        <div class="grid g2" style="gap:8px;margin-bottom:8px">
-          <div class="field" style="margin:0"><label>Frase no balão</label><input class="input" value="${esc(c.texto)}" placeholder="Ex.: Parabéns Ana!" oninput="S.cfgStudio.texto=this.value;document.querySelectorAll('.cfg-fprev').forEach(el=>el.textContent=this.value||'Parabéns Ana!')"></div>
-          <div class="field" style="margin:0"><label>Valor personalização (R$)</label><input class="input num" type="number" step="0.10" value="${c.valor_pers}" oninput="S.cfgStudio.valor_pers=Number(this.value)||0;render()"></div>
-        </div>
-        <div class="field" style="margin-bottom:10px">
-          <label>Cor do vinil: <b>${esc(c.cor_vinil)}</b></label>
-          <div class="row" style="gap:6px;flex-wrap:wrap">
-            ${CORES_VINIL.map((cv) => `<button type="button" class="cfg-swatch ${c.cor_vinil === cv.nome ? 'on' : ''}" style="background:${cv.hex}" title="${esc(cv.nome)}" onclick="S.cfgStudio.cor_vinil='${esc(cv.nome)}';S.cfgStudio.cor_hex='${cv.hex}';render()"></button>`).join('')}
-          </div>
-        </div>
-        <div class="row" style="gap:6px;margin-bottom:8px">
-          <input class="input" style="flex:1" placeholder="Buscar entre as 88 fontes..." value="${esc(c.fonteBusca)}" oninput="S.cfgStudio.fonteBusca=this.value;render()">
-          <select class="input" style="max-width:140px" onchange="S.cfgStudio.fonteEstilo=this.value;render()">
-            <option value="">Todas (88)</option>
-            <option value="cursiva" ${estF === 'cursiva' ? 'selected' : ''}>Cursivas</option>
-            <option value="forma" ${estF === 'forma' ? 'selected' : ''}>Forma</option>
-            <option value="personagem" ${estF === 'personagem' ? 'selected' : ''}>Personagens</option>
-          </select>
-        </div>
-        <div style="display:grid;grid-template-columns:1fr;gap:7px;max-height:330px;overflow-y:auto;padding-right:2px">
-          ${fFiltradas.map((f) => `<button type="button" class="font-live-card ${Number(c.fonte_numero) === Number(f.numero) ? 'on' : ''}" style="padding:8px 11px;${fundoEscuro ? 'background:#1e293b;color:#fff' : ''}" onclick="S.cfgStudio.fonte_numero=${f.numero};render()">
-            <div class="between" style="width:100%"><span style="font-size:11.5px;font-weight:700"><span class="mono">#${f.numero}</span> ${esc(f.nome)}</span><span class="badge" style="font-size:10px">${esc(f.estilo)}</span></div>
-            <div class="cfg-fprev" style="font-family:${f.web_font};font-size:24px;color:${c.cor_hex};line-height:1.2">${esc(c.texto || 'Parabéns Ana!')}</div>
-          </button>`).join('')}
-        </div>
-      ` : `<div class="card" style="background:#f8fafc;text-align:center;padding:22px"><div class="sub">Marque <b>"Incluir personalização"</b> acima para escolher a frase, cor do vinil e uma das 88 fontes com visualização ao vivo.</div></div>`}`;
-  } else {
-    passoHtml = `
-      <div class="small" style="margin-bottom:8px;font-weight:700;color:var(--brand)">Passo 5 · Acabamento, Cliente & Link da Vitrine</div>
-      <div class="field"><label>Base / Acabamento</label>
-        <select class="input" onchange="S.cfgStudio.acabamento=this.value">
-          ${['Pesinho decorativo + fitilhos', 'Base de látex 5" (4 ou 8 balões)', 'Base de látex 11" com peso', 'Estrutura de arco (Curitiba)', 'Vareta para topo de bolo', 'Caixa surpresa revelação'].map((a) => `<option value="${esc(a)}" ${c.acabamento === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
-        </select>
-      </div>
-      <div class="grid g2" style="gap:8px">
-        <div class="field"><label>Nome do cliente</label><input class="input" value="${esc(c.cliente_nome)}" placeholder="Opcional" oninput="S.cfgStudio.cliente_nome=this.value"></div>
-        <div class="field"><label>WhatsApp do cliente</label><input class="input" value="${esc(c.cliente_telefone)}" placeholder="(41) 99999-9999" oninput="S.cfgStudio.cliente_telefone=this.value"></div>
-      </div>
-      <button type="button" class="btn pri" style="width:100%;margin-top:6px" onclick="salvarConfiguradorParaCliente()">🔗 Salvar e Gerar Código ORC + Link p/ Cliente</button>`;
-  }
+  const res = c.resultadosBusca || { itens: [] };
+  const qF = (c.fonteBusca || '').toLowerCase();
+  const fFiltradas = fontes.filter((f) => !qF || `${f.numero} ${f.nome} ${f.estilo}`.toLowerCase().includes(qF));
+  const fundoEscuro = c.cor_hex === '#ffffff';
+  const qtdTotal = c.itens.reduce((s, x) => s + (Number(x.qtd) || 1), 0);
 
   return `
-    <div class="cfg-studio">
-      <div class="cfg-stage">
-        <div class="cfg-canvas">
-          ${c.gerando ? `<div style="text-align:center;padding:30px"><b>✨ Gerando simulação fotorrealista com OpenAI...</b><div class="small" style="margin-top:6px">Usando somente os ${c.itens.length} item(ns) reais selecionados do estoque Play Balão</div></div>`
-            : c.imagem_ia ? `<img class="ia-hero" src="${esc(c.imagem_ia)}" alt="Simulação realista da decoração">`
-            : c.itens.length ? `
-              <div class="small" style="font-weight:700;color:var(--brand);margin-bottom:10px">${esc(c.formato)}</div>
-              <div class="cfg-mini-stage">
-                ${c.itens.map((it) => `<div class="cfg-mini-tile">
-                  <img src="${esc(it.foto_url)}" alt="${esc(it.nome)}">
-                  <div style="font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${it.qtd}× ${esc(it.nome)}</div>
-                  <div class="small" style="font-size:10px">${it.modo === 'gas' ? 'Gás' : 'Ar'}</div>
-                </div>`).join('')}
-              </div>
-              ${c.personalizacao ? `<div class="cfg-pers-badge" style="${c.cor_hex === '#ffffff' ? 'background:#1e293b;color:#fff' : ''}">
-                <div class="small" style="${c.cor_hex === '#ffffff' ? 'color:#93c5fd' : ''}">Personalização · Fonte #${fonteObj.numero} (${esc(fonteObj.nome)}) · ${esc(c.cor_vinil)}</div>
-                <div class="cfg-fprev" style="font-family:${fonteObj.web_font};font-size:30px;color:${c.cor_hex};margin-top:2px">${esc(c.texto || 'Parabéns Ana!')}</div>
-              </div>` : ''}
-            ` : `<div style="text-align:center;color:var(--muted);padding:30px">
-              <div style="font-size:28px;margin-bottom:6px">✨</div>
-              <b>Monte a decoração ao vivo com o cliente</b>
-              <div class="small" style="margin-top:4px">Escolha o formato, adicione balões reais do estoque e personalize à direita — depois clique em <b>Simular Foto IA</b>!</div>
-            </div>`}
-        </div>
-
-        <div style="padding:12px 14px;background:#fafbfd;border-bottom:1px solid var(--line)">
-          ${c.itens.length ? `<div class="between" style="margin-bottom:6px">
-            <span class="small" style="font-weight:700;color:var(--brand)">Itens nesta montagem (${c.itens.reduce((s, x) => s + (Number(x.qtd) || 1), 0)})</span>
-            <button type="button" class="btn xs ghost" style="color:var(--err)" onclick="limparMontagemCat()">Limpar tudo</button>
+    <div class="mont-grid">
+      <!-- COLUNA ESQUERDA: BANCADA DIRETA DE ORÇAMENTO (DIA A DIA DO BALCÃO & WHATSAPP) -->
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <!-- 1. Adicionar balões do estoque real em 1 clique -->
+        <div class="card" style="padding:14px;margin:0">
+          <div class="between" style="margin-bottom:8px">
+            <b style="font-size:14px;color:var(--brand)">1. Adicionar balões do estoque real</b>
+            <button type="button" class="btn xs ghost" onclick="ir('catalogo','produtos')">Abrir vitrine completa →</button>
           </div>
-          <div style="margin-bottom:10px;display:flex;flex-direction:column;gap:5px">
-            ${c.itens.map((it, idx) => `<div class="between" style="font-size:12.5px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 8px;gap:8px">
-              <div class="row" style="gap:7px;min-width:0;flex:1">
-                ${it.foto_url ? `<img src="${esc(it.foto_url)}" style="width:32px;height:32px;object-fit:contain;border:1px solid var(--line);border-radius:6px;background:#fff;flex-shrink:0">` : ''}
+          <div class="row" style="gap:6px;margin-bottom:8px;flex-wrap:wrap">
+            <input class="input" style="flex:1;min-width:180px" placeholder="Digite nome, tema, cor ou código (ex.: bubble 24, dinossauro, dourado)..." value="${esc(c.qBusca)}" oninput="S.cfgStudio.qBusca=this.value;clearTimeout(_cfgBuscaTimer);_cfgBuscaTimer=setTimeout(()=>buscarProdutosCfgStudio({}),200)">
+            <select class="input" style="max-width:165px" onchange="buscarProdutosCfgStudio({cat:this.value})">
+              <option value="">Todas categorias</option>
+              <option value="metalizado" ${c.catBusca === 'metalizado' ? 'selected' : ''}>Metalizados</option>
+              <option value="bubble" ${c.catBusca === 'bubble' ? 'selected' : ''}>Bubbles & Bolhas</option>
+              <option value="numero_letra" ${c.catBusca === 'numero_letra' ? 'selected' : ''}>Números & Letras</option>
+              <option value="latex_liso" ${c.catBusca === 'latex_liso' ? 'selected' : ''}>Látex Lisos</option>
+            </select>
+          </div>
+          ${(c.qBusca || c.catBusca) ? `<div style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;padding-right:2px">
+            ${(res.itens || []).slice(0, 12).map((p) => `<div class="between" style="background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:6px 9px;gap:8px">
+              <div class="row" style="gap:8px;min-width:0;flex:1;cursor:pointer" onclick="abrirFichaProduto(${p.id})">
+                <img src="${esc(p.foto_url)}" style="width:38px;height:38px;object-fit:contain;border-radius:6px;background:#fff;border:1px solid #f1f5f9;flex-shrink:0">
                 <div style="min-width:0;flex:1">
-                  <div style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.nome)}</div>
-                  <div class="small"><span class="mono">${esc(it.codigo)}</span> · ${it.modo === 'gas' ? 'Gás Hélio' : 'Ar'}</div>
+                  <div style="font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.nome)}</div>
+                  <div class="small">${esc(p.marca)} · ${esc(p.tamanho || p.linha_tipo)} · <span class="mono">${esc(p.codigo)}</span></div>
                 </div>
               </div>
               <div class="row" style="gap:4px;flex-shrink:0">
-                <button type="button" class="btn xs ghost" style="padding:2px 7px" onclick="qtdItemCfgStudio(${idx},-1)">−</button>
-                <b class="mono">${it.qtd}</b>
-                <button type="button" class="btn xs ghost" style="padding:2px 7px" onclick="qtdItemCfgStudio(${idx},1)">+</button>
-                <span class="mono" style="min-width:60px;text-align:right;font-weight:700">${brl((it.preco_unit || 0) * it.qtd)}</span>
-                <button type="button" class="btn xs ghost" title="Remover item" style="padding:2px 6px;color:var(--err)" onclick="remCarrinhoCat(${idx})">✕</button>
+                ${p.preco_gas != null ? `<button type="button" class="btn xs pri" onclick='addItemCfgStudio(${JSON.stringify({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'gas', preco_unit: p.preco_gas, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor }).replace(/'/g, '&#39;')})'>+ Gás ${brl(p.preco_gas)}</button>` : ''}
+                ${p.preco_ar != null ? `<button type="button" class="btn xs" onclick='addItemCfgStudio(${JSON.stringify({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'ar', preco_unit: p.preco_ar, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor }).replace(/'/g, '&#39;')})'>+ Ar ${brl(p.preco_ar)}</button>` : ''}
               </div>
-            </div>`).join('')}
-          </div>` : ''}
-
-          <div class="row" style="gap:6px">
-            <input class="input" style="flex:1;font-size:13px" value="${esc(c.ajuste_cliente)}" placeholder="Ajuste pedido pelo cliente (ex.: troca dourado por rose gold)..." oninput="S.cfgStudio.ajuste_cliente=this.value">
-            <button type="button" class="btn sm pri" ${c.gerando || !c.itens.length ? 'disabled' : ''} onclick="simularCfgStudioIA()">${c.gerando ? 'Simulando...' : (c.imagem_ia ? '↻ Atualizar Foto IA' : '✨ Simular Foto IA')}</button>
-          </div>
+            </div>`).join('') || `<div class="small" style="text-align:center;padding:12px">Nenhum balão disponível para esta busca.</div>`}
+          </div>` : `<div class="small" style="color:var(--muted)">Digite acima para buscar rápido, ou escolha na aba <b>1. Vitrine</b> / <b>2. Decorações</b> — tudo cai automaticamente aqui.</div>`}
         </div>
 
-        <div class="cfg-price-bar">
-          <div>
-            <div style="font-size:11px;opacity:.82;text-transform:uppercase;letter-spacing:.04em">Valor estimado da configuração</div>
-            <div class="mono" style="font-size:22px;font-weight:800">${brl(tot.total)}</div>
+        <!-- 2. Itens no orçamento com troca rápida de Gás / Ar / Vazio e quantidade -->
+        <div class="card" style="padding:14px;margin:0">
+          <div class="between" style="margin-bottom:8px">
+            <b style="font-size:14px;color:var(--brand)">2. Itens do orçamento (${qtdTotal})</b>
+            ${c.itens.length ? `<button type="button" class="btn xs ghost" style="color:var(--err)" onclick="limparMontagemCat()">Limpar tudo</button>` : ''}
           </div>
-          <div class="row" style="gap:6px">
-            ${c.imagem_ia ? `<a class="btn xs" style="background:rgba(255,255,255,.16);color:#fff;border:0" href="${esc(c.imagem_ia)}" download="simulacao-play-balao.png">Baixar</a>` : ''}
-            <button type="button" class="btn sm" style="background:#f58220;color:#fff;border:0" ${!c.itens.length ? 'disabled' : ''} onclick="salvarConfiguradorParaCliente()">Gerar ORC + Link →</button>
+          ${c.itens.length ? `<div style="display:flex;flex-direction:column;gap:7px">
+            ${c.itens.map((it, idx) => `<div class="mont-item">
+              ${it.foto_url ? `<img src="${esc(it.foto_url)}" alt="" onclick="${(it.tipo || 'produto') === 'produto' ? `abrirFichaProduto('${esc(it.codigo)}')` : `abrirDetalheModelo('${esc(it.codigo)}')`}">` : ''}
+              <div style="min-width:0;flex:1">
+                <div style="font-weight:700;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.nome)}</div>
+                <div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap">
+                  <span class="mono small">${esc(it.codigo)}</span>
+                  ${(it.preco_gas != null || it.preco_ar != null) ? `<div class="mode-mini">
+                    ${it.preco_gas != null ? `<button type="button" class="${it.modo === 'gas' ? 'on' : ''}" onclick="trocarModoItemCfg(${idx},'gas')">Gás</button>` : ''}
+                    ${it.preco_ar != null ? `<button type="button" class="${it.modo === 'ar' ? 'on' : ''}" onclick="trocarModoItemCfg(${idx},'ar')">Ar</button>` : ''}
+                    ${it.preco_vazio != null ? `<button type="button" class="${it.modo === 'vazio' ? 'on' : ''}" onclick="trocarModoItemCfg(${idx},'vazio')">Vazio</button>` : ''}
+                  </div>` : `<span class="badge" style="font-size:10.5px">${it.modo === 'gas' ? 'Gás Hélio' : it.modo === 'vazio' ? 'Vazio' : 'Ar'}</span>`}
+                </div>
+              </div>
+              <div class="row" style="gap:5px;flex-shrink:0">
+                <button type="button" class="btn xs ghost" style="padding:3px 8px" onclick="qtdItemCfgStudio(${idx},-1)">−</button>
+                <b class="mono">${it.qtd}</b>
+                <button type="button" class="btn xs ghost" style="padding:3px 8px" onclick="qtdItemCfgStudio(${idx},1)">+</button>
+                <span class="mono" style="min-width:68px;text-align:right;font-weight:800;color:var(--brand)">${brl((it.preco_unit || 0) * it.qtd)}</span>
+                <button type="button" class="btn xs ghost" title="Remover" style="padding:3px 7px;color:var(--err)" onclick="remCarrinhoCat(${idx})">✕</button>
+              </div>
+            </div>`).join('')}
+          </div>` : `<div style="text-align:center;padding:20px;color:var(--muted);background:#f8fafc;border-radius:10px;border:1px dashed var(--line-2)">
+            <b>Nenhum balão adicionado ainda</b>
+            <div class="small" style="margin-top:4px">Busque um balão acima ou clique em <b>+ Gás / + Ar</b> na aba <b>1. Vitrine</b>.</div>
+          </div>`}
+        </div>
+
+        <!-- 3. Personalização opcional (Vinil + 88 Fontes ao vivo) -->
+        <div class="card" style="padding:14px;margin:0">
+          <div class="between">
+            <label class="row" style="cursor:pointer;gap:8px;font-weight:700;font-size:14px;color:var(--brand)">
+              <input type="checkbox" style="width:17px;height:17px;accent-color:var(--brand)" ${c.personalizacao ? 'checked' : ''} onchange="S.cfgStudio.personalizacao=this.checked;render()">
+              3. Vai personalização no balão? (Vinil / Adesivo)
+            </label>
+            ${c.personalizacao ? `<span class="badge ok">+ ${brl(c.valor_pers)}</span>` : `<span class="small">Opcional</span>`}
+          </div>
+          ${c.personalizacao ? `<div style="margin-top:12px">
+            <div class="grid g2" style="gap:8px;margin-bottom:8px">
+              <div class="field" style="margin:0"><label>Frase no balão</label><input class="input" value="${esc(c.texto)}" placeholder="Ex.: Parabéns Ana!" oninput="S.cfgStudio.texto=this.value;document.querySelectorAll('.cfg-fprev').forEach(el=>el.textContent=this.value||'Parabéns Ana!')"></div>
+              <div class="field" style="margin:0"><label>Valor personalização (R$)</label><input class="input num" type="number" step="0.10" value="${c.valor_pers}" oninput="S.cfgStudio.valor_pers=Number(this.value)||0;render()"></div>
+            </div>
+            <div class="field" style="margin-bottom:8px">
+              <label>Cor do vinil: <b>${esc(c.cor_vinil)}</b></label>
+              <div class="row" style="gap:6px;flex-wrap:wrap">
+                ${CORES_VINIL.map((cv) => `<button type="button" class="cfg-swatch ${c.cor_vinil === cv.nome ? 'on' : ''}" style="background:${cv.hex}" title="${esc(cv.nome)}" onclick="S.cfgStudio.cor_vinil='${esc(cv.nome)}';S.cfgStudio.cor_hex='${cv.hex}';render()"></button>`).join('')}
+              </div>
+            </div>
+            <div class="between" style="gap:6px;margin-bottom:6px">
+              <input class="input" style="flex:1" placeholder="Escolher entre as 88 fontes (ex.: 31, Great vibes, cursiva)..." value="${esc(c.fonteBusca)}" oninput="S.cfgStudio.fonteBusca=this.value;render()">
+              <span class="badge brand">Fonte #${fonteObj.numero} · ${esc(fonteObj.nome)}</span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:6px;max-height:190px;overflow-y:auto;padding-right:2px">
+              ${fFiltradas.slice(0, 24).map((f) => `<button type="button" class="font-live-card ${Number(c.fonte_numero) === Number(f.numero) ? 'on' : ''}" style="padding:7px 9px;${fundoEscuro ? 'background:#1e293b;color:#fff' : ''}" onclick="S.cfgStudio.fonte_numero=${f.numero};render()">
+                <div style="font-size:11px;font-weight:700"><span class="mono">#${f.numero}</span> ${esc(f.nome)}</div>
+                <div class="cfg-fprev" style="font-family:${f.web_font};font-size:21px;color:${c.cor_hex};line-height:1.15">${esc(c.texto || 'Parabéns Ana!')}</div>
+              </button>`).join('')}
+            </div>
+          </div>` : ''}
+        </div>
+
+        <!-- 4. Dados do cliente + Fechamento ORC -->
+        <div class="card" style="padding:14px;margin:0">
+          <b style="font-size:14px;color:var(--brand);display:block;margin-bottom:8px">4. Acabamento & Dados do cliente</b>
+          <div class="grid g3" style="gap:8px;margin-bottom:10px">
+            <div class="field" style="margin:0"><label>Acabamento / Base</label>
+              <select class="input" onchange="S.cfgStudio.acabamento=this.value">
+                ${['Pesinho decorativo + fitilhos', 'Base de látex 5"', 'Base de látex 11" com peso', 'Estrutura de arco', 'Vareta topo de bolo', 'Caixa surpresa', 'Sem base / avulso'].map((a) => `<option value="${esc(a)}" ${c.acabamento === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field" style="margin:0"><label>Nome do cliente</label><input class="input" value="${esc(c.cliente_nome)}" placeholder="Opcional" oninput="S.cfgStudio.cliente_nome=this.value"></div>
+            <div class="field" style="margin:0"><label>WhatsApp</label><input class="input" value="${esc(c.cliente_telefone)}" placeholder="(41) 99999-9999" oninput="S.cfgStudio.cliente_telefone=this.value"></div>
+          </div>
+          <div class="cfg-price-bar" style="border-radius:12px">
+            <div>
+              <div style="font-size:11px;opacity:.85;text-transform:uppercase">Total estimado do orçamento</div>
+              <div class="mono" style="font-size:24px;font-weight:800">${brl(tot.total)}</div>
+            </div>
+            <button type="button" class="btn" style="background:#f58220;color:#fff;border:0;font-weight:800" ${!c.itens.length ? 'disabled' : ''} onclick="salvarConfiguradorParaCliente()">Gerar Código ORC + Link p/ Cliente →</button>
           </div>
         </div>
       </div>
 
-      <div class="card" style="padding:14px;margin:0">
-        <div class="cfg-steps">
-          ${[[1, '1. Formato'], [2, '2. Balões'], [3, '3. Cores/Látex'], [4, '4. Personalização'], [5, '5. Finalizar']].map(([n, l]) => `<button type="button" class="cfg-step-btn ${c.passo === n ? 'on' : ''}" onclick="S.cfgStudio.passo=${n};${n === 3 ? "buscarProdutosCfgStudio({cat:'latex_liso'})" : n === 2 ? "buscarProdutosCfgStudio({cat:''})" : 'render()'}">${l}</button>`).join('')}
+      <!-- COLUNA DIREITA: PRÉVIA VISUAL + SIMULAÇÃO IA SOB DEMANDA ("COMO VAI FICAR?") -->
+      <div class="cfg-stage">
+        <div class="cfg-canvas">
+          ${c.gerando ? `<div style="text-align:center;padding:30px"><b>✨ Gerando foto realista da decoração...</b><div class="small" style="margin-top:6px">A OpenAI está montando a foto usando apenas os ${c.itens.length} item(ns) reais do estoque</div></div>`
+            : c.imagem_ia ? `<img class="ia-hero" src="${esc(c.imagem_ia)}" alt="Simulação realista da decoração" style="cursor:zoom-in" onclick="verImagemAmpliada('${esc(c.imagem_ia)}','Simulação IA · Play Balão')">`
+            : c.itens.length ? `
+              <div class="small" style="font-weight:700;color:var(--brand);margin-bottom:10px">Prévia dos itens selecionados (${qtdTotal})</div>
+              <div class="cfg-mini-stage">
+                ${c.itens.map((it) => `<div class="cfg-mini-tile">
+                  ${it.foto_url ? `<img src="${esc(it.foto_url)}" alt="${esc(it.nome)}">` : ''}
+                  <div style="font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${it.qtd}× ${esc(it.nome)}</div>
+                  <div class="small" style="font-size:10px">${it.modo === 'gas' ? 'Gás' : it.modo === 'vazio' ? 'Vazio' : 'Ar'}</div>
+                </div>`).join('')}
+              </div>
+              ${c.personalizacao ? `<div class="cfg-pers-badge" style="${c.cor_hex === '#ffffff' ? 'background:#1e293b;color:#fff' : ''}">
+                <div class="small" style="${c.cor_hex === '#ffffff' ? 'color:#93c5fd' : ''}">Fonte #${fonteObj.numero} (${esc(fonteObj.nome)}) · Vinil ${esc(c.cor_vinil)}</div>
+                <div class="cfg-fprev" style="font-family:${fonteObj.web_font};font-size:30px;color:${c.cor_hex};margin-top:2px">${esc(c.texto || 'Parabéns Ana!')}</div>
+              </div>` : ''}
+            ` : `<div style="text-align:center;color:var(--muted);padding:34px 20px">
+              <div style="font-size:30px;margin-bottom:6px">🎈</div>
+              <b>Prévia visual do orçamento</b>
+              <div class="small" style="margin-top:5px">Conforme você adiciona balões à esquerda, eles aparecem aqui ao vivo. Se o cliente pedir para ver montado, clique em <b>Gerar Foto com IA</b> abaixo.</div>
+            </div>`}
         </div>
-        ${passoHtml}
-        <div class="between" style="margin-top:14px;padding-top:10px;border-top:1px solid var(--line)">
-          ${c.passo > 1 ? `<button type="button" class="btn sm ghost" onclick="S.cfgStudio.passo--;render()">← Voltar</button>` : '<span></span>'}
-          ${c.passo < 5 ? `<button type="button" class="btn sm pri" onclick="S.cfgStudio.passo++;if(S.cfgStudio.passo===3)buscarProdutosCfgStudio({cat:'latex_liso'});else render()">Próximo passo →</button>` : ''}
+
+        <div style="padding:14px;background:#fafbfd">
+          <div class="between" style="margin-bottom:8px">
+            <b style="font-size:13.5px;color:var(--brand)">✨ Cliente pediu foto de como vai ficar? (IA)</b>
+            ${c.imagem_ia ? `<a class="btn xs" href="${esc(c.imagem_ia)}" download="simulacao-play-balao.png">Baixar foto</a>` : ''}
+          </div>
+          <div class="small" style="margin-bottom:6px">Formato do arranjo na foto:</div>
+          <div class="row" style="gap:5px;flex-wrap:wrap;margin-bottom:10px">
+            ${FORMATOS_CFG.slice(0, 6).map((fm) => `<button type="button" class="btn xs ${c.formato === fm.nome ? 'pri' : ''}" onclick="S.cfgStudio.formato='${esc(fm.nome)}';render()">${esc(fm.nome.replace(' Flutuante de Loja', '').replace(' Desconstruído', '').replace(' 24" Personalizado', '').replace(' c/ Confete', '').replace(' com Balões', ''))}</button>`).join('')}
+          </div>
+          <div class="row" style="gap:6px">
+            <input class="input" style="flex:1;font-size:13px" value="${esc(c.ajuste_cliente)}" placeholder="Detalhe opcional (ex.: degradê rosa e ouro, laço branco)..." oninput="S.cfgStudio.ajuste_cliente=this.value">
+            <button type="button" class="btn sm pri" ${c.gerando || !c.itens.length ? 'disabled' : ''} onclick="simularCfgStudioIA()">${c.gerando ? 'Gerando...' : (c.imagem_ia ? '↻ Refazer Foto IA' : '✨ Gerar Foto IA')}</button>
+          </div>
+          <div class="small" style="margin-top:6px">A IA usa <b>exclusivamente</b> os balões disponíveis selecionados à esquerda (jamais inventa item fora de estoque).</div>
         </div>
       </div>
     </div>`;
@@ -8193,40 +8338,104 @@ async function executarEstudioIA(f) {
   }
 }
 
-// ---------- ETAPA 3: FILAS DE PRODUÇÃO POR SETOR (TRILHO RETO POR FUNÇÃO) ----------
+// ---------- ETAPA 3: PRODUÇÃO EM KANBAN ESTEIRA (4 COLUNAS REAIS) ----------
+async function carregarProducao() {
+  try {
+    const isPers = !S.eu?.gestao && S.eu?.funcao === 'personalizacao';
+    const isMont = !S.eu?.gestao && S.eu?.funcao === 'montagem';
+    // No modo Kanban, busca todas as ordens para popular as 4 colunas da esteira!
+    const setor = (S.prodModo !== 'lista' && !isPers && !isMont) ? 'todos'
+      : (S.prodSetor || (isPers ? 'personalizacao' : isMont ? 'montagem' : 'todos'));
+    S.prodSetor = setor;
+    const p = new URLSearchParams({ setor });
+    if (S.prodBusca) p.set('q', S.prodBusca);
+    S.prodData = await api('/api/producao?' + p.toString());
+    render();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+function cardKanbanProd(p, colTipo, isPers, isMont) {
+  const acaoBtn = colTipo === 'separacao'
+    ? `<button class="btn sm pri" style="width:100%" onclick="avancarProd(${p.id},'separacao','concluido')">Separação pronta →</button>`
+    : colTipo === 'personalizacao'
+      ? `<button class="btn sm ok" style="width:100%" onclick="avancarProd(${p.id},'personalizacao','concluido')">Personalização pronta →</button>`
+      : colTipo === 'montagem'
+        ? `<button class="btn sm ok" style="width:100%" onclick="avancarProd(${p.id},'montagem','concluido')">Montagem pronta ✓</button>`
+        : `<span class="badge ok" style="justify-content:center;width:100%">Pronto para ${p.os_canal === 'rota' ? 'Rota' : 'Balcão'} ✓</span>`;
+
+  return `<div class="pk-card">
+    <div class="between" style="gap:4px">
+      <div class="row" style="gap:4px;flex-wrap:wrap">
+        <b class="mono" style="font-size:12.5px;color:var(--brand)">${esc(p.os_numero)}</b>
+        <span class="badge mono" style="font-size:10px">Ped. ${esc(p.pedido_gestor || '—')}</span>
+      </div>
+      <span class="small" style="font-weight:700;color:var(--ink)">${p.hora_entrega ? esc(p.hora_entrega) : dataBR(p.data_entrega)}</span>
+    </div>
+    ${p.foto_referencia ? `<img class="pk-thumb" src="${esc(p.foto_referencia)}" alt="${esc(p.titulo)}" onclick="verImagemAmpliada('${esc(p.foto_referencia)}','${esc(p.os_numero + ' · ' + p.titulo)}')">` : ''}
+    <div>
+      <div style="font-weight:700;font-size:13.5px;line-height:1.25">${esc(p.titulo)}</div>
+      <div class="small">${esc(p.cliente_nome || 'Cliente')} · ${p.os_canal === 'rota' ? 'Rota' : 'Balcão'}${p.os_escopo === 'mista' ? ` · <b>Gás${p.cilindro_codigo ? ' ' + esc(p.cilindro_codigo) : ''}</b>` : ''}</div>
+    </div>
+    ${p.precisa_personalizacao && (colTipo === 'personalizacao' || isPers || colTipo === 'montagem') ? `<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:7px 9px">
+      <div class="small" style="color:#92400e;font-weight:700">✍ Fonte #${p.fonte_numero || '?'}${p.cor_personalizacao ? ' · ' + esc(p.cor_personalizacao) : ''}</div>
+      <div style="font-family:${p.fonte_web_font || "'Great Vibes', cursive"};font-size:22px;line-height:1.2;color:#0f172a;margin-top:2px">"${esc(p.texto_personalizacao || '')}"</div>
+    </div>` : ''}
+    ${(colTipo === 'separacao' || colTipo === 'montagem') && (p.itens_separacao || []).length ? `<div style="background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:6px 8px">
+      ${p.itens_separacao.slice(0, 4).map((it) => `<div class="small" style="color:var(--ink);font-size:11.5px">• <b>${esc(it.qtd)}×</b> ${esc(it.item)} (${it.modo === 'gas' ? 'Gás' : 'Ar'})</div>`).join('')}
+      ${p.itens_separacao.length > 4 ? `<div class="small" style="font-size:11px">+ ${p.itens_separacao.length - 4} item(ns)...</div>` : ''}
+    </div>` : ''}
+    ${p.leva_baloes_vazios && colTipo === 'separacao' ? `<span class="badge warn" style="font-size:10.5px">+ Pacotes vazios: ${esc(p.descricao_vazios || 'ver Gestor')}</span>` : ''}
+    <div style="margin-top:auto;padding-top:4px">${acaoBtn}</div>
+  </div>`;
+}
+
 function telaProducao() {
   const d = S.prodData;
   const c = d?.contadores || { separacao: 0, personalizacao: 0, montagem: 0, prontos: 0, total: 0 };
   const isPers = !S.eu?.gestao && S.eu?.funcao === 'personalizacao';
   const isMont = !S.eu?.gestao && S.eu?.funcao === 'montagem';
   const isEst = !S.eu?.gestao && S.eu?.funcao === 'estoque';
-  const setor = isPers
-    ? (S.prodSetor === 'prontos' ? 'prontos' : 'personalizacao')
-    : isMont
-      ? (S.prodSetor === 'prontos' ? 'prontos' : 'montagem')
-      : (S.prodSetor || (isEst ? 'separacao' : 'todos'));
   const podeAbrirOS = S.eu?.gestao || ['estoque', 'operacao', 'coordenacao'].includes(S.eu?.funcao);
+  const todos = d?.itens || [];
 
   const titProd = isPers ? 'Minha Fila · Personalização'
     : isMont ? 'Minha Fila · Montagem'
-    : 'Produção · Balão Cheio & Personalização';
+    : 'Esteira de Produção · Balão Cheio & Personalização';
   const subProd = isPers
-    ? 'Confira a frase, o nº da fonte e a cor do vinil — terminou, clique no botão verde'
+    ? 'Confira a frase na fonte real e a cor do vinil — terminou, clique no botão verde'
     : isMont
-      ? 'Confira a foto, os balões separados e o horário de entrega — terminou, clique no botão verde'
-      : 'Fila organizada por setor — foto real, lista de separação, fonte # e prazo de entrega';
+      ? 'Confira a foto, os balões separados e o prazo — terminou, clique no botão verde'
+      : 'Kanban por etapa: Separação (Estoque) → Personalização (Vinil) → Montagem → Prontos para expedição';
 
-  const abasProd = isPers
-    ? [['personalizacao', `Para personalizar (${c.personalizacao || 0})`], ['prontos', `Concluídos (${c.prontos || 0})`]]
-    : isMont
-      ? [['montagem', `Para montar (${c.montagem || 0})`], ['prontos', `Prontos (${c.prontos || 0})`]]
-      : [
-          ['separacao', `Separação · Estoque (${c.separacao || 0})`],
-          ['personalizacao', `Personalização (${c.personalizacao || 0})`],
-          ['montagem', `Montagem (${c.montagem || 0})`],
-          ['prontos', `Prontos / Expedição (${c.prontos || 0})`],
-          ['todos', `Todos (${c.total || 0})`],
-        ];
+  // Classifica cada OS na coluna exata da esteira Kanban
+  const colSep = todos.filter((x) => x.status_separacao !== 'concluido');
+  const colPers = todos.filter((x) => x.precisa_personalizacao && x.status_personalizacao !== 'concluido' && (isPers || x.status_separacao === 'concluido'));
+  const colMont = todos.filter((x) => x.status_montagem !== 'concluido' && (isMont || (x.status_separacao === 'concluido' && (!x.precisa_personalizacao || x.status_personalizacao === 'concluido'))));
+  const colPront = todos.filter((x) => x.pronto_expedicao);
+
+  // Para Personalização e Montagem (trilho reto), mostra só a coluna ativa + concluídos
+  if (isPers || isMont) {
+    const listaAtiva = isPers ? colPers : colMont;
+    const colKey = isPers ? 'personalizacao' : 'montagem';
+    return `
+      <div class="between" style="margin-bottom:12px;gap:10px;flex-wrap:wrap">
+        <div>
+          <h1 class="h1" style="margin:0">${titProd}</h1>
+          <div class="sub">${subProd}</div>
+        </div>
+        <button class="btn sm" onclick="carregarProducao()">↻ Atualizar</button>
+      </div>
+      <div class="prod-kanban" style="grid-template-columns:repeat(2,minmax(290px,1fr))">
+        <div class="pk-col focus">
+          <div class="pk-hd" style="border-color:var(--brand)"><b>${isPers ? '✍ Para Personalizar' : '🎈 Para Montar'}</b><span class="badge pri">${listaAtiva.length}</span></div>
+          ${listaAtiva.map((p) => cardKanbanProd(p, colKey, isPers, isMont)).join('') || `<div class="small" style="text-align:center;padding:24px">Nenhuma ordem aguardando neste setor ✓</div>`}
+        </div>
+        <div class="pk-col">
+          <div class="pk-hd" style="border-color:var(--ok)"><b>✓ Prontos / Expedição</b><span class="badge ok">${colPront.length}</span></div>
+          ${colPront.map((p) => cardKanbanProd(p, 'prontos', isPers, isMont)).join('') || `<div class="small" style="text-align:center;padding:24px">Nenhum item pronto ainda.</div>`}
+        </div>
+      </div>`;
+  }
 
   return `
     <div class="between" style="margin-bottom:12px;gap:10px;flex-wrap:wrap">
@@ -8235,78 +8444,31 @@ function telaProducao() {
         <div class="sub">${subProd}</div>
       </div>
       <div class="row" style="gap:6px;flex-wrap:wrap">
+        <input class="input" style="max-width:220px" placeholder="Buscar OS, pedido, cliente..." value="${esc(S.prodBusca)}" oninput="S.prodBusca=this.value;clearTimeout(_catBuscaTimer);_catBuscaTimer=setTimeout(()=>carregarProducao(),220)">
         <button class="btn sm" onclick="carregarProducao()">↻ Atualizar</button>
         ${podeAbrirOS ? `<button class="btn sm pri" onclick="iniciarFluxo('entrega',{tem_gas:true,tem_decoracao:true})">${IC.plus} Nova OS</button>` : ''}
       </div>
     </div>
 
-    <div class="between" style="margin-bottom:12px;gap:8px;flex-wrap:wrap">
-      <div class="pills">
-        ${abasProd.map(([k, l]) => `<button class="${setor === k ? 'on' : ''}" onclick="S.prodSetor='${k}';carregarProducao()">${l}</button>`).join('')}
+    ${!d ? `<div class="card"><div class="sub">Carregando esteira de produção...</div></div>` : `
+    <div class="prod-kanban">
+      <div class="pk-col ${isEst ? 'focus' : ''}">
+        <div class="pk-hd" style="border-color:#0284c7"><b>1. Separação · Estoque</b><span class="badge brand">${colSep.length}</span></div>
+        ${colSep.map((p) => cardKanbanProd(p, 'separacao', false, false)).join('') || `<div class="small" style="text-align:center;padding:24px">Sem pendências ✓</div>`}
       </div>
-      <input class="input" style="max-width:250px" placeholder="Buscar OS, pedido, cliente..." value="${esc(S.prodBusca)}" oninput="S.prodBusca=this.value;clearTimeout(_catBuscaTimer);_catBuscaTimer=setTimeout(()=>carregarProducao(),220)">
-    </div>
-
-    ${!d ? `<div class="card"><div class="sub">Carregando fila de produção...</div></div>`
-      : (d.itens || []).map((p) => {
-        const stBadge = (st, label) => {
-          const cor = st === 'concluido' ? 'ok' : st === 'em_andamento' ? 'acc' : st === 'nao_aplica' ? '' : 'warn';
-          return `<span class="badge ${cor}">${label}: ${st === 'concluido' ? 'Pronto ✓' : st === 'em_andamento' ? 'Fazendo' : st === 'nao_aplica' ? 'Não aplica' : 'Pendente'}</span>`;
-        };
-        const podeBtnSep = !isPers && !isMont && p.status_separacao !== 'concluido';
-        const podeBtnPers = !isMont && p.precisa_personalizacao && p.status_personalizacao !== 'concluido';
-        const podeBtnMont = !isPers && p.status_montagem !== 'concluido';
-        return `<div class="prod-card">
-          ${p.foto_referencia
-            ? `<img class="prod-thumb" src="${esc(p.foto_referencia)}" alt="${esc(p.titulo)}" style="cursor:pointer" onclick="verImagemAmpliada('${esc(p.foto_referencia)}','${esc(p.os_numero + ' · ' + p.titulo)}')">`
-            : `<div class="prod-thumb empty">Sem foto<br>${esc(p.modelo_codigo || p.selecao_codigo || 'Sob medida')}</div>`}
-          <div style="min-width:0">
-            <div class="between" style="gap:8px;flex-wrap:wrap;margin-bottom:6px">
-              <div class="row" style="gap:6px;flex-wrap:wrap">
-                <b class="mono" style="font-size:14px;color:var(--brand)">${esc(p.os_numero)}</b>
-                <span class="badge mono">Ped. ${esc(p.pedido_gestor || '—')}</span>
-                ${p.os_escopo === 'mista' ? `<span class="badge brand">Mista: Gás${p.cilindro_codigo ? ' (' + esc(p.cilindro_codigo) + ')' : ''} + Balão</span>` : `<span class="badge acc">Balão Cheio</span>`}
-                <span class="badge">${p.os_canal === 'rota' ? 'Rota' : 'Balcão'}</span>
-                ${p.leva_baloes_vazios ? `<span class="badge warn">+ Pacotes vazios</span>` : ''}
-                ${p.modelo_codigo || p.selecao_codigo ? `<span class="badge mono">${esc(p.modelo_codigo || p.selecao_codigo)}</span>` : ''}
-              </div>
-              <div class="small" style="font-weight:700;color:var(--ink)">
-                📅 ${p.data_entrega ? dataBR(p.data_entrega) : 'Hoje'}${p.hora_entrega ? ' às ' + esc(p.hora_entrega) : ''}
-              </div>
-            </div>
-            <div style="font-weight:700;font-size:15px;margin-bottom:3px">${esc(p.titulo)} · <span style="color:var(--muted);font-weight:600">${esc(p.cliente_nome || 'Cliente')}</span></div>
-
-            ${p.precisa_personalizacao ? `<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:9px;padding:10px 12px;margin:6px 0">
-              <div class="between" style="gap:6px;flex-wrap:wrap">
-                <b style="font-size:12.5px;color:#92400e">✍ Personalização (Vinil / Adesivo)</b>
-                <span class="small" style="color:#92400e">${p.fonte_numero ? `Fonte <b>#${p.fonte_numero}${p.fonte_nome ? ' (' + esc(p.fonte_nome) + ')' : ''}</b>` : 'Fonte a confirmar'}${p.cor_personalizacao ? ` · Vinil: <b>${esc(p.cor_personalizacao)}</b>` : ''}</span>
-              </div>
-              <div style="font-family:${p.fonte_web_font || "'Great Vibes', cursive"};font-size:28px;line-height:1.25;margin-top:4px;color:#0f172a">"${esc(p.texto_personalizacao || 'Ver detalhes no pedido')}"</div>
-            </div>` : ''}
-
-            ${(!isPers && (p.itens_separacao || []).length) ? `<div style="background:#f8fafc;border:1px solid var(--line);border-radius:9px;padding:8px 10px;margin:6px 0">
-              <div class="small" style="font-weight:700;margin-bottom:4px">Itens para separar / montar:</div>
-              ${p.itens_separacao.map((it) => `<div class="small" style="color:var(--ink)">• <b>${esc(it.qtd)}×</b> ${esc(it.item)} ${it.codigo_sku ? `<span class="mono">[${esc(it.codigo_sku)}]</span>` : ''} <b>(${it.modo === 'gas' ? 'Gás Hélio' : 'Ar'})</b></div>`).join('')}
-            </div>` : ''}
-
-            ${!isPers && p.leva_baloes_vazios && p.descricao_vazios ? `<div class="small" style="margin:4px 0"><b>Pacotes vazios do Gestor:</b> ${esc(p.descricao_vazios)}</div>` : ''}
-            ${p.instrucoes_montagem ? `<div class="small" style="margin:4px 0"><b>Instruções:</b> ${esc(p.instrucoes_montagem)}</div>` : ''}
-
-            <div class="between" style="margin-top:8px;gap:8px;flex-wrap:wrap">
-              <div class="row" style="gap:5px;flex-wrap:wrap">
-                ${stBadge(p.status_separacao, 'Separação')}
-                ${p.precisa_personalizacao ? stBadge(p.status_personalizacao, 'Personalização') : ''}
-                ${stBadge(p.status_montagem, 'Montagem')}
-              </div>
-              <div class="row" style="gap:6px;flex-wrap:wrap">
-                ${podeBtnSep ? `<button class="btn ${isEst ? 'sm ok' : 'xs pri'}" onclick="avancarProd(${p.id},'separacao','concluido')">Separação pronta ✓</button>` : ''}
-                ${podeBtnPers ? `<button class="btn ${isPers ? 'sm ok' : 'xs pri'}" onclick="avancarProd(${p.id},'personalizacao','concluido')">Personalização pronta ✓</button>` : ''}
-                ${podeBtnMont ? `<button class="btn ${isMont ? 'sm ok' : 'xs ok'}" onclick="avancarProd(${p.id},'montagem','concluido')">Montagem pronta ✓</button>` : ''}
-              </div>
-            </div>
-          </div>
-        </div>`;
-      }).join('') || `<div class="card empty"><b>Nenhuma ordem pendente neste setor</b>Quando o Estoque abrir uma OS com Balão Cheio ou OS Mista, ela aparece aqui automaticamente.</div>`}`;
+      <div class="pk-col">
+        <div class="pk-hd" style="border-color:#d97706"><b>2. Personalização · Vinil</b><span class="badge warn">${colPers.length}</span></div>
+        ${colPers.map((p) => cardKanbanProd(p, 'personalizacao', false, false)).join('') || `<div class="small" style="text-align:center;padding:24px">Sem pendências ✓</div>`}
+      </div>
+      <div class="pk-col">
+        <div class="pk-hd" style="border-color:#7c3aed"><b>3. Montagem · Balão</b><span class="badge acc">${colMont.length}</span></div>
+        ${colMont.map((p) => cardKanbanProd(p, 'montagem', false, false)).join('') || `<div class="small" style="text-align:center;padding:24px">Sem pendências ✓</div>`}
+      </div>
+      <div class="pk-col">
+        <div class="pk-hd" style="border-color:#047857"><b>4. Prontos / Expedição</b><span class="badge ok">${colPront.length}</span></div>
+        ${colPront.map((p) => cardKanbanProd(p, 'prontos', false, false)).join('') || `<div class="small" style="text-align:center;padding:24px">Nenhum pronto ainda</div>`}
+      </div>
+    </div>`}`;
 }
 
 async function avancarProd(id, etapa, status) {

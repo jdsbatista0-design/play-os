@@ -1,7 +1,7 @@
 // Esquema do banco D1 do Play OS — v20 (Gestão à Vista, Controle Real de Gás e Blindagem de Custódia).
 // 100% independente de ERP/Olist · Migrações estritamente aditivas (nunca apaga tabelas ou dados existentes).
 
-const VERSAO = '31';
+const VERSAO = '32';
 
 const SQL = `
 CREATE TABLE IF NOT EXISTS meta (chave TEXT PRIMARY KEY, valor TEXT);
@@ -435,6 +435,8 @@ CREATE TABLE IF NOT EXISTS pricing_itens (
   tamanho TEXT,
   nome TEXT NOT NULL,
   unidade TEXT NOT NULL DEFAULT 'un',
+  qtd_pacote INTEGER NOT NULL DEFAULT 1,
+  custo_pacote REAL,
   custo_unit REAL,
   gas_litros_un REAL NOT NULL DEFAULT 0,
   preco_ar REAL,
@@ -861,6 +863,10 @@ export async function garantirEsquema(env) {
     ['excluido_por', 'INTEGER'],
     ['excluido_em', 'TEXT'],
     ['excluido_motivo', 'TEXT'],
+  ]);
+  await addCols('pricing_itens', [
+    ['qtd_pacote', 'INTEGER NOT NULL DEFAULT 1'],
+    ['custo_pacote', 'REAL'],
   ]);
   try {
     await db.prepare(`

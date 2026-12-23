@@ -177,6 +177,19 @@ export async function garantirCatalogoPopulado(env) {
 // ETAPA 1 — CENTRAL DE PRICING, 88 FONTES E TABELAS DE SUSTENTAÇÃO
 // =====================================================================
 
+function inferirQtdPacotePricing(it) {
+  if (Number(it.qtd_pacote) > 0) return Number(it.qtd_pacote);
+  const g = String(it.grupo || '');
+  const t = `${it.nome || ''} ${it.tamanho || ''} ${it.linha_tipo || ''}`.toLowerCase();
+  if (g === 'latex_unitario' || g === 'latex_pacote') {
+    if (/24"|36"|big/.test(t)) return 10;
+    if (/16"|12"|chrome|reflex|glossy|satin|duplo|estampad/.test(t)) return 25;
+    return 50;
+  }
+  if (g === 'bubble') return 1;
+  return 1;
+}
+
 export async function listarPricing(env, u, q = null) {
   exigirCatalogo(u);
   await garantirCatalogoPopulado(env);
@@ -188,13 +201,36 @@ export async function listarPricing(env, u, q = null) {
   const bind = [];
   if (grupo) { where.push('grupo = ?'); bind.push(grupo); }
 
-  const rows = (await env.DB.prepare(`
-    SELECT * FROM pricing_itens WHERE ${where.join(' AND ')} ORDER BY id ASC
-  `).bind(...bind).all()).results || [];
+  const [rowsRes, paramGas] = await Promise.all([
+    env.DB.prepare(`SELECT * FROM pricing_itens WHERE ${where.join(' AND ')} ORDER BY id ASC`).bind(...bind).all(),
+    env.DB.prepare(`SELECT valor FROM parametros WHERE chave = 'custo_m3'`).first().catch(() => null),
+  ]);
+  const rows = rowsRes.results || [];
+  const custoM3 = num(paramGas?.valor) > 0 ? num(paramGas.valor) : 165;
 
   let itens = rows.map((r) => {
-    const out = { ...r };
-    if (!u?.gestao) delete out.custo_unit;
+    const qtdPct = inferirQtdPacotePricing(r);
+    const custoUn = r.custo_unit != null ? round2(num(r.custo_unit)) : null;
+    const custoPct = r.custo_pacote != null ? round2(num(r.custo_pacote)) : (custoUn != null ? round2(custoUn * qtdPct) : null);
+    const custoGasUn = r.gas_litros_un > 0 ? round2((num(r.gas_litros_un) / 1000) * custoM3) : 0;
+    const margemAr = (custoUn != null && r.preco_ar > 0) ? round2(((r.preco_ar - custoUn) / r.preco_ar) * 100) : null;
+    const margemGas = (custoUn != null && r.preco_gas > 0) ? round2(((r.preco_gas - (custoUn + custoGasUn)) / r.preco_gas) * 100) : null;
+    const out = {
+      ...r,
+      qtd_pacote: qtdPct,
+      custo_pacote: custoPct,
+      custo_unit: custoUn,
+      custo_gas_un: custoGasUn,
+      margem_ar_pct: margemAr,
+      margem_gas_pct: margemGas,
+    };
+    if (!u?.gestao) {
+      delete out.custo_unit;
+      delete out.custo_pacote;
+      delete out.custo_gas_un;
+      delete out.margem_ar_pct;
+      delete out.margem_gas_pct;
+    }
     return out;
   });
 
@@ -208,6 +244,7 @@ export async function listarPricing(env, u, q = null) {
   return {
     itens,
     grupos: GRUPOS_PRICING,
+    custo_m3: u?.gestao ? custoM3 : undefined,
     pode_editar: Boolean(u?.gestao),
   };
 }
@@ -230,7 +267,16 @@ export async function salvarPricingItem(env, u, idOuCodigo, b = {}) {
     const precoAr = b.preco_ar !== undefined ? numOuNulo(b.preco_ar) : atual.preco_ar;
     const precoGas = b.preco_gas !== undefined ? numOuNulo(b.preco_gas) : atual.preco_gas;
     const precoVazio = b.preco_vazio !== undefined ? numOuNulo(b.preco_vazio) : atual.preco_vazio;
-    const custoUnit = b.custo_unit !== undefined ? numOuNulo(b.custo_unit) : atual.custo_unit;
+    const qtdPacote = b.qtd_pacote !== undefined ? Math.max(1, Math.round(num(b.qtd_pacote) || 1)) : inferirQtdPacotePricing(atual);
+    let custoPacote = b.custo_pacote !== undefined ? numOuNulo(b.custo_pacote) : atual.custo_pacote;
+    let custoUnit = b.custo_unit !== undefined ? numOuNulo(b.custo_unit) : atual.custo_unit;
+    if (b.custo_pacote !== undefined && custoPacote != null && (b.custo_unit === undefined || b.priorizar_pacote)) {
+      custoUnit = round2(custoPacote / qtdPacote);
+    } else if (b.custo_unit !== undefined && custoUnit != null && b.custo_pacote === undefined) {
+      custoPacote = round2(custoUnit * qtdPacote);
+    } else if (custoPacote != null && custoUnit == null) {
+      custoUnit = round2(custoPacote / qtdPacote);
+    }
     const gasLitros = b.gas_litros_un !== undefined ? Math.max(0, num(b.gas_litros_un)) : atual.gas_litros_un;
     const subgrupo = b.subgrupo !== undefined ? limpo(b.subgrupo) : atual.subgrupo;
     const marca = b.marca !== undefined ? limpo(b.marca) : atual.marca;
@@ -242,18 +288,18 @@ export async function salvarPricingItem(env, u, idOuCodigo, b = {}) {
 
     await env.DB.prepare(`
       UPDATE pricing_itens
-      SET nome=?, subgrupo=?, marca=?, linha_tipo=?, tamanho=?, custo_unit=?, gas_litros_un=?,
+      SET nome=?, subgrupo=?, marca=?, linha_tipo=?, tamanho=?, qtd_pacote=?, custo_pacote=?, custo_unit=?, gas_litros_un=?,
           preco_ar=?, preco_gas=?, preco_vazio=?, tempo_sustentacao=?, obs=?, ativo=?, atualizado_em=datetime('now')
       WHERE id=?
     `).bind(
-      nome, subgrupo, marca, linhaTipo, tamanho, custoUnit, gasLitros,
+      nome, subgrupo, marca, linhaTipo, tamanho, qtdPacote, custoPacote, custoUnit, gasLitros,
       precoAr, precoGas, precoVazio, tempoSust, obs, ativo, atual.id,
     ).run();
 
     const novo = await env.DB.prepare(`SELECT * FROM pricing_itens WHERE id = ?`).bind(atual.id).first();
-    await registrar(env, u.id, 'pricing_editar', atual.codigo, `Ar ${fmtBRL(precoAr)} · Gás ${fmtBRL(precoGas)} · Vazio ${fmtBRL(precoVazio)}`, {
-      antes: { preco_ar: atual.preco_ar, preco_gas: atual.preco_gas, preco_vazio: atual.preco_vazio, custo_unit: atual.custo_unit },
-      depois: { preco_ar: novo.preco_ar, preco_gas: novo.preco_gas, preco_vazio: novo.preco_vazio, custo_unit: novo.custo_unit },
+    await registrar(env, u.id, 'pricing_editar', atual.codigo, `Pct ${qtdPacote}un (${fmtBRL(custoPacote)}) · Ar ${fmtBRL(precoAr)} · Gás ${fmtBRL(precoGas)} · Vazio ${fmtBRL(precoVazio)}`, {
+      antes: { qtd_pacote: atual.qtd_pacote, custo_pacote: atual.custo_pacote, preco_ar: atual.preco_ar, preco_gas: atual.preco_gas, preco_vazio: atual.preco_vazio, custo_unit: atual.custo_unit },
+      depois: { qtd_pacote: novo.qtd_pacote, custo_pacote: novo.custo_pacote, preco_ar: novo.preco_ar, preco_gas: novo.preco_gas, preco_vazio: novo.preco_vazio, custo_unit: novo.custo_unit },
     });
     return novo;
   }
@@ -267,13 +313,19 @@ export async function salvarPricingItem(env, u, idOuCodigo, b = {}) {
   const ja = await env.DB.prepare(`SELECT id FROM pricing_itens WHERE codigo = ?`).bind(codigo).first();
   if (ja) throw new Erro(409, `Já existe um item de pricing com o código ${codigo}.`);
 
+  const qtdPacote = Math.max(1, Math.round(num(b.qtd_pacote) || 1));
+  let custoPacote = numOuNulo(b.custo_pacote);
+  let custoUnit = numOuNulo(b.custo_unit);
+  if (custoPacote != null && custoUnit == null) custoUnit = round2(custoPacote / qtdPacote);
+  else if (custoUnit != null && custoPacote == null) custoPacote = round2(custoUnit * qtdPacote);
+
   const r = await env.DB.prepare(`
     INSERT INTO pricing_itens
-      (codigo, grupo, subgrupo, marca, linha_tipo, tamanho, nome, unidade, custo_unit, gas_litros_un, preco_ar, preco_gas, preco_vazio, tempo_sustentacao, obs)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+      (codigo, grupo, subgrupo, marca, linha_tipo, tamanho, nome, unidade, qtd_pacote, custo_pacote, custo_unit, gas_litros_un, preco_ar, preco_gas, preco_vazio, tempo_sustentacao, obs)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
   `).bind(
     codigo, grupo, limpo(b.subgrupo), limpo(b.marca), limpo(b.linha_tipo), limpo(b.tamanho),
-    nome, limpo(b.unidade) || 'un', numOuNulo(b.custo_unit), Math.max(0, num(b.gas_litros_un || 0)),
+    nome, limpo(b.unidade) || 'un', qtdPacote, custoPacote, custoUnit, Math.max(0, num(b.gas_litros_un || 0)),
     numOuNulo(b.preco_ar), numOuNulo(b.preco_gas), numOuNulo(b.preco_vazio),
     limpo(b.tempo_sustentacao), limpo(b.obs),
   ).run();

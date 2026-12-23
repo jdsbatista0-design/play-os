@@ -68,8 +68,13 @@ test('Etapa 1: Central de Pricing, 88 Fontes, Sustentação, cascata de preço e
 
   await assert.rejects(() => Cat.salvarPricingItem(env, uVendas, 'LATEX-11-LISO', { preco_ar: 99 }), /Somente a gestão/);
 
-  // Altera preço na Central de Pricing -> reflete ao vivo no produto e nas receitas!
-  await Cat.salvarPricingItem(env, uGestao, 'LATEX-11-LISO', { preco_ar: 4.50, preco_gas: 16.00 });
+  // Altera preço e pacote na Central de Pricing -> calcula custo unitário e reflete ao vivo no produto e nas receitas!
+  await Cat.salvarPricingItem(env, uGestao, 'LATEX-11-LISO', { qtd_pacote: 50, custo_pacote: 40.00, preco_ar: 4.50, preco_gas: 16.00 });
+  const prG2 = await Cat.listarPricing(env, uGestao);
+  const it11 = prG2.itens.find((x) => x.codigo === 'LATEX-11-LISO');
+  assert.equal(it11.qtd_pacote, 50);
+  assert.equal(it11.custo_pacote, 40);
+  assert.equal(it11.custo_unit, 0.8);
   const prods = await Cat.listarProdutos(env, uGestao, new URLSearchParams('marca=Belbal&tamanho=11"&limit=20'));
   const latex11 = prods.itens.find((p) => p.pricing_codigo === 'LATEX-11-LISO');
   assert.ok(latex11, 'Deve existir produto Belbal 11" vinculado a LATEX-11-LISO');
@@ -307,11 +312,12 @@ test('Frontend: renderização completa de Catálogo, Pricing, 88 Fontes, Estúd
   for (const [nome, code] of [
     ['catalogo/produtos', `S.aba='catalogo';S.catSub='produtos';render();`],
     ['catalogo/modelos (Decorações & Arranjos)', `S.aba='catalogo';S.catSub='modelos';render();`],
-    ['catalogo/configurador (Concessionária IA)', `S.aba='catalogo';S.catSub='configurador';S.cfgStudio.resultadosBusca=__d.prods;render();`],
-    ['catalogo/configurador passo 4 (Personalização 88 fontes)', `S.aba='catalogo';S.catSub='configurador';S.cfgStudio.passo=4;S.cfgStudio.personalizacao=true;render();`],
+    ['catalogo/configurador (Bancada Balcão + IA)', `S.aba='catalogo';S.catSub='configurador';S.cfgStudio.resultadosBusca=__d.prods;render();`],
+    ['catalogo/configurador com personalização (88 fontes)', `S.aba='catalogo';S.catSub='configurador';S.cfgStudio.personalizacao=true;render();`],
     ['catalogo/fontes (88 individualizadas)', `S.aba='catalogo';S.catSub='fontes';render();`],
-    ['catalogo/pricing (Tabela de Preços + Sustentação)', `S.aba='catalogo';S.catSub='pricing';render();`],
+    ['gestao/pricing (Motor de Preços em Gestão com Qtd/Pct e R$)', `S.aba='gestao';S.cfgSub='pricing';render();`],
     ['catalogo/selecoes', `S.aba='catalogo';S.catSub='selecoes';render();`],
+    ['producao (Kanban Esteira 4 colunas)', `S.eu=__d.uGestao;S.aba='producao';render();`],
     ['producao (Montagem)', `S.eu=__d.uMontagem;S.aba='producao';render();`],
   ]) {
     vm.runInContext(code, ctx);
@@ -320,19 +326,26 @@ test('Frontend: renderização completa de Catálogo, Pricing, 88 Fontes, Estúd
     assert.ok(!/\bNaN\b/.test(out), `${nome} contém NaN`);
   }
 
-  // Valida nomes limpos, sem "Modelos & Receitas", sem "Abrir OS" em Seleções, sem "Gás + Balão" em Produção
+  // Valida nomes limpos, sem "Modelos & Receitas", sem "Abrir OS" em Seleções, Pricing fora do Catálogo (dentro de Gestão), Kanban na Produção
   vm.runInContext(`S.eu=__d.uGestao;S.aba='catalogo';S.catSub='selecoes';render();`, ctx);
   const htmlCat = els.get('root').innerHTML;
   assert.ok(htmlCat.includes('Decorações &amp; Arranjos') || htmlCat.includes('Decorações & Arranjos'));
   assert.ok(!htmlCat.includes('Modelos &amp; Receitas') && !htmlCat.includes('Modelos & Receitas'));
   assert.ok(!htmlCat.includes('Abrir OS'));
+  assert.ok(!htmlCat.includes('Tabela de Preços'), 'Pricing deve ficar em Gestão, não nas abas do Catálogo');
+
+  vm.runInContext(`S.aba='gestao';S.cfgSub='pricing';render();`, ctx);
+  const htmlPricing = els.get('root').innerHTML;
+  assert.ok(htmlPricing.includes('Qtd/Pct') && htmlPricing.includes('Custo Pct (R$)') && htmlPricing.includes('Central de Pricing'), 'Motor de Pricing em Gestão deve exibir Qtd/Pct e R$');
 
   vm.runInContext(`S.aba='producao';render();`, ctx);
-  assert.ok(!els.get('root').innerHTML.includes('Gás + Balão'), 'Botão Nova OS em Produção não deve dizer Gás + Balão');
+  const htmlProdK = els.get('root').innerHTML;
+  assert.ok(!htmlProdK.includes('Gás + Balão'), 'Botão Nova OS em Produção não deve dizer Gás + Balão');
+  assert.ok(htmlProdK.includes('1. Separação') && htmlProdK.includes('2. Personalização') && htmlProdK.includes('3. Montagem') && htmlProdK.includes('4. Prontos'), 'Produção deve renderizar esteira Kanban de 4 colunas');
 
-  // Vendas na Tabela de Preços não vê coluna de Custo
-  vm.runInContext(`S.eu=__d.uVendas;S.catPricingData=__d.prV;S.aba='catalogo';S.catSub='pricing';render();`, ctx);
-  assert.ok(!els.get('root').innerHTML.includes('Custo (Gestão)'), 'Vendas não deve ver coluna Custo (Gestão) na Tabela de Preços');
+  // Vendas não vê Central de Pricing nem custos
+  vm.runInContext(`S.eu=__d.uVendas;S.catPricingData=__d.prV;S.aba='catalogo';S.catSub='produtos';render();`, ctx);
+  assert.ok(!els.get('root').innerHTML.includes('Central de Pricing'), 'Vendas não deve ver Central de Pricing');
 
   // Nova OS busca no catálogo e exibe campos unificados sem rótulo poluído
   const buscaOs = await Cat.buscarCatalogoParaOS(env, uGestao, new URLSearchParams('q=DEC-001'));
@@ -359,7 +372,7 @@ test('Frontend: renderização completa de Catálogo, Pricing, 88 Fontes, Estúd
   `, ctx);
   const htmlCatSel = els.get('root').innerHTML;
   assert.ok(htmlCatSel.includes('Ver itens e montar (2)'), 'Barra no Catálogo deve ter botão claro para ver os 2 itens');
-  assert.ok(htmlCatSel.includes('3. Minha Montagem (2)'), 'Aba de montagem deve mostrar contagem clara');
+  assert.ok(htmlCatSel.includes('3. Montar Orçamento (2)'), 'Aba de montagem deve mostrar contagem clara');
 
   vm.runInContext(`S.aba = 'producao'; render();`, ctx);
   const htmlProdSel = els.get('root').innerHTML;
