@@ -282,13 +282,45 @@ export async function salvarPricingItem(env, u, idOuCodigo, b = {}) {
   return criado;
 }
 
+// Mapeamento das 88 fontes para Google Fonts (preview ao vivo do texto digitado pelo cliente!) + tira individual f01..f88.jpg
+export const WEB_FONTS_MAP = {
+  1: "'Dancing Script', cursive", 2: "'Sacramento', cursive", 3: "'Pacifico', cursive", 4: "'Lobster Two', cursive",
+  5: "'Yellowtail', cursive", 6: "'Parisienne', cursive", 7: "'Satisfy', cursive", 8: "'Allura', cursive",
+  9: "'Alex Brush', cursive", 10: "'Kaushan Script', cursive", 11: "'Cookie', cursive", 12: "'Marck Script', cursive",
+  13: "'Tangerine', cursive", 14: "'Pacifico', cursive", 15: "'Caveat', cursive", 16: "'Lobster', cursive",
+  17: "'Kalam', cursive", 18: "'Satisfy', cursive", 19: "'Great Vibes', cursive", 20: "'Parisienne', cursive",
+  21: "'Alex Brush', cursive", 22: "'Dancing Script', cursive", 23: "'Kaushan Script', cursive", 24: "'Cherish', cursive",
+  25: "'Allura', cursive", 26: "'Sacramento', cursive", 27: "'Dancing Script', cursive", 28: "'Yellowtail', cursive",
+  29: "'Parisienne', cursive", 30: "'Lobster Two', cursive", 31: "'Great Vibes', cursive", 32: "'Cookie', cursive",
+  33: "'Kaushan Script', cursive", 34: "'Satisfy', cursive", 35: "'Alex Brush', cursive", 36: "'Dancing Script', cursive",
+  37: "'Caveat', cursive", 38: "'Allura', cursive", 39: "'Great Vibes', cursive", 40: "'Sacramento', cursive",
+  41: "'Pacifico', cursive", 42: "'Parisienne', cursive", 43: "'Marck Script', cursive", 44: "'Lobster Two', cursive",
+  45: "'Yellowtail', cursive", 46: "'Cherish', cursive", 47: "'Alex Brush', cursive", 48: "'Satisfy', cursive",
+  49: "'Tangerine', cursive",
+  50: "'Oswald', sans-serif", 51: "'Patrick Hand', cursive", 52: "'Fredoka', sans-serif", 53: "'Chewy', cursive",
+  54: "'Bebas Neue', sans-serif", 55: "'Anton', sans-serif", 56: "'Shojumaru', cursive", 57: "'Bangers', cursive",
+  58: "'Fredoka', sans-serif", 59: "'Courgette', cursive", 60: "'Irish Grover', cursive", 61: "'Luckiest Guy', cursive",
+  62: "'Lobster', cursive", 63: "'Amatic SC', cursive", 64: "'Permanent Marker', cursive", 65: "'Permanent Marker', cursive",
+  66: "'Cinzel Decorative', serif", 67: "'Playfair Display', serif", 68: "'Cormorant Garamond', serif", 69: "'Cinzel', serif",
+  70: "'Bungee', cursive", 71: "'Righteous', cursive", 72: "'Oswald', sans-serif", 73: "'Creepster', cursive",
+  74: "'Cinzel Decorative', serif",
+  75: "'Cinzel Decorative', serif", 76: "'Bangers', cursive", 77: "'Anton', sans-serif", 78: "'Creepster', cursive",
+  79: "'Cinzel', serif", 80: "'Cormorant Garamond', serif", 81: "'Bungee', cursive", 82: "'Kaushan Script', cursive",
+  83: "'Shojumaru', cursive", 84: "'Press Start 2P', monospace", 85: "'Bebas Neue', sans-serif", 86: "'Pacifico', cursive",
+  87: "'Luckiest Guy', cursive", 88: "'Berkshire Swash', cursive",
+};
+
 export async function listarFontes(env, u, q = null) {
   exigirCatalogo(u);
   await garantirCatalogoPopulado(env);
   const estilo = limpo(q?.get('estilo'));
   const busca = String(q?.get('q') || '').trim().toLowerCase();
   const rows = (await env.DB.prepare(`SELECT * FROM catalogo_fontes WHERE ativo = 1 ORDER BY numero ASC`).all()).results || [];
-  let itens = rows;
+  let itens = rows.map((f) => ({
+    ...f,
+    amostra_url: `/catalogo/fontes/f${String(f.numero).padStart(2, '0')}.jpg`,
+    web_font: WEB_FONTS_MAP[f.numero] || "'Great Vibes', cursive",
+  }));
   if (estilo) itens = itens.filter((f) => f.estilo === estilo);
   if (busca) itens = itens.filter((f) => `${f.numero} ${f.nome} ${f.estilo}`.toLowerCase().includes(busca));
   return {
@@ -867,6 +899,44 @@ export async function listarSelecoes(env, u, q = null) {
   return { itens };
 }
 
+export async function buscarCatalogoParaOS(env, u, q = null) {
+  exigirCatalogo(u);
+  await garantirCatalogoPopulado(env);
+  const termo = String(q?.get('q') || '').trim().toLowerCase();
+  const [selRows, modRows] = await Promise.all([
+    env.DB.prepare(`SELECT codigo, titulo, cliente_nome, valor_total, fonte_numero, texto_personalizacao, CASE WHEN imagem_ia IS NOT NULL AND imagem_ia != '' THEN imagem_ia ELSE NULL END imagem_ia, itens_json FROM catalogo_selecoes ORDER BY id DESC LIMIT 30`).all(),
+    env.DB.prepare(`SELECT codigo, nome, categoria, tema, foto_real FROM catalogo_modelos WHERE ativo = 1 ORDER BY id ASC`).all(),
+  ]);
+  const out = [];
+  for (const s of (selRows.results || [])) {
+    const hay = `${s.codigo} ${s.titulo} ${s.cliente_nome || ''} ${s.texto_personalizacao || ''}`.toLowerCase();
+    if (!termo || hay.includes(termo)) {
+      const its = parseJson(s.itens_json, []);
+      out.push({
+        tipo_ref: 'selecao',
+        codigo: s.codigo,
+        titulo: s.titulo,
+        subtitulo: `${s.cliente_nome ? s.cliente_nome + ' · ' : ''}${its.length} item(ns) · ${fmtBRL(s.valor_total)}`,
+        foto: s.imagem_ia || its.find((x) => x.foto_url)?.foto_url || null,
+      });
+    }
+  }
+  for (const m of (modRows.results || [])) {
+    const hay = `${m.codigo} ${m.nome} ${m.tema || ''} ${m.categoria || ''}`.toLowerCase();
+    if (!termo || hay.includes(termo)) {
+      out.push({
+        tipo_ref: 'modelo',
+        codigo: m.codigo,
+        titulo: m.nome,
+        subtitulo: `${CATEGORIAS_MODELO[m.categoria] || m.categoria} · ${m.tema || 'Geral'}`,
+        foto: m.foto_real || null,
+      });
+    }
+    if (out.length >= 25) break;
+  }
+  return { itens: out.slice(0, 25) };
+}
+
 export async function obterReferenciaDecoracao(env, u, codigoRaw) {
   exigirCatalogo(u);
   await garantirCatalogoPopulado(env);
@@ -1408,11 +1478,17 @@ export async function gerarExemploIA(env, u, b = {}, fetchImpl = fetch) {
   const estiloArranjo = limpo(b.estilo_arranjo) || (modeloInfo ? modeloInfo.categoria_nome : 'buquê / arranjo de balões de estúdio');
   const textoPers = limpo(b.texto_personalizacao);
   const corPers = limpo(b.cor_personalizacao);
+  const acabamento = limpo(b.acabamento);
+  const ajusteCliente = limpo(b.ajuste_cliente);
   const obsExtra = limpo(b.observacoes);
+  const qtdPorCod = (b.quantidades && typeof b.quantidades === 'object') ? b.quantidades : {};
 
-  const listaDesc = itensUsados.map((p) =>
-    `- ${p.nome} (Marca ${p.marca}, acabamento ${p.linha_tipo}${p.tamanho ? ', tamanho ' + p.tamanho : ''}${p.cor ? ', cor ' + p.cor : ''})`
-  );
+  const listaDesc = itensUsados.map((p) => {
+    const qInfo = qtdPorCod[p.codigo];
+    const qStr = qInfo?.qtd ? `${qInfo.qtd}x ` : '';
+    const modoStr = qInfo?.modo === 'gas' ? ' [cheio com Gás Hélio flutuando]' : qInfo?.modo === 'ar' ? ' [cheio com Ar na base/estrutura]' : '';
+    return `- ${qStr}${p.nome} (Marca ${p.marca}, acabamento ${p.linha_tipo}${p.tamanho ? ', tamanho ' + p.tamanho : ''}${p.cor ? ', cor ' + p.cor : ''})${modoStr}`;
+  });
   if (modeloInfo) {
     listaDesc.push(`- Estrutura base do modelo ${modeloInfo.codigo}: ${modeloInfo.nome}${modeloInfo.descricao ? ' (' + modeloInfo.descricao + ')' : ''}`);
   }
@@ -1421,9 +1497,11 @@ export async function gerarExemploIA(env, u, b = {}, fetchImpl = fetch) {
     'Fotografia comercial hiper-realista de estúdio de uma loja profissional brasileira de balões (Play Balão), iluminada com luz natural suave, fundo neutro claro de estúdio fotográfico.',
     `Crie um ${estiloArranjo} usando EXCLUSIVAMENTE os balões reais listados abaixo (não invente personagens, cores ou balões extras fora desta lista):`,
     ...listaDesc,
+    acabamento ? `Base e acabamento escolhidos: ${acabamento}.` : '',
     textoPers
       ? `Inclua personalização em vinil adesivo recortado no balão principal escrito exatamente "${textoPers}"${fonte ? `, em tipografia estilo ${fonte.estilo} semelhante à fonte "${fonte.nome}"` : ''}${corPers ? `, na cor ${corPers}` : ''}.`
       : 'Sem texto escrito nos balões, exceto a estampa original dos próprios balões selecionados.',
+    ajusteCliente ? `Ajuste solicitado ao vivo pelo cliente: ${ajusteCliente}.` : '',
     obsExtra ? `Detalhes adicionais de montagem: ${obsExtra}.` : '',
     'Textura realista de látex com brilho natural, reflexo metálico fiel em balões foil/metalizados, fitilhos finos e pesinho discreto. PROIBIDO estilo desenho animado, ilustração vetorial ou clipart; deve parecer uma foto real tirada com câmera DSLR na loja.',
   ].filter(Boolean).join('\n');

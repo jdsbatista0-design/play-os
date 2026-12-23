@@ -79,7 +79,7 @@ test('Ciclo 4.3: UI corrige botões de Equipe (Enviar acesso / Redefinir acesso)
   const html = fs.readFileSync(new URL('../src/pagina.html', import.meta.url), 'utf8');
   assert.ok(html.includes('Enviar acesso') && html.includes('Redefinir acesso'), 'Equipe deve diferenciar Enviar acesso (pendente) e Redefinir acesso (ativo)');
   assert.ok(!html.includes('+ Novo link de convite'), 'Botão redundante + Novo link de convite deve estar unificado em + Novo funcionário');
-  assert.ok(html.includes('S.modoMotorista=this.checked;render()'), 'Checkbox Modo Motorista deve refletir S.modoMotorista corretamente');
+  assert.ok(html.includes('S.modoMotorista=true;render()') && html.includes('Modo Motorista'), 'Modo Motorista deve ser uma aba/botão limpo no padrão das pills');
   assert.ok(html.includes("c.status === 'cancelado' ? 'Cancelado'"), 'Lista de contratos deve exibir status Cancelado em vez de Assinado/Vencido');
   assert.ok(!html.includes('Saiu p/ Rua'), 'Texto antigo Saiu p/ Rua não deve mais existir');
   assert.ok(!/\((Jow|Álvaro|Wagner|Alzira)\)/i.test(html), 'UI não deve conter nomes fixos de pessoas em cargos ou mensagens');

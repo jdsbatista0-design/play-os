@@ -301,9 +301,11 @@ test('Frontend: renderização completa de Catálogo, Pricing, 88 Fontes, Estúd
 
   for (const [nome, code] of [
     ['catalogo/produtos', `S.aba='catalogo';S.catSub='produtos';render();`],
-    ['catalogo/modelos', `S.aba='catalogo';S.catSub='modelos';render();`],
-    ['catalogo/pricing (Gestão)', `S.aba='catalogo';S.catSub='pricing';render();`],
-    ['catalogo/tecnico (88 Fontes + Sustentação)', `S.aba='catalogo';S.catSub='tecnico';render();`],
+    ['catalogo/modelos (Decorações & Arranjos)', `S.aba='catalogo';S.catSub='modelos';render();`],
+    ['catalogo/configurador (Concessionária IA)', `S.aba='catalogo';S.catSub='configurador';S.cfgStudio.resultadosBusca=__d.prods;render();`],
+    ['catalogo/configurador passo 4 (Personalização 88 fontes)', `S.aba='catalogo';S.catSub='configurador';S.cfgStudio.passo=4;S.cfgStudio.personalizacao=true;render();`],
+    ['catalogo/fontes (88 individualizadas)', `S.aba='catalogo';S.catSub='fontes';render();`],
+    ['catalogo/pricing (Tabela de Preços + Sustentação)', `S.aba='catalogo';S.catSub='pricing';render();`],
     ['catalogo/selecoes', `S.aba='catalogo';S.catSub='selecoes';render();`],
     ['producao (Montagem)', `S.eu=__d.uMontagem;S.aba='producao';render();`],
   ]) {
@@ -313,18 +315,31 @@ test('Frontend: renderização completa de Catálogo, Pricing, 88 Fontes, Estúd
     assert.ok(!/\bNaN\b/.test(out), `${nome} contém NaN`);
   }
 
-  // Vendas na Central de Pricing não vê coluna de Custo
-  vm.runInContext(`S.eu=__d.uVendas;S.catPricingData=__d.prV;S.aba='catalogo';S.catSub='pricing';render();`, ctx);
-  assert.ok(!els.get('root').innerHTML.includes('Custo (Gestão)'), 'Vendas não deve ver coluna Custo (Gestão) na Central de Pricing');
+  // Valida nomes limpos, sem "Modelos & Receitas", sem "Abrir OS" em Seleções, sem "Gás + Balão" em Produção
+  vm.runInContext(`S.eu=__d.uGestao;S.aba='catalogo';S.catSub='selecoes';render();`, ctx);
+  const htmlCat = els.get('root').innerHTML;
+  assert.ok(htmlCat.includes('Decorações &amp; Arranjos') || htmlCat.includes('Decorações & Arranjos'));
+  assert.ok(!htmlCat.includes('Modelos &amp; Receitas') && !htmlCat.includes('Modelos & Receitas'));
+  assert.ok(!htmlCat.includes('Abrir OS'));
 
-  // Nova OS Mista (Gás + Balão Cheio juntos) e Estúdio IA renderizam sem erros
+  vm.runInContext(`S.aba='producao';render();`, ctx);
+  assert.ok(!els.get('root').innerHTML.includes('Gás + Balão'), 'Botão Nova OS em Produção não deve dizer Gás + Balão');
+
+  // Vendas na Tabela de Preços não vê coluna de Custo
+  vm.runInContext(`S.eu=__d.uVendas;S.catPricingData=__d.prV;S.aba='catalogo';S.catSub='pricing';render();`, ctx);
+  assert.ok(!els.get('root').innerHTML.includes('Custo (Gestão)'), 'Vendas não deve ver coluna Custo (Gestão) na Tabela de Preços');
+
+  // Nova OS busca no catálogo e exibe campos unificados sem rótulo poluído
+  const buscaOs = await Cat.buscarCatalogoParaOS(env, uGestao, new URLSearchParams('q=DEC-001'));
+  assert.ok(buscaOs.itens.some((x) => x.codigo === 'DEC-001'), 'Nova OS deve buscar decorações do catálogo por código ou termo');
+
   vm.runInContext(`
     S.eu = __d.uGestao;
     _W = { modo: 'entrega', tem_gas: true, tem_decoracao: true, decoracao_codigo: 'DEC-001', precisa_personalizacao: true, fonte_numero: '31', leva_baloes_vazios: true, cliente_id: null, pedido_gestor: '', entradas: [], saidas: [], salvando: false };
     renderFluxo();
   `, ctx);
   const modalMista = els.get('modal-root').innerHTML;
-  assert.ok(modalMista.includes('OS Mista (Gás + Balão Cheio)') && modalMista.includes('Também leva pacotes/balões vazios do Gestor'));
+  assert.ok(modalMista.includes('Buscar no catálogo') && modalMista.includes('Também leva pacotes/balões vazios do Gestor'));
 
   vm.runInContext(`abrirEstudioIA();`, ctx);
   assert.ok(els.get('modal-root').innerHTML.includes('Estúdio de Arte Realista (OpenAI)'));

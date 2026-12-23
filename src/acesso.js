@@ -5,10 +5,10 @@ const DIAS_SESSAO = 30;
 
 export const FUNCOES = {
   admin: { nome: 'Administrador', perfil: 'gestao', descricao: 'Acesso total ao sistema, equipe, parâmetros e auditoria' },
-  gestao: { nome: 'Gestão / Sócio', perfil: 'gestao', descricao: 'Aprovações, prorrogações, abonos, editar/excluir inventários e relatório antifraude' },
-  estoque: { nome: 'Estoque', perfil: 'operacao', descricao: 'Fornecedor c/ NF, enchimento c/ origem, manômetro no retorno e contagem de inventário' },
+  gestao: { nome: 'Gestão (Total)', perfil: 'gestao', descricao: 'Acesso total: custos, Central de Pricing, aprovações, prorrogações, abonos, inventários e antifraude' },
+  estoque: { nome: 'Estoque', perfil: 'operacao', descricao: 'Fornecedor c/ NF, enchimento c/ origem, manômetro no retorno, OS e separação de produção' },
   motorista: { nome: 'Motorista', perfil: 'operacao', descricao: 'Rotas do dia, entregas, coletas (volta em transporte p/ conferência) e assinatura' },
-  coordenacao: { nome: 'Coordenação / Cobrança', perfil: 'operacao', descricao: 'Clientes, contratos, cobrança de diárias e acompanhamento (não abona, não estorna)' },
+  coordenacao: { nome: 'Gestão · Administrativo / Cobrança', perfil: 'operacao', descricao: 'Mesmo setor de Gestão para clientes, contratos, cobrança de diárias e TMA (sem custos, sem abonar/estornar)' },
   vendas: { nome: 'Vendas / Balcão', perfil: 'operacao', descricao: 'Catálogo digital, consulta de preços de venda, frota, clientes e contratos' },
   montagem: { nome: 'Montagem / Produção', perfil: 'operacao', descricao: 'Fila de montagem de balões cheios, arranjos, arcos e consulta de catálogo' },
   personalizacao: { nome: 'Personalização', perfil: 'operacao', descricao: 'Fila de personalização em vinil/adesivo, fontes (1–88) e briefing de balões' },

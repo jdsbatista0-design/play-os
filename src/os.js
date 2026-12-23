@@ -549,7 +549,7 @@ const ROTULO_PAPEL = {
   gestao: 'Gestão',
   estoque: 'Estoque',
   motorista: 'Motorista',
-  coordenacao: 'Coordenação',
+  coordenacao: 'Gestão',
   vendas: 'Vendas',
   montagem: 'Montagem',
   personalizacao: 'Personalização',

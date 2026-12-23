@@ -279,6 +279,7 @@ async function rotear(req, env) {
     ['GET', /^\/api\/catalogo\/sustentacao$/, () => Cat.obterSustentacao(env, u)],
     ['GET', /^\/api\/catalogo\/selecoes$/, () => Cat.listarSelecoes(env, u, q)],
     ['POST', /^\/api\/catalogo\/selecoes$/, () => Cat.criarSelecao(env, u, b, url.origin)],
+    ['GET', /^\/api\/catalogo\/buscar-os$/, () => Cat.buscarCatalogoParaOS(env, u, q)],
     ['GET', /^\/api\/catalogo\/referencia\/([^/]+)$/, (cod) => Cat.obterReferenciaDecoracao(env, u, decodeURIComponent(cod))],
     ['POST', /^\/api\/catalogo\/gerar-exemplo-ia$/, () => Cat.gerarExemploIA(env, u, b)],
     ['GET', /^\/api\/producao$/, () => Cat.listarFilaProducao(env, u, q)],
