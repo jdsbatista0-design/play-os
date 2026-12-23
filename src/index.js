@@ -267,6 +267,7 @@ async function rotear(req, env) {
     ['POST', /^\/api\/pricing$/, () => Cat.salvarPricingItem(env, u, null, b)],
     ['POST', /^\/api\/pricing\/([^/]+)$/, (id) => Cat.salvarPricingItem(env, u, decodeURIComponent(id), b)],
     ['GET', /^\/api\/catalogo\/produtos$/, () => Cat.listarProdutos(env, u, q)],
+    ['GET', /^\/api\/catalogo\/produtos\/([^/]+)$/, (id) => Cat.detalheProduto(env, u, decodeURIComponent(id))],
     ['POST', /^\/api\/catalogo\/produtos$/, () => Cat.salvarProduto(env, u, null, b)],
     ['POST', /^\/api\/catalogo\/produtos\/(\d+)$/, (id) => Cat.salvarProduto(env, u, id, b)],
     ['POST', /^\/api\/catalogo\/produtos\/([^/]+)\/esgotado$/, (id) => Cat.alternarEsgotadoProduto(env, u, decodeURIComponent(id), b)],

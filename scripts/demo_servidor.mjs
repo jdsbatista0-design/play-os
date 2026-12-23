@@ -50,7 +50,7 @@ const server = http.createServer(async (req, res) => {
         const ct = ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' : ext === '.png' ? 'image/png' : 'application/octet-stream';
         res.statusCode = 200;
         res.setHeader('Content-Type', ct);
-        res.setHeader('Cache-Control', 'public, max-age=86400');
+        res.setHeader('Cache-Control', 'no-cache');
         res.end(req.method === 'HEAD' ? undefined : fs.readFileSync(full));
         return;
       }

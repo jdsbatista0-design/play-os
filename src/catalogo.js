@@ -402,6 +402,19 @@ export async function listarProdutos(env, u, q = null) {
 
   const todos = (rowsRes.results || []).map((r) => enriquecerProduto(r, pricingMap));
 
+  // Ordem de vitrine profissional: produtos visuais/temáticos e bubbles primeiro, látex liso agrupado por marca/cor
+  const ORD_CAT = { bubble: 1, metalizado: 2, numero_letra: 3, kit_acessorio: 4, latex_liso: 5 };
+  todos.sort((a, b) => {
+    const esg = (a.esgotado ? 1 : 0) - (b.esgotado ? 1 : 0);
+    if (esg !== 0) return esg;
+    const ca = ORD_CAT[a.categoria] || 9;
+    const cb = ORD_CAT[b.categoria] || 9;
+    if (ca !== cb) return ca - cb;
+    return String(a.marca || '').localeCompare(String(b.marca || ''), 'pt-BR')
+      || String(a.linha_tipo || '').localeCompare(String(b.linha_tipo || ''), 'pt-BR')
+      || String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR');
+  });
+
   // Facetas dinâmicas (sobre itens visíveis ao perfil)
   const baseFacetas = (!podeVerEsgotado || modoCliente) ? todos.filter((x) => !x.esgotado) : todos;
   const marcasSet = new Set();
@@ -410,6 +423,7 @@ export async function listarProdutos(env, u, q = null) {
   const temasSet = new Set();
   const coresSet = new Set();
   const tamanhosSet = new Set();
+  const contagemCategorias = {};
   let totalDisp = 0;
   let totalEsg = 0;
 
@@ -417,6 +431,7 @@ export async function listarProdutos(env, u, q = null) {
     if (x.esgotado) totalEsg++; else totalDisp++;
   }
   for (const x of baseFacetas) {
+    contagemCategorias[x.categoria] = (contagemCategorias[x.categoria] || 0) + 1;
     if (x.marca) {
       marcasSet.add(x.marca);
       if (!linhasPorMarca[x.marca]) linhasPorMarca[x.marca] = new Set();
@@ -475,7 +490,35 @@ export async function listarProdutos(env, u, q = null) {
         return na !== nb ? na - nb : a.localeCompare(b);
       }),
       categorias: CATEGORIAS_PRODUTO,
+      contagem_categorias: contagemCategorias,
     },
+  };
+}
+
+export async function detalheProduto(env, u, idOuCodigo) {
+  exigirCatalogo(u);
+  await garantirCatalogoPopulado(env);
+  const podeVerEsgotado = Boolean(u?.gestao || pode(u, 'catalogo_esgotado') || pode(u, 'operacoes'));
+  const row = /^\d+$/.test(String(idOuCodigo))
+    ? await env.DB.prepare(`SELECT * FROM catalogo_produtos WHERE id = ?`).bind(Number(idOuCodigo)).first()
+    : await env.DB.prepare(`SELECT * FROM catalogo_produtos WHERE upper(codigo) = upper(?)`).bind(String(idOuCodigo).trim()).first();
+  if (!row) throw new Erro(404, 'Produto não encontrado no catálogo.');
+  const pm = await carregarMapaPricing(env);
+  const prod = enriquecerProduto(row, pm);
+
+  // Busca variantes (outros tamanhos ou cores da mesma marca/linha para troca em 1 clique!)
+  const varRows = (await env.DB.prepare(`
+    SELECT * FROM catalogo_produtos
+    WHERE ativo = 1 AND id != ? AND marca = ? AND linha_tipo = ?
+    ${podeVerEsgotado ? '' : 'AND esgotado = 0'}
+    ORDER BY CASE WHEN lower(COALESCE(cor,'')) = lower(?) THEN 0 ELSE 1 END, tamanho ASC, nome ASC
+    LIMIT 18
+  `).bind(row.id, row.marca || '', row.linha_tipo || '', row.cor || '').all()).results || [];
+
+  return {
+    ...prod,
+    pode_marcar_esgotado: podeVerEsgotado,
+    variantes: varRows.map((v) => enriquecerProduto(v, pm)),
   };
 }
 
@@ -559,12 +602,74 @@ export async function salvarProduto(env, u, id, b = {}) {
 
 // ---------- MODELOS & RECEITAS DO CADERNO (DEC-001..DEC-178) ----------
 
-function calcularModelo(row, pricingMap, prodMap) {
+function normTextoBusca(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+function construirIndiceFotosEstoque(prodList) {
+  const disp = (prodList || []).filter((p) => Number(p.esgotado) !== 1 && p.foto_url);
+  const porCor = new Map();
+  const porKw = [];
+  for (const p of disp) {
+    const txt = normTextoBusca(`${p.nome} ${p.cor || ''} ${p.linha_tipo || ''} ${p.categoria || ''}`);
+    if (p.categoria === 'latex_liso' && p.cor) {
+      const ck = normTextoBusca(p.cor);
+      if (!porCor.has(ck)) porCor.set(ck, p.foto_url);
+    }
+    porKw.push({ txt, cat: p.categoria, foto: p.foto_url });
+  }
+  const buscarFotoItem = (itemNome) => {
+    const t = normTextoBusca(itemNome);
+    if (!t || /vareta|estrutura|painel|peso|fitilho|laço|laco|base plastica|mesa|guardanapo|metros de arco|fita|personalizacao|cilindro/.test(t)) return null;
+    if (/bolha|bubble/.test(t)) {
+      const m = porKw.find((x) => x.cat === 'bubble' && (t.includes('transparente') ? x.txt.includes('transparente') || x.txt.includes('cristal') : true));
+      if (m) return m.foto;
+    }
+    if (/numero|letra/.test(t)) {
+      const numMatch = t.match(/\b([0-9])\b/);
+      if (numMatch) {
+        const m = porKw.find((x) => x.cat === 'numero_letra' && x.txt.includes(numMatch[1]));
+        if (m) return m.foto;
+      }
+      const m = porKw.find((x) => x.cat === 'numero_letra');
+      if (m) return m.foto;
+    }
+    for (const kw of ['unicornio', 'coracao', 'estrela', 'dinossauro', 'princesa', 'borboleta', 'mickey', 'minnie', 'stitch', 'homem aranha', 'safari', 'flores', 'pascoa', 'natal', 'formatura', 'bebe', 'urso', 'nuvem', 'arco iris', 'happy birthday', 'parabens']) {
+      if (t.includes(kw)) {
+        const m = porKw.find((x) => x.cat === 'metalizado' && x.txt.includes(kw));
+        if (m) return m.foto;
+      }
+    }
+    // Cores de látex reais no estoque
+    for (const [cor, foto] of porCor.entries()) {
+      if (cor.length >= 4 && t.includes(cor)) return foto;
+    }
+    const corMap = [
+      ['dourad', 'ouro'], ['ouro', 'ouro'], ['rose', 'rose'], ['rosa', 'rosa'],
+      ['azul', 'azul'], ['verde', 'verde'], ['vermelh', 'vermelho'], ['rox', 'roxo'],
+      ['lilas', 'lilas'], ['amarel', 'amarelo'], ['laranj', 'laranja'], ['pret', 'preto'],
+      ['branc', 'branco'], ['prat', 'prata'], ['areia', 'areia'], ['pessego', 'pessego'],
+      ['vinho', 'vinho'], ['merlot', 'vinho'], ['tiffany', 'tiffany'], ['pink', 'pink'],
+      ['fucsia', 'magenta'], ['cobre', 'cobre'], ['marrom', 'marrom'], ['champan', 'champagne'],
+    ];
+    for (const [pat, alvo] of corMap) {
+      if (t.includes(pat)) {
+        const m = porKw.find((x) => x.cat === 'latex_liso' && x.txt.includes(alvo));
+        if (m) return m.foto;
+      }
+    }
+    return null;
+  };
+  return { buscarFotoItem };
+}
+
+function calcularModelo(row, pricingMap, prodMap, fotoIdx = null) {
   const itensRaw = parseJson(row.itens_json, []);
   let totalInsumos = 0;
   let temGas = false;
   let temItemEsgotado = false;
   let fotoSkuFallback = null;
+  const fotosPreviewSet = new Set();
 
   const itens = itensRaw.map((it) => {
     const qtd = num(it.qtd) > 0 ? num(it.qtd) : 1;
@@ -572,7 +677,9 @@ function calcularModelo(row, pricingMap, prodMap) {
     if (modo === 'gas') temGas = true;
     const sku = it.codigo_sku ? prodMap.get(String(it.codigo_sku)) : null;
     if (sku && Number(sku.esgotado) === 1) temItemEsgotado = true;
+    const fotoItem = sku?.foto_url || (fotoIdx ? fotoIdx.buscarFotoItem(it.item) : null);
     if (!fotoSkuFallback && sku?.foto_url) fotoSkuFallback = sku.foto_url;
+    if (fotoItem && fotosPreviewSet.size < 4) fotosPreviewSet.add(fotoItem);
 
     const pCode = it.pricing_codigo || sku?.pricing_codigo || null;
     const pr = pCode ? pricingMap.get(pCode) : null;
@@ -587,7 +694,7 @@ function calcularModelo(row, pricingMap, prodMap) {
       item: it.item || sku?.nome || 'Insumo',
       codigo_sku: it.codigo_sku || null,
       sku_nome: sku?.nome || null,
-      sku_foto: sku?.foto_url || null,
+      sku_foto: fotoItem,
       sku_esgotado: sku ? Number(sku.esgotado) === 1 : false,
       tamanho: it.tamanho || sku?.tamanho || null,
       modo,
@@ -596,6 +703,13 @@ function calcularModelo(row, pricingMap, prodMap) {
       subtotal_venda: subtotal,
     };
   });
+
+  if (!fotoSkuFallback && fotoIdx) {
+    const fTit = fotoIdx.buscarFotoItem(`${row.nome} ${row.tema || ''}`);
+    if (fTit) fotosPreviewSet.add(fTit);
+  }
+  const fotosPreview = [...fotosPreviewSet].slice(0, 4);
+  if (!fotoSkuFallback && fotosPreview.length) fotoSkuFallback = fotosPreview[0];
 
   const persVal = round2(num(row.personalizacao_valor || 0));
   const precoComposicao = round2(totalInsumos + persVal);
@@ -623,6 +737,7 @@ function calcularModelo(row, pricingMap, prodMap) {
     preco_venda: precoVenda,
     foto_real: row.foto_real || null,
     foto_sku_destaque: fotoSkuFallback,
+    fotos_preview: fotosPreview,
     esgotado: Number(row.esgotado) === 1,
     tem_item_esgotado: temItemEsgotado,
     pagina_caderno: row.pagina_caderno || null,
@@ -642,12 +757,14 @@ export async function listarModelos(env, u, q = null) {
 
   const [pricingMap, prodRows, modRows] = await Promise.all([
     carregarMapaPricing(env),
-    env.DB.prepare(`SELECT codigo, nome, tamanho, pricing_codigo, preco_ar_override, preco_gas_override, foto_url, esgotado FROM catalogo_produtos`).all(),
+    env.DB.prepare(`SELECT codigo, nome, cor, linha_tipo, categoria, tamanho, pricing_codigo, preco_ar_override, preco_gas_override, foto_url, esgotado FROM catalogo_produtos`).all(),
     env.DB.prepare(`SELECT * FROM catalogo_modelos WHERE ativo = 1 ORDER BY id ASC`).all(),
   ]);
-  const prodMap = new Map((prodRows.results || []).map((r) => [r.codigo, r]));
+  const prodsArr = prodRows.results || [];
+  const prodMap = new Map(prodsArr.map((r) => [r.codigo, r]));
+  const fotoIdx = construirIndiceFotosEstoque(prodsArr);
 
-  const todos = (modRows.results || []).map((r) => calcularModelo(r, pricingMap, prodMap));
+  const todos = (modRows.results || []).map((r) => calcularModelo(r, pricingMap, prodMap, fotoIdx));
   const temasSet = new Set();
   let totalEsg = 0;
   for (const m of todos) {
@@ -688,10 +805,12 @@ export async function detalheModelo(env, u, codigoOuId) {
   if (!row) throw new Erro(404, 'Modelo de decoração não encontrado.');
   const [pricingMap, prodRows] = await Promise.all([
     carregarMapaPricing(env),
-    env.DB.prepare(`SELECT codigo, nome, tamanho, pricing_codigo, preco_ar_override, preco_gas_override, foto_url, esgotado FROM catalogo_produtos`).all(),
+    env.DB.prepare(`SELECT codigo, nome, cor, linha_tipo, categoria, tamanho, pricing_codigo, preco_ar_override, preco_gas_override, foto_url, esgotado FROM catalogo_produtos`).all(),
   ]);
-  const prodMap = new Map((prodRows.results || []).map((r) => [r.codigo, r]));
-  return calcularModelo(row, pricingMap, prodMap);
+  const prodsArr = prodRows.results || [];
+  const prodMap = new Map(prodsArr.map((r) => [r.codigo, r]));
+  const fotoIdx = construirIndiceFotosEstoque(prodsArr);
+  return calcularModelo(row, pricingMap, prodMap, fotoIdx);
 }
 
 export async function salvarModelo(env, u, id, b = {}) {
@@ -887,12 +1006,17 @@ export async function listarSelecoes(env, u, q = null) {
   const rows = (await env.DB.prepare(`
     SELECT s.id, s.codigo, s.token, s.titulo, s.cliente_id, s.cliente_nome, s.cliente_telefone,
       s.itens_json, s.fonte_numero, s.texto_personalizacao, s.cor_personalizacao, s.valor_total, s.obs, s.criado_em,
-      CASE WHEN s.imagem_ia IS NOT NULL AND s.imagem_ia != '' THEN 1 ELSE 0 END tem_imagem_ia
+      CASE WHEN s.imagem_ia IS NOT NULL AND s.imagem_ia != '' THEN 1 ELSE 0 END tem_imagem_ia,
+      CASE WHEN s.imagem_ia IS NOT NULL AND s.imagem_ia != '' THEN s.imagem_ia ELSE NULL END imagem_preview
     FROM catalogo_selecoes s
     ORDER BY s.id DESC LIMIT 100
   `).all()).results || [];
 
-  let itens = rows.map((r) => ({ ...r, itens: parseJson(r.itens_json, []) }));
+  let itens = rows.map((r) => {
+    const its = parseJson(r.itens_json, []);
+    const thumb = r.imagem_preview || its.find((x) => x.foto_url)?.foto_url || null;
+    return { ...r, itens: its, imagem_preview: thumb };
+  });
   if (busca) {
     itens = itens.filter((x) => `${x.codigo} ${x.titulo} ${x.cliente_nome || ''}`.toLowerCase().includes(busca));
   }

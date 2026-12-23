@@ -493,20 +493,50 @@ details.more[open] > summary{margin-bottom:10px;padding-bottom:8px;border-bottom
 .niv-h{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;background:#fafbfd;border-bottom:1px solid var(--line);font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 .niv-h.agora{background:#fef2f2;color:var(--err)}
 .niv-h.hoje{background:#fffbeb;color:#92400e}
-/* Catálogo Digital, Central de Pricing, Produção e Estúdio IA */
-.cat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:12px}
-.cat-card{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;transition:.15s;position:relative}
-.cat-card:hover{border-color:var(--brand);box-shadow:var(--sh)}
+/* Catálogo Digital Profissional, Central de Pricing, Produção e Estúdio IA */
+.cat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:14px}
+.cat-card{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease;position:relative}
+.cat-card:hover{border-color:#93c5fd;box-shadow:0 10px 26px rgba(11,61,82,.10);transform:translateY(-2px)}
 .cat-card.esg{opacity:.72;background:#f8fafc;border-style:dashed}
-.cat-img-wrap{position:relative;background:#fff;height:168px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid var(--line);padding:8px}
-.cat-img-wrap img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px}
-.cat-esg-rib{position:absolute;top:8px;left:8px;background:#b91c1c;color:#fff;font-size:10.5px;font-weight:800;padding:3px 7px;border-radius:6px;letter-spacing:.04em}
-.cat-body{padding:10px 12px;display:flex;flex-direction:column;gap:5px;flex:1}
+.cat-img-wrap{position:relative;background:#fff;height:205px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid #f1f5f9;padding:12px;cursor:pointer;overflow:hidden}
+.cat-img-wrap img{max-width:100%;max-height:100%;object-fit:contain;transition:transform .22s ease}
+.cat-card:hover .cat-img-wrap img{transform:scale(1.045)}
+.cat-zoom-hint{position:absolute;bottom:8px;right:8px;background:rgba(15,23,42,.72);color:#fff;font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:99px;opacity:0;transition:opacity .15s;pointer-events:none}
+.cat-img-wrap:hover .cat-zoom-hint{opacity:1}
+.cat-collage{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%;height:100%;padding:4px;align-items:center;justify-items:center}
+.cat-collage.c1{grid-template-columns:1fr}
+.cat-collage.c2{grid-template-columns:1fr 1fr}
+.cat-collage img{width:100%;height:100%;max-height:84px;object-fit:contain;background:#fff;border-radius:8px}
+.cat-collage.c1 img{max-height:175px}
+.cat-collage.c2 img{max-height:150px}
+.cat-esg-rib{position:absolute;top:10px;left:10px;background:#b91c1c;color:#fff;font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:6px;letter-spacing:.04em;z-index:2}
+.cat-size-rib{position:absolute;top:10px;right:10px;background:#f1f5f9;color:var(--brand);font-size:10.5px;font-weight:800;padding:3px 7px;border-radius:6px;border:1px solid var(--line);z-index:2}
+.cat-body{padding:12px 13px;display:flex;flex-direction:column;gap:6px;flex:1}
+.cat-title{font-weight:700;font-size:14px;line-height:1.3;color:var(--ink);cursor:pointer}
+.cat-title:hover{color:var(--brand);text-decoration:underline}
 .cat-prices{display:flex;gap:5px;flex-wrap:wrap;margin-top:2px}
-.cat-pchip{font-size:11.5px;padding:3px 7px;border-radius:7px;background:#f1f5f9;color:var(--ink);font-weight:600}
+.cat-pchip{font-size:11.5px;padding:3px 8px;border-radius:7px;background:#f1f5f9;color:var(--ink);font-weight:700}
 .cat-pchip.gas{background:#eff6ff;color:#1d4ed8}
 .cat-pchip.ar{background:#ecfdf5;color:#047857}
 .cat-cart-bar{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:85;background:var(--brand);color:#fff;padding:10px 16px;border-radius:14px;box-shadow:0 12px 30px rgba(11,61,82,.35);display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:calc(100vw - 24px)}
+.prod-detail-grid{display:grid;grid-template-columns:minmax(240px,1fr) minmax(280px,1.15fr);gap:18px;align-items:start}
+.prod-detail-img{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;align-items:center;justify-content:center;min-height:310px;cursor:zoom-in;position:relative}
+.prod-detail-img img{max-width:100%;max-height:340px;object-fit:contain}
+.mode-pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.mode-pick-btn{background:#fff;border:1.5px solid var(--line-2);border-radius:12px;padding:10px 8px;text-align:center;cursor:pointer;transition:.14s}
+.mode-pick-btn:hover{border-color:var(--brand)}
+.mode-pick-btn.on{border-color:var(--brand);background:var(--brand-soft);box-shadow:0 0 0 2px rgba(11,61,82,.12)}
+.var-grid{display:flex;gap:7px;flex-wrap:wrap;margin-top:6px}
+.var-chip{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line-2);border-radius:10px;padding:5px 9px;cursor:pointer;font-size:12px;font-weight:600;transition:.12s}
+.var-chip:hover{border-color:var(--brand);background:var(--brand-soft)}
+.var-chip img{width:24px;height:24px;object-fit:contain;border-radius:4px}
+.orc-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;display:grid;grid-template-columns:84px 1fr auto;gap:14px;align-items:center}
+.orc-thumb{width:84px;height:84px;border-radius:10px;border:1px solid var(--line);object-fit:contain;background:#fff;padding:4px;cursor:pointer}
+@media (max-width:760px){
+  .prod-detail-grid{grid-template-columns:1fr}
+  .orc-card{grid-template-columns:64px 1fr;gap:10px}
+  .orc-card > :last-child{grid-column:1 / -1;justify-content:flex-start}
+}
 .price-tbl{width:100%;border-collapse:collapse;font-size:13px}
 .price-tbl th,.price-tbl td{padding:8px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
 .price-tbl th{font-size:11px;text-transform:uppercase;color:var(--muted);background:#f8fafc;position:sticky;top:0}
@@ -7068,11 +7098,28 @@ function renderCatProdutos() {
   if (!d) return `<div class="card"><div class="sub">Carregando catálogo real (1.323 produtos)...</div></div>`;
   const f = S.catProdFiltros;
   const fl = d.filtros || {};
+  const cntCat = fl.contagem_categorias || {};
   const linhasDisp = f.marca && fl.linhas_por_marca?.[f.marca] ? fl.linhas_por_marca[f.marca] : (fl.linhas || []);
   const podeEsg = Boolean(d.pode_marcar_esgotado);
+  const catsVis = [
+    ['', `Todos (${d.total_disponiveis})`],
+    ['metalizado', `✨ Metalizados & Personagens${cntCat.metalizado ? ` (${cntCat.metalizado})` : ''}`],
+    ['bubble', `🫧 Bubbles & Bolhas${cntCat.bubble ? ` (${cntCat.bubble})` : ''}`],
+    ['numero_letra', `🔢 Números & Letras${cntCat.numero_letra ? ` (${cntCat.numero_letra})` : ''}`],
+    ['latex_liso', `🎈 Látex Lisos${cntCat.latex_liso ? ` (${cntCat.latex_liso})` : ''}`],
+    ['kit_acessorio', `🎁 Kits & Acessórios${cntCat.kit_acessorio ? ` (${cntCat.kit_acessorio})` : ''}`],
+  ];
 
   return `
-    <div class="card" style="padding:12px;margin-bottom:12px">
+    <div class="pills" style="margin-bottom:10px">
+      ${catsVis.map(([k, l]) => `<button class="${(f.categoria || '') === k ? 'on' : ''}" onclick="S.catProdFiltros.categoria='${k}';S.catProdFiltros.marca='';S.catProdFiltros.linha_tipo='';carregarCatalogo('produtos',true)">${l}</button>`).join('')}
+    </div>
+
+    ${f.categoria === 'latex_liso' ? `<div class="row" style="gap:6px;margin-bottom:10px;flex-wrap:wrap">
+      ${['', 'Belbal', 'Qualatex', 'Sempertex', 'São Roque'].map((mk) => `<button type="button" class="btn xs ${(f.marca || '') === mk ? 'pri' : ''}" onclick="S.catProdFiltros.marca='${mk}';S.catProdFiltros.linha_tipo='';carregarCatalogo('produtos',true)">${mk || 'Todas as marcas'}</button>`).join('')}
+    </div>` : ''}
+
+    <div class="card" style="padding:12px;margin-bottom:14px">
       <div class="grid g4" style="gap:8px;margin-bottom:8px">
         <input class="input" placeholder="Buscar código, nome, tema ou cor..." value="${esc(f.q)}" oninput="S.catProdFiltros.q=this.value;clearTimeout(_catBuscaTimer);_catBuscaTimer=setTimeout(()=>carregarCatalogo('produtos',true),240)">
         <select class="input" onchange="S.catProdFiltros.marca=this.value;S.catProdFiltros.linha_tipo='';carregarCatalogo('produtos',true)">
@@ -7097,40 +7144,37 @@ function renderCatProdutos() {
           <option value="">Todos os tamanhos</option>
           ${(fl.tamanhos || []).map((t) => `<option value="${esc(t)}" ${f.tamanho === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
         </select>
-        <select class="input" onchange="S.catProdFiltros.categoria=this.value;carregarCatalogo('produtos',true)">
-          <option value="">Todas as categorias</option>
-          ${Object.entries(fl.categorias || {}).map(([k, v]) => `<option value="${esc(k)}" ${f.categoria === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}
-        </select>
         ${podeEsg ? `<select class="input" onchange="S.catProdFiltros.disponibilidade=this.value;carregarCatalogo('produtos',true)">
           <option value="todos" ${(!f.disponibilidade || f.disponibilidade === 'todos') ? 'selected' : ''}>Todos (${d.total_disponiveis + d.total_esgotados})</option>
           <option value="disponiveis" ${f.disponibilidade === 'disponiveis' ? 'selected' : ''}>Disponíveis (${d.total_disponiveis})</option>
           <option value="esgotados" ${f.disponibilidade === 'esgotados' ? 'selected' : ''}>Esgotados (${d.total_esgotados})</option>
-        </select>` : `<button class="btn sm" onclick="S.catProdFiltros={q:'',marca:'',linha_tipo:'',tema:'',cor:'',tamanho:'',categoria:'',disponibilidade:'',offset:0};carregarCatalogo('produtos',true)">Limpar filtros</button>`}
-      </div>
-      <div class="between" style="margin-top:8px;gap:8px;flex-wrap:wrap">
-        <div class="small">Exibindo <b>${(d.itens || []).length}</b> de <b>${d.total}</b> produto(s) · ${d.total_disponiveis} disponíveis · ${d.total_esgotados} esgotados (ocultos p/ cliente)</div>
-        ${(f.q || f.marca || f.linha_tipo || f.tema || f.cor || f.tamanho || f.categoria || (f.disponibilidade && f.disponibilidade !== 'todos')) ? `<button class="btn xs ghost" onclick="S.catProdFiltros={q:'',marca:'',linha_tipo:'',tema:'',cor:'',tamanho:'',categoria:'',disponibilidade:'',offset:0};carregarCatalogo('produtos',true)">Limpar filtros</button>` : ''}
+        </select>` : `<div></div>`}
+        <div class="row" style="justify-content:flex-end;gap:6px">
+          <span class="small"><b>${(d.itens || []).length}</b> de <b>${d.total}</b></span>
+          ${(f.q || f.marca || f.linha_tipo || f.tema || f.cor || f.tamanho || f.categoria || (f.disponibilidade && f.disponibilidade !== 'todos')) ? `<button class="btn xs ghost" onclick="S.catProdFiltros={q:'',marca:'',linha_tipo:'',tema:'',cor:'',tamanho:'',categoria:'',disponibilidade:'',offset:0};carregarCatalogo('produtos',true)">Limpar</button>` : ''}
+        </div>
       </div>
     </div>
 
     <div class="cat-grid">
       ${(d.itens || []).map((p) => `
         <div class="cat-card ${p.esgotado ? 'esg' : ''}">
-          <div class="cat-img-wrap">
+          <div class="cat-img-wrap" onclick="abrirFichaProduto(${p.id})" title="Clique para ampliar e ver detalhes">
             ${p.esgotado ? `<span class="cat-esg-rib">ESGOTADO</span>` : ''}
+            ${p.tamanho ? `<span class="cat-size-rib">${esc(p.tamanho)}</span>` : ''}
             <img src="${esc(p.foto_url)}" alt="${esc(p.nome)}" loading="lazy" onerror="this.style.opacity='.2'">
+            <span class="cat-zoom-hint">Ver detalhes</span>
           </div>
           <div class="cat-body">
             <div class="between" style="gap:4px">
-              <span class="mono" style="font-size:11.5px;font-weight:700;color:var(--brand)">${esc(p.codigo)}</span>
-              ${p.tamanho ? `<span class="badge" style="font-size:10.5px">${esc(p.tamanho)}</span>` : ''}
+              <span class="small" style="font-weight:700;color:var(--brand)">${esc(p.marca)}${p.linha_tipo ? ' · ' + esc(p.linha_tipo) : ''}</span>
+              <span class="mono small">${esc(p.codigo)}</span>
             </div>
-            <div style="font-weight:700;font-size:13.5px;line-height:1.25">${esc(p.nome)}</div>
-            <div class="small">${esc(p.marca)} · ${esc(p.linha_tipo)}${p.cor ? ' · ' + esc(p.cor) : ''}</div>
-            ${p.tempo_sustentacao ? `<div class="small" style="color:#0369a1;font-weight:600">⏱ ${esc(p.tempo_sustentacao)}</div>` : ''}
+            <div class="cat-title" onclick="abrirFichaProduto(${p.id})">${esc(p.nome)}</div>
+            ${p.cor || p.tempo_sustentacao ? `<div class="small">${p.cor ? esc(p.cor) : ''}${p.cor && p.tempo_sustentacao ? ' · ' : ''}${p.tempo_sustentacao ? `<span style="color:#0369a1;font-weight:600">⏱ ${esc(p.tempo_sustentacao)}</span>` : ''}</div>` : ''}
             <div class="cat-prices">
-              ${p.preco_ar != null ? `<span class="cat-pchip ar">Ar ${brl(p.preco_ar)}</span>` : ''}
               ${p.preco_gas != null ? `<span class="cat-pchip gas">Gás ${brl(p.preco_gas)}</span>` : ''}
+              ${p.preco_ar != null ? `<span class="cat-pchip ar">Ar ${brl(p.preco_ar)}</span>` : ''}
               ${p.preco_vazio != null ? `<span class="cat-pchip">Vazio ${brl(p.preco_vazio)}</span>` : ''}
             </div>
             <div class="row" style="gap:5px;margin-top:auto;padding-top:6px;flex-wrap:wrap">
@@ -7138,13 +7182,118 @@ function renderCatProdutos() {
                 ${p.preco_gas != null ? `<button class="btn xs pri" style="flex:1" onclick='addCarrinhoCat(${JSON.stringify({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'gas', preco_unit: p.preco_gas, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor }).replace(/'/g, '&#39;')})'>+ Gás</button>` : ''}
                 ${p.preco_ar != null ? `<button class="btn xs" style="flex:1" onclick='addCarrinhoCat(${JSON.stringify({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'ar', preco_unit: p.preco_ar, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor }).replace(/'/g, '&#39;')})'>+ Ar</button>` : ''}
               ` : `<span class="small" style="color:var(--err);font-weight:600">Oculto p/ cliente</span>`}
-              ${podeEsg ? `<button class="btn xs ${p.esgotado ? 'ok' : 'ghost'}" onclick="alternarEsgotadoProd(${p.id},${p.esgotado ? 'false' : 'true'})">${p.esgotado ? 'Reativar' : 'Esgotado'}</button>` : ''}
+              ${podeEsg ? `<button class="btn xs ${p.esgotado ? 'ok' : 'ghost'}" onclick="alternarEsgotadoProd(${p.id},${p.esgotado ? 'false' : 'true'})">${p.esgotado ? 'Reativar' : 'Esg.'}</button>` : ''}
             </div>
           </div>
         </div>
       `).join('') || `<div class="card empty" style="grid-column:1/-1"><b>Nenhum produto encontrado neste filtro</b></div>`}
     </div>
     ${(d.itens || []).length < d.total ? `<div style="text-align:center;margin-top:14px"><button class="btn sm" onclick="S.catProdFiltros.offset=(S.catProdData?.itens?.length||0);carregarCatalogo('produtos',false)">Carregar mais (${d.total - (d.itens || []).length} restantes)</button></div>` : ''}`;
+}
+
+let _FP = null;
+async function abrirFichaProduto(idOuCod) {
+  try {
+    const p = await api('/api/catalogo/produtos/' + encodeURIComponent(idOuCod));
+    const modoInit = p.preco_gas != null ? 'gas' : p.preco_ar != null ? 'ar' : 'vazio';
+    _FP = { prod: p, modo: modoInit, qtd: 1 };
+    renderModalFichaProduto();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+function renderModalFichaProduto() {
+  if (!_FP) return;
+  const p = _FP.prod;
+  const precoSel = _FP.modo === 'gas' ? p.preco_gas : _FP.modo === 'vazio' ? p.preco_vazio : p.preco_ar;
+  const subtot = (Number(precoSel) || 0) * _FP.qtd;
+  abrirModal(`
+    <div class="dh">
+      <div>
+        <h3>${esc(p.nome)}</h3>
+        <div class="small"><span class="mono" style="color:var(--brand);font-weight:700">${esc(p.codigo)}</span> · ${esc(p.marca)}${p.linha_tipo ? ' · ' + esc(p.linha_tipo) : ''}${p.tamanho ? ' · Tam. ' + esc(p.tamanho) : ''}</div>
+      </div>
+      <button class="btn xs ghost" onclick="fecharModal()">Fechar</button>
+    </div>
+    <div class="db">
+      <div class="prod-detail-grid">
+        <div class="prod-detail-img" onclick="verImagemAmpliada('${esc(p.foto_url)}','${esc(p.codigo + ' · ' + p.nome)}')" title="Clique para ampliar em tela cheia">
+          ${p.esgotado ? `<span class="cat-esg-rib">ESGOTADO</span>` : ''}
+          <img src="${esc(p.foto_url)}" alt="${esc(p.nome)}">
+          <span class="cat-zoom-hint" style="opacity:.9">🔍 Ampliar foto</span>
+        </div>
+        <div>
+          <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">
+            <span class="badge brand">${esc(p.marca)}</span>
+            ${p.linha_tipo ? `<span class="badge">${esc(p.linha_tipo)}</span>` : ''}
+            ${p.tamanho ? `<span class="badge">${esc(p.tamanho)}</span>` : ''}
+            ${p.cor ? `<span class="badge">${esc(p.cor)}</span>` : ''}
+            ${(p.temas || []).map((t) => `<span class="badge">${esc(t)}</span>`).join('')}
+          </div>
+
+          ${p.tempo_sustentacao ? `<div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:9px 12px;margin-bottom:10px;font-size:13px;color:#0369a1">
+            <b>⏱ Tempo de sustentação:</b> ${esc(p.tempo_sustentacao)}
+          </div>` : ''}
+
+          <div class="small" style="font-weight:700;margin-bottom:4px">Escolha como o cliente vai levar:</div>
+          <div class="mode-pick">
+            ${p.preco_gas != null ? `<button type="button" class="mode-pick-btn ${_FP.modo === 'gas' ? 'on' : ''}" onclick="_FP.modo='gas';renderModalFichaProduto()">
+              <div class="small">Cheio c/ Gás</div>
+              <div class="mono" style="font-size:16px;font-weight:800;color:#1d4ed8;margin-top:2px">${brl(p.preco_gas)}</div>
+            </button>` : ''}
+            ${p.preco_ar != null ? `<button type="button" class="mode-pick-btn ${_FP.modo === 'ar' ? 'on' : ''}" onclick="_FP.modo='ar';renderModalFichaProduto()">
+              <div class="small">Cheio c/ Ar</div>
+              <div class="mono" style="font-size:16px;font-weight:800;color:#047857;margin-top:2px">${brl(p.preco_ar)}</div>
+            </button>` : ''}
+            ${p.preco_vazio != null ? `<button type="button" class="mode-pick-btn ${_FP.modo === 'vazio' ? 'on' : ''}" onclick="_FP.modo='vazio';renderModalFichaProduto()">
+              <div class="small">Vazio / Pct</div>
+              <div class="mono" style="font-size:16px;font-weight:800;color:var(--ink);margin-top:2px">${brl(p.preco_vazio)}</div>
+            </button>` : ''}
+          </div>
+
+          ${!p.esgotado ? `<div class="between" style="background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0;gap:10px">
+            <div class="row" style="gap:8px">
+              <span class="small" style="font-weight:700">Qtd:</span>
+              <button type="button" class="btn xs" onclick="_FP.qtd=Math.max(1,_FP.qtd-1);renderModalFichaProduto()">−</button>
+              <b class="mono" style="font-size:16px;min-width:24px;text-align:center">${_FP.qtd}</b>
+              <button type="button" class="btn xs" onclick="_FP.qtd++;renderModalFichaProduto()">+</button>
+            </div>
+            <div style="text-align:right">
+              <div class="small">Subtotal</div>
+              <div class="mono" style="font-size:18px;font-weight:800;color:var(--brand)">${brl(subtot)}</div>
+            </div>
+          </div>` : `<div class="card" style="background:var(--err-bg);color:var(--err);padding:10px;margin:10px 0;font-weight:600">Produto marcado como ESGOTADO (oculto para clientes).</div>`}
+
+          ${(p.variantes || []).length ? `<div style="margin-top:12px">
+            <div class="small" style="font-weight:700;margin-bottom:4px">Outros tamanhos / opções de ${esc(p.marca)} · ${esc(p.linha_tipo)}:</div>
+            <div class="var-grid">
+              ${p.variantes.slice(0, 10).map((v) => `<button type="button" class="var-chip" onclick="abrirFichaProduto(${v.id})">
+                <img src="${esc(v.foto_url)}" alt="">
+                <span>${esc(v.tamanho || v.cor || v.nome)}</span>
+              </button>`).join('')}
+            </div>
+          </div>` : ''}
+        </div>
+      </div>
+    </div>
+    <div class="df">
+      <div class="row" style="gap:6px;flex-wrap:wrap">
+        <button class="btn sm" onclick="copiar('${esc(p.codigo)}','Código ${esc(p.codigo)} copiado!')">Copiar código</button>
+        ${p.pode_marcar_esgotado ? `<button class="btn sm ${p.esgotado ? 'ok' : 'ghost'}" onclick="alternarEsgotadoProd(${p.id},${p.esgotado ? 'false' : 'true'}).then(()=>fecharModal())">${p.esgotado ? 'Reativar no catálogo' : 'Marcar Esgotado'}</button>` : ''}
+      </div>
+      ${!p.esgotado ? `<button class="btn sm pri" onclick="adicionarDaFichaProduto()">+ Adicionar ${_FP.qtd}× à Montagem (${brl(subtot)})</button>` : ''}
+    </div>`, { wide: true });
+}
+
+function adicionarDaFichaProduto() {
+  if (!_FP) return;
+  const p = _FP.prod;
+  const preco = _FP.modo === 'gas' ? p.preco_gas : _FP.modo === 'vazio' ? p.preco_vazio : p.preco_ar;
+  const idx = S.cfgStudio.itens.findIndex((x) => (x.tipo || 'produto') === 'produto' && x.codigo === p.codigo && x.modo === _FP.modo);
+  if (idx >= 0) S.cfgStudio.itens[idx].qtd += _FP.qtd;
+  else S.cfgStudio.itens.push({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: _FP.modo, preco_unit: Number(preco) || 0, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor, qtd: _FP.qtd });
+  fecharModal();
+  toast(`${_FP.qtd}× ${p.nome} adicionado à montagem!`, 'ok');
+  render();
 }
 
 async function alternarEsgotadoProd(id, esgotado) {
@@ -7155,21 +7304,32 @@ async function alternarEsgotadoProd(id, esgotado) {
   } catch (e) { toast(e.message, 'err'); }
 }
 
+function renderCapaModelo(m) {
+  if (m.foto_real) return `<img src="${esc(m.foto_real)}" alt="${esc(m.nome)}" loading="lazy">`;
+  const fts = (m.fotos_preview && m.fotos_preview.length) ? m.fotos_preview : (m.foto_sku_destaque ? [m.foto_sku_destaque] : []);
+  if (fts.length === 1) return `<img src="${esc(fts[0])}" alt="${esc(m.nome)}" loading="lazy">`;
+  if (fts.length > 1) {
+    return `<div class="cat-collage ${fts.length === 2 ? 'c2' : ''}">${fts.slice(0, 4).map((u) => `<img src="${esc(u)}" alt="${esc(m.nome)}" loading="lazy">`).join('')}</div>`;
+  }
+  return `<div style="text-align:center;color:var(--muted);font-size:12px;padding:12px"><b class="mono" style="font-size:16px;color:var(--brand);display:block;margin-bottom:4px">${esc(m.codigo)}</b>${esc(m.categoria_nome)}<br><span style="font-size:11px">${m.itens.length} itens na composição</span></div>`;
+}
+
 function renderCatModelos() {
   const d = S.catModData;
-  if (!d) return `<div class="card"><div class="sub">Carregando modelos e receitas do caderno...</div></div>`;
+  if (!d) return `<div class="card"><div class="sub">Carregando decorações e arranjos reais...</div></div>`;
   const f = S.catModFiltros;
   const fl = d.filtros || {};
   const podeEsg = Boolean(d.pode_marcar_esgotado);
 
   return `
-    <div class="card" style="padding:12px;margin-bottom:12px">
-      <div class="grid g4" style="gap:8px">
-        <input class="input" placeholder="Buscar DEC-001, tema, balão ou insumo..." value="${esc(f.q)}" oninput="S.catModFiltros.q=this.value;clearTimeout(_catBuscaTimer);_catBuscaTimer=setTimeout(()=>carregarCatalogo('modelos'),240)">
-        <select class="input" onchange="S.catModFiltros.categoria=this.value;carregarCatalogo('modelos')">
-          <option value="">Todas as categorias</option>
-          ${Object.entries(fl.categorias || {}).map(([k, v]) => `<option value="${esc(k)}" ${f.categoria === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}
-        </select>
+    <div class="pills" style="margin-bottom:10px">
+      <button class="${!f.categoria ? 'on' : ''}" onclick="S.catModFiltros.categoria='';carregarCatalogo('modelos')">Todas (${d.total})</button>
+      ${Object.entries(fl.categorias || {}).map(([k, v]) => `<button class="${f.categoria === k ? 'on' : ''}" onclick="S.catModFiltros.categoria='${esc(k)}';carregarCatalogo('modelos')">${esc(v)}</button>`).join('')}
+    </div>
+
+    <div class="card" style="padding:12px;margin-bottom:14px">
+      <div class="grid g3" style="gap:8px">
+        <input class="input" placeholder="Buscar DEC-001, tema, balão ou cor..." value="${esc(f.q)}" oninput="S.catModFiltros.q=this.value;clearTimeout(_catBuscaTimer);_catBuscaTimer=setTimeout(()=>carregarCatalogo('modelos'),240)">
         <select class="input" onchange="S.catModFiltros.tema=this.value;carregarCatalogo('modelos')">
           <option value="">Todos os temas</option>
           ${(fl.temas || []).map((t) => `<option value="${esc(t)}" ${f.tema === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
@@ -7178,46 +7338,88 @@ function renderCatModelos() {
           <option value="todos" ${(!f.disponibilidade || f.disponibilidade === 'todos') ? 'selected' : ''}>Todos (${d.total})</option>
           <option value="disponiveis" ${f.disponibilidade === 'disponiveis' ? 'selected' : ''}>Disponíveis</option>
           <option value="esgotados" ${f.disponibilidade === 'esgotados' ? 'selected' : ''}>Esgotados (${d.total_esgotados || 0})</option>
-        </select>` : `<div class="small" style="display:flex;align-items:center">${d.total} modelo(s) reais</div>`}
+        </select>` : `<div class="small" style="display:flex;align-items:center">${d.total} decoração(ões) oficiais</div>`}
       </div>
     </div>
 
     <div class="cat-grid">
       ${(d.itens || []).map((m) => `
         <div class="cat-card ${m.esgotado ? 'esg' : ''}">
-          <div class="cat-img-wrap" style="cursor:pointer" onclick="abrirDetalheModelo('${esc(m.codigo)}')">
+          <div class="cat-img-wrap" onclick="abrirDetalheModelo('${esc(m.codigo)}')" title="Clique para ver composição e personalizar">
             ${m.esgotado ? `<span class="cat-esg-rib">ESGOTADO</span>` : ''}
-            ${(m.foto_real || m.foto_sku_destaque)
-              ? `<img src="${esc(m.foto_real || m.foto_sku_destaque)}" alt="${esc(m.nome)}" loading="lazy">`
-              : `<div style="text-align:center;color:var(--muted);font-size:12px;padding:12px"><b class="mono" style="font-size:15px;color:var(--brand);display:block">${esc(m.codigo)}</b>Arranjo do catálogo<br><span style="font-size:11px">(adicione foto real da loja)</span></div>`}
+            <span class="cat-size-rib">${esc(m.categoria_nome)}</span>
+            ${renderCapaModelo(m)}
+            <span class="cat-zoom-hint">Ver composição</span>
           </div>
           <div class="cat-body">
             <div class="between" style="gap:4px">
               <span class="mono" style="font-size:11.5px;font-weight:700;color:var(--brand)">${esc(m.codigo)}</span>
-              <span class="badge" style="font-size:10.5px">${esc(m.categoria_nome)}</span>
+              <span class="small">~${m.minutos_montagem} min</span>
             </div>
-            <div style="font-weight:700;font-size:13.5px;line-height:1.25;cursor:pointer" onclick="abrirDetalheModelo('${esc(m.codigo)}')">${esc(m.nome)}</div>
-            <div class="small">${esc(m.tema)} · ${m.itens.length} item(ns) · ~${m.minutos_montagem} min</div>
+            <div class="cat-title" onclick="abrirDetalheModelo('${esc(m.codigo)}')">${esc(m.nome)}</div>
+            <div class="small">${esc(m.tema)} · ${m.itens.length} item(ns)</div>
             <div class="cat-prices">
               <span class="cat-pchip ${m.usa_gas ? 'gas' : 'ar'}">${brl(m.preco_venda)}</span>
-              <span class="cat-pchip">${m.preco_modo === 'tabela' ? 'Preço tabela' : 'Composição auto'}</span>
+              <span class="cat-pchip">${m.preco_modo === 'tabela' ? 'Tabela' : 'Auto'}</span>
               ${m.tem_item_esgotado ? `<span class="badge err" style="font-size:10px">Insumo esgotado</span>` : ''}
             </div>
             <div class="row" style="gap:5px;margin-top:auto;padding-top:6px;flex-wrap:wrap">
-              <button class="btn xs" style="flex:1" onclick="abrirDetalheModelo('${esc(m.codigo)}')">Composição</button>
-              ${!m.esgotado ? `<button class="btn xs pri" onclick='addCarrinhoCat(${JSON.stringify({ tipo: 'modelo', codigo: m.codigo, nome: m.nome, foto_url: m.foto_real || m.foto_sku_destaque || '', modo: m.usa_gas ? 'gas' : 'ar', preco_unit: m.preco_venda }).replace(/'/g, '&#39;')})'>+ Seleção</button>` : ''}
+              <button class="btn xs" style="flex:1" onclick="abrirDetalheModelo('${esc(m.codigo)}')">Ver detalhes</button>
+              ${!m.esgotado ? `<button class="btn xs pri" onclick='addCarrinhoCat(${JSON.stringify({ tipo: 'modelo', codigo: m.codigo, nome: m.nome, foto_url: m.foto_real || m.foto_sku_destaque || '', modo: m.usa_gas ? 'gas' : 'ar', preco_unit: m.preco_venda }).replace(/'/g, '&#39;')})'>+ Montagem</button>` : ''}
               ${podeEsg ? `<button class="btn xs ghost" onclick="alternarEsgotadoMod(${m.id},${m.esgotado ? 'false' : 'true'})">${m.esgotado ? 'Ativar' : 'Esg.'}</button>` : ''}
             </div>
           </div>
         </div>
-      `).join('') || `<div class="card empty" style="grid-column:1/-1"><b>Nenhum modelo encontrado</b></div>`}
+      `).join('') || `<div class="card empty" style="grid-column:1/-1"><b>Nenhuma decoração encontrada</b></div>`}
     </div>`;
+}
+
+async function carregarModeloNoConfigurador(codigo) {
+  try {
+    const m = await api('/api/catalogo/modelos/' + encodeURIComponent(codigo));
+    S.cfgStudio.formato = m.nome;
+    S.cfgStudio.itens.length = 0;
+    const skusAdicionados = [];
+    for (const it of (m.itens || [])) {
+      if (it.codigo_sku && !it.sku_esgotado) {
+        S.cfgStudio.itens.push({
+          tipo: 'produto',
+          codigo: it.codigo_sku,
+          nome: it.sku_nome || it.item,
+          foto_url: it.sku_foto || '',
+          modo: it.modo || 'ar',
+          preco_unit: Number(it.preco_unit_venda) || 0,
+          qtd: Number(it.qtd) || 1,
+        });
+        skusAdicionados.push(it.codigo_sku);
+      }
+    }
+    if (!skusAdicionados.length) {
+      S.cfgStudio.itens.push({
+        tipo: 'modelo',
+        codigo: m.codigo,
+        nome: m.nome,
+        foto_url: m.foto_real || m.foto_sku_destaque || '',
+        modo: m.usa_gas ? 'gas' : 'ar',
+        preco_unit: Number(m.preco_venda) || 0,
+        qtd: 1,
+      });
+    }
+    if (m.personalizacao_valor > 0) {
+      S.cfgStudio.personalizacao = true;
+      S.cfgStudio.valor_pers = Number(m.personalizacao_valor) || 31.10;
+    }
+    S.cfgStudio.passo = 4;
+    fecharModal();
+    toast(`${m.codigo} carregado na sua montagem!`, 'ok');
+    ir('catalogo', 'configurador');
+  } catch (e) { toast(e.message, 'err'); }
 }
 
 async function alternarEsgotadoMod(id, esgotado) {
   try {
     await api(`/api/catalogo/modelos/${id}/esgotado`, { method: 'POST', body: { esgotado } });
-    toast(esgotado ? 'Modelo marcado como ESGOTADO.' : 'Modelo reativado!', 'ok');
+    toast(esgotado ? 'Decoração marcada como ESGOTADA.' : 'Decoração reativada!', 'ok');
     await carregarCatalogo('modelos');
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -7225,13 +7427,16 @@ async function alternarEsgotadoMod(id, esgotado) {
 async function abrirDetalheModelo(codigo) {
   try {
     const m = await api('/api/catalogo/modelos/' + encodeURIComponent(codigo));
+    const fotosShow = m.foto_real ? [m.foto_real] : (m.fotos_preview || (m.foto_sku_destaque ? [m.foto_sku_destaque] : []));
     abrirModal(`
       <div class="dh">
         <div><h3>${esc(m.codigo)} · ${esc(m.nome)}</h3><div class="small">${esc(m.categoria_nome)} · ${esc(m.tema)} · Tempo estimado: ${m.minutos_montagem} min</div></div>
         <button class="btn xs ghost" onclick="fecharModal()">Fechar</button>
       </div>
       <div class="db">
-        ${(m.foto_real || m.foto_sku_destaque) ? `<div style="text-align:center;margin-bottom:12px"><img src="${esc(m.foto_real || m.foto_sku_destaque)}" style="max-height:220px;max-width:100%;object-fit:contain;border:1px solid var(--line);border-radius:12px;padding:6px;background:#fff"></div>` : ''}
+        ${fotosShow.length ? `<div class="row" style="justify-content:center;gap:10px;margin-bottom:14px;flex-wrap:wrap">
+          ${fotosShow.map((u) => `<img src="${esc(u)}" style="height:${fotosShow.length === 1 ? '220px' : '120px'};max-width:100%;object-fit:contain;border:1px solid var(--line);border-radius:12px;padding:6px;background:#fff;cursor:zoom-in" onclick="verImagemAmpliada('${esc(u)}','${esc(m.codigo + ' · ' + m.nome)}')">`).join('')}
+        </div>` : ''}
         ${m.descricao ? `<div class="card" style="padding:10px;margin-bottom:10px;background:#f8fafc"><b>Descrição / Montagem:</b> ${esc(m.descricao)}</div>` : ''}
         <div class="between" style="margin-bottom:8px;flex-wrap:wrap;gap:6px">
           <b>Composição & Lista de Separação (${m.itens.length} itens)</b>
@@ -7243,7 +7448,7 @@ async function abrirDetalheModelo(codigo) {
         <div class="card flush" style="margin-bottom:10px">
           ${m.itens.map((it) => `<div class="item-row" style="padding:8px 12px">
             <div class="row" style="gap:8px;flex:1;min-width:180px">
-              ${it.sku_foto ? `<img src="${esc(it.sku_foto)}" style="width:38px;height:38px;object-fit:contain;border:1px solid var(--line);border-radius:6px;background:#fff">` : ''}
+              ${it.sku_foto ? `<img src="${esc(it.sku_foto)}" style="width:42px;height:42px;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer" onclick="${it.codigo_sku ? `abrirFichaProduto('${esc(it.codigo_sku)}')` : `verImagemAmpliada('${esc(it.sku_foto)}','${esc(it.item)}')`}">` : ''}
               <div>
                 <div style="font-weight:600;font-size:13px">${esc(it.qtd)}× ${esc(it.item)} ${it.codigo_sku ? `<span class="mono small">[${esc(it.codigo_sku)}]</span>` : ''}</div>
                 <div class="small">${it.modo === 'gas' ? 'Cheio c/ Gás Hélio' : 'Cheio c/ Ar'}${it.sku_esgotado ? ' · <b style="color:var(--err)">SKU ESGOTADO</b>' : ''}</div>
@@ -7251,15 +7456,18 @@ async function abrirDetalheModelo(codigo) {
             </div>
             <div class="mono" style="font-size:13px;font-weight:700">${brl(it.subtotal_venda)}</div>
           </div>`).join('')}
-          ${m.personalizacao_valor > 0 ? `<div class="item-row" style="padding:8px 12px;background:#fffbeb"><div><b>Personalização inclusa na receita</b></div><div class="mono"><b>${brl(m.personalizacao_valor)}</b></div></div>` : ''}
+          ${m.personalizacao_valor > 0 ? `<div class="item-row" style="padding:8px 12px;background:#fffbeb"><div><b>Personalização inclusa</b></div><div class="mono"><b>${brl(m.personalizacao_valor)}</b></div></div>` : ''}
         </div>
       </div>
       <div class="df">
         <div class="row" style="gap:6px;flex-wrap:wrap">
           ${S.eu?.gestao ? `<button class="btn sm" onclick="abrirEditarModelo(${m.id})">Editar / Foto real / Preço</button>` : ''}
-          <button class="btn sm" onclick="copiar('${esc(m.codigo)}','Código ${esc(m.codigo)} copiado p/ o Gestor!')">Copiar código ${esc(m.codigo)}</button>
+          <button class="btn sm" onclick="copiar('${esc(m.codigo)}','Código ${esc(m.codigo)} copiado p/ o Gestor!')">Copiar ${esc(m.codigo)}</button>
         </div>
-        <button class="btn sm pri" onclick='addCarrinhoCat(${JSON.stringify({ tipo: 'modelo', codigo: m.codigo, nome: m.nome, foto_url: m.foto_real || m.foto_sku_destaque || '', modo: m.usa_gas ? 'gas' : 'ar', preco_unit: m.preco_venda }).replace(/'/g, '&#39;')});fecharModal()'>+ Adicionar à Seleção</button>
+        <div class="row" style="gap:6px;flex-wrap:wrap">
+          ${!m.esgotado ? `<button class="btn sm" onclick="carregarModeloNoConfigurador('${esc(m.codigo)}')">✨ Personalizar no Montador IA</button>
+          <button class="btn sm pri" onclick='addCarrinhoCat(${JSON.stringify({ tipo: 'modelo', codigo: m.codigo, nome: m.nome, foto_url: m.foto_real || m.foto_sku_destaque || '', modo: m.usa_gas ? 'gas' : 'ar', preco_unit: m.preco_venda }).replace(/'/g, '&#39;')});fecharModal()'>+ Adicionar à Montagem</button>` : ''}
+        </div>
       </div>`, { wide: true });
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -7331,21 +7539,20 @@ async function salvarModeloForm(f, id) {
 
 function renderCatPricing() {
   const d = S.catPricingData;
-  if (!d) return `<div class="card"><div class="sub">Carregando Central de Pricing...</div></div>`;
+  if (!d) return `<div class="card"><div class="sub">Carregando Tabela de Preços...</div></div>`;
   const podeEd = Boolean(d.pode_editar);
   const grupos = d.grupos || {};
 
   return `
+    <div class="pills" style="margin-bottom:10px">
+      <button class="${!S.catPricingGrupo ? 'on' : ''}" onclick="S.catPricingGrupo='';carregarCatalogo('pricing')">Todas as seções</button>
+      ${Object.entries(grupos).map(([k, v]) => `<button class="${S.catPricingGrupo === k ? 'on' : ''}" onclick="S.catPricingGrupo='${esc(k)}';carregarCatalogo('pricing')">${esc(v)}</button>`).join('')}
+    </div>
+
     <div class="card" style="padding:12px;margin-bottom:12px">
-      <div class="row" style="gap:8px;flex-wrap:wrap;justify-content:space-between">
-        <div class="row" style="gap:8px;flex:1;flex-wrap:wrap">
-          <input class="input" style="max-width:280px" placeholder="Buscar balão, tamanho, arco, gás..." value="${esc(S.catPricingBusca)}" oninput="S.catPricingBusca=this.value;clearTimeout(_catBuscaTimer);_catBuscaTimer=setTimeout(()=>carregarCatalogo('pricing'),220)">
-          <select class="input" style="max-width:260px" onchange="S.catPricingGrupo=this.value;carregarCatalogo('pricing')">
-            <option value="">Todas as seções (${(d.itens || []).length})</option>
-            ${Object.entries(grupos).map(([k, v]) => `<option value="${esc(k)}" ${S.catPricingGrupo === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}
-          </select>
-        </div>
-        <div class="small">${podeEd ? 'Alterou um valor aqui → atualiza automaticamente o Catálogo e as 178 receitas!' : 'Tabela de preços de venda (somente Gestão altera valores)'}</div>
+      <div class="between" style="gap:8px;flex-wrap:wrap">
+        <input class="input" style="max-width:320px" placeholder="Buscar balão, tamanho, arco, gás..." value="${esc(S.catPricingBusca)}" oninput="S.catPricingBusca=this.value;clearTimeout(_catBuscaTimer);_catBuscaTimer=setTimeout(()=>carregarCatalogo('pricing'),220)">
+        <div class="small">${podeEd ? 'Alterou um valor aqui → atualiza automaticamente o Catálogo e as 178 decorações!' : 'Tabela oficial de preços de venda (somente Gestão altera valores)'}</div>
       </div>
     </div>
 
@@ -7492,17 +7699,25 @@ function renderCatFontes() {
       </div>
     </div>
 
+    <div class="pills" style="margin-bottom:10px">
+      ${[['', 'Todas (88)'], ['cursiva', 'Cursivas (1–49)'], ['forma', 'Forma (50–74)'], ['personagem', 'Personagens (75–88)']].map(([k, l]) => `<button class="${estF === k ? 'on' : ''}" onclick="S.catFontesEstilo='${k}';render()">${l}</button>`).join('')}
+    </div>
+
     <div class="font-live-grid">
-      ${fontes.map((x) => `
-        <button type="button" class="font-live-card" style="${fundoEscuro ? 'background:#1e293b;color:#fff' : ''}" onclick="S.cfgStudio.personalizacao=true;S.cfgStudio.fonte_numero=${x.numero};S.cfgStudio.texto=S.catFontesPreview||'Parabéns Ana!';S.cfgStudio.passo=4;ir('catalogo','configurador')">
+      ${fontes.map((x) => {
+        const isPersOnly = !S.eu?.gestao && S.eu?.funcao === 'personalizacao';
+        const acaoClick = isPersOnly
+          ? `abrirModal('<div class=dh><h3>Fonte #${x.numero} · ${esc(x.nome)}</h3><button class=\\'btn xs ghost\\' onclick=fecharModal()>Fechar</button></div><div class=db style=\\'text-align:center;padding:28px 16px;${fundoEscuro ? 'background:#1e293b;color:#fff' : ''}\\'><div style=\\'font-family:${x.web_font || "'Great Vibes', cursive"};font-size:52px;color:${corHex};line-height:1.25\\'>'+esc(S.catFontesPreview||'Parabéns Ana!')+'</div><div class=small style=margin-top:14px>Estilo: ${esc(x.estilo)} · Nº ${x.numero}</div></div>')`
+          : `S.cfgStudio.personalizacao=true;S.cfgStudio.fonte_numero=${x.numero};S.cfgStudio.texto=S.catFontesPreview||'Parabéns Ana!';S.cfgStudio.passo=4;ir('catalogo','configurador')`;
+        return `<button type="button" class="font-live-card" style="${fundoEscuro ? 'background:#1e293b;color:#fff' : ''}" onclick="${acaoClick}">
           <div class="between" style="width:100%;gap:6px">
             <span style="font-size:12px;font-weight:700;${fundoEscuro ? 'color:#93c5fd' : 'color:var(--brand)'}"><span class="mono">#${x.numero}</span> · ${esc(x.nome)}</span>
             <span class="badge" style="font-size:10px">${esc(x.estilo)}</span>
           </div>
           <div class="font-live-sample" style="font-family:${x.web_font || "'Great Vibes', cursive"};color:${corHex}">${esc(prevTxt)}</div>
-          <div class="small" style="${fundoEscuro ? 'color:#cbd5e1' : ''}">Clique para aplicar no Configurador IA →</div>
-        </button>
-      `).join('')}
+          <div class="small" style="${fundoEscuro ? 'color:#cbd5e1' : ''}">${isPersOnly ? 'Clique para ampliar visualização →' : 'Clique para aplicar na Minha Montagem →'}</div>
+        </button>`;
+      }).join('')}
     </div>`;
 }
 
@@ -7592,9 +7807,9 @@ function renderCatConfigurador() {
       </div>
       <div class="cat-grid" style="grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px;max-height:460px;overflow-y:auto;padding-right:2px">
         ${(res.itens || []).map((p) => `<div class="cat-card">
-          <div class="cat-img-wrap" style="height:105px;padding:4px"><img src="${esc(p.foto_url)}" alt="${esc(p.nome)}" loading="lazy"></div>
+          <div class="cat-img-wrap" style="height:105px;padding:4px" onclick="abrirFichaProduto(${p.id})" title="Ver detalhes do balão"><img src="${esc(p.foto_url)}" alt="${esc(p.nome)}" loading="lazy"></div>
           <div class="cat-body" style="padding:7px 8px">
-            <div style="font-weight:700;font-size:12px;line-height:1.2">${esc(p.nome)}</div>
+            <div class="cat-title" style="font-size:12px;line-height:1.2" onclick="abrirFichaProduto(${p.id})">${esc(p.nome)}</div>
             <div class="small" style="font-size:11px">${esc(p.marca)} · ${esc(p.tamanho || p.linha_tipo)}</div>
             <div class="row" style="gap:4px;margin-top:auto;padding-top:4px">
               ${p.preco_gas != null ? `<button type="button" class="btn xs pri" style="flex:1;padding:4px 5px;font-size:11px" onclick='addItemCfgStudio(${JSON.stringify({ codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'gas', preco_unit: p.preco_gas, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor }).replace(/'/g, '&#39;')})'>+ Gás ${brl(p.preco_gas)}</button>` : ''}
@@ -7819,26 +8034,29 @@ function renderCatSelecoes() {
   const d = S.catSelecoesData;
   if (!d) return `<div class="card"><div class="sub">Carregando orçamentos gerados para clientes...</div></div>`;
   return `
-    <div class="card flush">
+    <div>
       ${(d.itens || []).map((s) => `
-        <div class="item-row">
-          <div style="flex:1;min-width:220px">
-            <div class="row" style="gap:6px;flex-wrap:wrap">
-              <b class="mono" style="color:var(--brand)">${esc(s.codigo)}</b>
-              <b>${esc(s.titulo)}</b>
+        <div class="orc-card">
+          ${s.imagem_preview
+            ? `<img class="orc-thumb" src="${esc(s.imagem_preview)}" alt="${esc(s.titulo)}" onclick="window.open('/vitrine/${esc(s.token)}','_blank')">`
+            : `<div class="orc-thumb" style="display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--brand);font-size:12px;background:var(--brand-soft)">${esc(s.codigo)}</div>`}
+          <div style="min-width:0">
+            <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:4px">
+              <b class="mono" style="color:var(--brand);font-size:14px">${esc(s.codigo)}</b>
+              <b style="font-size:15px">${esc(s.titulo)}</b>
               ${s.tem_imagem_ia ? `<span class="badge acc">✨ Com simulação IA</span>` : ''}
               <span class="badge ok">${brl(s.valor_total)}</span>
             </div>
-            <div class="small">${s.cliente_nome ? esc(s.cliente_nome) + ' · ' : ''}${(s.itens || []).length} item(ns)${s.texto_personalizacao ? ` · Personalização: "${esc(s.texto_personalizacao)}"${s.fonte_numero ? ' (Fonte #' + s.fonte_numero + ')' : ''}` : ''}</div>
+            <div class="small">${s.cliente_nome ? `<b>${esc(s.cliente_nome)}</b> · ` : ''}${(s.itens || []).length} item(ns)${s.texto_personalizacao ? ` · ✍ "${esc(s.texto_personalizacao)}"${s.fonte_numero ? ' (Fonte #' + s.fonte_numero + ')' : ''}` : ''}</div>
           </div>
-          <div class="row" style="gap:6px;flex-wrap:wrap">
+          <div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">
             <button class="btn xs" onclick="copiar('${esc(s.codigo)}','Código ${esc(s.codigo)} copiado p/ o Gestor!')">Copiar código</button>
             <button class="btn xs" onclick="window.open('/vitrine/${esc(s.token)}','_blank')">Abrir vitrine</button>
             <button class="btn xs" onclick="copiar(location.origin+'/vitrine/${esc(s.token)}','Link da vitrine copiado!')">Copiar link</button>
             <button class="btn xs pri" onclick="abrirWhatsApp('${esc(s.cliente_telefone || '')}','Olá! Segue a seleção de balões (${esc(s.codigo)}): '+location.origin+'/vitrine/${esc(s.token)}','${esc(s.cliente_nome || '')}')">${IC.send} WhatsApp</button>
           </div>
         </div>
-      `).join('') || `<div class="empty"><b>Nenhum orçamento gerado ainda</b>Monte uma decoração no Configurador IA ou selecione produtos no catálogo.</div>`}
+      `).join('') || `<div class="card empty"><b>Nenhum orçamento gerado ainda</b>Escolha balões na aba <b>1. Produtos</b> e finalize em <b>3. Minha Montagem</b> para gerar o link do cliente.</div>`}
     </div>`;
 }
 

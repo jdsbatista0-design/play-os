@@ -146,10 +146,10 @@ public class StudioCropperV3
                 int yOut = (int)(c[1] / scale);
                 int wOut = (int)((c[2] - c[0] + 1) / scale);
                 int hOut = (int)((c[3] - c[1] + 1) / scale);
-                // Tira 1.2% laterais/topo e 5.2% rodapé (butterflyfestas.com.br + logo)
-                int padX = (int)(wOut * 0.016);
-                int padTop = (int)(hOut * 0.024);
-                int padBot = (int)(hOut * 0.056);
+                // Tira 3.4% laterais (remove molduras listradas/recortes rosa das bordas da folha), 2.6% topo e 5.8% rodapé
+                int padX = (int)(wOut * 0.034);
+                int padTop = (int)(hOut * 0.026);
+                int padBot = (int)(hOut * 0.058);
                 return new Box
                 {
                     X = Math.Max(0, xOut + padX),
@@ -320,7 +320,7 @@ public class StudioCropperV3
                 }
             }
 
-            // Filtra fora pedaços de balões vizinhos / bordas colados na margem esquerda/direita/topo e linhas finas de texto na base
+            // Filtra fora pedaços de balões vizinhos, faixas verticais/horizontais coloridas da página e linhas finas de texto na base
             int bx1 = sw - 1, bx2 = 0, by1 = bBot, by2 = bTop;
             bool any = false;
             foreach (var c in comps)
@@ -328,11 +328,13 @@ public class StudioCropperV3
                 double midX = (c[0] + c[2]) / 2.0;
                 double midY = (c[1] + c[3]) / 2.0;
                 int cW = c[2] - c[0] + 1, cH = c[3] - c[1] + 1;
-                bool isEdgeBleed = c[5] == 1 && (midX < sw * 0.16 || midX > sw * 0.84) && c[4] < maxArea * 0.45;
+                bool isEdgeBleed = c[5] == 1 && (midX < sw * 0.18 || midX > sw * 0.82) && c[4] < maxArea * 0.50;
+                bool isVertBorderStripe = (c[0] <= 5 || c[2] >= sw - 6) && cW <= Math.Max(7, (int)(sw * 0.08)) && cH > sh * 0.18;
+                bool isHorizBorderStripe = (c[1] <= 4 || c[3] >= bBot - 3) && cH <= Math.Max(6, (int)(sh * 0.07)) && cW > sw * 0.35;
                 bool isTopBorderBar = c[1] <= 2 && cW > sw * 0.55 && cH < sh * 0.12;
                 bool isBottomCaption = midY > sh * 0.58 && cH < sh * 0.10 && c[4] < maxArea * 0.20;
-                bool isTinyNoise = c[4] < Math.Max(14, maxArea * 0.015);
-                if (isEdgeBleed || isTopBorderBar || isBottomCaption || isTinyNoise) continue;
+                bool isTinyNoise = c[4] < Math.Max(18, maxArea * 0.02);
+                if (isEdgeBleed || isVertBorderStripe || isHorizBorderStripe || isTopBorderBar || isBottomCaption || isTinyNoise) continue;
                 if (c[0] < bx1) bx1 = c[0];
                 if (c[2] > bx2) bx2 = c[2];
                 if (c[1] < by1) by1 = c[1];
@@ -345,13 +347,12 @@ public class StudioCropperV3
                 return new Box { X = x0 + (int)(cw * 0.08), Y = y0 + (int)(ch * 0.02), W = (int)(cw * 0.84), H = (int)(ch * 0.60) };
             }
 
-            return new Box
-            {
-                X = x0 + (int)(bx1 / scale),
-                Y = y0 + (int)(by1 / scale),
-                W = Math.Max(12, (int)((bx2 - bx1 + 1) / scale)),
-                H = Math.Max(12, (int)((by2 - by1 + 1) / scale)),
-            };
+            int resX = x0 + (int)(bx1 / scale);
+            int resY = y0 + (int)(by1 / scale);
+            int resW = Math.Max(12, (int)((bx2 - bx1 + 1) / scale));
+            int resH = Math.Max(12, (int)((by2 - by1 + 1) / scale));
+
+            return new Box { X = resX, Y = resY, W = resW, H = resH };
         }
     }
 
@@ -415,6 +416,60 @@ public class StudioCropperV3
                 if (x + 1 < cw) push(x + 1, y);
                 if (y > 0) push(x, y - 1);
                 if (y + 1 < ch) push(x, y + 1);
+            }
+
+            // Remove componentes isolados minúsculos ou faixas finas coladas na borda (poeira de scanner / listra rosa da página)
+            var fgVis = new bool[cw * ch];
+            var fgQ = new int[cw * ch];
+            var fgComps = new List<int[]>();
+            int fgMax = 0;
+            for (int y = 0; y < ch; y++)
+            {
+                for (int x = 0; x < cw; x++)
+                {
+                    int idx = y * cw + x;
+                    if (isBg[idx] || fgVis[idx]) continue;
+                    int hd = 0, tl = 0;
+                    fgQ[tl++] = idx; fgVis[idx] = true;
+                    int mnX = x, mxX = x, mnY = y, mxY = y, area = 0;
+                    while (hd < tl)
+                    {
+                        int cur = fgQ[hd++];
+                        int cx2 = cur % cw, cy2 = cur / cw;
+                        area++;
+                        if (cx2 < mnX) mnX = cx2; if (cx2 > mxX) mxX = cx2;
+                        if (cy2 < mnY) mnY = cy2; if (cy2 > mxY) mxY = cy2;
+                        if (cx2 > 0 && !isBg[cur - 1] && !fgVis[cur - 1]) { fgVis[cur - 1] = true; fgQ[tl++] = cur - 1; }
+                        if (cx2 + 1 < cw && !isBg[cur + 1] && !fgVis[cur + 1]) { fgVis[cur + 1] = true; fgQ[tl++] = cur + 1; }
+                        if (cy2 > 0 && !isBg[cur - cw] && !fgVis[cur - cw]) { fgVis[cur - cw] = true; fgQ[tl++] = cur - cw; }
+                        if (cy2 + 1 < ch && !isBg[cur + cw] && !fgVis[cur + cw]) { fgVis[cur + cw] = true; fgQ[tl++] = cur + cw; }
+                    }
+                    fgComps.Add(new[] { idx, mnX, mnY, mxX, mxY, area });
+                    if (area > fgMax) fgMax = area;
+                }
+            }
+            // Apaga poeira/listras laterais que não pertencem ao objeto principal
+            foreach (var fc in fgComps)
+            {
+                int mnX = fc[1], mnY = fc[2], mxX = fc[3], mxY = fc[4], area = fc[5];
+                int fcW = mxX - mnX + 1, fcH = mxY - mnY + 1;
+                bool touchesLR = (mnX <= 6 || mxX >= cw - 7);
+                bool thinEdgeStripe = touchesLR && fcW <= Math.Max(18, (int)(cw * 0.16)) && fcH > ch * 0.25 && area < fgMax * 0.65;
+                bool tinyDust = area < Math.Max(45, (int)(fgMax * 0.012));
+                if (thinEdgeStripe || tinyDust)
+                {
+                    int hd = 0, tl = 0;
+                    fgQ[tl++] = fc[0]; isBg[fc[0]] = true;
+                    while (hd < tl)
+                    {
+                        int cur = fgQ[hd++];
+                        int cx2 = cur % cw, cy2 = cur / cw;
+                        if (cx2 > 0 && !isBg[cur - 1]) { isBg[cur - 1] = true; fgQ[tl++] = cur - 1; }
+                        if (cx2 + 1 < cw && !isBg[cur + 1]) { isBg[cur + 1] = true; fgQ[tl++] = cur + 1; }
+                        if (cy2 > 0 && !isBg[cur - cw]) { isBg[cur - cw] = true; fgQ[tl++] = cur - cw; }
+                        if (cy2 + 1 < ch && !isBg[cur + cw]) { isBg[cur + cw] = true; fgQ[tl++] = cur + cw; }
+                    }
+                }
             }
 
             int tx1 = cw - 1, tx2 = 0, ty1 = ch - 1, ty2 = 0;
@@ -631,8 +686,7 @@ function Get-LatexColorAndFinish($cor, $nome, $linha) {
   elseif ($l -match 'cristal|transparente') { $fin = 'crystal' }
 
   $hex = '#94A3B8'
-  if ($t -match 'transparente|cristal(?!.*(rosa|roxo|vinho|vermelho|azul|verde|laranja|amarelo|preto|dourado))') { $hex = '#E2E8F0'; $fin = 'crystal' }
-  elseif ($t -match 'branco|white') { $hex = '#F8FAFC' }
+  if ($t -match 'branco|white') { $hex = '#F8FAFC' }
   elseif ($t -match 'cashmere|areia|sand|nude|champagne|champanhe') { $hex = '#DFCBB9' }
   elseif ($t -match 'marfim|ivory|baunilha|creme|bege') { $hex = '#F3EAD8' }
   elseif ($t -match 'preto|onyx|black') { $hex = '#1E242E' }
@@ -667,6 +721,7 @@ function Get-LatexColorAndFinish($cor, $nome, $linha) {
   elseif ($t -match 'verde.*menta|verde.*candy|verde.*claro|verde.*pastel|pistache') { $hex = '#86EFAC' }
   elseif ($t -match 'verde.*lima|citrico|maca|absinto|kiwi|limao') { $hex = '#84CC16' }
   elseif ($t -match 'verde|green') { $hex = '#22C55E' }
+  elseif ($t -match 'transparente|clear|cristal') { $hex = '#E2E8F0'; $fin = 'crystal' }
   return @{ hex = $hex; finish = $fin }
 }
 
@@ -700,7 +755,7 @@ function Process-SheetRows($bmp, $sheet, $rowCounts, $figuras, $startIdx, $prodD
       $bBox = [StudioCropperV3]::ExtractBalloonFromCell($bmp, $cell)
       $fig = $figuras[$cur]
       foreach ($cod in $fig.codigos) {
-        [StudioCropperV3]::SaveStudioProduct($bmp, $bBox, (Join-Path $prodDir "$cod.jpg"), 360)
+        [StudioCropperV3]::SaveStudioProduct($bmp, $bBox, (Join-Path $prodDir "$cod.jpg"), 460)
         $saved++
       }
       $cur++
@@ -722,7 +777,7 @@ foreach ($pag in $mapa) {
     foreach ($fig in $pag.figuras) {
       $cf = Get-LatexColorAndFinish $fig.cor $fig.nome $fig.linha
       foreach ($cod in $fig.codigos) {
-        [StudioCropperV3]::SaveStudioLatex($cf.hex, $cf.finish, (Join-Path $prodDir "$cod.jpg"), 360)
+        [StudioCropperV3]::SaveStudioLatex($cf.hex, $cf.finish, (Join-Path $prodDir "$cod.jpg"), 460)
         $totLatex++
       }
     }
