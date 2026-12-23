@@ -1,0 +1,1473 @@
+// Módulo unificado: Central de Pricing, Catálogo Digital (1.323 SKUs + 178 receitas reais + 88 fontes),
+// OS Unificada (Gás + Balão Cheio/Decoração), Filas de Produção por Setor e Estúdio IA Realista (OpenAI).
+
+import { Erro } from './util.js';
+import { pode, registrar, tokenAleatorio } from './acesso.js';
+import { num, round2 } from './regras.js';
+import {
+  PRICING_INICIAL,
+  FONTES_INICIAL,
+  SUSTENTACAO_TABELAS,
+  PRODUTOS_INICIAL,
+  MODELOS_INICIAL,
+} from './catalogo_dados.js';
+import * as OS from './os.js';
+import * as Ops from './operacoes.js';
+
+export const GRUPOS_PRICING = {
+  latex_unitario: 'Látex Unitário (Ar / Gás / Vazio)',
+  latex_duplo: 'Látex Duplo',
+  bubble_deco: 'Deco Bubble & Takahara',
+  bolha_chinesa: 'Balão Bolha (Chinesa)',
+  foil_enchimento: 'Enchimento Metalizados (Foil)',
+  topo_bolo: 'Topos de Bolo',
+  bases: 'Bases de Balões',
+  personalizacao: 'Personalização em Vinil / Impressão',
+  arcos: 'Arcos (Espiral e Orgânico)',
+  especiais: 'Especiais (Presente / Revelação)',
+  gas_cilindros: 'Gás Hélio (Cilindros e Cascos)',
+  locacao_equip: 'Locação de Equipamentos',
+  taxas_entrega: 'Taxas de Entrega e Troca',
+};
+
+export const CATEGORIAS_PRODUTO = {
+  metalizado: 'Metalizado / Foil',
+  latex_liso: 'Látex (Cartela de Marcas)',
+  latex_estampado: 'Látex Estampado',
+  bubble: 'Bubble / Deco Bubble',
+  orbz: 'Orbz / Esfera / 4D',
+  acessorio: 'Acessórios e Pesos',
+};
+
+export const CATEGORIAS_MODELO = {
+  arranjo: 'Arranjo / Buquê de Mesa',
+  buque: 'Buquê Flutuante',
+  arco: 'Arco / Guirlanda',
+  coluna: 'Coluna / Torre',
+  painel: 'Painel / Quadro',
+  centro_mesa: 'Centro de Mesa',
+  topo_bolo: 'Topo de Bolo',
+  caixa_revelacao: 'Caixa Revelação',
+  escultura: 'Escultura / Especial',
+};
+
+function limpo(s) {
+  const t = String(s ?? '').trim();
+  return t || null;
+}
+
+function numOuNulo(v) {
+  if (v === null || v === undefined || v === '') return null;
+  const n = num(v);
+  return Number.isFinite(n) && n >= 0 ? round2(n) : null;
+}
+
+function parseJson(raw, fallback) {
+  if (raw == null) return fallback;
+  if (typeof raw === 'object') return raw;
+  try { return JSON.parse(String(raw)); } catch { return fallback; }
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+function fmtBRL(v) {
+  if (v == null || !Number.isFinite(Number(v))) return '—';
+  return 'R$ ' + Number(v).toFixed(2).replace('.', ',');
+}
+
+function exigirCatalogo(u) {
+  if (!u?.gestao && !pode(u, 'catalogo') && !pode(u, 'cotacoes') && !pode(u, 'producao') && !pode(u, 'operacoes')) {
+    throw new Erro(403, 'Sem permissão para acessar o Catálogo.');
+  }
+}
+
+function exigirEsgotado(u) {
+  if (!u?.gestao && !pode(u, 'catalogo_esgotado') && !pode(u, 'operacoes')) {
+    throw new Erro(403, 'Somente Gestão ou Estoque podem alterar a disponibilidade (esgotado).');
+  }
+}
+
+function exigirProducao(u) {
+  if (!u?.gestao && !pode(u, 'producao') && !pode(u, 'operacoes') && !pode(u, 'logistica')) {
+    throw new Erro(403, 'Sem permissão para atuar na fila de produção.');
+  }
+}
+
+// ---------- SEED LAZY DO CATÁLOGO (1x por banco, em lotes de 40 via db.batch) ----------
+const _populadoPorDb = new WeakSet();
+
+async function executarEmLotes(db, stmts, tam = 40) {
+  for (let i = 0; i < stmts.length; i += tam) {
+    await db.batch(stmts.slice(i, i + tam));
+  }
+}
+
+export async function garantirCatalogoPopulado(env) {
+  const db = env?.DB;
+  if (!db) return;
+  if (_populadoPorDb.has(db)) return;
+
+  const [cP, cProd, cMod, cFont] = await db.batch([
+    db.prepare(`SELECT count(*) n FROM pricing_itens`),
+    db.prepare(`SELECT count(*) n FROM catalogo_produtos`),
+    db.prepare(`SELECT count(*) n FROM catalogo_modelos`),
+    db.prepare(`SELECT count(*) n FROM catalogo_fontes`),
+  ]);
+
+  if ((cP.results?.[0]?.n || 0) === 0) {
+    const ops = PRICING_INICIAL.map((p) =>
+      db.prepare(`
+        INSERT OR IGNORE INTO pricing_itens
+          (codigo, grupo, subgrupo, marca, linha_tipo, tamanho, nome, unidade, custo_unit, gas_litros_un, preco_ar, preco_gas, preco_vazio, tempo_sustentacao, obs)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+      `).bind(
+        p.codigo, p.grupo, p.subgrupo || null, p.marca || null, p.linha_tipo || null, p.tamanho || null,
+        p.nome, p.unidade || 'un', p.custo_unit ?? null, p.gas_litros_un ?? 0,
+        p.preco_ar ?? null, p.preco_gas ?? null, p.preco_vazio ?? null, p.tempo_sustentacao || null, p.obs || null,
+      )
+    );
+    await executarEmLotes(db, ops, 40);
+  }
+
+  if ((cFont.results?.[0]?.n || 0) === 0) {
+    const ops = FONTES_INICIAL.map((f) =>
+      db.prepare(`INSERT OR IGNORE INTO catalogo_fontes (numero, nome, estilo, foto_folha) VALUES (?,?,?,?)`)
+        .bind(f.numero, f.nome, f.estilo || 'cursiva', f.foto_folha || null)
+    );
+    await executarEmLotes(db, ops, 40);
+  }
+
+  if ((cProd.results?.[0]?.n || 0) === 0) {
+    const ops = PRODUTOS_INICIAL.map((p) =>
+      db.prepare(`
+        INSERT OR IGNORE INTO catalogo_produtos
+          (codigo, nome, categoria, marca, linha_tipo, temas_json, cor, tamanho, pacote_qtd, pricing_codigo, tempo_sustentacao, foto_url, esgotado)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+      `).bind(
+        p.codigo, p.nome, p.categoria || 'metalizado', p.marca || 'Butterfly Festas', p.linha_tipo || 'Metalizado',
+        JSON.stringify(Array.isArray(p.temas) ? p.temas : []), p.cor || null, p.tamanho || null,
+        p.pacote_qtd || null, p.pricing_codigo || null, p.tempo_sustentacao || null,
+        p.foto_url || `/catalogo/prod/${p.codigo}.jpg`, p.esgotado ? 1 : 0,
+      )
+    );
+    await executarEmLotes(db, ops, 50);
+  }
+
+  if ((cMod.results?.[0]?.n || 0) === 0) {
+    const ops = MODELOS_INICIAL.map((m) =>
+      db.prepare(`
+        INSERT OR IGNORE INTO catalogo_modelos
+          (codigo, nome, categoria, tema, descricao, itens_json, personalizacao_valor, minutos_montagem, preco_modo, pagina_caderno)
+        VALUES (?,?,?,?,?,?,?,?, 'composicao', ?)
+      `).bind(
+        m.codigo, m.nome, m.categoria || 'arranjo', m.tema || 'Aniversário / Geral',
+        m.descricao || null, JSON.stringify(Array.isArray(m.receita) ? m.receita : []),
+        m.personalizacao_valor || 0, m.tempo_min || 15, m.pagina_caderno || null,
+      )
+    );
+    await executarEmLotes(db, ops, 40);
+  }
+
+  _populadoPorDb.add(db);
+}
+
+// =====================================================================
+// ETAPA 1 — CENTRAL DE PRICING, 88 FONTES E TABELAS DE SUSTENTAÇÃO
+// =====================================================================
+
+export async function listarPricing(env, u, q = null) {
+  exigirCatalogo(u);
+  await garantirCatalogoPopulado(env);
+  const grupo = limpo(q?.get('grupo'));
+  const busca = String(q?.get('q') || '').trim().toLowerCase();
+  const incluirInativos = u?.gestao && q?.get('inativos') === '1';
+
+  const where = [incluirInativos ? '1=1' : 'ativo = 1'];
+  const bind = [];
+  if (grupo) { where.push('grupo = ?'); bind.push(grupo); }
+
+  const rows = (await env.DB.prepare(`
+    SELECT * FROM pricing_itens WHERE ${where.join(' AND ')} ORDER BY id ASC
+  `).bind(...bind).all()).results || [];
+
+  let itens = rows.map((r) => {
+    const out = { ...r };
+    if (!u?.gestao) delete out.custo_unit;
+    return out;
+  });
+
+  if (busca) {
+    itens = itens.filter((x) =>
+      `${x.codigo} ${x.nome} ${x.grupo} ${x.subgrupo || ''} ${x.marca || ''} ${x.linha_tipo || ''} ${x.tamanho || ''}`
+        .toLowerCase().includes(busca)
+    );
+  }
+
+  return {
+    itens,
+    grupos: GRUPOS_PRICING,
+    pode_editar: Boolean(u?.gestao),
+  };
+}
+
+export async function salvarPricingItem(env, u, idOuCodigo, b = {}) {
+  if (!u?.gestao) {
+    await registrar(env, u?.id, 'acesso_negado', 'pricing', 'Tentativa de editar Central de Pricing sem perfil de gestão');
+    throw new Erro(403, 'Somente a gestão pode alterar a Central de Pricing.');
+  }
+  await garantirCatalogoPopulado(env);
+
+  if (idOuCodigo) {
+    const atual = /^\d+$/.test(String(idOuCodigo))
+      ? await env.DB.prepare(`SELECT * FROM pricing_itens WHERE id = ?`).bind(Number(idOuCodigo)).first()
+      : await env.DB.prepare(`SELECT * FROM pricing_itens WHERE upper(codigo) = upper(?)`).bind(String(idOuCodigo)).first();
+    if (!atual) throw new Erro(404, 'Item de pricing não encontrado.');
+
+    const nome = b.nome !== undefined ? limpo(b.nome) : atual.nome;
+    if (!nome) throw new Erro(400, 'Nome do item de pricing é obrigatório.');
+    const precoAr = b.preco_ar !== undefined ? numOuNulo(b.preco_ar) : atual.preco_ar;
+    const precoGas = b.preco_gas !== undefined ? numOuNulo(b.preco_gas) : atual.preco_gas;
+    const precoVazio = b.preco_vazio !== undefined ? numOuNulo(b.preco_vazio) : atual.preco_vazio;
+    const custoUnit = b.custo_unit !== undefined ? numOuNulo(b.custo_unit) : atual.custo_unit;
+    const gasLitros = b.gas_litros_un !== undefined ? Math.max(0, num(b.gas_litros_un)) : atual.gas_litros_un;
+    const subgrupo = b.subgrupo !== undefined ? limpo(b.subgrupo) : atual.subgrupo;
+    const marca = b.marca !== undefined ? limpo(b.marca) : atual.marca;
+    const linhaTipo = b.linha_tipo !== undefined ? limpo(b.linha_tipo) : atual.linha_tipo;
+    const tamanho = b.tamanho !== undefined ? limpo(b.tamanho) : atual.tamanho;
+    const tempoSust = b.tempo_sustentacao !== undefined ? limpo(b.tempo_sustentacao) : atual.tempo_sustentacao;
+    const obs = b.obs !== undefined ? limpo(b.obs) : atual.obs;
+    const ativo = b.ativo !== undefined ? (b.ativo ? 1 : 0) : atual.ativo;
+
+    await env.DB.prepare(`
+      UPDATE pricing_itens
+      SET nome=?, subgrupo=?, marca=?, linha_tipo=?, tamanho=?, custo_unit=?, gas_litros_un=?,
+          preco_ar=?, preco_gas=?, preco_vazio=?, tempo_sustentacao=?, obs=?, ativo=?, atualizado_em=datetime('now')
+      WHERE id=?
+    `).bind(
+      nome, subgrupo, marca, linhaTipo, tamanho, custoUnit, gasLitros,
+      precoAr, precoGas, precoVazio, tempoSust, obs, ativo, atual.id,
+    ).run();
+
+    const novo = await env.DB.prepare(`SELECT * FROM pricing_itens WHERE id = ?`).bind(atual.id).first();
+    await registrar(env, u.id, 'pricing_editar', atual.codigo, `Ar ${fmtBRL(precoAr)} · Gás ${fmtBRL(precoGas)} · Vazio ${fmtBRL(precoVazio)}`, {
+      antes: { preco_ar: atual.preco_ar, preco_gas: atual.preco_gas, preco_vazio: atual.preco_vazio, custo_unit: atual.custo_unit },
+      depois: { preco_ar: novo.preco_ar, preco_gas: novo.preco_gas, preco_vazio: novo.preco_vazio, custo_unit: novo.custo_unit },
+    });
+    return novo;
+  }
+
+  // Criar novo item de pricing
+  const codigo = String(b.codigo || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+  const nome = limpo(b.nome);
+  const grupo = limpo(b.grupo) || 'latex_unitario';
+  if (!codigo) throw new Erro(400, 'Informe um código único para o item (ex.: LATEX-18-LISO).');
+  if (!nome) throw new Erro(400, 'Informe o nome do item.');
+  const ja = await env.DB.prepare(`SELECT id FROM pricing_itens WHERE codigo = ?`).bind(codigo).first();
+  if (ja) throw new Erro(409, `Já existe um item de pricing com o código ${codigo}.`);
+
+  const r = await env.DB.prepare(`
+    INSERT INTO pricing_itens
+      (codigo, grupo, subgrupo, marca, linha_tipo, tamanho, nome, unidade, custo_unit, gas_litros_un, preco_ar, preco_gas, preco_vazio, tempo_sustentacao, obs)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+  `).bind(
+    codigo, grupo, limpo(b.subgrupo), limpo(b.marca), limpo(b.linha_tipo), limpo(b.tamanho),
+    nome, limpo(b.unidade) || 'un', numOuNulo(b.custo_unit), Math.max(0, num(b.gas_litros_un || 0)),
+    numOuNulo(b.preco_ar), numOuNulo(b.preco_gas), numOuNulo(b.preco_vazio),
+    limpo(b.tempo_sustentacao), limpo(b.obs),
+  ).run();
+  const criado = await env.DB.prepare(`SELECT * FROM pricing_itens WHERE id = ?`).bind(r.meta.last_row_id).first();
+  await registrar(env, u.id, 'pricing_criar', codigo, nome);
+  return criado;
+}
+
+export async function listarFontes(env, u, q = null) {
+  exigirCatalogo(u);
+  await garantirCatalogoPopulado(env);
+  const estilo = limpo(q?.get('estilo'));
+  const busca = String(q?.get('q') || '').trim().toLowerCase();
+  const rows = (await env.DB.prepare(`SELECT * FROM catalogo_fontes WHERE ativo = 1 ORDER BY numero ASC`).all()).results || [];
+  let itens = rows;
+  if (estilo) itens = itens.filter((f) => f.estilo === estilo);
+  if (busca) itens = itens.filter((f) => `${f.numero} ${f.nome} ${f.estilo}`.toLowerCase().includes(busca));
+  return {
+    itens,
+    total: itens.length,
+    folhas: [
+      { titulo: 'Fontes 1 a 27 (Cursivas)', url: '/catalogo/fontes/fontes_1_27.jpg' },
+      { titulo: 'Fontes 28 a 55 (Cursivas e Forma)', url: '/catalogo/fontes/fontes_28_55.jpg' },
+      { titulo: 'Fontes 56 a 88 (Forma e Personagens)', url: '/catalogo/fontes/fontes_56_88.jpg' },
+    ],
+  };
+}
+
+export async function obterSustentacao(env, u) {
+  exigirCatalogo(u);
+  return SUSTENTACAO_TABELAS;
+}
+
+// =====================================================================
+// ETAPA 2 — CATÁLOGO DIGITAL (1.323 PRODUTOS + 178 MODELOS + VITRINE)
+// =====================================================================
+
+async function carregarMapaPricing(env) {
+  const rows = (await env.DB.prepare(`SELECT * FROM pricing_itens WHERE ativo = 1`).all()).results || [];
+  return new Map(rows.map((r) => [r.codigo, r]));
+}
+
+function enriquecerProduto(row, pricingMap) {
+  const p = row.pricing_codigo ? pricingMap.get(row.pricing_codigo) : null;
+  const temas = parseJson(row.temas_json, []);
+  return {
+    id: row.id,
+    codigo: row.codigo,
+    nome: row.nome,
+    categoria: row.categoria,
+    categoria_nome: CATEGORIAS_PRODUTO[row.categoria] || row.categoria,
+    marca: row.marca,
+    linha_tipo: row.linha_tipo,
+    temas,
+    cor: row.cor,
+    tamanho: row.tamanho,
+    pacote_qtd: row.pacote_qtd,
+    pricing_codigo: row.pricing_codigo,
+    pricing_nome: p?.nome || null,
+    preco_ar: row.preco_ar_override ?? p?.preco_ar ?? null,
+    preco_gas: row.preco_gas_override ?? p?.preco_gas ?? null,
+    preco_vazio: row.preco_vazio_override ?? p?.preco_vazio ?? null,
+    preco_ar_override: row.preco_ar_override,
+    preco_gas_override: row.preco_gas_override,
+    preco_vazio_override: row.preco_vazio_override,
+    tempo_sustentacao: row.tempo_sustentacao || p?.tempo_sustentacao || null,
+    foto_url: row.foto_url || `/catalogo/prod/${row.codigo}.jpg`,
+    esgotado: Number(row.esgotado) === 1,
+    obs: row.obs,
+  };
+}
+
+export async function listarProdutos(env, u, q = null) {
+  exigirCatalogo(u);
+  await garantirCatalogoPopulado(env);
+
+  const podeVerEsgotado = Boolean(u?.gestao || pode(u, 'catalogo_esgotado') || pode(u, 'operacoes'));
+  const modoCliente = q?.get('modo') === 'cliente';
+  const disp = String(q?.get('disponibilidade') || (modoCliente ? 'disponiveis' : (podeVerEsgotado ? 'todos' : 'disponiveis'))).trim();
+  const marca = limpo(q?.get('marca'));
+  const linha = limpo(q?.get('linha_tipo'));
+  const tema = limpo(q?.get('tema'));
+  const cor = limpo(q?.get('cor'));
+  const tamanho = limpo(q?.get('tamanho'));
+  const categoria = limpo(q?.get('categoria'));
+  const busca = String(q?.get('q') || '').trim().toLowerCase();
+  const limit = Math.min(200, Math.max(12, Number(q?.get('limit') || 60)));
+  const offset = Math.max(0, Number(q?.get('offset') || 0));
+
+  const [pricingMap, rowsRes] = await Promise.all([
+    carregarMapaPricing(env),
+    env.DB.prepare(`SELECT * FROM catalogo_produtos WHERE ativo = 1 ORDER BY codigo ASC`).all(),
+  ]);
+
+  const todos = (rowsRes.results || []).map((r) => enriquecerProduto(r, pricingMap));
+
+  // Facetas dinâmicas (sobre itens visíveis ao perfil)
+  const baseFacetas = (!podeVerEsgotado || modoCliente) ? todos.filter((x) => !x.esgotado) : todos;
+  const marcasSet = new Set();
+  const linhasPorMarca = {};
+  const linhasSet = new Set();
+  const temasSet = new Set();
+  const coresSet = new Set();
+  const tamanhosSet = new Set();
+  let totalDisp = 0;
+  let totalEsg = 0;
+
+  for (const x of todos) {
+    if (x.esgotado) totalEsg++; else totalDisp++;
+  }
+  for (const x of baseFacetas) {
+    if (x.marca) {
+      marcasSet.add(x.marca);
+      if (!linhasPorMarca[x.marca]) linhasPorMarca[x.marca] = new Set();
+      if (x.linha_tipo) linhasPorMarca[x.marca].add(x.linha_tipo);
+    }
+    if (x.linha_tipo) linhasSet.add(x.linha_tipo);
+    for (const tm of (x.temas || [])) if (tm) temasSet.add(tm);
+    if (x.cor) coresSet.add(x.cor);
+    if (x.tamanho) tamanhosSet.add(x.tamanho);
+  }
+
+  let filtrados = todos;
+  if (!podeVerEsgotado || modoCliente || disp === 'disponiveis') {
+    filtrados = filtrados.filter((x) => !x.esgotado);
+  } else if (disp === 'esgotados') {
+    filtrados = filtrados.filter((x) => x.esgotado);
+  }
+  if (marca) filtrados = filtrados.filter((x) => x.marca === marca);
+  if (linha) filtrados = filtrados.filter((x) => x.linha_tipo === linha);
+  if (categoria) filtrados = filtrados.filter((x) => x.categoria === categoria);
+  if (tema) filtrados = filtrados.filter((x) => (x.temas || []).includes(tema));
+  if (cor) filtrados = filtrados.filter((x) => String(x.cor || '').toLowerCase() === cor.toLowerCase());
+  if (tamanho) filtrados = filtrados.filter((x) => String(x.tamanho || '') === tamanho);
+  if (busca) {
+    filtrados = filtrados.filter((x) =>
+      `${x.codigo} ${x.nome} ${x.marca} ${x.linha_tipo} ${(x.temas || []).join(' ')} ${x.cor || ''} ${x.tamanho || ''}`
+        .toLowerCase().includes(busca)
+    );
+  }
+
+  const total = filtrados.length;
+  const pagina = filtrados.slice(offset, offset + limit);
+
+  const linhasPorMarcaObj = {};
+  for (const [mk, st] of Object.entries(linhasPorMarca)) {
+    linhasPorMarcaObj[mk] = [...st].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  }
+
+  return {
+    itens: pagina,
+    total,
+    limit,
+    offset,
+    total_disponiveis: totalDisp,
+    total_esgotados: totalEsg,
+    pode_marcar_esgotado: podeVerEsgotado,
+    filtros: {
+      marcas: [...marcasSet].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+      linhas_por_marca: linhasPorMarcaObj,
+      linhas: [...linhasSet].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+      temas: [...temasSet].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+      cores: [...coresSet].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+      tamanhos: [...tamanhosSet].sort((a, b) => {
+        const na = parseInt(a, 10) || 999;
+        const nb = parseInt(b, 10) || 999;
+        return na !== nb ? na - nb : a.localeCompare(b);
+      }),
+      categorias: CATEGORIAS_PRODUTO,
+    },
+  };
+}
+
+export async function alternarEsgotadoProduto(env, u, idOuCodigo, b = {}) {
+  exigirEsgotado(u);
+  await garantirCatalogoPopulado(env);
+  const row = /^\d+$/.test(String(idOuCodigo))
+    ? await env.DB.prepare(`SELECT * FROM catalogo_produtos WHERE id = ?`).bind(Number(idOuCodigo)).first()
+    : await env.DB.prepare(`SELECT * FROM catalogo_produtos WHERE codigo = ?`).bind(String(idOuCodigo).trim()).first();
+  if (!row) throw new Erro(404, 'Produto não encontrado no catálogo.');
+  const novoVal = b.esgotado !== undefined ? (b.esgotado ? 1 : 0) : (Number(row.esgotado) === 1 ? 0 : 1);
+  await env.DB.prepare(`UPDATE catalogo_produtos SET esgotado = ?, atualizado_em = datetime('now') WHERE id = ?`).bind(novoVal, row.id).run();
+  await registrar(env, u.id, 'catalogo_esgotado', row.codigo, `${row.nome} -> ${novoVal ? 'ESGOTADO' : 'DISPONÍVEL'}`);
+  return { ok: true, id: row.id, codigo: row.codigo, esgotado: novoVal === 1 };
+}
+
+export async function salvarProduto(env, u, id, b = {}) {
+  if (!u?.gestao) {
+    throw new Erro(403, 'Somente a gestão pode cadastrar ou editar fichas de produtos.');
+  }
+  await garantirCatalogoPopulado(env);
+  const nome = limpo(b.nome);
+  if (!nome) throw new Erro(400, 'Nome do produto é obrigatório.');
+
+  const temasArr = Array.isArray(b.temas)
+    ? b.temas.map((x) => String(x).trim()).filter(Boolean)
+    : String(b.tema || '').split(',').map((x) => x.trim()).filter(Boolean);
+
+  if (id) {
+    const atual = await env.DB.prepare(`SELECT * FROM catalogo_produtos WHERE id = ?`).bind(Number(id)).first();
+    if (!atual) throw new Erro(404, 'Produto não encontrado.');
+    await env.DB.prepare(`
+      UPDATE catalogo_produtos
+      SET nome=?, categoria=?, marca=?, linha_tipo=?, temas_json=?, cor=?, tamanho=?, pacote_qtd=?,
+          pricing_codigo=?, preco_ar_override=?, preco_gas_override=?, preco_vazio_override=?,
+          tempo_sustentacao=?, foto_url=?, esgotado=?, obs=?, atualizado_em=datetime('now')
+      WHERE id=?
+    `).bind(
+      nome, limpo(b.categoria) || atual.categoria, limpo(b.marca) || atual.marca, limpo(b.linha_tipo) || atual.linha_tipo,
+      JSON.stringify(temasArr.length ? temasArr : parseJson(atual.temas_json, [])),
+      b.cor !== undefined ? limpo(b.cor) : atual.cor,
+      b.tamanho !== undefined ? limpo(b.tamanho) : atual.tamanho,
+      b.pacote_qtd !== undefined ? limpo(b.pacote_qtd) : atual.pacote_qtd,
+      b.pricing_codigo !== undefined ? limpo(b.pricing_codigo) : atual.pricing_codigo,
+      b.preco_ar_override !== undefined ? numOuNulo(b.preco_ar_override) : atual.preco_ar_override,
+      b.preco_gas_override !== undefined ? numOuNulo(b.preco_gas_override) : atual.preco_gas_override,
+      b.preco_vazio_override !== undefined ? numOuNulo(b.preco_vazio_override) : atual.preco_vazio_override,
+      b.tempo_sustentacao !== undefined ? limpo(b.tempo_sustentacao) : atual.tempo_sustentacao,
+      b.foto_url !== undefined ? limpo(b.foto_url) : atual.foto_url,
+      b.esgotado !== undefined ? (b.esgotado ? 1 : 0) : atual.esgotado,
+      b.obs !== undefined ? limpo(b.obs) : atual.obs,
+      atual.id,
+    ).run();
+    const novo = await env.DB.prepare(`SELECT * FROM catalogo_produtos WHERE id = ?`).bind(atual.id).first();
+    const pm = await carregarMapaPricing(env);
+    await registrar(env, u.id, 'catalogo_produto_editar', atual.codigo, nome);
+    return enriquecerProduto(novo, pm);
+  }
+
+  const codigo = String(b.codigo || '').trim().toUpperCase();
+  if (!codigo) throw new Erro(400, 'Informe o código único do produto.');
+  const ja = await env.DB.prepare(`SELECT id FROM catalogo_produtos WHERE codigo = ?`).bind(codigo).first();
+  if (ja) throw new Erro(409, `Já existe um produto cadastrado com o código ${codigo}.`);
+
+  const r = await env.DB.prepare(`
+    INSERT INTO catalogo_produtos
+      (codigo, nome, categoria, marca, linha_tipo, temas_json, cor, tamanho, pacote_qtd, pricing_codigo,
+       preco_ar_override, preco_gas_override, preco_vazio_override, tempo_sustentacao, foto_url, esgotado, obs)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+  `).bind(
+    codigo, nome, limpo(b.categoria) || 'metalizado', limpo(b.marca) || 'Butterfly Festas', limpo(b.linha_tipo) || 'Metalizado',
+    JSON.stringify(temasArr), limpo(b.cor), limpo(b.tamanho), limpo(b.pacote_qtd), limpo(b.pricing_codigo),
+    numOuNulo(b.preco_ar_override), numOuNulo(b.preco_gas_override), numOuNulo(b.preco_vazio_override),
+    limpo(b.tempo_sustentacao), limpo(b.foto_url), b.esgotado ? 1 : 0, limpo(b.obs),
+  ).run();
+  const criado = await env.DB.prepare(`SELECT * FROM catalogo_produtos WHERE id = ?`).bind(r.meta.last_row_id).first();
+  const pm = await carregarMapaPricing(env);
+  await registrar(env, u.id, 'catalogo_produto_criar', codigo, nome);
+  return enriquecerProduto(criado, pm);
+}
+
+// ---------- MODELOS & RECEITAS DO CADERNO (DEC-001..DEC-178) ----------
+
+function calcularModelo(row, pricingMap, prodMap) {
+  const itensRaw = parseJson(row.itens_json, []);
+  let totalInsumos = 0;
+  let temGas = false;
+  let temItemEsgotado = false;
+  let fotoSkuFallback = null;
+
+  const itens = itensRaw.map((it) => {
+    const qtd = num(it.qtd) > 0 ? num(it.qtd) : 1;
+    const modo = it.modo === 'gas' ? 'gas' : 'ar';
+    if (modo === 'gas') temGas = true;
+    const sku = it.codigo_sku ? prodMap.get(String(it.codigo_sku)) : null;
+    if (sku && Number(sku.esgotado) === 1) temItemEsgotado = true;
+    if (!fotoSkuFallback && sku?.foto_url) fotoSkuFallback = sku.foto_url;
+
+    const pCode = it.pricing_codigo || sku?.pricing_codigo || null;
+    const pr = pCode ? pricingMap.get(pCode) : null;
+    const precoUnit = modo === 'gas'
+      ? (sku?.preco_gas_override ?? pr?.preco_gas ?? pr?.preco_ar ?? 0)
+      : (sku?.preco_ar_override ?? pr?.preco_ar ?? pr?.preco_gas ?? 0);
+    const subtotal = round2(qtd * precoUnit);
+    totalInsumos = round2(totalInsumos + subtotal);
+
+    return {
+      qtd,
+      item: it.item || sku?.nome || 'Insumo',
+      codigo_sku: it.codigo_sku || null,
+      sku_nome: sku?.nome || null,
+      sku_foto: sku?.foto_url || null,
+      sku_esgotado: sku ? Number(sku.esgotado) === 1 : false,
+      tamanho: it.tamanho || sku?.tamanho || null,
+      modo,
+      pricing_codigo: pCode,
+      preco_unit_venda: round2(precoUnit),
+      subtotal_venda: subtotal,
+    };
+  });
+
+  const persVal = round2(num(row.personalizacao_valor || 0));
+  const precoComposicao = round2(totalInsumos + persVal);
+  const precoModo = row.preco_modo === 'tabela' ? 'tabela' : 'composicao';
+  const precoTabela = row.preco_tabela != null ? round2(num(row.preco_tabela)) : null;
+  const precoVenda = precoModo === 'tabela' && precoTabela != null ? precoTabela : precoComposicao;
+
+  return {
+    id: row.id,
+    codigo: row.codigo,
+    nome: row.nome,
+    categoria: row.categoria,
+    categoria_nome: CATEGORIAS_MODELO[row.categoria] || row.categoria,
+    tema: row.tema || 'Aniversário / Geral',
+    descricao: row.descricao || '',
+    itens,
+    total_insumos: totalInsumos,
+    personalizacao_valor: persVal,
+    precisa_personalizacao: persVal > 0,
+    minutos_montagem: Number(row.minutos_montagem || 15),
+    usa_gas: temGas,
+    preco_modo: precoModo,
+    preco_composicao: precoComposicao,
+    preco_tabela: precoTabela,
+    preco_venda: precoVenda,
+    foto_real: row.foto_real || null,
+    foto_sku_destaque: fotoSkuFallback,
+    esgotado: Number(row.esgotado) === 1,
+    tem_item_esgotado: temItemEsgotado,
+    pagina_caderno: row.pagina_caderno || null,
+    obs: row.obs || null,
+  };
+}
+
+export async function listarModelos(env, u, q = null) {
+  exigirCatalogo(u);
+  await garantirCatalogoPopulado(env);
+
+  const podeVerEsgotado = Boolean(u?.gestao || pode(u, 'catalogo_esgotado') || pode(u, 'operacoes'));
+  const disp = String(q?.get('disponibilidade') || (podeVerEsgotado ? 'todos' : 'disponiveis')).trim();
+  const categoria = limpo(q?.get('categoria'));
+  const tema = limpo(q?.get('tema'));
+  const busca = String(q?.get('q') || '').trim().toLowerCase();
+
+  const [pricingMap, prodRows, modRows] = await Promise.all([
+    carregarMapaPricing(env),
+    env.DB.prepare(`SELECT codigo, nome, tamanho, pricing_codigo, preco_ar_override, preco_gas_override, foto_url, esgotado FROM catalogo_produtos`).all(),
+    env.DB.prepare(`SELECT * FROM catalogo_modelos WHERE ativo = 1 ORDER BY id ASC`).all(),
+  ]);
+  const prodMap = new Map((prodRows.results || []).map((r) => [r.codigo, r]));
+
+  const todos = (modRows.results || []).map((r) => calcularModelo(r, pricingMap, prodMap));
+  const temasSet = new Set();
+  let totalEsg = 0;
+  for (const m of todos) {
+    if (m.esgotado) totalEsg++;
+    if (m.tema) temasSet.add(m.tema);
+  }
+
+  let itens = todos;
+  if (!podeVerEsgotado || disp === 'disponiveis') itens = itens.filter((x) => !x.esgotado);
+  else if (disp === 'esgotados') itens = itens.filter((x) => x.esgotado);
+  if (categoria) itens = itens.filter((x) => x.categoria === categoria);
+  if (tema) itens = itens.filter((x) => x.tema === tema);
+  if (busca) {
+    itens = itens.filter((x) =>
+      `${x.codigo} ${x.nome} ${x.tema} ${x.descricao} ${x.itens.map((i) => `${i.item} ${i.codigo_sku || ''}`).join(' ')}`
+        .toLowerCase().includes(busca)
+    );
+  }
+
+  return {
+    itens,
+    total: itens.length,
+    total_esgotados: totalEsg,
+    pode_marcar_esgotado: podeVerEsgotado,
+    filtros: {
+      categorias: CATEGORIAS_MODELO,
+      temas: [...temasSet].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    },
+  };
+}
+
+export async function detalheModelo(env, u, codigoOuId) {
+  exigirCatalogo(u);
+  await garantirCatalogoPopulado(env);
+  const row = /^\d+$/.test(String(codigoOuId))
+    ? await env.DB.prepare(`SELECT * FROM catalogo_modelos WHERE id = ?`).bind(Number(codigoOuId)).first()
+    : await env.DB.prepare(`SELECT * FROM catalogo_modelos WHERE upper(codigo) = upper(?)`).bind(String(codigoOuId).trim()).first();
+  if (!row) throw new Erro(404, 'Modelo de decoração não encontrado.');
+  const [pricingMap, prodRows] = await Promise.all([
+    carregarMapaPricing(env),
+    env.DB.prepare(`SELECT codigo, nome, tamanho, pricing_codigo, preco_ar_override, preco_gas_override, foto_url, esgotado FROM catalogo_produtos`).all(),
+  ]);
+  const prodMap = new Map((prodRows.results || []).map((r) => [r.codigo, r]));
+  return calcularModelo(row, pricingMap, prodMap);
+}
+
+export async function salvarModelo(env, u, id, b = {}) {
+  if (!u?.gestao) throw new Erro(403, 'Somente a gestão pode criar ou editar modelos do catálogo.');
+  await garantirCatalogoPopulado(env);
+
+  const nome = limpo(b.nome);
+  if (!nome) throw new Erro(400, 'Informe o nome do modelo / arranjo.');
+  const precoModo = b.preco_modo === 'tabela' ? 'tabela' : 'composicao';
+  const precoTabela = precoModo === 'tabela' ? numOuNulo(b.preco_tabela) : numOuNulo(b.preco_tabela);
+  if (precoModo === 'tabela' && precoTabela == null) {
+    throw new Erro(400, 'Informe o preço de tabela quando o modo for "Preço de tabela".');
+  }
+  if (b.foto_real && String(b.foto_real).length > 2_500_000) {
+    throw new Erro(400, 'Foto muito grande (máximo ~1,8 MB).');
+  }
+
+  const itensJson = Array.isArray(b.itens) ? JSON.stringify(b.itens) : null;
+
+  if (id) {
+    const atual = await env.DB.prepare(`SELECT * FROM catalogo_modelos WHERE id = ?`).bind(Number(id)).first();
+    if (!atual) throw new Erro(404, 'Modelo não encontrado.');
+    await env.DB.prepare(`
+      UPDATE catalogo_modelos
+      SET nome=?, categoria=?, tema=?, descricao=?, itens_json=?, personalizacao_valor=?, minutos_montagem=?,
+          preco_modo=?, preco_tabela=?, foto_real=?, esgotado=?, obs=?, atualizado_em=datetime('now')
+      WHERE id=?
+    `).bind(
+      nome,
+      limpo(b.categoria) || atual.categoria,
+      limpo(b.tema) || atual.tema,
+      b.descricao !== undefined ? limpo(b.descricao) : atual.descricao,
+      itensJson ?? atual.itens_json,
+      b.personalizacao_valor !== undefined ? round2(num(b.personalizacao_valor)) : atual.personalizacao_valor,
+      b.minutos_montagem !== undefined ? Math.max(0, Math.round(num(b.minutos_montagem))) : atual.minutos_montagem,
+      precoModo,
+      precoTabela,
+      b.foto_real !== undefined ? limpo(b.foto_real) : atual.foto_real,
+      b.esgotado !== undefined ? (b.esgotado ? 1 : 0) : atual.esgotado,
+      b.obs !== undefined ? limpo(b.obs) : atual.obs,
+      atual.id,
+    ).run();
+    await registrar(env, u.id, 'catalogo_modelo_editar', atual.codigo, `${nome} (${precoModo})`);
+    return await detalheModelo(env, u, atual.id);
+  }
+
+  const seq = (await env.DB.prepare(`SELECT count(*) n FROM catalogo_modelos`).first('n')) || 0;
+  const codigo = limpo(b.codigo)?.toUpperCase() || `DEC-${String(seq + 1).padStart(3, '0')}`;
+  const ja = await env.DB.prepare(`SELECT id FROM catalogo_modelos WHERE codigo = ?`).bind(codigo).first();
+  if (ja) throw new Erro(409, `Já existe um modelo com código ${codigo}.`);
+
+  const r = await env.DB.prepare(`
+    INSERT INTO catalogo_modelos
+      (codigo, nome, categoria, tema, descricao, itens_json, personalizacao_valor, minutos_montagem, preco_modo, preco_tabela, foto_real, esgotado, obs)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+  `).bind(
+    codigo, nome, limpo(b.categoria) || 'arranjo', limpo(b.tema) || 'Aniversário / Geral', limpo(b.descricao),
+    itensJson || '[]', round2(num(b.personalizacao_valor || 0)), Math.max(0, Math.round(num(b.minutos_montagem || 15))),
+    precoModo, precoTabela, limpo(b.foto_real), b.esgotado ? 1 : 0, limpo(b.obs),
+  ).run();
+  await registrar(env, u.id, 'catalogo_modelo_criar', codigo, nome);
+  return await detalheModelo(env, u, r.meta.last_row_id);
+}
+
+export async function alternarEsgotadoModelo(env, u, idOuCodigo, b = {}) {
+  exigirEsgotado(u);
+  await garantirCatalogoPopulado(env);
+  const row = /^\d+$/.test(String(idOuCodigo))
+    ? await env.DB.prepare(`SELECT * FROM catalogo_modelos WHERE id = ?`).bind(Number(idOuCodigo)).first()
+    : await env.DB.prepare(`SELECT * FROM catalogo_modelos WHERE upper(codigo) = upper(?)`).bind(String(idOuCodigo).trim()).first();
+  if (!row) throw new Erro(404, 'Modelo não encontrado.');
+  const novoVal = b.esgotado !== undefined ? (b.esgotado ? 1 : 0) : (Number(row.esgotado) === 1 ? 0 : 1);
+  await env.DB.prepare(`UPDATE catalogo_modelos SET esgotado = ?, atualizado_em = datetime('now') WHERE id = ?`).bind(novoVal, row.id).run();
+  await registrar(env, u.id, 'catalogo_modelo_esgotado', row.codigo, `${row.nome} -> ${novoVal ? 'ESGOTADO' : 'DISPONÍVEL'}`);
+  return { ok: true, id: row.id, codigo: row.codigo, esgotado: novoVal === 1 };
+}
+
+// ---------- SELEÇÕES / ORÇAMENTO DIGITAL PARA CLIENTE (/vitrine/:token) ----------
+
+export async function criarSelecao(env, u, b = {}, origin = '') {
+  exigirCatalogo(u);
+  await garantirCatalogoPopulado(env);
+
+  const itensIn = Array.isArray(b.itens) ? b.itens : [];
+  if (!itensIn.length) throw new Erro(400, 'Selecione pelo menos 1 item ou modelo do catálogo.');
+
+  const [pricingMap, prodRows, modRows] = await Promise.all([
+    carregarMapaPricing(env),
+    env.DB.prepare(`SELECT * FROM catalogo_produtos WHERE ativo = 1`).all(),
+    env.DB.prepare(`SELECT * FROM catalogo_modelos WHERE ativo = 1`).all(),
+  ]);
+  const prodMap = new Map((prodRows.results || []).map((r) => [r.codigo, r]));
+  const modMap = new Map((modRows.results || []).map((r) => [r.codigo.toUpperCase(), r]));
+
+  const itensResolvidos = [];
+  let valorTotal = 0;
+
+  for (const raw of itensIn) {
+    const tipo = raw.tipo === 'modelo' ? 'modelo' : 'produto';
+    const cod = String(raw.codigo || '').trim();
+    const qtd = Math.max(1, num(raw.qtd || 1));
+    const modo = raw.modo === 'gas' ? 'gas' : raw.modo === 'vazio' ? 'vazio' : 'ar';
+
+    if (tipo === 'modelo') {
+      const mRow = modMap.get(cod.toUpperCase());
+      if (!mRow) throw new Erro(400, `Modelo ${cod} não encontrado no catálogo.`);
+      if (Number(mRow.esgotado) === 1) throw new Erro(400, `O modelo ${mRow.codigo} está esgotado e não pode ir para o cliente.`);
+      const m = calcularModelo(mRow, pricingMap, prodMap);
+      const sub = round2(m.preco_venda * qtd);
+      valorTotal = round2(valorTotal + sub);
+      itensResolvidos.push({
+        tipo: 'modelo',
+        codigo: m.codigo,
+        nome: m.nome,
+        qtd,
+        modo: m.usa_gas ? 'gas' : 'ar',
+        preco_unit: m.preco_venda,
+        subtotal: sub,
+        foto_url: m.foto_real || m.foto_sku_destaque || null,
+        descricao: m.descricao,
+        itens_receita: m.itens,
+      });
+    } else {
+      const pRow = prodMap.get(cod);
+      if (!pRow) throw new Erro(400, `Produto ${cod} não encontrado no catálogo.`);
+      if (Number(pRow.esgotado) === 1) throw new Erro(400, `O produto ${pRow.codigo} (${pRow.nome}) está esgotado e não pode ir para o cliente.`);
+      const p = enriquecerProduto(pRow, pricingMap);
+      const unit = modo === 'gas' ? (p.preco_gas ?? p.preco_ar ?? 0)
+        : modo === 'vazio' ? (p.preco_vazio ?? p.preco_ar ?? 0)
+        : (p.preco_ar ?? p.preco_gas ?? 0);
+      const sub = round2(unit * qtd);
+      valorTotal = round2(valorTotal + sub);
+      itensResolvidos.push({
+        tipo: 'produto',
+        codigo: p.codigo,
+        nome: p.nome,
+        marca: p.marca,
+        linha_tipo: p.linha_tipo,
+        cor: p.cor,
+        tamanho: p.tamanho,
+        tempo_sustentacao: p.tempo_sustentacao,
+        qtd,
+        modo,
+        preco_unit: round2(unit),
+        subtotal: sub,
+        foto_url: p.foto_url,
+      });
+    }
+  }
+
+  const extraPers = round2(Math.max(0, num(b.valor_personalizacao || 0)));
+  valorTotal = round2(valorTotal + extraPers);
+
+  if (b.imagem_ia && String(b.imagem_ia).length > 3_500_000) {
+    throw new Erro(400, 'Imagem de exemplo excede o tamanho permitido.');
+  }
+
+  const token = tokenAleatorio(16);
+  const tmpCod = `TMP-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const titulo = limpo(b.titulo) || (itensResolvidos.length === 1 ? itensResolvidos[0].nome : `Seleção Catálogo (${itensResolvidos.length} itens)`);
+
+  const r = await env.DB.prepare(`
+    INSERT INTO catalogo_selecoes
+      (codigo, token, titulo, cliente_id, cliente_nome, cliente_telefone, itens_json, fonte_numero, texto_personalizacao, cor_personalizacao, imagem_ia, valor_total, obs, criado_por)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+  `).bind(
+    tmpCod, token, titulo, b.cliente_id ? Number(b.cliente_id) : null, limpo(b.cliente_nome), limpo(b.cliente_telefone),
+    JSON.stringify(itensResolvidos), b.fonte_numero ? Number(b.fonte_numero) : null,
+    limpo(b.texto_personalizacao), limpo(b.cor_personalizacao), limpo(b.imagem_ia),
+    valorTotal, limpo(b.obs), u.id,
+  ).run();
+
+  const id = r.meta.last_row_id;
+  const codigo = `ORC-${String(id).padStart(5, '0')}`;
+  await env.DB.prepare(`UPDATE catalogo_selecoes SET codigo = ? WHERE id = ?`).bind(codigo, id).run();
+  await registrar(env, u.id, 'catalogo_selecao_criar', codigo, `${titulo} · ${fmtBRL(valorTotal)}`);
+
+  return {
+    id,
+    codigo,
+    token,
+    titulo,
+    valor_total: valorTotal,
+    url: `${origin}/vitrine/${token}`,
+    itens: itensResolvidos,
+  };
+}
+
+export async function listarSelecoes(env, u, q = null) {
+  exigirCatalogo(u);
+  await garantirCatalogoPopulado(env);
+  const busca = String(q?.get('q') || '').trim().toLowerCase();
+  const rows = (await env.DB.prepare(`
+    SELECT s.id, s.codigo, s.token, s.titulo, s.cliente_id, s.cliente_nome, s.cliente_telefone,
+      s.itens_json, s.fonte_numero, s.texto_personalizacao, s.cor_personalizacao, s.valor_total, s.obs, s.criado_em,
+      CASE WHEN s.imagem_ia IS NOT NULL AND s.imagem_ia != '' THEN 1 ELSE 0 END tem_imagem_ia
+    FROM catalogo_selecoes s
+    ORDER BY s.id DESC LIMIT 100
+  `).all()).results || [];
+
+  let itens = rows.map((r) => ({ ...r, itens: parseJson(r.itens_json, []) }));
+  if (busca) {
+    itens = itens.filter((x) => `${x.codigo} ${x.titulo} ${x.cliente_nome || ''}`.toLowerCase().includes(busca));
+  }
+  return { itens };
+}
+
+export async function obterReferenciaDecoracao(env, u, codigoRaw) {
+  exigirCatalogo(u);
+  await garantirCatalogoPopulado(env);
+  const cod = String(codigoRaw || '').trim().toUpperCase();
+  if (!cod) throw new Erro(400, 'Informe o código da decoração (DEC-XXX) ou seleção (ORC-XXXXX).');
+
+  // 1) Seleção ORC-XXXXX
+  if (cod.startsWith('ORC-')) {
+    const sel = await env.DB.prepare(`SELECT * FROM catalogo_selecoes WHERE upper(codigo) = ?`).bind(cod).first();
+    if (!sel) throw new Erro(404, `Seleção ${cod} não encontrada.`);
+    const fonte = sel.fonte_numero
+      ? await env.DB.prepare(`SELECT numero, nome, estilo FROM catalogo_fontes WHERE numero = ?`).bind(sel.fonte_numero).first()
+      : null;
+    const itensSel = parseJson(sel.itens_json, []);
+    const itensSep = [];
+    let fotoRef = sel.imagem_ia || null;
+    for (const it of itensSel) {
+      if (!fotoRef && it.foto_url) fotoRef = it.foto_url;
+      if (it.tipo === 'modelo' && Array.isArray(it.itens_receita)) {
+        for (const sub of it.itens_receita) {
+          itensSep.push({
+            qtd: round2((sub.qtd || 1) * (it.qtd || 1)),
+            item: sub.item,
+            codigo_sku: sub.codigo_sku || null,
+            modo: sub.modo || 'ar',
+            foto_url: sub.sku_foto || null,
+          });
+        }
+      } else {
+        itensSep.push({
+          qtd: it.qtd || 1,
+          item: `${it.nome}${it.tamanho ? ' ' + it.tamanho : ''}${it.cor ? ' · ' + it.cor : ''}`,
+          codigo_sku: it.codigo || null,
+          modo: it.modo || 'ar',
+          foto_url: it.foto_url || null,
+        });
+      }
+    }
+    return {
+      tipo_ref: 'selecao',
+      codigo: sel.codigo,
+      titulo: sel.titulo,
+      foto_referencia: fotoRef,
+      itens_separacao: itensSep,
+      precisa_personalizacao: Boolean(sel.texto_personalizacao || sel.fonte_numero),
+      fonte_numero: sel.fonte_numero || null,
+      fonte_nome: fonte?.nome || null,
+      texto_personalizacao: sel.texto_personalizacao || null,
+      cor_personalizacao: sel.cor_personalizacao || null,
+      instrucoes_montagem: sel.obs || null,
+      valor_estimado: round2(sel.valor_total || 0),
+    };
+  }
+
+  // 2) Modelo DEC-XXX
+  if (cod.startsWith('DEC-')) {
+    const m = await detalheModelo(env, u, cod);
+    return {
+      tipo_ref: 'modelo',
+      codigo: m.codigo,
+      titulo: m.nome,
+      foto_referencia: m.foto_real || m.foto_sku_destaque || null,
+      itens_separacao: m.itens.map((i) => ({
+        qtd: i.qtd,
+        item: i.item,
+        codigo_sku: i.codigo_sku,
+        modo: i.modo,
+        foto_url: i.sku_foto || null,
+      })),
+      precisa_personalizacao: m.precisa_personalizacao,
+      fonte_numero: null,
+      fonte_nome: null,
+      texto_personalizacao: null,
+      cor_personalizacao: null,
+      instrucoes_montagem: m.descricao || null,
+      valor_estimado: m.preco_venda,
+    };
+  }
+
+  // 3) SKU direto do catálogo (ex.: 925086)
+  const pRow = await env.DB.prepare(`SELECT * FROM catalogo_produtos WHERE upper(codigo) = ?`).bind(cod).first();
+  if (pRow) {
+    const pm = await carregarMapaPricing(env);
+    const p = enriquecerProduto(pRow, pm);
+    return {
+      tipo_ref: 'produto',
+      codigo: p.codigo,
+      titulo: `${p.nome}${p.tamanho ? ' ' + p.tamanho : ''}`,
+      foto_referencia: p.foto_url,
+      itens_separacao: [{ qtd: 1, item: p.nome, codigo_sku: p.codigo, modo: p.preco_gas != null ? 'gas' : 'ar', foto_url: p.foto_url }],
+      precisa_personalizacao: false,
+      fonte_numero: null,
+      fonte_nome: null,
+      texto_personalizacao: null,
+      cor_personalizacao: null,
+      instrucoes_montagem: p.tempo_sustentacao ? `Sustentação: ${p.tempo_sustentacao}` : null,
+      valor_estimado: p.preco_gas ?? p.preco_ar ?? 0,
+    };
+  }
+
+  throw new Erro(404, `Código ${cod} não encontrado no catálogo (use DEC-XXX, ORC-XXXXX ou código do produto).`);
+}
+
+export async function paginaVitrinePublica(env, token) {
+  await garantirCatalogoPopulado(env);
+  const sel = await env.DB.prepare(`SELECT * FROM catalogo_selecoes WHERE token = ?`).bind(token).first();
+  if (!sel) return null;
+
+  // Filtra em tempo real para jamais exibir um produto que tenha ficado esgotado após o link ser gerado
+  const esgRows = (await env.DB.prepare(`SELECT codigo FROM catalogo_produtos WHERE esgotado = 1`).all()).results || [];
+  const esgModRows = (await env.DB.prepare(`SELECT codigo FROM catalogo_modelos WHERE esgotado = 1`).all()).results || [];
+  const esgSet = new Set([...esgRows.map((x) => x.codigo), ...esgModRows.map((x) => x.codigo)]);
+
+  const itens = parseJson(sel.itens_json, []).filter((x) => !esgSet.has(x.codigo));
+  const fonte = sel.fonte_numero
+    ? await env.DB.prepare(`SELECT * FROM catalogo_fontes WHERE numero = ?`).bind(sel.fonte_numero).first()
+    : null;
+
+  const cardsHtml = itens.map((it) => {
+    const modoLbl = it.modo === 'gas' ? 'Cheio c/ Gás Hélio' : it.modo === 'vazio' ? 'Vazio / Pacote' : 'Cheio c/ Ar';
+    const imgHtml = it.foto_url
+      ? `<img class="prod-img" src="${esc(it.foto_url)}" alt="${esc(it.nome)}">`
+      : `<div class="prod-img vazio">Modelo sob medida</div>`;
+    return `<div class="card">
+      ${imgHtml}
+      <div class="info">
+        <div class="cod">${esc(it.codigo)} · ${esc(modoLbl)}</div>
+        <h3>${esc(it.nome)}</h3>
+        ${it.marca ? `<div class="meta">${esc(it.marca)}${it.linha_tipo ? ' · ' + esc(it.linha_tipo) : ''}${it.tamanho ? ' · ' + esc(it.tamanho) : ''}${it.cor ? ' · ' + esc(it.cor) : ''}</div>` : ''}
+        ${it.tempo_sustentacao ? `<div class="sust">⏱ Sustentação: ${esc(it.tempo_sustentacao)}</div>` : ''}
+        <div class="preco">${esc(it.qtd)}× ${fmtBRL(it.preco_unit)} = <b>${fmtBRL(it.subtotal)}</b></div>
+      </div>
+    </div>`;
+  }).join('');
+
+  const iaHtml = sel.imagem_ia
+    ? `<section class="ia-box"><h2>Prévia ilustrativa do arranjo (com itens reais da loja)</h2><img src="${esc(sel.imagem_ia)}" alt="Prévia do arranjo"></section>`
+    : '';
+
+  const persHtml = (sel.texto_personalizacao || fonte)
+    ? `<section class="pers-box">
+        <h2>Personalização escolhida</h2>
+        ${sel.texto_personalizacao ? `<div><b>Texto:</b> ${esc(sel.texto_personalizacao)}</div>` : ''}
+        ${fonte ? `<div><b>Fonte:</b> #${esc(fonte.numero)} — ${esc(fonte.nome)} (${esc(fonte.estilo)})</div>` : ''}
+        ${sel.cor_personalizacao ? `<div><b>Cor do vinil:</b> ${esc(sel.cor_personalizacao)}</div>` : ''}
+      </section>`
+    : '';
+
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>${esc(sel.titulo)} — Play Balão</title><link rel="icon" href="/logo.png">
+  <style>
+    *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f7fb;color:#14212b}
+    main{max-width:820px;margin:0 auto;padding:18px}
+    header{display:flex;gap:14px;align-items:center;background:#0B3D52;color:#fff;padding:16px 18px;border-radius:16px;margin-bottom:16px}
+    header img{height:54px;background:#fff;border-radius:10px;padding:4px}
+    h1{margin:0;font-size:20px}.sub{opacity:.88;font-size:13px;margin-top:3px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+    .card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+    .prod-img{width:100%;height:200px;object-fit:contain;background:#fff;border-bottom:1px solid #f1f5f9;padding:8px}
+    .prod-img.vazio{display:flex;align-items:center;justify-content:center;color:#64748b;font-size:13px;background:#f8fafc}
+    .info{padding:12px;display:flex;flex-direction:column;gap:5px}
+    .cod{font-size:11px;font-weight:700;color:#0B3D52;text-transform:uppercase;letter-spacing:.3px}
+    .info h3{margin:0;font-size:15px;line-height:1.3}
+    .meta{font-size:12px;color:#64748b}.sust{font-size:12px;color:#0369a1;font-weight:600}
+    .preco{margin-top:4px;font-size:14px;color:#0f172a}
+    .ia-box,.pers-box,.total-box{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px;margin-top:14px}
+    .ia-box img{width:100%;max-height:520px;object-fit:contain;border-radius:12px;margin-top:8px}
+    h2{margin:0 0 8px;font-size:16px;color:#0B3D52}
+    .total-box{display:flex;justify-content:space-between;align-items:center;border:2px solid #0B3D52}
+    .total-box .val{font-size:22px;font-weight:800;color:#0B3D52}
+    footer{text-align:center;color:#64748b;font-size:12px;margin-top:18px}
+  </style></head><body><main>
+  <header><img src="/logo.png" alt="Play Balão"><div>
+    <h1>${esc(sel.titulo)}</h1>
+    <div class="sub">Play Balão · Seleção ${esc(sel.codigo)}${sel.cliente_nome ? ` · ${esc(sel.cliente_nome)}` : ''}</div>
+  </div></header>
+  ${iaHtml}
+  <div class="grid">${cardsHtml || '<p>Nenhum item disponível nesta seleção no momento.</p>'}</div>
+  ${persHtml}
+  <div class="total-box"><div><b>Valor total estimado</b><div class="meta">Informe o código <b>${esc(sel.codigo)}</b> no atendimento</div></div><div class="val">${fmtBRL(sel.valor_total)}</div></div>
+  ${sel.obs ? `<div class="pers-box"><b>Observações:</b> ${esc(sel.obs)}</div>` : ''}
+  <footer>Fly Balão Gás Hélio Ltda. — Play Balão · Curitiba/PR</footer>
+  </main></body></html>`;
+}
+
+// =====================================================================
+// ETAPA 3 — OS UNIFICADA (GÁS + BALÃO CHEIO) & FILAS POR SETOR
+// =====================================================================
+
+export async function abrirOSUnificada(env, u, b = {}, ctx = {}) {
+  exigirProducao(u);
+  await garantirCatalogoPopulado(env);
+
+  const temGas = Boolean(b.tem_gas);
+  const temDecoracao = Boolean(b.tem_decoracao);
+  if (!temGas && !temDecoracao) {
+    throw new Erro(400, 'Marque pelo menos uma opção: Gás / Cilindro ou Balão Cheio / Decoração.');
+  }
+
+  const clienteId = b.cliente_id ? Number(b.cliente_id) : null;
+  if (!clienteId) throw new Erro(400, 'Selecione o cliente.');
+  const pedidoGestor = limpo(b.pedido_gestor);
+  if (!pedidoGestor) throw new Erro(400, 'Informe o nº do pedido no Gestor.');
+
+  const canal = b.canal === 'rota' ? 'rota' : 'balcao';
+  const tipoGas = ['entrega', 'troca', 'retirada'].includes(b.tipo) ? b.tipo : 'entrega';
+  const escopo = temGas && temDecoracao ? 'mista' : (temDecoracao ? 'decoracao' : 'gas');
+  const dataEntrega = limpo(b.data_entrega_prevista) || limpo(b.data_programada) || null;
+  const horaEntrega = limpo(b.hora_entrega_prevista) || null;
+  const levaVazios = b.leva_baloes_vazios ? 1 : 0;
+  const descVazios = limpo(b.descricao_vazios);
+
+  // Resolve referência de decoração (DEC-XXX / ORC-XXXXX / SKU ou livre)
+  let refDec = null;
+  const decCodigo = limpo(b.decoracao_codigo)?.toUpperCase() || null;
+  if (temDecoracao && decCodigo) {
+    try { refDec = await obterReferenciaDecoracao(env, u, decCodigo); } catch {}
+  }
+
+  const tituloDec = limpo(b.decoracao_titulo) || refDec?.titulo || (decCodigo ? `Decoração ${decCodigo}` : 'Balão Cheio / Decoração');
+  const fotoRef = limpo(b.foto_referencia) || refDec?.foto_referencia || null;
+  const itensSep = Array.isArray(b.itens_separacao) && b.itens_separacao.length
+    ? b.itens_separacao
+    : (refDec?.itens_separacao || []);
+  const fonteNumero = b.fonte_numero ? Number(b.fonte_numero) : (refDec?.fonte_numero || null);
+  let fonteNome = limpo(b.fonte_nome) || refDec?.fonte_nome || null;
+  if (fonteNumero && !fonteNome) {
+    const fRow = await env.DB.prepare(`SELECT nome FROM catalogo_fontes WHERE numero = ?`).bind(fonteNumero).first();
+    if (fRow) fonteNome = fRow.nome;
+  }
+  const textoPers = limpo(b.texto_personalizacao) ?? refDec?.texto_personalizacao ?? null;
+  const corPers = limpo(b.cor_personalizacao) ?? refDec?.cor_personalizacao ?? null;
+  const precisaPers = b.precisa_personalizacao !== undefined
+    ? Boolean(b.precisa_personalizacao)
+    : Boolean(textoPers || fonteNumero || refDec?.precisa_personalizacao);
+  const instrucoes = limpo(b.instrucoes_montagem) || refDec?.instrucoes_montagem || limpo(b.obs) || null;
+
+  let osId = null;
+  let osNumero = null;
+  let paradaId = null;
+  let gasResultado = null;
+
+  if (temGas) {
+    if (canal === 'rota') {
+      const pRes = await Ops.criarParada(env, u, {
+        tipo: tipoGas,
+        cliente_id: clienteId,
+        pedido_gestor: pedidoGestor,
+        data_programada: dataEntrega,
+        motorista_id: b.motorista_id || null,
+        capacidade_solicitada: b.capacidade_solicitada || null,
+        cilindro_entrega_id: b.cilindro_entrega_id || null,
+        cilindro_recolha_id: b.cilindro_recolha_id || null,
+        cilindros_ids: b.cilindros_ids || null,
+        contrato_id: b.contrato_id || null,
+        obs: limpo(b.obs),
+      });
+      gasResultado = pRes;
+      const primParada = Array.isArray(pRes?.paradas) ? pRes.paradas[0] : pRes;
+      paradaId = primParada?.id || null;
+      osId = primParada?.os_id || pRes?.os_id || null;
+      osNumero = primParada?.os_numero || pRes?.os_numero || null;
+    } else {
+      const cods = Array.isArray(b.cilindros_codigos) ? b.cilindros_codigos.filter(Boolean) : [];
+      if (cods.length) {
+        const lRes = await Ops.registrarOperacaoLote(env, u, {
+          tipo: tipoGas,
+          cliente_id: clienteId,
+          pedido_gestor: pedidoGestor,
+          cilindros: cods,
+          contrato_id: b.contrato_id || null,
+          obs: limpo(b.obs),
+        }, ctx);
+        gasResultado = lRes;
+        osId = lRes?.os?.id || lRes?.os_id || null;
+        osNumero = lRes?.os?.numero || lRes?.os_numero || null;
+      } else {
+        const osCriada = await OS.criarOS(env, {
+          tipo: tipoGas,
+          canal: 'balcao',
+          status: 'aberta',
+          cliente_id: clienteId,
+          pedido_gestor: pedidoGestor,
+          aberta_por: u.id,
+          obs: limpo(b.obs),
+        });
+        osId = osCriada.id;
+        osNumero = osCriada.numero;
+      }
+    }
+  } else {
+    // Somente Balão Cheio / Decoração
+    const osCriada = await OS.criarOS(env, {
+      tipo: 'entrega',
+      canal,
+      status: 'aberta',
+      cliente_id: clienteId,
+      pedido_gestor: pedidoGestor,
+      aberta_por: u.id,
+      obs: limpo(b.obs) || tituloDec,
+    });
+    osId = osCriada.id;
+    osNumero = osCriada.numero;
+    if (canal === 'rota') {
+      const cli = await env.DB.prepare(`SELECT endereco, bairro, cidade, regiao FROM clientes WHERE id = ?`).bind(clienteId).first();
+      const pr = await env.DB.prepare(`
+        INSERT INTO rotas_paradas
+          (tipo, status, data_programada, regiao, municipio, bairro, endereco, cliente_id, motorista_id, os_id, pedido_gestor, obs, criado_por)
+        VALUES ('entrega', 'pendente', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).bind(
+        dataEntrega, cli?.regiao || null, cli?.cidade || 'Curitiba', cli?.bairro || null, cli?.endereco || null,
+        clienteId, b.motorista_id ? Number(b.motorista_id) : null, osId, pedidoGestor,
+        `Balão Cheio: ${tituloDec}${decCodigo ? ` (${decCodigo})` : ''}${levaVazios ? ' + pacotes vazios' : ''}`, u.id,
+      ).run();
+      paradaId = pr.meta.last_row_id;
+      await env.DB.prepare(`UPDATE ordens_servico SET parada_id = ? WHERE id = ?`).bind(paradaId, osId).run();
+    }
+  }
+
+  // Garante atualização dos campos unificados na OS
+  if (osId) {
+    await env.DB.prepare(`
+      UPDATE ordens_servico
+      SET escopo = ?, decoracao_codigo = ?, decoracao_resumo = ?, leva_baloes_vazios = ?,
+          data_entrega_prevista = COALESCE(?, data_entrega_prevista),
+          hora_entrega_prevista = COALESCE(?, hora_entrega_prevista)
+      WHERE id = ?
+    `).bind(escopo, decCodigo, temDecoracao ? tituloDec : null, levaVazios, dataEntrega, horaEntrega, osId).run();
+    if (!osNumero) {
+      osNumero = await env.DB.prepare(`SELECT numero FROM ordens_servico WHERE id = ?`).bind(osId).first('numero');
+    }
+  }
+
+  let producao = null;
+  if (temDecoracao && osId) {
+    const rProd = await env.DB.prepare(`
+      INSERT INTO os_producao (
+        os_id, modelo_codigo, selecao_codigo, titulo, foto_referencia, itens_separacao_json,
+        precisa_personalizacao, fonte_numero, fonte_nome, texto_personalizacao, cor_personalizacao,
+        leva_baloes_vazios, descricao_vazios, instrucoes_montagem, data_entrega, hora_entrega,
+        status_separacao, status_personalizacao, status_montagem
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pendente',?,'pendente')
+    `).bind(
+      osId,
+      refDec?.tipo_ref === 'modelo' ? refDec.codigo : (decCodigo?.startsWith('DEC-') ? decCodigo : null),
+      refDec?.tipo_ref === 'selecao' ? refDec.codigo : (decCodigo?.startsWith('ORC-') ? decCodigo : null),
+      tituloDec,
+      fotoRef,
+      JSON.stringify(itensSep),
+      precisaPers ? 1 : 0,
+      fonteNumero,
+      fonteNome,
+      textoPers,
+      corPers,
+      levaVazios,
+      descVazios,
+      instrucoes,
+      dataEntrega,
+      horaEntrega,
+      precisaPers ? 'pendente' : 'nao_aplica',
+    ).run();
+    producao = await env.DB.prepare(`SELECT * FROM os_producao WHERE id = ?`).bind(rProd.meta.last_row_id).first();
+  }
+
+  await registrar(env, u.id, 'os_unificada_abrir', osNumero || `OS-${osId}`, `${escopo} · Pedido Gestor ${pedidoGestor}${decCodigo ? ' · ' + decCodigo : ''}`);
+
+  return {
+    ok: true,
+    os_id: osId,
+    os_numero: osNumero,
+    escopo,
+    parada_id: paradaId,
+    producao,
+    gas: gasResultado,
+  };
+}
+
+export async function listarFilaProducao(env, u, q = null) {
+  exigirProducao(u);
+  await garantirCatalogoPopulado(env);
+
+  const setor = String(q?.get('setor') || (
+    u?.funcao === 'personalizacao' ? 'personalizacao'
+      : u?.funcao === 'montagem' ? 'montagem'
+      : 'todos'
+  )).trim();
+  const busca = String(q?.get('q') || '').trim().toLowerCase();
+
+  const rows = (await env.DB.prepare(`
+    SELECT p.*, o.numero os_numero, o.escopo os_escopo, o.canal os_canal, o.status os_status,
+      o.pedido_gestor, o.parada_id, cl.nome cliente_nome, cl.whatsapp cliente_whatsapp,
+      rp.status parada_status, rp.data_programada, ce.codigo cilindro_codigo
+    FROM os_producao p
+    JOIN ordens_servico o ON o.id = p.os_id
+    LEFT JOIN clientes cl ON cl.id = o.cliente_id
+    LEFT JOIN rotas_paradas rp ON rp.id = o.parada_id
+    LEFT JOIN cilindros ce ON ce.id = rp.cilindro_entrega_id
+    WHERE o.status != 'cancelada'
+    ORDER BY COALESCE(p.data_entrega, '9999-12-31') ASC, COALESCE(p.hora_entrega, '23:59') ASC, p.id DESC
+    LIMIT 200
+  `).all()).results || [];
+
+  const todos = rows.map((r) => {
+    const pronto = r.status_separacao === 'concluido'
+      && r.status_montagem === 'concluido'
+      && (r.status_personalizacao === 'nao_aplica' || r.status_personalizacao === 'concluido');
+    return {
+      ...r,
+      itens_separacao: parseJson(r.itens_separacao_json, []),
+      precisa_personalizacao: Number(r.precisa_personalizacao) === 1,
+      leva_baloes_vazios: Number(r.leva_baloes_vazios) === 1,
+      pronto_expedicao: pronto,
+    };
+  });
+
+  const cont = {
+    separacao: todos.filter((x) => x.status_separacao !== 'concluido').length,
+    personalizacao: todos.filter((x) => x.precisa_personalizacao && x.status_personalizacao !== 'concluido').length,
+    montagem: todos.filter((x) => x.status_montagem !== 'concluido').length,
+    prontos: todos.filter((x) => x.pronto_expedicao).length,
+    total: todos.length,
+  };
+
+  let itens = todos;
+  if (setor === 'separacao') itens = itens.filter((x) => x.status_separacao !== 'concluido');
+  else if (setor === 'personalizacao') itens = itens.filter((x) => x.precisa_personalizacao && x.status_personalizacao !== 'concluido');
+  else if (setor === 'montagem') itens = itens.filter((x) => x.status_montagem !== 'concluido');
+  else if (setor === 'prontos' || setor === 'expedicao') itens = itens.filter((x) => x.pronto_expedicao);
+
+  if (busca) {
+    itens = itens.filter((x) =>
+      `${x.os_numero} ${x.pedido_gestor || ''} ${x.cliente_nome || ''} ${x.titulo} ${x.modelo_codigo || ''} ${x.selecao_codigo || ''} ${x.texto_personalizacao || ''}`
+        .toLowerCase().includes(busca)
+    );
+  }
+
+  return { itens, contadores: cont, setor };
+}
+
+export async function avancarEtapaProducao(env, u, id, b = {}) {
+  exigirProducao(u);
+  const row = await env.DB.prepare(`SELECT * FROM os_producao WHERE id = ?`).bind(Number(id)).first();
+  if (!row) throw new Erro(404, 'Ordem de produção não encontrada.');
+
+  const etapa = String(b.etapa || '').trim();
+  const status = ['pendente', 'em_andamento', 'concluido'].includes(b.status) ? b.status : 'concluido';
+  if (!['separacao', 'personalizacao', 'montagem'].includes(etapa)) {
+    throw new Erro(400, 'Etapa inválida. Escolha: separacao, personalizacao ou montagem.');
+  }
+
+  if (etapa === 'separacao') {
+    await env.DB.prepare(`
+      UPDATE os_producao
+      SET status_separacao=?, separado_por=?, separado_em=CASE WHEN ?='concluido' THEN datetime('now') ELSE NULL END, atualizado_em=datetime('now')
+      WHERE id=?
+    `).bind(status, status === 'concluido' ? u.id : null, status, row.id).run();
+  } else if (etapa === 'personalizacao') {
+    if (row.status_personalizacao === 'nao_aplica' && !row.precisa_personalizacao) {
+      throw new Erro(400, 'Esta ordem não possui personalização.');
+    }
+    await env.DB.prepare(`
+      UPDATE os_producao
+      SET status_personalizacao=?, personalizado_por=?, personalizado_em=CASE WHEN ?='concluido' THEN datetime('now') ELSE NULL END, atualizado_em=datetime('now')
+      WHERE id=?
+    `).bind(status, status === 'concluido' ? u.id : null, status, row.id).run();
+  } else if (etapa === 'montagem') {
+    await env.DB.prepare(`
+      UPDATE os_producao
+      SET status_montagem=?, montado_por=?, montado_em=CASE WHEN ?='concluido' THEN datetime('now') ELSE NULL END, atualizado_em=datetime('now')
+      WHERE id=?
+    `).bind(status, status === 'concluido' ? u.id : null, status, row.id).run();
+  }
+
+  const novo = await env.DB.prepare(`SELECT * FROM os_producao WHERE id = ?`).bind(row.id).first();
+  const tudoPronto = novo.status_separacao === 'concluido'
+    && novo.status_montagem === 'concluido'
+    && (novo.status_personalizacao === 'nao_aplica' || novo.status_personalizacao === 'concluido');
+
+  if (tudoPronto && b.concluir_os) {
+    const os = await env.DB.prepare(`SELECT * FROM ordens_servico WHERE id = ?`).bind(novo.os_id).first();
+    if (os && os.escopo === 'decoracao' && os.canal === 'balcao' && os.status === 'aberta') {
+      await env.DB.prepare(`UPDATE ordens_servico SET status='concluida', concluida_em=datetime('now'), concluida_por=? WHERE id=?`).bind(u.id, os.id).run();
+    }
+  }
+
+  await registrar(env, u.id, `producao_${etapa}`, `OS#${novo.os_id}`, `${novo.titulo} · ${etapa} -> ${status}`);
+  return { ...novo, pronto_expedicao: tudoPronto };
+}
+
+// =====================================================================
+// ETAPA 4 — ESTÚDIO IA REALISTA (OPENAI gpt-image-1 · SOMENTE ESTOQUE REAL)
+// =====================================================================
+
+export async function gerarExemploIA(env, u, b = {}, fetchImpl = fetch) {
+  exigirCatalogo(u);
+  await garantirCatalogoPopulado(env);
+
+  const codigos = Array.isArray(b.codigos)
+    ? [...new Set(b.codigos.map((x) => String(x || '').trim()).filter(Boolean))].slice(0, 12)
+    : [];
+  const modeloCodigo = limpo(b.modelo_codigo)?.toUpperCase() || null;
+
+  if (!codigos.length && !modeloCodigo) {
+    throw new Erro(400, 'Selecione pelo menos 1 produto real do catálogo para gerar a prévia com IA.');
+  }
+
+  const itensUsados = [];
+  if (codigos.length) {
+    const ph = codigos.map(() => '?').join(',');
+    const rows = (await env.DB.prepare(`SELECT * FROM catalogo_produtos WHERE codigo IN (${ph}) AND ativo = 1`).bind(...codigos).all()).results || [];
+    const map = new Map(rows.map((r) => [r.codigo, r]));
+    for (const c of codigos) {
+      const r = map.get(c);
+      if (!r) throw new Erro(400, `Produto ${c} não existe no catálogo da Play Balão.`);
+      if (Number(r.esgotado) === 1) {
+        throw new Erro(400, `O produto ${r.codigo} (${r.nome}) está ESGOTADO e não pode entrar na arte de exemplo.`);
+      }
+      itensUsados.push(r);
+    }
+  }
+
+  let modeloInfo = null;
+  if (modeloCodigo) {
+    const m = await detalheModelo(env, u, modeloCodigo);
+    if (m.esgotado) throw new Erro(400, `O modelo ${m.codigo} está ESGOTADO e não pode gerar arte de exemplo.`);
+    modeloInfo = m;
+  }
+
+  const apiKey = env?.OPENAI_API_KEY;
+  if (!apiKey) {
+    throw new Erro(400, 'Chave da OpenAI (OPENAI_API_KEY) não configurada neste ambiente. Configure com "npx wrangler secret put OPENAI_API_KEY" (ou variável de ambiente local) para gerar fotos realistas.');
+  }
+
+  const fonteNumero = b.fonte_numero ? Number(b.fonte_numero) : null;
+  const fonte = fonteNumero
+    ? await env.DB.prepare(`SELECT numero, nome, estilo FROM catalogo_fontes WHERE numero = ?`).bind(fonteNumero).first()
+    : null;
+
+  const estiloArranjo = limpo(b.estilo_arranjo) || (modeloInfo ? modeloInfo.categoria_nome : 'buquê / arranjo de balões de estúdio');
+  const textoPers = limpo(b.texto_personalizacao);
+  const corPers = limpo(b.cor_personalizacao);
+  const obsExtra = limpo(b.observacoes);
+
+  const listaDesc = itensUsados.map((p) =>
+    `- ${p.nome} (Marca ${p.marca}, acabamento ${p.linha_tipo}${p.tamanho ? ', tamanho ' + p.tamanho : ''}${p.cor ? ', cor ' + p.cor : ''})`
+  );
+  if (modeloInfo) {
+    listaDesc.push(`- Estrutura base do modelo ${modeloInfo.codigo}: ${modeloInfo.nome}${modeloInfo.descricao ? ' (' + modeloInfo.descricao + ')' : ''}`);
+  }
+
+  const prompt = [
+    'Fotografia comercial hiper-realista de estúdio de uma loja profissional brasileira de balões (Play Balão), iluminada com luz natural suave, fundo neutro claro de estúdio fotográfico.',
+    `Crie um ${estiloArranjo} usando EXCLUSIVAMENTE os balões reais listados abaixo (não invente personagens, cores ou balões extras fora desta lista):`,
+    ...listaDesc,
+    textoPers
+      ? `Inclua personalização em vinil adesivo recortado no balão principal escrito exatamente "${textoPers}"${fonte ? `, em tipografia estilo ${fonte.estilo} semelhante à fonte "${fonte.nome}"` : ''}${corPers ? `, na cor ${corPers}` : ''}.`
+      : 'Sem texto escrito nos balões, exceto a estampa original dos próprios balões selecionados.',
+    obsExtra ? `Detalhes adicionais de montagem: ${obsExtra}.` : '',
+    'Textura realista de látex com brilho natural, reflexo metálico fiel em balões foil/metalizados, fitilhos finos e pesinho discreto. PROIBIDO estilo desenho animado, ilustração vetorial ou clipart; deve parecer uma foto real tirada com câmera DSLR na loja.',
+  ].filter(Boolean).join('\n');
+
+  const resp = await fetchImpl('https://api.openai.com/v1/images/generations', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: 'gpt-image-1',
+      prompt,
+      size: '1024x1024',
+      quality: 'medium',
+    }),
+  });
+
+  if (!resp.ok) {
+    let errTxt = '';
+    try {
+      const ej = await resp.json();
+      errTxt = ej?.error?.message || JSON.stringify(ej);
+    } catch { errTxt = await resp.text().catch(() => ''); }
+    throw new Erro(502, `Falha na OpenAI ao gerar imagem (${resp.status}): ${errTxt.slice(0, 220)}`);
+  }
+
+  const data = await resp.json();
+  const imgObj = data?.data?.[0];
+  let imagem = null;
+  if (imgObj?.b64_json) {
+    imagem = `data:image/png;base64,${imgObj.b64_json}`;
+  } else if (imgObj?.url) {
+    imagem = imgObj.url;
+  }
+  if (!imagem) throw new Erro(502, 'A OpenAI não retornou imagem válida.');
+
+  await registrar(env, u.id, 'catalogo_ia_exemplo', codigos.join(',') || modeloCodigo, `gpt-image-1 · ${estiloArranjo}`);
+
+  return {
+    ok: true,
+    imagem,
+    modelo_ia: 'gpt-image-1',
+    itens_usados: itensUsados.map((p) => ({ codigo: p.codigo, nome: p.nome, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor })),
+    prompt_resumo: prompt,
+  };
+}

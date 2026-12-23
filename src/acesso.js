@@ -9,7 +9,9 @@ export const FUNCOES = {
   estoque: { nome: 'Estoque', perfil: 'operacao', descricao: 'Fornecedor c/ NF, enchimento c/ origem, manômetro no retorno e contagem de inventário' },
   motorista: { nome: 'Motorista', perfil: 'operacao', descricao: 'Rotas do dia, entregas, coletas (volta em transporte p/ conferência) e assinatura' },
   coordenacao: { nome: 'Coordenação / Cobrança', perfil: 'operacao', descricao: 'Clientes, contratos, cobrança de diárias e acompanhamento (não abona, não estorna)' },
-  vendas: { nome: 'Vendas / Balcão', perfil: 'operacao', descricao: 'Consulta de frota, clientes, contratos e registro de faltas' },
+  vendas: { nome: 'Vendas / Balcão', perfil: 'operacao', descricao: 'Catálogo digital, consulta de preços de venda, frota, clientes e contratos' },
+  montagem: { nome: 'Montagem / Produção', perfil: 'operacao', descricao: 'Fila de montagem de balões cheios, arranjos, arcos e consulta de catálogo' },
+  personalizacao: { nome: 'Personalização', perfil: 'operacao', descricao: 'Fila de personalização em vinil/adesivo, fontes (1–88) e briefing de balões' },
   // Retrocompatibilidade para usuários já existentes no D1
   operacao: { nome: 'Operação / Estoque', perfil: 'operacao', descricao: 'Operação de estoque e movimentações de pátio' },
   entrega: { nome: 'Motorista / Entrega', perfil: 'operacao', descricao: 'Entregas e coletas em rota' },
@@ -33,6 +35,7 @@ export const PERMISSOES_SO_GESTAO = new Set([
   'usuarios_gerir',
   'parametros',
   'excecoes',
+  'pricing',
 ]);
 
 export const CATALOGO_PERMISSOES = [
@@ -48,6 +51,9 @@ export const CATALOGO_PERMISSOES = [
   { chave: 'contratos', nome: 'Criar e Enviar Contratos p/ Assinatura', grupo: 'Clientes e Contratos' },
   { chave: 'cobranca_diarias', nome: 'Cobrar Diárias em Atraso (sem abonar)', grupo: 'Clientes e Contratos' },
   { chave: 'cotacoes', nome: 'Criar e Enviar Orçamentos de Decoração com Balões', grupo: 'Decoração' },
+  { chave: 'catalogo', nome: 'Consultar Catálogo Digital, Preços de Venda e Montar Seleções', grupo: 'Catálogo e Produção' },
+  { chave: 'catalogo_esgotado', nome: 'Marcar e Reativar Itens Esgotados no Catálogo', grupo: 'Catálogo e Produção' },
+  { chave: 'producao', nome: 'Atuar na Fila de Produção (Separação, Personalização e Montagem)', grupo: 'Catálogo e Produção' },
   { chave: 'exportar', nome: 'Exportar Planilhas CSV', grupo: 'Auditoria' },
   { chave: 'auditoria', nome: 'Visualizar Trilha de Auditoria', grupo: 'Auditoria' },
 ];
@@ -55,13 +61,15 @@ export const CATALOGO_PERMISSOES = [
 export const PERMISSOES = {
   admin: ['*'],
   gestao: ['*'],
-  estoque: ['visao', 'cilindros', 'cilindros_criar', 'operacoes', 'clientes', 'contratos', 'logistica', 'inventario'],
-  operacao: ['visao', 'cilindros', 'cilindros_criar', 'operacoes', 'clientes', 'contratos', 'logistica', 'inventario'],
+  estoque: ['visao', 'cilindros', 'cilindros_criar', 'operacoes', 'clientes', 'contratos', 'logistica', 'inventario', 'catalogo', 'catalogo_esgotado', 'producao'],
+  operacao: ['visao', 'cilindros', 'cilindros_criar', 'operacoes', 'clientes', 'contratos', 'logistica', 'inventario', 'catalogo', 'catalogo_esgotado', 'producao'],
   motorista: ['logistica', 'operacoes_externas', 'cilindros'],
   entrega: ['logistica', 'operacoes_externas', 'cilindros'],
-  coordenacao: ['visao', 'cilindros', 'clientes', 'contratos', 'cobranca_diarias', 'logistica_solicitar', 'cotacoes'],
-  comercial: ['visao', 'cilindros', 'clientes', 'contratos', 'logistica_solicitar', 'cotacoes'],
-  vendas: ['visao', 'cilindros', 'clientes', 'contratos', 'logistica_solicitar', 'cotacoes'],
+  coordenacao: ['visao', 'cilindros', 'clientes', 'contratos', 'cobranca_diarias', 'logistica_solicitar', 'cotacoes', 'catalogo'],
+  comercial: ['visao', 'cilindros', 'clientes', 'contratos', 'logistica_solicitar', 'cotacoes', 'catalogo'],
+  vendas: ['visao', 'cilindros', 'clientes', 'contratos', 'logistica_solicitar', 'cotacoes', 'catalogo'],
+  montagem: ['catalogo', 'producao'],
+  personalizacao: ['catalogo', 'producao'],
   financeiro: ['visao', 'cilindros', 'clientes', 'contratos', 'cobranca_diarias', 'exportar', 'auditoria'],
 };
 

@@ -1,7 +1,7 @@
 // Esquema do banco D1 do Play OS — v20 (Gestão à Vista, Controle Real de Gás e Blindagem de Custódia).
 // 100% independente de ERP/Olist · Migrações estritamente aditivas (nunca apaga tabelas ou dados existentes).
 
-const VERSAO = '30';
+const VERSAO = '31';
 
 const SQL = `
 CREATE TABLE IF NOT EXISTS meta (chave TEXT PRIMARY KEY, valor TEXT);
@@ -424,6 +424,135 @@ CREATE TABLE IF NOT EXISTS decor_cotacao_itens (
   ordem INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_decor_it_cot ON decor_cotacao_itens(cotacao_id, ordem);
+
+CREATE TABLE IF NOT EXISTS pricing_itens (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  codigo TEXT NOT NULL UNIQUE,
+  grupo TEXT NOT NULL,
+  subgrupo TEXT,
+  marca TEXT,
+  linha_tipo TEXT,
+  tamanho TEXT,
+  nome TEXT NOT NULL,
+  unidade TEXT NOT NULL DEFAULT 'un',
+  custo_unit REAL,
+  gas_litros_un REAL NOT NULL DEFAULT 0,
+  preco_ar REAL,
+  preco_gas REAL,
+  preco_vazio REAL,
+  tempo_sustentacao TEXT,
+  obs TEXT,
+  ativo INTEGER NOT NULL DEFAULT 1,
+  atualizado_em TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_pricing_grupo ON pricing_itens(ativo, grupo, codigo);
+
+CREATE TABLE IF NOT EXISTS catalogo_produtos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  codigo TEXT NOT NULL UNIQUE,
+  nome TEXT NOT NULL,
+  categoria TEXT NOT NULL DEFAULT 'metalizado',
+  marca TEXT NOT NULL DEFAULT 'Butterfly Festas',
+  linha_tipo TEXT NOT NULL DEFAULT 'Metalizado',
+  temas_json TEXT NOT NULL DEFAULT '[]',
+  cor TEXT,
+  tamanho TEXT,
+  pacote_qtd TEXT,
+  pricing_codigo TEXT,
+  preco_ar_override REAL,
+  preco_gas_override REAL,
+  preco_vazio_override REAL,
+  tempo_sustentacao TEXT,
+  foto_url TEXT,
+  cartela_url TEXT,
+  esgotado INTEGER NOT NULL DEFAULT 0,
+  ativo INTEGER NOT NULL DEFAULT 1,
+  obs TEXT,
+  atualizado_em TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_cat_prod_filtros ON catalogo_produtos(ativo, esgotado, marca, categoria);
+
+CREATE TABLE IF NOT EXISTS catalogo_modelos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  codigo TEXT NOT NULL UNIQUE,
+  nome TEXT NOT NULL,
+  categoria TEXT NOT NULL DEFAULT 'arranjo',
+  tema TEXT,
+  descricao TEXT,
+  itens_json TEXT NOT NULL DEFAULT '[]',
+  personalizacao_valor REAL NOT NULL DEFAULT 0,
+  minutos_montagem INTEGER NOT NULL DEFAULT 15,
+  preco_modo TEXT NOT NULL DEFAULT 'composicao' CHECK (preco_modo IN ('composicao','tabela')),
+  preco_tabela REAL,
+  foto_real TEXT,
+  esgotado INTEGER NOT NULL DEFAULT 0,
+  ativo INTEGER NOT NULL DEFAULT 1,
+  pagina_caderno TEXT,
+  obs TEXT,
+  atualizado_em TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_cat_mod_filtros ON catalogo_modelos(ativo, esgotado, categoria);
+
+CREATE TABLE IF NOT EXISTS catalogo_fontes (
+  numero INTEGER PRIMARY KEY,
+  nome TEXT NOT NULL,
+  estilo TEXT NOT NULL DEFAULT 'cursiva',
+  foto_folha TEXT,
+  ativo INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS catalogo_selecoes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  codigo TEXT NOT NULL UNIQUE,
+  token TEXT NOT NULL UNIQUE,
+  titulo TEXT NOT NULL,
+  cliente_id INTEGER REFERENCES clientes(id),
+  cliente_nome TEXT,
+  cliente_telefone TEXT,
+  itens_json TEXT NOT NULL DEFAULT '[]',
+  fonte_numero INTEGER,
+  texto_personalizacao TEXT,
+  cor_personalizacao TEXT,
+  imagem_ia TEXT,
+  valor_total REAL NOT NULL DEFAULT 0,
+  obs TEXT,
+  criado_por INTEGER REFERENCES usuarios(id),
+  criado_em TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_cat_sel_cod ON catalogo_selecoes(codigo, id);
+
+CREATE TABLE IF NOT EXISTS os_producao (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  os_id INTEGER NOT NULL REFERENCES ordens_servico(id) ON DELETE CASCADE,
+  modelo_codigo TEXT,
+  selecao_codigo TEXT,
+  titulo TEXT NOT NULL,
+  foto_referencia TEXT,
+  itens_separacao_json TEXT NOT NULL DEFAULT '[]',
+  precisa_personalizacao INTEGER NOT NULL DEFAULT 0,
+  fonte_numero INTEGER,
+  fonte_nome TEXT,
+  texto_personalizacao TEXT,
+  cor_personalizacao TEXT,
+  leva_baloes_vazios INTEGER NOT NULL DEFAULT 0,
+  descricao_vazios TEXT,
+  instrucoes_montagem TEXT,
+  data_entrega TEXT,
+  hora_entrega TEXT,
+  status_separacao TEXT NOT NULL DEFAULT 'pendente' CHECK (status_separacao IN ('pendente','em_andamento','concluido')),
+  separado_por INTEGER REFERENCES usuarios(id),
+  separado_em TEXT,
+  status_personalizacao TEXT NOT NULL DEFAULT 'nao_aplica' CHECK (status_personalizacao IN ('nao_aplica','pendente','em_andamento','concluido')),
+  personalizado_por INTEGER REFERENCES usuarios(id),
+  personalizado_em TEXT,
+  status_montagem TEXT NOT NULL DEFAULT 'pendente' CHECK (status_montagem IN ('pendente','em_andamento','concluido')),
+  montado_por INTEGER REFERENCES usuarios(id),
+  montado_em TEXT,
+  criado_em TEXT NOT NULL DEFAULT (datetime('now')),
+  atualizado_em TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_os_prod_os ON os_producao(os_id);
+CREATE INDEX IF NOT EXISTS idx_os_prod_status ON os_producao(status_separacao, status_personalizacao, status_montagem);
 `;
 
 const TERMO_COMODATO_PADRAO = `CONTRATO DE COMODATO DE CILINDRO DE GÁS E REGULADOR
@@ -624,6 +753,14 @@ export async function garantirEsquema(env) {
     await db.prepare(`CREATE INDEX IF NOT EXISTS os_status_idx ON ordens_servico(status, aberta_em)`).run();
     await db.prepare(`CREATE INDEX IF NOT EXISTS os_cliente_idx ON ordens_servico(cliente_id, id)`).run();
   } catch {}
+  await addCols('ordens_servico', [
+    ['escopo', "TEXT NOT NULL DEFAULT 'gas'"],
+    ['decoracao_codigo', 'TEXT'],
+    ['decoracao_resumo', 'TEXT'],
+    ['leva_baloes_vazios', 'INTEGER NOT NULL DEFAULT 0'],
+    ['data_entrega_prevista', 'TEXT'],
+    ['hora_entrega_prevista', 'TEXT'],
+  ]);
   try {
     await db.prepare(`
       CREATE TABLE IF NOT EXISTS caca_tentativas (

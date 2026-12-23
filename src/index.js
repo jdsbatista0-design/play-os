@@ -14,6 +14,7 @@ import * as Ctr from './contratos.js';
 import * as Usr from './usuarios.js';
 import * as OS from './os.js';
 import * as Decor from './decoracao.js';
+import * as Cat from './catalogo.js';
 import { Erro, json, params, paramsPublicos, limparCacheParams } from './util.js';
 import { escolherAmbiente } from './ambiente.js';
 import { num } from './regras.js';
@@ -109,6 +110,13 @@ async function rotear(req, env) {
     return new Response(html || 'Orçamento não encontrado.', { status: html ? 200 : 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', ...seguranca() } });
   }
 
+  // Vitrine pública de seleção do Catálogo Digital (/vitrine/:token)
+  m = caminho.match(/^\/vitrine\/([a-f0-9]{32})$/);
+  if (m && metodo === 'GET') {
+    const html = await Cat.paginaVitrinePublica(env, m[1]);
+    return new Response(html || 'Seleção não encontrada.', { status: html ? 200 : 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', ...seguranca() } });
+  }
+
   // Termo de comodato (retrocompatível para links já enviados)
   m = caminho.match(/^\/t\/([a-f0-9]{32})$/);
   if (m && metodo === 'GET') return paginaTermo(env, m[1]);
@@ -148,6 +156,7 @@ async function rotear(req, env) {
     delete b.custo_m3;
     delete b.preco_m3;
     delete b.valor_aquisicao;
+    delete b.custo_unit;
   }
   const euObj = () => ({ id: u.id, nome: u.nome, email: u.email, perfil: u.perfil, funcao: u.funcao, funcao_nome: (FUNCOES[u.funcao] || {}).nome, gestao: u.gestao, permissoes: u.permissoes_efetivas || [] });
 
@@ -253,6 +262,29 @@ async function rotear(req, env) {
     ['POST', /^\/api\/decoracao\/cotacoes\/(\d+)\/duplicar$/, (id) => Decor.duplicarCotacao(env, u, id)],
     ['POST', /^\/api\/decoracao\/cotacoes\/(\d+)\/status$/, (id) => Decor.atualizarStatusCotacao(env, u, id, b)],
 
+    // 6B. Central de Pricing, Catálogo Digital (1.323 SKUs + 178 receitas + 88 fontes), Filas de Produção e Estúdio IA
+    ['GET', /^\/api\/pricing$/, () => Cat.listarPricing(env, u, q)],
+    ['POST', /^\/api\/pricing$/, () => Cat.salvarPricingItem(env, u, null, b)],
+    ['POST', /^\/api\/pricing\/([^/]+)$/, (id) => Cat.salvarPricingItem(env, u, decodeURIComponent(id), b)],
+    ['GET', /^\/api\/catalogo\/produtos$/, () => Cat.listarProdutos(env, u, q)],
+    ['POST', /^\/api\/catalogo\/produtos$/, () => Cat.salvarProduto(env, u, null, b)],
+    ['POST', /^\/api\/catalogo\/produtos\/(\d+)$/, (id) => Cat.salvarProduto(env, u, id, b)],
+    ['POST', /^\/api\/catalogo\/produtos\/([^/]+)\/esgotado$/, (id) => Cat.alternarEsgotadoProduto(env, u, decodeURIComponent(id), b)],
+    ['GET', /^\/api\/catalogo\/modelos$/, () => Cat.listarModelos(env, u, q)],
+    ['POST', /^\/api\/catalogo\/modelos$/, () => Cat.salvarModelo(env, u, null, b)],
+    ['GET', /^\/api\/catalogo\/modelos\/([^/]+)$/, (cod) => Cat.detalheModelo(env, u, decodeURIComponent(cod))],
+    ['POST', /^\/api\/catalogo\/modelos\/(\d+)$/, (id) => Cat.salvarModelo(env, u, id, b)],
+    ['POST', /^\/api\/catalogo\/modelos\/([^/]+)\/esgotado$/, (id) => Cat.alternarEsgotadoModelo(env, u, decodeURIComponent(id), b)],
+    ['GET', /^\/api\/catalogo\/fontes$/, () => Cat.listarFontes(env, u, q)],
+    ['GET', /^\/api\/catalogo\/sustentacao$/, () => Cat.obterSustentacao(env, u)],
+    ['GET', /^\/api\/catalogo\/selecoes$/, () => Cat.listarSelecoes(env, u, q)],
+    ['POST', /^\/api\/catalogo\/selecoes$/, () => Cat.criarSelecao(env, u, b, url.origin)],
+    ['GET', /^\/api\/catalogo\/referencia\/([^/]+)$/, (cod) => Cat.obterReferenciaDecoracao(env, u, decodeURIComponent(cod))],
+    ['POST', /^\/api\/catalogo\/gerar-exemplo-ia$/, () => Cat.gerarExemploIA(env, u, b)],
+    ['GET', /^\/api\/producao$/, () => Cat.listarFilaProducao(env, u, q)],
+    ['POST', /^\/api\/producao\/(\d+)\/etapa$/, (id) => Cat.avancarEtapaProducao(env, u, id, b)],
+    ['POST', /^\/api\/os\/unificada$/, () => Cat.abrirOSUnificada(env, u, b, { origin: url.origin })],
+
     // 7. Indicadores de utilização dos ativos, OS/SLA, Caça-cilindros, Central Hoje, equipe e auditoria
     ['GET', /^\/api\/os$/, () => OS.listarOS(env, u, q)],
     ['GET', /^\/api\/os\/indicadores$/, () => OS.indicadoresOS(env, u, q)],
@@ -289,7 +321,7 @@ const CAMPOS_CUSTO_GESTAO = new Set([
   'custo_m3_referencia', 'valor_notas_reais', 'custo_perda_enchimento_reais',
   'custo_diferenca_reais', 'perda_total_reais', 'custo',
   'pacote_preco', 'preco_unit', 'custo_materiais', 'custo_gas', 'custo_mao_obra',
-  'custo_base', 'custo_gas_item', 'subtotal_custo', 'lucro_reais', 'lucroReais', 'custoBase',
+  'custo_base', 'custo_gas_item', 'subtotal_custo', 'lucro_reais', 'lucroReais', 'custoBase', 'custo_unit',
 ]);
 export function sanitizarCustosHttp(u, caminho, dado) {
   if (u?.gestao || dado == null || typeof dado !== 'object') return dado;

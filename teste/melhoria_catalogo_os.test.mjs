@@ -1,0 +1,331 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import { DatabaseSync } from 'node:sqlite';
+import { garantirEsquema } from '../src/esquema.js';
+import { permissoesEfetivas } from '../src/acesso.js';
+import * as Cat from '../src/catalogo.js';
+import * as Cil from '../src/cilindros.js';
+import * as Cli from '../src/clientes_custodia.js';
+import * as Ctr from '../src/contratos.js';
+import * as OS from '../src/os.js';
+
+function criarEnvMemoria(extra = {}) {
+  const raw = new DatabaseSync(':memory:');
+  const wrap = (sql, binds = []) => ({
+    _isQuery: /^\s*(SELECT|PRAGMA|WITH)\b/i.test(sql),
+    bind(...args) { return wrap(sql, args); },
+    async first(col) { const r = raw.prepare(sql).get(...binds); if (!r) return null; return col ? r[col] : r; },
+    async all() { return { results: raw.prepare(sql).all(...binds) }; },
+    async run() { const i = raw.prepare(sql).run(...binds); return { meta: { changes: i.changes, last_row_id: Number(i.lastInsertRowid) } }; },
+  });
+  return {
+    ...extra,
+    DB: {
+      prepare(sql) { return wrap(sql, []); },
+      async batch(stmts) { const out = []; for (const s of stmts) out.push(s._isQuery ? await s.all() : await s.run()); return out; },
+    },
+  };
+}
+
+async function prepararBase(extraEnv = {}) {
+  const env = criarEnvMemoria(extraEnv);
+  await garantirEsquema(env);
+  await env.DB.prepare(`UPDATE cilindro_tipos SET bar_cheio = 200`).run();
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO usuarios (id, nome, email, senha_hash, sal, perfil, funcao, ativo) VALUES (1,'Gestor','gestao@play.test','x','y','gestao','gestao',1)`),
+    env.DB.prepare(`INSERT INTO usuarios (id, nome, email, senha_hash, sal, perfil, funcao, ativo) VALUES (2,'Vendedora','vendas@play.test','x','y','operacao','vendas',1)`),
+    env.DB.prepare(`INSERT INTO usuarios (id, nome, email, senha_hash, sal, perfil, funcao, ativo) VALUES (3,'Estoquista','estoque@play.test','x','y','operacao','estoque',1)`),
+    env.DB.prepare(`INSERT INTO usuarios (id, nome, email, senha_hash, sal, perfil, funcao, ativo) VALUES (4,'Montador','montagem@play.test','x','y','operacao','montagem',1)`),
+    env.DB.prepare(`INSERT INTO usuarios (id, nome, email, senha_hash, sal, perfil, funcao, ativo) VALUES (5,'Personalizador','pers@play.test','x','y','operacao','personalizacao',1)`),
+  ]);
+  const mkUser = (id, nome, funcao, gestao = false) => ({
+    id, nome, email: `${funcao}@play.test`, perfil: gestao ? 'gestao' : 'operacao', funcao, gestao,
+    permissoes_efetivas: permissoesEfetivas(funcao, gestao ? 'gestao' : 'operacao', null),
+  });
+  return {
+    env,
+    uGestao: mkUser(1, 'Gestor', 'gestao', true),
+    uVendas: mkUser(2, 'Vendedora', 'vendas', false),
+    uEstoque: mkUser(3, 'Estoquista', 'estoque', false),
+    uMontagem: mkUser(4, 'Montador', 'montagem', false),
+    uPers: mkUser(5, 'Personalizador', 'personalizacao', false),
+  };
+}
+
+test('Etapa 1: Central de Pricing, 88 Fontes, Sustentação, cascata de preço e blindagem de custos', async () => {
+  const { env, uGestao, uVendas } = await prepararBase();
+
+  const prG = await Cat.listarPricing(env, uGestao);
+  assert.ok(prG.itens.length >= 100, `Esperado >= 100 linhas oficiais na Central de Pricing, veio ${prG.itens.length}`);
+  assert.equal(prG.pode_editar, true);
+  assert.ok(prG.itens.some((x) => x.custo_unit != null), 'Gestão deve ver custo_unit');
+
+  const prV = await Cat.listarPricing(env, uVendas);
+  assert.equal(prV.pode_editar, false);
+  assert.ok(prV.itens.every((x) => x.custo_unit === undefined), 'Vendas NUNCA pode ver custo_unit');
+
+  await assert.rejects(() => Cat.salvarPricingItem(env, uVendas, 'LATEX-11-LISO', { preco_ar: 99 }), /Somente a gestão/);
+
+  // Altera preço na Central de Pricing -> reflete ao vivo no produto e nas receitas!
+  await Cat.salvarPricingItem(env, uGestao, 'LATEX-11-LISO', { preco_ar: 4.50, preco_gas: 16.00 });
+  const prods = await Cat.listarProdutos(env, uGestao, new URLSearchParams('marca=Belbal&tamanho=11"&limit=20'));
+  const latex11 = prods.itens.find((p) => p.pricing_codigo === 'LATEX-11-LISO');
+  assert.ok(latex11, 'Deve existir produto Belbal 11" vinculado a LATEX-11-LISO');
+  assert.equal(latex11.preco_ar, 4.50);
+  assert.equal(latex11.preco_gas, 16.00);
+
+  // 88 fontes e tabelas de sustentação
+  const fontes = await Cat.listarFontes(env, uVendas);
+  assert.equal(fontes.total, 88, 'Deve conter exatamente as 88 fontes oficiais');
+  assert.equal(fontes.folhas.length, 3);
+  const sust = await Cat.obterSustentacao(env, uVendas);
+  assert.ok(sust.latex.length > 0 && sust.microfoil.length > 0 && sust.bubbles.length > 0);
+});
+
+test('Etapa 2: Catálogo Digital (1.323 SKUs, 62 esgotados, filtros combinados, toggle esgotado, modelos e vitrine pública)', async () => {
+  const { env, uGestao, uVendas, uEstoque } = await prepararBase();
+
+  const todosG = await Cat.listarProdutos(env, uGestao, new URLSearchParams('limit=20'));
+  assert.equal(todosG.total_disponiveis + todosG.total_esgotados, 1323, 'Catálogo deve ter 1.323 SKUs únicos');
+  assert.equal(todosG.total_esgotados, 62, 'Deve importar os 62 itens marcados ESGOTADO');
+
+  // Vendas não vê esgotados por padrão
+  const visVendas = await Cat.listarProdutos(env, uVendas, new URLSearchParams('disponibilidade=todos&limit=50'));
+  assert.ok(visVendas.itens.every((x) => !x.esgotado), 'Vendas nunca vê esgotados');
+
+  // Filtros combinados por Marca -> Linha/Tipo da marca
+  assert.ok(todosG.filtros.marcas.includes('Belbal') && todosG.filtros.marcas.includes('Qualatex'));
+  const belbal = await Cat.listarProdutos(env, uVendas, new URLSearchParams('marca=Belbal&limit=50'));
+  assert.ok(belbal.itens.length > 0 && belbal.itens.every((x) => x.marca === 'Belbal'));
+
+  // Toggle Esgotado por Estoque oculta do cliente e bloqueia na Seleção
+  const alvo = belbal.itens[0];
+  await Cat.alternarEsgotadoProduto(env, uEstoque, alvo.id, { esgotado: true });
+  await assert.rejects(
+    () => Cat.criarSelecao(env, uVendas, { itens: [{ tipo: 'produto', codigo: alvo.codigo, qtd: 1, modo: 'gas' }] }, 'https://play.test'),
+    /esgotado/i
+  );
+
+  // Reativa e cria seleção digital /vitrine/:token
+  await Cat.alternarEsgotadoProduto(env, uEstoque, alvo.id, { esgotado: false });
+  const sel = await Cat.criarSelecao(env, uVendas, {
+    titulo: 'Festa Teste',
+    cliente_nome: 'Maria',
+    fonte_numero: 31,
+    texto_personalizacao: 'Parabéns Maria!',
+    cor_personalizacao: 'Dourado',
+    itens: [{ tipo: 'produto', codigo: alvo.codigo, qtd: 2, modo: 'ar' }],
+  }, 'https://play.test');
+  assert.ok(sel.codigo.startsWith('ORC-'));
+  const htmlVit = await Cat.paginaVitrinePublica(env, sel.token);
+  assert.ok(htmlVit.includes(sel.codigo) && htmlVit.includes('Parabéns Maria!') && htmlVit.includes('Great vibes') && !htmlVit.includes('custo_unit'));
+
+  // Se o item ficar esgotado depois de enviar o link, a vitrine pública oculta em tempo real
+  await Cat.alternarEsgotadoProduto(env, uGestao, alvo.id, { esgotado: true });
+  const htmlVitPos = await Cat.paginaVitrinePublica(env, sel.token);
+  assert.ok(!htmlVitPos.includes(alvo.codigo), 'Item esgotado após envio deve sumir da vitrine pública');
+
+  // 178 modelos reais do caderno (composição vs tabela fixa)
+  const mods = await Cat.listarModelos(env, uGestao);
+  assert.equal(mods.total, 178, 'Deve conter as 178 receitas reais do caderno');
+  const m1 = await Cat.detalheModelo(env, uGestao, 'DEC-001');
+  assert.equal(m1.preco_modo, 'composicao');
+  const mTab = await Cat.salvarModelo(env, uGestao, m1.id, { nome: m1.nome, preco_modo: 'tabela', preco_tabela: 249.90 });
+  assert.equal(mTab.preco_modo, 'tabela');
+  assert.equal(mTab.preco_venda, 249.90);
+});
+
+test('Etapa 3: OS Unificada (Gás + Balão Cheio no mesmo Pedido do Gestor) e Filas por Setor', async () => {
+  const { env, uGestao, uEstoque, uMontagem, uPers } = await prepararBase();
+
+  // Prepara cliente, cilindro cheio e contrato assinado para OS Mista
+  const cli = await Cli.salvarClienteCustodia(env, uGestao, null, {
+    nome: 'Buffet Festa Real', documento: '52998224725', whatsapp: '41999990000',
+    rua: 'Rua XV', numero: '500', cep: '80020-310', bairro: 'Centro', cidade: 'Curitiba', estado: 'PR', pais: 'Brasil',
+  });
+  await Cil.criar(env, uGestao, { codigo: 'PB-0100', tipo: 'T', condicao_op: 'cheio', motivo: 'Inicial' });
+  const cilId = await env.DB.prepare(`SELECT id FROM cilindros WHERE codigo = 'PB-0100'`).first('id');
+  const ctr = await Ctr.criar(env, uGestao, {
+    tipo: 'cilindro', cliente_id: cli.id,
+    itens: [{ codigo: 'PB-0100', nome: 'Cilindro PB-0100', qtd: 1, valor_reposicao: 2500 }],
+  }, 'https://play.test');
+  const tok = ctr.contrato?.token || ctr.token;
+  await Ctr.aceitarPublico(env, tok, {
+    nome: 'Buffet Festa Real', documento: '52998224725', aceito: true, aceite_entrega_tecnica: true,
+  }, '127.0.0.1', 'TestUA');
+
+  // Referência DEC-001
+  const refDec = await Cat.obterReferenciaDecoracao(env, uEstoque, 'DEC-001');
+  assert.equal(refDec.tipo_ref, 'modelo');
+  assert.ok(refDec.itens_separacao.length > 0);
+
+  // Estoque abre 1 OS Mista (Gás + Balão Cheio + Pacotes vazios) no mesmo pedido do Gestor
+  const res = await Cat.abrirOSUnificada(env, uEstoque, {
+    tem_gas: true,
+    tem_decoracao: true,
+    tipo: 'entrega',
+    canal: 'rota',
+    cliente_id: cli.id,
+    pedido_gestor: 'GEST-9088',
+    cilindro_entrega_id: cilId,
+    decoracao_codigo: 'DEC-001',
+    precisa_personalizacao: true,
+    fonte_numero: 31,
+    texto_personalizacao: 'Feliz Aniversário!',
+    cor_personalizacao: 'Dourado',
+    leva_baloes_vazios: true,
+    descricao_vazios: '2 pcts 11" azul',
+    data_entrega_prevista: '2026-12-28',
+    hora_entrega_prevista: '14:00',
+  });
+
+  assert.equal(res.escopo, 'mista');
+  assert.ok(res.os_numero.startsWith('OS-'));
+  assert.ok(res.parada_id > 0);
+  assert.ok(res.producao.id > 0);
+
+  // Verifica filas por setor (Estoque, Personalização, Montagem)
+  const filaSep = await Cat.listarFilaProducao(env, uEstoque, new URLSearchParams('setor=separacao'));
+  assert.equal(filaSep.contadores.separacao, 1);
+  assert.equal(filaSep.contadores.personalizacao, 1);
+  assert.equal(filaSep.contadores.montagem, 1);
+  assert.equal(filaSep.contadores.prontos, 0);
+
+  // Personalizador vê seu setor e conclui personalização
+  const filaPers = await Cat.listarFilaProducao(env, uPers);
+  assert.equal(filaPers.itens.length, 1);
+  assert.equal(filaPers.itens[0].fonte_numero, 31);
+  await Cat.avancarEtapaProducao(env, uPers, res.producao.id, { etapa: 'personalizacao', status: 'concluido' });
+
+  // Estoque conclui separação
+  await Cat.avancarEtapaProducao(env, uEstoque, res.producao.id, { etapa: 'separacao', status: 'concluido' });
+
+  // Montador conclui montagem -> vai para Prontos / Expedição!
+  const fim = await Cat.avancarEtapaProducao(env, uMontagem, res.producao.id, { etapa: 'montagem', status: 'concluido' });
+  assert.equal(fim.pronto_expedicao, true);
+
+  const filaProntos = await Cat.listarFilaProducao(env, uEstoque, new URLSearchParams('setor=prontos'));
+  assert.equal(filaProntos.itens.length, 1);
+
+  // Lista de OS exibe escopo mista e status da produção
+  const osList = await OS.listarOS(env, uEstoque, new URLSearchParams('escopo=mista'));
+  assert.equal(osList.itens.length, 1);
+  assert.equal(osList.itens[0].decoracao_codigo, 'DEC-001');
+  assert.equal(osList.itens[0].status_montagem, 'concluido');
+});
+
+test('Etapa 4: Estúdio IA Realista (OpenAI gpt-image-1) bloqueia esgotados e gera foto realista com estoque real', async () => {
+  const { env, uGestao, uVendas } = await prepararBase({ OPENAI_API_KEY: 'sk-test-fake' });
+
+  const prods = await Cat.listarProdutos(env, uVendas, new URLSearchParams('limit=5'));
+  const pOk = prods.itens[0];
+  const esg = await Cat.listarProdutos(env, uGestao, new URLSearchParams('disponibilidade=esgotados&limit=5'));
+  const pEsg = esg.itens[0];
+
+  // Bloqueia item esgotado
+  await assert.rejects(
+    () => Cat.gerarExemploIA(env, uVendas, { codigos: [pEsg.codigo] }),
+    /ESGOTADO/i
+  );
+
+  // Bloqueia sem OPENAI_API_KEY
+  const envSemChave = { DB: env.DB };
+  await assert.rejects(
+    () => Cat.gerarExemploIA(envSemChave, uVendas, { codigos: [pOk.codigo] }),
+    /OPENAI_API_KEY/
+  );
+
+  // Chamada mockada à OpenAI verifica modelo gpt-image-1 e prompt estritamente restrito ao estoque real
+  let bodyEnviado = null;
+  const fakeFetch = async (url, init) => {
+    assert.equal(url, 'https://api.openai.com/v1/images/generations');
+    bodyEnviado = JSON.parse(init.body);
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ data: [{ b64_json: 'iVBORw0KGgoAAAANSUhEUg==' }] }),
+    };
+  };
+
+  const iaRes = await Cat.gerarExemploIA(env, uVendas, {
+    codigos: [pOk.codigo],
+    estilo_arranjo: 'Buquê de mesa elegante',
+    fonte_numero: 31,
+    texto_personalizacao: 'Parabéns!',
+  }, fakeFetch);
+
+  assert.equal(iaRes.ok, true);
+  assert.equal(iaRes.modelo_ia, 'gpt-image-1');
+  assert.ok(iaRes.imagem.startsWith('data:image/png;base64,'));
+  assert.equal(bodyEnviado.model, 'gpt-image-1');
+  assert.ok(bodyEnviado.prompt.includes(pOk.nome) && bodyEnviado.prompt.includes('Great vibes') && bodyEnviado.prompt.includes('PROIBIDO estilo desenho animado'));
+});
+
+test('Frontend: renderização completa de Catálogo, Pricing, 88 Fontes, Estúdio IA, OS Mista e Produção por perfil', async () => {
+  const { env, uGestao, uVendas, uMontagem } = await prepararBase();
+  const [prods, mods, prG, prV, fontes, sust, sels, filaProd] = await Promise.all([
+    Cat.listarProdutos(env, uGestao, new URLSearchParams('limit=12')),
+    Cat.listarModelos(env, uGestao),
+    Cat.listarPricing(env, uGestao),
+    Cat.listarPricing(env, uVendas),
+    Cat.listarFontes(env, uGestao),
+    Cat.obterSustentacao(env, uGestao),
+    Cat.listarSelecoes(env, uGestao),
+    Cat.listarFilaProducao(env, uMontagem),
+  ]);
+
+  const html = fs.readFileSync(new URL('../src/pagina.html', import.meta.url), 'utf8');
+  const scriptSrc = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)][1][1].replace(/\bboot\(\)\s*;?\s*$/, '');
+  const els = new Map();
+  const makeEl = (id) => ({ id, innerHTML: '', textContent: '', value: '', className: '', style: {}, appendChild() {}, remove() {}, focus() {}, querySelector: () => makeEl('q'), querySelectorAll: () => [] });
+  for (const id of ['root', 'modal-root', 'submodal-root', 'confirm-root', 'toasts', 'g-drop']) els.set(id, makeEl(id));
+  const document = { getElementById: (id) => els.get(id) || makeEl(id), createElement: makeEl, addEventListener() {}, querySelector: () => makeEl('q'), querySelectorAll: () => [] };
+  const window = { location: { hash: '', origin: 'https://play-os.test', pathname: '/' }, addEventListener() {}, open() {}, navigator: { clipboard: { writeText: async () => {} } } };
+  const ctx = vm.createContext({
+    window, document, location: window.location, navigator: window.navigator, console,
+    setTimeout: () => 0, clearTimeout: () => {}, fetch: async () => ({ ok: true, status: 200, json: async () => ({}) }),
+    URL, URLSearchParams, FormData, Intl, Date, Math, JSON, Object, Array, String, Number, Boolean,
+    Set, Map, RegExp, Error, Promise, encodeURIComponent, decodeURIComponent, parseInt, parseFloat, isNaN, isFinite,
+  });
+  vm.runInContext(scriptSrc, ctx);
+
+  ctx.__d = { uGestao, uVendas, uMontagem, prods, mods, prG, prV, fontes, sust, sels, filaProd };
+  vm.runInContext(`
+    S.eu = __d.uGestao; S.ref = { tamanhos: [] };
+    S.catProdData = __d.prods; S.catModData = __d.mods; S.catPricingData = __d.prG;
+    S.catFontesData = __d.fontes; S.catSustData = __d.sust; S.catSelecoesData = __d.sels;
+    S.prodData = __d.filaProd;
+  `, ctx);
+
+  for (const [nome, code] of [
+    ['catalogo/produtos', `S.aba='catalogo';S.catSub='produtos';render();`],
+    ['catalogo/modelos', `S.aba='catalogo';S.catSub='modelos';render();`],
+    ['catalogo/pricing (Gestão)', `S.aba='catalogo';S.catSub='pricing';render();`],
+    ['catalogo/tecnico (88 Fontes + Sustentação)', `S.aba='catalogo';S.catSub='tecnico';render();`],
+    ['catalogo/selecoes', `S.aba='catalogo';S.catSub='selecoes';render();`],
+    ['producao (Montagem)', `S.eu=__d.uMontagem;S.aba='producao';render();`],
+  ]) {
+    vm.runInContext(code, ctx);
+    const out = els.get('root').innerHTML;
+    assert.ok(out.length > 300 && !out.includes('Não foi possível exibir esta tela'), `${nome} falhou ao renderizar`);
+    assert.ok(!/\bNaN\b/.test(out), `${nome} contém NaN`);
+  }
+
+  // Vendas na Central de Pricing não vê coluna de Custo
+  vm.runInContext(`S.eu=__d.uVendas;S.catPricingData=__d.prV;S.aba='catalogo';S.catSub='pricing';render();`, ctx);
+  assert.ok(!els.get('root').innerHTML.includes('Custo (Gestão)'), 'Vendas não deve ver coluna Custo (Gestão) na Central de Pricing');
+
+  // Nova OS Mista (Gás + Balão Cheio juntos) e Estúdio IA renderizam sem erros
+  vm.runInContext(`
+    S.eu = __d.uGestao;
+    _W = { modo: 'entrega', tem_gas: true, tem_decoracao: true, decoracao_codigo: 'DEC-001', precisa_personalizacao: true, fonte_numero: '31', leva_baloes_vazios: true, cliente_id: null, pedido_gestor: '', entradas: [], saidas: [], salvando: false };
+    renderFluxo();
+  `, ctx);
+  const modalMista = els.get('modal-root').innerHTML;
+  assert.ok(modalMista.includes('OS Mista (Gás + Balão Cheio)') && modalMista.includes('Também leva pacotes/balões vazios do Gestor'));
+
+  vm.runInContext(`abrirEstudioIA();`, ctx);
+  assert.ok(els.get('modal-root').innerHTML.includes('Estúdio de Arte Realista (OpenAI)'));
+});

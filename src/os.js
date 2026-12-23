@@ -85,6 +85,7 @@ export async function listarOS(env, u, q = null) {
   const st = String(q?.get('status') || 'todas').trim();
   const tipo = String(q?.get('tipo') || '').trim();
   const canal = String(q?.get('canal') || '').trim();
+  const escopo = String(q?.get('escopo') || '').trim();
   const busca = String(q?.get('q') || '').trim().toLowerCase();
 
   const where = ['1=1'];
@@ -95,13 +96,17 @@ export async function listarOS(env, u, q = null) {
   else if (['aberta', 'em_rota', 'concluida', 'cancelada'].includes(st)) { where.push(`o.status = ?`); bind.push(st); }
   if (['entrega', 'troca', 'retirada'].includes(tipo)) { where.push(`o.tipo = ?`); bind.push(tipo); }
   if (['balcao', 'rota'].includes(canal)) { where.push(`o.canal = ?`); bind.push(canal); }
+  if (['gas', 'decoracao', 'mista'].includes(escopo)) { where.push(`COALESCE(o.escopo, 'gas') = ?`); bind.push(escopo); }
 
   const rows = (await env.DB.prepare(`
     SELECT o.*, cl.nome cliente_nome, cl.whatsapp cliente_whatsapp, cl.telefone cliente_telefone,
       ua.nome aberta_por_nome, uc.nome concluida_por_nome,
       rp.status parada_status, rp.data_programada, rp.evidencia parada_evidencia,
       CASE WHEN rp.foto_comprovante IS NOT NULL AND rp.foto_comprovante != '' THEN 1 ELSE 0 END tem_foto_comprovante,
-      ce.codigo parada_cil_entrega, cr.codigo parada_cil_recolha
+      ce.codigo parada_cil_entrega, cr.codigo parada_cil_recolha,
+      opd.id producao_id, opd.titulo producao_titulo, opd.status_separacao,
+      opd.status_personalizacao, opd.status_montagem, opd.precisa_personalizacao,
+      opd.fonte_numero, opd.texto_personalizacao
     FROM ordens_servico o
     LEFT JOIN clientes cl ON cl.id = o.cliente_id
     LEFT JOIN usuarios ua ON ua.id = o.aberta_por
@@ -109,6 +114,7 @@ export async function listarOS(env, u, q = null) {
     LEFT JOIN rotas_paradas rp ON rp.id = o.parada_id
     LEFT JOIN cilindros ce ON ce.id = rp.cilindro_entrega_id
     LEFT JOIN cilindros cr ON cr.id = rp.cilindro_recolha_id
+    LEFT JOIN os_producao opd ON opd.os_id = o.id
     WHERE ${where.join(' AND ')}
     ORDER BY o.id DESC LIMIT 300
   `).bind(...bind).all()).results;
@@ -138,7 +144,7 @@ export async function listarOS(env, u, q = null) {
 
   if (busca) {
     itens = itens.filter((x) => {
-      const txt = `${x.numero} ${x.pedido_gestor || ''} ${x.cliente_nome || ''} ${x.cilindros.join(' ')} ${x.obs || ''}`.toLowerCase();
+      const txt = `${x.numero} ${x.pedido_gestor || ''} ${x.cliente_nome || ''} ${x.cilindros.join(' ')} ${x.decoracao_codigo || ''} ${x.decoracao_resumo || ''} ${x.obs || ''}`.toLowerCase();
       return txt.includes(busca);
     });
   }
@@ -534,6 +540,8 @@ function papelDaFuncao(funcao, gestao) {
   if (funcao === 'estoque' || funcao === 'operacao') return 'estoque';
   if (funcao === 'motorista' || funcao === 'entrega') return 'motorista';
   if (funcao === 'coordenacao') return 'coordenacao';
+  if (funcao === 'montagem') return 'montagem';
+  if (funcao === 'personalizacao') return 'personalizacao';
   return 'vendas';
 }
 
@@ -543,6 +551,8 @@ const ROTULO_PAPEL = {
   motorista: 'Motorista',
   coordenacao: 'Coordenação',
   vendas: 'Vendas',
+  montagem: 'Montagem',
+  personalizacao: 'Personalização',
 };
 
 export async function centralHoje(env, u, q = null, opc = {}) {

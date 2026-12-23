@@ -168,3 +168,4 @@ dist
 *.sqlite
 *.db
 src/index.js.map
+catalogos_brutos/

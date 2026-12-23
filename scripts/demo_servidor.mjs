@@ -36,9 +36,28 @@ if (regen || !fs.existsSync(dbPath)) {
 const env = abrirEnvSqlite(dbPath);
 const { default: worker } = await import('../src/index.js');
 
+const publicDir = path.resolve('public');
 const porta = Number(process.env.PORT || 8788);
 const server = http.createServer(async (req, res) => {
   try {
+    // Serve assets estáticos de ./public (ex.: /catalogo/prod/*.jpg, /catalogo/fontes/*.jpg)
+    const reqUrl = new URL(`http://127.0.0.1:${porta}${req.url || '/'}`);
+    if ((req.method === 'GET' || req.method === 'HEAD') && reqUrl.pathname.startsWith('/catalogo/')) {
+      const rel = path.normalize(reqUrl.pathname).replace(/^([/\\])+/, '');
+      const full = path.resolve(publicDir, rel);
+      if (full.startsWith(publicDir) && fs.existsSync(full) && fs.statSync(full).isFile()) {
+        const ext = path.extname(full).toLowerCase();
+        const ct = ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' : ext === '.png' ? 'image/png' : 'application/octet-stream';
+        res.statusCode = 200;
+        res.setHeader('Content-Type', ct);
+        res.setHeader('Cache-Control', 'public, max-age=86400');
+        res.end(req.method === 'HEAD' ? undefined : fs.readFileSync(full));
+        return;
+      }
+      res.statusCode = 404;
+      res.end('Not found');
+      return;
+    }
     const chunks = [];
     for await (const ch of req) chunks.push(ch);
     const body = chunks.length ? Buffer.concat(chunks) : undefined;
