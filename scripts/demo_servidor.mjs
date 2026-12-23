@@ -88,9 +88,11 @@ server.listen(porta, '127.0.0.1', () => {
   console.log(`URL: http://127.0.0.1:${porta}`);
   console.log(`Banco local: ${dbPath} (produção NÃO tocada)`);
   console.log(`\nLogins de teste (senha: demo1234):`);
-  console.log(` - Gestão (Jow):      jow@demo.local`);
-  console.log(` - Estoque (Álvaro):  alvaro@demo.local`);
-  console.log(` - Motorista (Wagner): wagner@demo.local`);
-  console.log(` - Cobrança (Alzira): alzira@demo.local`);
-  console.log(` - Vendas (Karen):    karen@demo.local\n`);
+  console.log(` - Gestão:          jow@demo.local`);
+  console.log(` - Estoque:         alvaro@demo.local`);
+  console.log(` - Motorista:       wagner@demo.local`);
+  console.log(` - Adm / Cobrança:  alzira@demo.local`);
+  console.log(` - Vendas:          karen@demo.local`);
+  console.log(` - Montagem:        montagem@demo.local`);
+  console.log(` - Personalização:  pers@demo.local\n`);
 });

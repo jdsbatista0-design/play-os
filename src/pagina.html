@@ -617,7 +617,6 @@ const S = {
   catFontesData: null, catFontesEstilo: '', catFontesBusca: '', catFontesPreview: 'Parabéns Ana!', catFontesCor: '#0f172a',
   catSustData: null,
   catSelecoesData: null,
-  catCarrinho: [],
   cfgStudio: {
     passo: 1,
     formato: 'Buquê Flutuante de Loja',
@@ -642,6 +641,8 @@ const S = {
     fonteEstilo: '',
     fonteBusca: '',
   },
+  get catCarrinho() { return this.cfgStudio.itens; },
+  set catCarrinho(v) { this.cfgStudio.itens = Array.isArray(v) ? v : []; },
   prodData: null, prodSetor: '', prodBusca: '',
 };
 
@@ -935,8 +936,10 @@ async function aplicarHash() {
   const p = (location.hash || '').replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean);
   const r0 = p[0] || '', r1 = p[1] || '';
   if (r0 === 'cilindro' && r1) { S.aba = 'cilindros'; S.cilSub = 'frota'; render(); await carregar('cilindros'); abrirCilindro(r1); return; }
-  const isMot = ['motorista', 'entrega'].includes(S.eu.funcao);
-  const isSetorProd = ['montagem', 'personalizacao'].includes(S.eu.funcao);
+  const isMot = !S.eu.gestao && ['motorista', 'entrega'].includes(S.eu.funcao);
+  const isPers = !S.eu.gestao && S.eu.funcao === 'personalizacao';
+  const isMont = !S.eu.gestao && S.eu.funcao === 'montagem';
+  const isSetorProd = isPers || isMont;
   const isVendas = !S.eu.gestao && ['vendas', 'comercial'].includes(S.eu.funcao);
   const podeBalanco = S.eu.gestao || ['estoque', 'operacao', 'coordenacao'].includes(S.eu.funcao);
   const podeCatalogo = S.eu.gestao || !isMot;
@@ -991,12 +994,24 @@ async function aplicarHash() {
     if (r1 === 'diarias') { S.cliSub = 'contratos'; S.ctrSit = 'atrasado'; }
     else if (['clientes', 'contratos'].includes(r1)) S.cliSub = r1;
   }
-  if (!['inicio', 'rotas', 'cilindros', 'clientes', 'catalogo', 'producao', 'gestao'].includes(aba)) aba = isMot ? 'rotas' : (isSetorProd ? 'producao' : (isVendas ? 'catalogo' : 'inicio'));
-  if (aba === 'gestao' && !podeBalanco) aba = isMot ? 'rotas' : (isSetorProd ? 'producao' : (isVendas ? 'catalogo' : 'inicio'));
-  if (aba === 'catalogo' && !podeCatalogo) aba = 'rotas';
-  if (aba === 'producao' && !podeProducao) aba = 'inicio';
-  if (aba === 'gestao' && !S.eu.gestao) S.cfgSub = S.eu.funcao === 'coordenacao' ? 'tma' : 'indicadores';
-  if (isMot && aba === 'rotas') S.modoMotorista = true;
+  // Caminho reto por função: impede cada funcionário de cair em abas fora do seu trabalho
+  const padraoAba = isMot ? 'rotas' : (isSetorProd ? 'producao' : (isVendas ? 'catalogo' : 'inicio'));
+  if (!['inicio', 'rotas', 'cilindros', 'clientes', 'catalogo', 'producao', 'gestao'].includes(aba)) aba = padraoAba;
+  if (isMot) { aba = 'rotas'; S.modoMotorista = true; }
+  else if (isPers) {
+    if (aba === 'catalogo') S.catSub = 'fontes';
+    else { aba = 'producao'; S.prodSetor = 'personalizacao'; }
+  } else if (isMont) {
+    if (aba === 'catalogo') S.catSub = 'modelos';
+    else { aba = 'producao'; S.prodSetor = 'montagem'; }
+  } else if (isVendas) {
+    if (!['catalogo', 'clientes'].includes(aba)) aba = 'catalogo';
+  } else {
+    if (aba === 'gestao' && !podeBalanco) aba = padraoAba;
+    if (aba === 'catalogo' && !podeCatalogo) aba = padraoAba;
+    if (aba === 'producao' && !podeProducao) aba = padraoAba;
+    if (aba === 'gestao' && !S.eu.gestao) S.cfgSub = S.eu.funcao === 'coordenacao' ? 'tma' : 'indicadores';
+  }
   S.aba = aba;
   render();
   await carregar(aba);
@@ -1118,19 +1133,21 @@ async function carregar(aba) {
 function render() {
   const root = document.getElementById('root');
   if (!S.eu) { root.innerHTML = telaLogin(); return; }
-  const isMot = ['motorista', 'entrega'].includes(S.eu.funcao);
-  const isSetorProd = ['montagem', 'personalizacao'].includes(S.eu.funcao);
+  const isMot = !S.eu.gestao && ['motorista', 'entrega'].includes(S.eu.funcao);
+  const isPers = !S.eu.gestao && S.eu.funcao === 'personalizacao';
+  const isMont = !S.eu.gestao && S.eu.funcao === 'montagem';
+  const isSetorProd = isPers || isMont;
   const isVendas = !S.eu.gestao && ['vendas', 'comercial'].includes(S.eu.funcao);
   const podeBalanco = S.eu.gestao || ['estoque', 'operacao', 'coordenacao'].includes(S.eu.funcao);
   const podeCatalogo = S.eu.gestao || !isMot;
   const podeProducao = S.eu.gestao || ['estoque', 'operacao', 'coordenacao', 'montagem', 'personalizacao'].includes(S.eu.funcao) || (S.eu.permissoes || []).includes('producao');
-  const podeDecor = S.eu.gestao || ['vendas', 'comercial', 'coordenacao'].includes(S.eu.funcao) || (S.eu.permissoes || []).includes('cotacoes');
+  const usaCilindroHeader = !isVendas && !isSetorProd;
   const prodPend = S.prodData?.contadores ? (
-    S.eu.funcao === 'personalizacao' ? S.prodData.contadores.personalizacao
-      : S.eu.funcao === 'montagem' ? S.prodData.contadores.montagem
+    isPers ? S.prodData.contadores.personalizacao
+      : isMont ? S.prodData.contadores.montagem
+      : (!S.eu.gestao && S.eu.funcao === 'estoque') ? S.prodData.contadores.separacao
       : (S.prodData.contadores.separacao + S.prodData.contadores.montagem)
   ) : '';
-  const decorAb = (S.decorCotacoes?.contadores?.rascunho || 0) + (S.decorCotacoes?.contadores?.enviada || 0);
   const rotasQtd = (S.gvData?.paradas || []).filter((p) => p.status !== 'concluido' && p.status !== 'cancelado').length
     || ((S.visao?.operacional?.esteira_aberta || 0) + (S.visao?.recolhimentos_contadores?.fora_esteira || 0));
   const cilsQtd = (S.cilData?.cilindros || []).filter((c) => c.condicao_op !== 'baixado').length || (S.visao?.patrimonial?.total_ativos || 0);
@@ -1139,32 +1156,31 @@ function render() {
   const agoraQtd = S.centralData?.contadores?.agora || '';
   const cacaQtd = S.cacaData?.resumo?.total_em_risco || S.centralData?.sinais?.fora_do_controle || '';
 
+  // Caminho reto por função: sem submenus duplicados no Catálogo e sem telas de outros setores
   const menu = [
     {
-      id: 'inicio', label: 'Hoje', ic: IC.home, show: !isSetorProd, badge: agoraQtd,
+      id: 'inicio', label: 'Hoje', ic: IC.home, show: !isMot && !isSetorProd && !isVendas, badge: agoraQtd,
       subs: [],
     },
     {
-      id: 'rotas', label: 'Rotas', ic: IC.gv, show: !isSetorProd, badge: rotasQtd || '',
+      id: 'rotas', label: isMot ? 'Minhas Rotas' : 'Rotas', ic: IC.gv, show: !isSetorProd && !isVendas, badge: rotasQtd || '',
       subs: [],
     },
     {
-      id: 'producao', label: 'Produção', ic: IC.prod, show: podeProducao, badge: prodPend || '',
+      id: 'producao', label: isSetorProd ? 'Minha Fila' : 'Produção', ic: IC.prod, show: podeProducao, badge: prodPend || '',
       subs: [],
     },
     {
-      id: 'catalogo', label: 'Catálogo', ic: IC.cat, show: podeCatalogo, badge: S.catCarrinho.length || '',
-      subs: [
-        { id: 'produtos', label: 'Produtos (1.323)', on: S.aba === 'catalogo' && S.catSub === 'produtos', go: () => "ir('catalogo','produtos')" },
-        { id: 'modelos', label: 'Decorações & Arranjos', on: S.aba === 'catalogo' && S.catSub === 'modelos', go: () => "ir('catalogo','modelos')" },
-        { id: 'configurador', label: 'Configurador IA', on: S.aba === 'catalogo' && S.catSub === 'configurador', go: () => "ir('catalogo','configurador')" },
-        { id: 'fontes', label: 'Fontes (88)', on: S.aba === 'catalogo' && S.catSub === 'fontes', go: () => "ir('catalogo','fontes')" },
-        { id: 'pricing', label: 'Tabela de Preços', on: S.aba === 'catalogo' && (S.catSub === 'pricing' || S.catSub === 'tecnico'), go: () => "ir('catalogo','pricing')" },
-        { id: 'selecoes', label: 'Orçamentos / Vitrine', on: S.aba === 'catalogo' && S.catSub === 'selecoes', go: () => "ir('catalogo','selecoes')" },
-      ],
+      id: 'catalogo',
+      label: isPers ? 'Fontes (88)' : isMont ? 'Decorações' : 'Catálogo',
+      ic: IC.cat,
+      show: podeCatalogo,
+      badge: '',
+      goDirect: isPers ? "ir('catalogo','fontes')" : isMont ? "ir('catalogo','modelos')" : "ir('catalogo')",
+      subs: [],
     },
     {
-      id: 'cilindros', label: 'Cilindros', ic: IC.cil, show: !isSetorProd, badge: cacaQtd || '',
+      id: 'cilindros', label: 'Cilindros', ic: IC.cil, show: !isMot && !isSetorProd && !isVendas, badge: cacaQtd || '',
       subs: [
         { id: 'frota', label: cilsQtd ? `Todos (${cilsQtd})` : 'Todos', on: S.aba === 'cilindros' && S.cilSub === 'frota', go: () => "ir('cilindros','frota')" },
         { id: 'caca', label: 'Caça-cilindros', badge: cacaQtd, on: S.aba === 'cilindros' && S.cilSub === 'caca', go: () => "ir('cilindros','caca')" },
@@ -1179,7 +1195,7 @@ function render() {
       ],
     },
     {
-      id: 'gestao', label: 'Gestão', ic: S.eu.gestao ? IC.cog : IC.chart, show: !isMot && !isSetorProd && podeBalanco,
+      id: 'gestao', label: 'Gestão', ic: S.eu.gestao ? IC.cog : IC.chart, show: !isMot && !isSetorProd && !isVendas && podeBalanco,
       subs: S.eu.gestao ? [
         { id: 'indicadores', label: 'Balanço & Giro', on: S.aba === 'gestao' && S.cfgSub === 'indicadores', go: () => "ir('gestao','indicadores')" },
         { id: 'tma', label: 'TMA e prazos', on: S.aba === 'gestao' && S.cfgSub === 'tma', go: () => "ir('gestao','tma')" },
@@ -1195,6 +1211,7 @@ function render() {
 
   const grpAtivo = menu.find((m) => m.id === S.aba);
   const subAtivo = grpAtivo?.subs?.find((s) => s.on);
+  const homeAba = isMot ? 'rotas' : (isSetorProd ? 'producao' : (isVendas ? 'catalogo' : 'inicio'));
 
   let corpo = '';
   try {
@@ -1220,7 +1237,7 @@ function render() {
     <div class="sb-bg ${S.sbMob ? 'open' : ''}" onclick="S.sbMob=false;render()"></div>
     <aside class="sidebar ${S.sbMob ? 'open' : ''}">
       <div class="sb-brand">
-        <div class="sb-brand-l" onclick="ir('${isMot ? 'rotas' : 'inicio'}')">
+        <div class="sb-brand-l" onclick="ir('${homeAba}')">
           <img src="/logo.png" alt="Play">
           <b>Play OS</b>
         </div>
@@ -1231,7 +1248,7 @@ function render() {
           const temSubs = g.subs.length > 0;
           const open = temSubs && !!S.sbAbertos[g.id];
           return `<div class="sb-grp ${open ? 'open' : ''}">
-            <button class="sb-btn ${S.aba === g.id ? 'on' : ''}" onclick="${temSubs ? `toggleMenuGrp('${g.id}')` : `ir('${g.id}')`}">
+            <button class="sb-btn ${S.aba === g.id ? 'on' : ''}" onclick="${temSubs ? `toggleMenuGrp('${g.id}')` : (g.goDirect || `ir('${g.id}')`)}">
               <span class="sb-btn-l">${g.ic}<span>${g.label}</span></span>
               <span class="row" style="gap:5px">${g.badge ? `<span class="badge acc" style="padding:1px 6px;font-size:10.5px">${g.badge}</span>` : ''}${temSubs ? `<span class="sb-chev">▸</span>` : ''}</span>
             </button>
@@ -1278,14 +1295,14 @@ function render() {
             ${subAtivo ? `<span style="opacity:.5">/</span><b>${esc(subAtivo.label)}</b>` : ''}
           </div>
         </div>
-        <div class="gsearch">
+        ${!isSetorProd ? `<div class="gsearch">
           <span class="gsearch-ic">${IC.search}</span>
-          <input id="g-search" placeholder="Buscar PB-..., cliente ou contrato..." value="${esc(S.gBusca)}" oninput="atualizarBuscaGlobal(this.value)" onfocus="atualizarBuscaGlobal(this.value)" autocomplete="off">
+          <input id="g-search" placeholder="${isVendas ? 'Buscar cliente ou contrato...' : 'Buscar PB-..., cliente ou contrato...'}" value="${esc(S.gBusca)}" oninput="atualizarBuscaGlobal(this.value)" onfocus="atualizarBuscaGlobal(this.value)" autocomplete="off">
           <div id="g-drop"></div>
-        </div>
+        </div>` : `<div style="flex:1"></div>`}
         <div class="row" style="gap:6px">
-          <button class="mob-menu-btn" aria-label="Buscar" title="Buscar cilindro, cliente ou contrato" onclick="abrirBuscaMobile()">${IC.search}</button>
-          <button class="btn sm" onclick="abrirLeitorQR()">${IC.qr} <span class="hide-sm">Identificar</span></button>
+          ${!isSetorProd ? `<button class="mob-menu-btn" aria-label="Buscar" title="Buscar" onclick="abrirBuscaMobile()">${IC.search}</button>` : ''}
+          ${usaCilindroHeader ? `<button class="btn sm" onclick="abrirLeitorQR()">${IC.qr} <span class="hide-sm">Identificar</span></button>` : ''}
         </div>
       </header>
       <main class="wrap">${corpo}</main>
@@ -1293,7 +1310,7 @@ function render() {
     ${renderBarraLote()}
     ${renderBarraCarrinhoCat()}
     <nav class="mnav">
-      ${mobTabs.map((a) => `<button class="${S.aba === a.id ? 'on' : ''}" onclick="ir('${a.id}')">${a.ic}<span>${a.label}</span>${a.badge ? `<span class="mdot">${a.badge}</span>` : ''}</button>`).join('')}
+      ${mobTabs.map((a) => `<button class="${S.aba === a.id ? 'on' : ''}" onclick="${a.goDirect || `ir('${a.id}')`}">${a.ic}<span>${a.label}</span>${a.badge ? `<span class="mdot">${a.badge}</span>` : ''}</button>`).join('')}
     </nav>
   </div>`;
 }
@@ -6929,7 +6946,12 @@ function buscarListaCatalogoFluxo(val) {
 
 async function carregarProducao() {
   try {
-    const setor = S.prodSetor || (S.eu?.funcao === 'personalizacao' ? 'personalizacao' : S.eu?.funcao === 'montagem' ? 'montagem' : 'todos');
+    const setor = S.prodSetor || (
+      S.eu?.funcao === 'personalizacao' ? 'personalizacao'
+        : S.eu?.funcao === 'montagem' ? 'montagem'
+        : (!S.eu?.gestao && S.eu?.funcao === 'estoque') ? 'separacao'
+        : 'todos'
+    );
     S.prodSetor = setor;
     const p = new URLSearchParams({ setor });
     if (S.prodBusca) p.set('q', S.prodBusca);
@@ -6940,52 +6962,72 @@ async function carregarProducao() {
 
 function addCarrinhoCat(item) {
   if (item.esgotado) return toast('Item esgotado não pode ser incluído para o cliente.', 'err');
-  const idx = S.catCarrinho.findIndex((x) => x.tipo === item.tipo && x.codigo === item.codigo && x.modo === item.modo);
-  if (idx >= 0) S.catCarrinho[idx].qtd += 1;
-  else S.catCarrinho.push({ ...item, qtd: 1 });
-  toast(`${item.codigo} adicionado à seleção (${S.catCarrinho.length})`, 'ok');
+  const tipo = item.tipo || 'produto';
+  const idx = S.cfgStudio.itens.findIndex((x) => (x.tipo || 'produto') === tipo && x.codigo === item.codigo && x.modo === item.modo);
+  if (idx >= 0) S.cfgStudio.itens[idx].qtd += 1;
+  else S.cfgStudio.itens.push({ ...item, tipo, qtd: 1 });
+  const n = S.cfgStudio.itens.reduce((s, x) => s + (Number(x.qtd) || 1), 0);
+  toast(`${item.nome || item.codigo} adicionado à montagem (${n})`, 'ok');
   render();
 }
 function remCarrinhoCat(idx) {
-  S.catCarrinho.splice(idx, 1);
+  S.cfgStudio.itens.splice(idx, 1);
   render();
+}
+function limparMontagemCat() {
+  S.cfgStudio.itens.length = 0;
+  S.cfgStudio.imagem_ia = '';
+  render();
+}
+function abrirMinhaMontagem() {
+  if (S.cfgStudio.itens.length && S.cfgStudio.passo === 1) S.cfgStudio.passo = 4;
+  ir('catalogo', 'configurador');
 }
 
 function renderBarraCarrinhoCat() {
-  if (!S.catCarrinho.length || S.catSub === 'configurador') return '';
-  const tot = S.catCarrinho.reduce((s, x) => s + (Number(x.preco_unit) || 0) * (Number(x.qtd) || 1), 0);
-  const temProd = S.catCarrinho.some((x) => x.tipo === 'produto');
+  // Só aparece dentro do Catálogo (nunca vaza para Produção, Rotas, Hoje, etc.)
+  if (S.aba !== 'catalogo' || S.catSub === 'configurador' || !S.cfgStudio.itens.length) return '';
+  const itens = S.cfgStudio.itens;
+  const qtdTot = itens.reduce((s, x) => s + (Number(x.qtd) || 1), 0);
+  const tot = calcularTotalCfgStudio().total;
+  const resumoNomes = itens.slice(0, 2).map((x) => `${x.qtd}× ${x.nome}`).join(', ') + (itens.length > 2 ? ` +${itens.length - 2}` : '');
   return `<div class="cat-cart-bar">
-    <div><b>${S.catCarrinho.length} item(ns) selecionados</b> <span style="opacity:.85;font-size:12.5px">· Est. ${brl(tot)}</span></div>
+    <div style="min-width:0;cursor:pointer" onclick="abrirMinhaMontagem()" title="Clique para ver e editar os itens selecionados">
+      <div><b>${qtdTot} item(ns) na montagem</b> <span style="opacity:.88;font-size:12.5px">· Est. ${brl(tot)}</span></div>
+      <div style="font-size:11.5px;opacity:.82;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(resumoNomes)}</div>
+    </div>
     <div class="row" style="gap:6px;flex-wrap:wrap">
-      <button class="btn xs" style="background:#fff;color:var(--brand);border:0" onclick="abrirModalSelecaoCliente()">🔗 Gerar link p/ Cliente</button>
-      ${temProd ? `<button class="btn xs" style="background:#f58220;color:#fff;border:0" onclick="levarSelecaoParaConfigurador()">✨ Montar no Configurador IA</button>` : ''}
-      <button class="btn xs ghost" style="color:#fff" onclick="S.catCarrinho=[];render()">Limpar</button>
+      <button class="btn xs" style="background:#f58220;color:#fff;border:0;font-weight:700" onclick="abrirMinhaMontagem()">Ver itens e montar (${qtdTot}) →</button>
+      <button class="btn xs ghost" style="color:#fff" onclick="limparMontagemCat()">Limpar</button>
     </div>
   </div>`;
 }
 
 function levarSelecaoParaConfigurador() {
-  for (const x of S.catCarrinho) {
-    if (x.tipo !== 'produto') continue;
-    const ex = S.cfgStudio.itens.find((i) => i.codigo === x.codigo && i.modo === x.modo);
-    if (ex) ex.qtd += x.qtd || 1;
-    else S.cfgStudio.itens.push({ ...x });
-  }
-  S.cfgStudio.passo = 4;
-  ir('catalogo', 'configurador');
+  abrirMinhaMontagem();
 }
 
 function telaCatalogo() {
-  const sub = S.catSub || 'produtos';
-  const tabs = [
-    ['produtos', 'Produtos (1.323)'],
-    ['modelos', 'Decorações & Arranjos'],
-    ['configurador', '✨ Configurador IA'],
-    ['fontes', 'Fontes (88)'],
-    ['pricing', 'Tabela de Preços'],
-    ['selecoes', 'Orçamentos / Vitrine'],
-  ];
+  const isPers = !S.eu?.gestao && S.eu?.funcao === 'personalizacao';
+  const isMont = !S.eu?.gestao && S.eu?.funcao === 'montagem';
+  const sub = isPers ? 'fontes' : isMont ? 'modelos' : (S.catSub || 'produtos');
+  const qtdMont = S.cfgStudio.itens.reduce((s, x) => s + (Number(x.qtd) || 1), 0);
+  const totMont = calcularTotalCfgStudio().total;
+
+  // Trilho único sem duplicidade: Personalização só vê Fontes; Montagem só vê Decorações; Vendas/Estoque/Gestão veem o fluxo direto 1->4
+  const tabs = isPers
+    ? [['fontes', 'Fontes (88)']]
+    : isMont
+      ? [['modelos', 'Decorações & Arranjos']]
+      : [
+          ['produtos', '1. Produtos (1.323)'],
+          ['modelos', '2. Decorações & Arranjos'],
+          ['configurador', qtdMont ? `3. Minha Montagem (${qtdMont})` : '3. Montar c/ IA'],
+          ['selecoes', '4. Orçamentos (ORC)'],
+          ['fontes', 'Fontes (88)'],
+          ['pricing', 'Tabela de Preços'],
+        ];
+
   let conteudo = '';
   if (sub === 'produtos') conteudo = renderCatProdutos();
   else if (sub === 'modelos') conteudo = renderCatModelos();
@@ -6994,21 +7036,30 @@ function telaCatalogo() {
   else if (sub === 'pricing' || sub === 'tecnico') conteudo = renderCatPricing();
   else if (sub === 'selecoes') conteudo = renderCatSelecoes();
 
+  const tit = isPers ? 'Catálogo de Fontes (88)' : isMont ? 'Decorações & Arranjos · Referências' : 'Catálogo Digital · Play Balão';
+  const subTit = isPers
+    ? 'Digite a frase do cliente para testar ao vivo em qualquer uma das 88 fontes'
+    : isMont
+      ? 'Composição e instruções de montagem das 178 decorações oficiais'
+      : '1. Escolha os balões → 2. Veja sua montagem e simule com IA → 3. Gere o código ORC e envie o link';
+
   return `
     <div class="between" style="margin-bottom:12px;gap:10px;flex-wrap:wrap">
       <div>
-        <h1 class="h1" style="margin:0">Catálogo Digital · Play Balão</h1>
-        <div class="sub">Estoque real com preços automáticos de Ar, Gás e Vazio · monte e simule a decoração ao vivo com o cliente</div>
+        <h1 class="h1" style="margin:0">${tit}</h1>
+        <div class="sub">${subTit}</div>
       </div>
       <div class="row" style="gap:6px;flex-wrap:wrap">
         ${S.eu?.gestao && (sub === 'pricing' || sub === 'tecnico') ? `<button class="btn sm pri" onclick="abrirNovoPricing()">+ Novo preço</button>` : ''}
         ${S.eu?.gestao && sub === 'modelos' ? `<button class="btn sm pri" onclick="abrirEditarModelo(null)">+ Nova decoração</button>` : ''}
-        ${sub !== 'configurador' ? `<button class="btn sm pri" onclick="ir('catalogo','configurador')">✨ Configurador IA</button>` : ''}
+        ${!isPers && !isMont && sub !== 'configurador' && qtdMont > 0
+          ? `<button class="btn sm" style="background:#f58220;color:#fff;border:0;font-weight:700" onclick="abrirMinhaMontagem()">Ver montagem (${qtdMont} · ${brl(totMont)}) →</button>`
+          : ''}
       </div>
     </div>
-    <div class="pills" style="margin-bottom:12px">
-      ${tabs.map(([k, l]) => `<button class="${(sub === k || (sub === 'tecnico' && k === 'pricing')) ? 'on' : ''}" onclick="ir('catalogo','${k}')">${l}</button>`).join('')}
-    </div>
+    ${tabs.length > 1 ? `<div class="pills" style="margin-bottom:12px">
+      ${tabs.map(([k, l]) => `<button class="${(sub === k || (sub === 'tecnico' && k === 'pricing')) ? 'on' : ''}" style="${k === 'configurador' && qtdMont && sub !== 'configurador' ? 'border-color:#f58220;color:#c2410c;background:#fff7ed;font-weight:700' : ''}" onclick="ir('catalogo','${k}')">${l}</button>`).join('')}
+    </div>` : ''}
     ${conteudo}`;
 }
 
@@ -7631,14 +7682,25 @@ function renderCatConfigurador() {
         </div>
 
         <div style="padding:12px 14px;background:#fafbfd;border-bottom:1px solid var(--line)">
-          ${c.itens.length ? `<div style="margin-bottom:10px;display:flex;flex-direction:column;gap:5px">
-            ${c.itens.map((it, idx) => `<div class="between" style="font-size:12.5px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:5px 8px">
-              <div style="min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>${esc(it.nome)}</b> <span class="badge" style="font-size:10px">${it.modo === 'gas' ? 'Gás' : 'Ar'}</span></div>
-              <div class="row" style="gap:5px;flex-shrink:0">
+          ${c.itens.length ? `<div class="between" style="margin-bottom:6px">
+            <span class="small" style="font-weight:700;color:var(--brand)">Itens nesta montagem (${c.itens.reduce((s, x) => s + (Number(x.qtd) || 1), 0)})</span>
+            <button type="button" class="btn xs ghost" style="color:var(--err)" onclick="limparMontagemCat()">Limpar tudo</button>
+          </div>
+          <div style="margin-bottom:10px;display:flex;flex-direction:column;gap:5px">
+            ${c.itens.map((it, idx) => `<div class="between" style="font-size:12.5px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 8px;gap:8px">
+              <div class="row" style="gap:7px;min-width:0;flex:1">
+                ${it.foto_url ? `<img src="${esc(it.foto_url)}" style="width:32px;height:32px;object-fit:contain;border:1px solid var(--line);border-radius:6px;background:#fff;flex-shrink:0">` : ''}
+                <div style="min-width:0;flex:1">
+                  <div style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.nome)}</div>
+                  <div class="small"><span class="mono">${esc(it.codigo)}</span> · ${it.modo === 'gas' ? 'Gás Hélio' : 'Ar'}</div>
+                </div>
+              </div>
+              <div class="row" style="gap:4px;flex-shrink:0">
                 <button type="button" class="btn xs ghost" style="padding:2px 7px" onclick="qtdItemCfgStudio(${idx},-1)">−</button>
                 <b class="mono">${it.qtd}</b>
                 <button type="button" class="btn xs ghost" style="padding:2px 7px" onclick="qtdItemCfgStudio(${idx},1)">+</button>
-                <span class="mono" style="min-width:62px;text-align:right;font-weight:700">${brl((it.preco_unit || 0) * it.qtd)}</span>
+                <span class="mono" style="min-width:60px;text-align:right;font-weight:700">${brl((it.preco_unit || 0) * it.qtd)}</span>
+                <button type="button" class="btn xs ghost" title="Remover item" style="padding:2px 6px;color:var(--err)" onclick="remCarrinhoCat(${idx})">✕</button>
               </div>
             </div>`).join('')}
           </div>` : ''}
@@ -7676,16 +7738,17 @@ function renderCatConfigurador() {
 
 async function simularCfgStudioIA() {
   const c = S.cfgStudio;
-  if (!c.itens.length) return toast('Adicione pelo menos 1 balão do estoque primeiro.', 'err');
+  const prods = c.itens.filter((x) => (x.tipo || 'produto') === 'produto');
+  if (!prods.length) return toast('Adicione pelo menos 1 balão individual da aba Produtos (ou Passos 2 e 3) para simular a foto com IA.', 'err');
   c.gerando = true;
   render();
   try {
     const quantidades = {};
-    for (const it of c.itens) quantidades[it.codigo] = { qtd: it.qtd, modo: it.modo };
+    for (const it of prods) quantidades[it.codigo] = { qtd: it.qtd, modo: it.modo };
     const r = await api('/api/catalogo/gerar-exemplo-ia', {
       method: 'POST',
       body: {
-        codigos: c.itens.map((x) => x.codigo),
+        codigos: prods.map((x) => x.codigo),
         quantidades,
         estilo_arranjo: c.formato,
         acabamento: c.acabamento,
@@ -7721,7 +7784,7 @@ async function salvarConfiguradorParaCliente() {
         valor_personalizacao: c.personalizacao ? Number(c.valor_pers) || 0 : 0,
         imagem_ia: c.imagem_ia || null,
         obs: c.acabamento || null,
-        itens: c.itens.map((x) => ({ tipo: 'produto', codigo: x.codigo, qtd: x.qtd, modo: x.modo })),
+        itens: c.itens.map((x) => ({ tipo: x.tipo || 'produto', codigo: x.codigo, qtd: x.qtd, modo: x.modo })),
       },
     });
     toast(`Orçamento ${r.codigo} criado!`, 'ok');
@@ -7736,9 +7799,12 @@ async function salvarConfiguradorParaCliente() {
         <div class="field"><label>Link da Vitrine p/ enviar ao cliente</label><input class="input mono" readonly value="${esc(r.url)}"></div>
       </div>
       <div class="df">
-        <button class="btn sm" onclick="copiar('${esc(r.codigo)}','Código ${esc(r.codigo)} copiado!')">Copiar código</button>
-        <button class="btn sm" onclick="copiar('${esc(r.url)}','Link copiado!')">Copiar link</button>
-        <button class="btn sm ok" onclick="abrirWhatsApp('${esc(c.cliente_telefone || '')}','Olá! Segue a simulação e os detalhes da sua decoração (${esc(r.codigo)}): ${esc(r.url)}','${esc(c.cliente_nome || '')}')">${IC.send} WhatsApp</button>
+        <button class="btn sm ghost" onclick="limparMontagemCat();fecharModal();ir('catalogo','selecoes')">Nova montagem</button>
+        <div class="row" style="gap:6px">
+          <button class="btn sm" onclick="copiar('${esc(r.codigo)}','Código ${esc(r.codigo)} copiado!')">Copiar código</button>
+          <button class="btn sm" onclick="copiar('${esc(r.url)}','Link copiado!')">Copiar link</button>
+          <button class="btn sm ok" onclick="abrirWhatsApp('${esc(c.cliente_telefone || '')}','Olá! Segue a simulação e os detalhes da sua decoração (${esc(r.codigo)}): ${esc(r.url)}','${esc(c.cliente_nome || '')}')">${IC.send} WhatsApp</button>
+        </div>
       </div>`);
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -7909,18 +7975,46 @@ async function executarEstudioIA(f) {
   }
 }
 
-// ---------- ETAPA 3: FILAS DE PRODUÇÃO POR SETOR (SEM NOMES DE FUNCIONÁRIOS) ----------
+// ---------- ETAPA 3: FILAS DE PRODUÇÃO POR SETOR (TRILHO RETO POR FUNÇÃO) ----------
 function telaProducao() {
   const d = S.prodData;
   const c = d?.contadores || { separacao: 0, personalizacao: 0, montagem: 0, prontos: 0, total: 0 };
-  const setor = S.prodSetor || 'todos';
+  const isPers = !S.eu?.gestao && S.eu?.funcao === 'personalizacao';
+  const isMont = !S.eu?.gestao && S.eu?.funcao === 'montagem';
+  const isEst = !S.eu?.gestao && S.eu?.funcao === 'estoque';
+  const setor = isPers
+    ? (S.prodSetor === 'prontos' ? 'prontos' : 'personalizacao')
+    : isMont
+      ? (S.prodSetor === 'prontos' ? 'prontos' : 'montagem')
+      : (S.prodSetor || (isEst ? 'separacao' : 'todos'));
   const podeAbrirOS = S.eu?.gestao || ['estoque', 'operacao', 'coordenacao'].includes(S.eu?.funcao);
+
+  const titProd = isPers ? 'Minha Fila · Personalização'
+    : isMont ? 'Minha Fila · Montagem'
+    : 'Produção · Balão Cheio & Personalização';
+  const subProd = isPers
+    ? 'Confira a frase, o nº da fonte e a cor do vinil — terminou, clique no botão verde'
+    : isMont
+      ? 'Confira a foto, os balões separados e o horário de entrega — terminou, clique no botão verde'
+      : 'Fila organizada por setor — foto real, lista de separação, fonte # e prazo de entrega';
+
+  const abasProd = isPers
+    ? [['personalizacao', `Para personalizar (${c.personalizacao || 0})`], ['prontos', `Concluídos (${c.prontos || 0})`]]
+    : isMont
+      ? [['montagem', `Para montar (${c.montagem || 0})`], ['prontos', `Prontos (${c.prontos || 0})`]]
+      : [
+          ['separacao', `Separação · Estoque (${c.separacao || 0})`],
+          ['personalizacao', `Personalização (${c.personalizacao || 0})`],
+          ['montagem', `Montagem (${c.montagem || 0})`],
+          ['prontos', `Prontos / Expedição (${c.prontos || 0})`],
+          ['todos', `Todos (${c.total || 0})`],
+        ];
 
   return `
     <div class="between" style="margin-bottom:12px;gap:10px;flex-wrap:wrap">
       <div>
-        <h1 class="h1" style="margin:0">Produção · Balão Cheio & Personalização</h1>
-        <div class="sub">Fila organizada por setor — foto real, lista de separação, fonte # e prazo de entrega</div>
+        <h1 class="h1" style="margin:0">${titProd}</h1>
+        <div class="sub">${subProd}</div>
       </div>
       <div class="row" style="gap:6px;flex-wrap:wrap">
         <button class="btn sm" onclick="carregarProducao()">↻ Atualizar</button>
@@ -7930,13 +8024,7 @@ function telaProducao() {
 
     <div class="between" style="margin-bottom:12px;gap:8px;flex-wrap:wrap">
       <div class="pills">
-        ${[
-          ['separacao', `Separação · Estoque (${c.separacao || 0})`],
-          ['personalizacao', `Personalização (${c.personalizacao || 0})`],
-          ['montagem', `Montagem (${c.montagem || 0})`],
-          ['prontos', `Prontos / Expedição (${c.prontos || 0})`],
-          ['todos', `Todos (${c.total || 0})`],
-        ].map(([k, l]) => `<button class="${setor === k ? 'on' : ''}" onclick="S.prodSetor='${k}';carregarProducao()">${l}</button>`).join('')}
+        ${abasProd.map(([k, l]) => `<button class="${setor === k ? 'on' : ''}" onclick="S.prodSetor='${k}';carregarProducao()">${l}</button>`).join('')}
       </div>
       <input class="input" style="max-width:250px" placeholder="Buscar OS, pedido, cliente..." value="${esc(S.prodBusca)}" oninput="S.prodBusca=this.value;clearTimeout(_catBuscaTimer);_catBuscaTimer=setTimeout(()=>carregarProducao(),220)">
     </div>
@@ -7947,6 +8035,9 @@ function telaProducao() {
           const cor = st === 'concluido' ? 'ok' : st === 'em_andamento' ? 'acc' : st === 'nao_aplica' ? '' : 'warn';
           return `<span class="badge ${cor}">${label}: ${st === 'concluido' ? 'Pronto ✓' : st === 'em_andamento' ? 'Fazendo' : st === 'nao_aplica' ? 'Não aplica' : 'Pendente'}</span>`;
         };
+        const podeBtnSep = !isPers && !isMont && p.status_separacao !== 'concluido';
+        const podeBtnPers = !isMont && p.precisa_personalizacao && p.status_personalizacao !== 'concluido';
+        const podeBtnMont = !isPers && p.status_montagem !== 'concluido';
         return `<div class="prod-card">
           ${p.foto_referencia
             ? `<img class="prod-thumb" src="${esc(p.foto_referencia)}" alt="${esc(p.titulo)}" style="cursor:pointer" onclick="verImagemAmpliada('${esc(p.foto_referencia)}','${esc(p.os_numero + ' · ' + p.titulo)}')">`
@@ -7967,18 +8058,20 @@ function telaProducao() {
             </div>
             <div style="font-weight:700;font-size:15px;margin-bottom:3px">${esc(p.titulo)} · <span style="color:var(--muted);font-weight:600">${esc(p.cliente_nome || 'Cliente')}</span></div>
 
-            ${(p.itens_separacao || []).length ? `<div style="background:#f8fafc;border:1px solid var(--line);border-radius:9px;padding:8px 10px;margin:6px 0">
-              <div class="small" style="font-weight:700;margin-bottom:4px">Itens para separar:</div>
+            ${p.precisa_personalizacao ? `<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:9px;padding:10px 12px;margin:6px 0">
+              <div class="between" style="gap:6px;flex-wrap:wrap">
+                <b style="font-size:12.5px;color:#92400e">✍ Personalização (Vinil / Adesivo)</b>
+                <span class="small" style="color:#92400e">${p.fonte_numero ? `Fonte <b>#${p.fonte_numero}${p.fonte_nome ? ' (' + esc(p.fonte_nome) + ')' : ''}</b>` : 'Fonte a confirmar'}${p.cor_personalizacao ? ` · Vinil: <b>${esc(p.cor_personalizacao)}</b>` : ''}</span>
+              </div>
+              <div style="font-family:${p.fonte_web_font || "'Great Vibes', cursive"};font-size:28px;line-height:1.25;margin-top:4px;color:#0f172a">"${esc(p.texto_personalizacao || 'Ver detalhes no pedido')}"</div>
+            </div>` : ''}
+
+            ${(!isPers && (p.itens_separacao || []).length) ? `<div style="background:#f8fafc;border:1px solid var(--line);border-radius:9px;padding:8px 10px;margin:6px 0">
+              <div class="small" style="font-weight:700;margin-bottom:4px">Itens para separar / montar:</div>
               ${p.itens_separacao.map((it) => `<div class="small" style="color:var(--ink)">• <b>${esc(it.qtd)}×</b> ${esc(it.item)} ${it.codigo_sku ? `<span class="mono">[${esc(it.codigo_sku)}]</span>` : ''} <b>(${it.modo === 'gas' ? 'Gás Hélio' : 'Ar'})</b></div>`).join('')}
             </div>` : ''}
 
-            ${p.precisa_personalizacao ? `<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:9px;padding:8px 10px;margin:6px 0">
-              <b style="font-size:12.5px;color:#92400e">✍ Personalização:</b>
-              <div style="font-size:13.5px;font-weight:700;margin-top:2px">"${esc(p.texto_personalizacao || 'Ver detalhes no pedido')}"</div>
-              <div class="small">${p.fonte_numero ? `Fonte <b>#${p.fonte_numero}${p.fonte_nome ? ' (' + esc(p.fonte_nome) + ')' : ''}</b>` : 'Fonte a confirmar'}${p.cor_personalizacao ? ` · Vinil: <b>${esc(p.cor_personalizacao)}</b>` : ''}</div>
-            </div>` : ''}
-
-            ${p.leva_baloes_vazios && p.descricao_vazios ? `<div class="small" style="margin:4px 0"><b>Pacotes vazios do Gestor:</b> ${esc(p.descricao_vazios)}</div>` : ''}
+            ${!isPers && p.leva_baloes_vazios && p.descricao_vazios ? `<div class="small" style="margin:4px 0"><b>Pacotes vazios do Gestor:</b> ${esc(p.descricao_vazios)}</div>` : ''}
             ${p.instrucoes_montagem ? `<div class="small" style="margin:4px 0"><b>Instruções:</b> ${esc(p.instrucoes_montagem)}</div>` : ''}
 
             <div class="between" style="margin-top:8px;gap:8px;flex-wrap:wrap">
@@ -7988,9 +8081,9 @@ function telaProducao() {
                 ${stBadge(p.status_montagem, 'Montagem')}
               </div>
               <div class="row" style="gap:6px;flex-wrap:wrap">
-                ${p.status_separacao !== 'concluido' ? `<button class="btn xs pri" onclick="avancarProd(${p.id},'separacao','concluido')">Separação pronta ✓</button>` : ''}
-                ${p.precisa_personalizacao && p.status_personalizacao !== 'concluido' ? `<button class="btn xs pri" onclick="avancarProd(${p.id},'personalizacao','concluido')">Personalização pronta ✓</button>` : ''}
-                ${p.status_montagem !== 'concluido' ? `<button class="btn xs ok" onclick="avancarProd(${p.id},'montagem','concluido')">Montagem pronta ✓</button>` : ''}
+                ${podeBtnSep ? `<button class="btn ${isEst ? 'sm ok' : 'xs pri'}" onclick="avancarProd(${p.id},'separacao','concluido')">Separação pronta ✓</button>` : ''}
+                ${podeBtnPers ? `<button class="btn ${isPers ? 'sm ok' : 'xs pri'}" onclick="avancarProd(${p.id},'personalizacao','concluido')">Personalização pronta ✓</button>` : ''}
+                ${podeBtnMont ? `<button class="btn ${isMont ? 'sm ok' : 'xs ok'}" onclick="avancarProd(${p.id},'montagem','concluido')">Montagem pronta ✓</button>` : ''}
               </div>
             </div>
           </div>

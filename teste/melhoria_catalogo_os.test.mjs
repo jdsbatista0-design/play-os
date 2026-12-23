@@ -343,4 +343,34 @@ test('Frontend: renderização completa de Catálogo, Pricing, 88 Fontes, Estúd
 
   vm.runInContext(`abrirEstudioIA();`, ctx);
   assert.ok(els.get('modal-root').innerHTML.includes('Estúdio de Arte Realista (OpenAI)'));
+
+  // Valida seleção unificada (1 único carrinho) + barra nunca vaza para Produção + botão claro "Ver itens e montar"
+  vm.runInContext(`
+    S.eu = __d.uGestao;
+    S.cfgStudio.itens = [];
+    addCarrinhoCat({ tipo: 'produto', codigo: 'P1', nome: 'Balão Teste 1', modo: 'gas', preco_unit: 12.5 });
+    addCarrinhoCat({ tipo: 'produto', codigo: 'P2', nome: 'Balão Teste 2', modo: 'ar', preco_unit: 10.74 });
+    S.aba = 'catalogo'; S.catSub = 'produtos'; render();
+  `, ctx);
+  const htmlCatSel = els.get('root').innerHTML;
+  assert.ok(htmlCatSel.includes('Ver itens e montar (2)'), 'Barra no Catálogo deve ter botão claro para ver os 2 itens');
+  assert.ok(htmlCatSel.includes('3. Minha Montagem (2)'), 'Aba de montagem deve mostrar contagem clara');
+
+  vm.runInContext(`S.aba = 'producao'; render();`, ctx);
+  const htmlProdSel = els.get('root').innerHTML;
+  assert.ok(!htmlProdSel.includes('cat-cart-bar'), 'Barra de seleção do Catálogo NUNCA pode vazar para a tela de Produção');
+
+  // Trilhos únicos por função (Vendas, Montagem, Personalização, Motorista)
+  vm.runInContext(`S.eu = __d.uVendas; S.aba = 'catalogo'; S.catSub = 'produtos'; render();`, ctx);
+  const htmlVendas = els.get('root').innerHTML;
+  assert.ok(htmlVendas.includes('Catálogo') && htmlVendas.includes('Clientes'));
+  assert.ok(!htmlVendas.includes('>Hoje<') && !htmlVendas.includes('>Cilindros<') && !htmlVendas.includes('>Produção<'), 'Vendas não deve ver abas operacionais fora do seu trilho');
+
+  vm.runInContext(`S.eu = __d.uMontagem; S.aba = 'producao'; S.prodSetor = 'montagem'; render();`, ctx);
+  const htmlMont = els.get('root').innerHTML;
+  assert.ok(htmlMont.includes('Minha Fila') && htmlMont.includes('Decorações') && !htmlMont.includes('Cilindros'));
+
+  vm.runInContext(`S.eu = { id: 9, nome: 'Motorista', funcao: 'motorista', gestao: false, permissoes: [] }; S.aba = 'rotas'; render();`, ctx);
+  const htmlMot = els.get('root').innerHTML;
+  assert.ok(htmlMot.includes('Minhas Rotas') && !htmlMot.includes('>Catálogo<') && !htmlMot.includes('>Clientes<'));
 });

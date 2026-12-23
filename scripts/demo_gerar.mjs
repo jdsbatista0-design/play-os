@@ -11,6 +11,7 @@ import * as Ctr from '../src/contratos.js';
 import * as Ops from '../src/operacoes.js';
 import * as OS from '../src/os.js';
 import * as Decor from '../src/decoracao.js';
+import * as Cat from '../src/catalogo.js';
 import { permissoesEfetivas, hashSenha } from '../src/acesso.js';
 
 export function abrirEnvSqlite(dbPath) {
@@ -76,10 +77,12 @@ export async function gerarDemo30Dias(dbPath = path.resolve('.wrangler/demo-30d.
   // 1) Equipe fictícia (senha padrão: demo1234)
   const equipeDef = [
     { nome: 'Jow (Demo)', email: 'jow@demo.local', perfil: 'gestao', funcao: 'gestao' },
-    { nome: 'Álvaro (Demo)', email: 'alvaro@demo.local', perfil: 'operacao', funcao: 'estoque' },
-    { nome: 'Wagner (Demo)', email: 'wagner@demo.local', perfil: 'operacao', funcao: 'motorista' },
-    { nome: 'Alzira (Demo)', email: 'alzira@demo.local', perfil: 'operacao', funcao: 'coordenacao' },
-    { nome: 'Karen (Demo)', email: 'karen@demo.local', perfil: 'operacao', funcao: 'vendas' },
+    { nome: 'Estoque (Demo)', email: 'alvaro@demo.local', perfil: 'operacao', funcao: 'estoque' },
+    { nome: 'Motorista (Demo)', email: 'wagner@demo.local', perfil: 'operacao', funcao: 'motorista' },
+    { nome: 'Adm / Cobrança (Demo)', email: 'alzira@demo.local', perfil: 'operacao', funcao: 'coordenacao' },
+    { nome: 'Vendas (Demo)', email: 'karen@demo.local', perfil: 'operacao', funcao: 'vendas' },
+    { nome: 'Montagem (Demo)', email: 'montagem@demo.local', perfil: 'operacao', funcao: 'montagem' },
+    { nome: 'Personalização (Demo)', email: 'pers@demo.local', perfil: 'operacao', funcao: 'personalizacao' },
   ];
   const U = {};
   for (const m of equipeDef) {
@@ -418,6 +421,83 @@ export async function gerarDemo30Dias(dbPath = path.resolve('.wrangler/demo-30d.
       ],
     });
     await Decor.aprovarPublicoOrcamento(env, orc2.token, { nome: clientes[2].nome, telefone: '41999990003' }, '127.0.0.1');
+  }
+
+  // 5k) Seleção ORC + 3 Ordens de Produção (OS Mista + Balão Cheio + Personalização) para a aba Produção já nascer viva!
+  {
+    const prodsDemo = await Cat.listarProdutos(env, karen, new URLSearchParams('limit=6'));
+    const p1 = prodsDemo.itens[0];
+    const p2 = prodsDemo.itens[1] || p1;
+    const selDemo = await Cat.criarSelecao(env, karen, {
+      titulo: 'Buquê Flutuante · Sofia 15 Anos',
+      cliente_nome: clientes[0].nome,
+      cliente_telefone: '41900001000',
+      fonte_numero: 31,
+      texto_personalizacao: 'Parabéns Sofia · 15 Anos!',
+      cor_personalizacao: 'Dourado',
+      valor_personalizacao: 31.10,
+      obs: 'Pesinho decorativo + fitilhos dourados',
+      itens: [
+        { tipo: 'produto', codigo: p1.codigo, qtd: 1, modo: p1.preco_gas != null ? 'gas' : 'ar' },
+        { tipo: 'produto', codigo: p2.codigo, qtd: 2, modo: p2.preco_gas != null ? 'gas' : 'ar' },
+      ],
+    }, 'http://127.0.0.1:8788');
+
+    const cilLivre = await env.DB.prepare(`SELECT id FROM cilindros WHERE codigo = ?`).bind(frota.T[6]).first('id');
+    // OS 1: Mista (Gás + Balão Cheio + Pacotes vazios + Personalização) — pendente Separação, Personalização e Montagem
+    await Cat.abrirOSUnificada(env, alvaro, {
+      tem_gas: true,
+      tem_decoracao: true,
+      tipo: 'entrega',
+      canal: 'rota',
+      cliente_id: clientes[0].id,
+      pedido_gestor: 'G-5101',
+      cilindro_entrega_id: cilLivre,
+      decoracao_codigo: selDemo.codigo,
+      precisa_personalizacao: true,
+      fonte_numero: 31,
+      texto_personalizacao: 'Parabéns Sofia · 15 Anos!',
+      cor_personalizacao: 'Dourado',
+      leva_baloes_vazios: true,
+      descricao_vazios: '2 pcts látex 11" pérola + 1 pacote fitilho dourado',
+      data_entrega_prevista: hoje,
+      hora_entrega_prevista: '14:30',
+    });
+
+    // OS 2: Balão Cheio (Rota) com Personalização — Separação concluída, pronta para Personalização e Montagem
+    const os2 = await Cat.abrirOSUnificada(env, alvaro, {
+      tem_gas: false,
+      tem_decoracao: true,
+      canal: 'rota',
+      cliente_id: clientes[3].id,
+      pedido_gestor: 'G-5102',
+      decoracao_codigo: 'DEC-001',
+      precisa_personalizacao: true,
+      fonte_numero: 52,
+      texto_personalizacao: 'Feliz Aniversário Pedro!',
+      cor_personalizacao: 'Azul Royal',
+      data_entrega_prevista: hoje,
+      hora_entrega_prevista: '16:00',
+    });
+    if (os2.producao?.id) {
+      await Cat.avancarEtapaProducao(env, alvaro, os2.producao.id, { etapa: 'separacao', status: 'concluido' });
+    }
+
+    // OS 3: Balão Cheio (Balcão) sem personalização — Separação concluída, aguardando só Montagem
+    const os3 = await Cat.abrirOSUnificada(env, alvaro, {
+      tem_gas: false,
+      tem_decoracao: true,
+      canal: 'balcao',
+      cliente_id: clientes[4].id,
+      pedido_gestor: 'G-5103',
+      decoracao_codigo: 'DEC-005',
+      precisa_personalizacao: false,
+      data_entrega_prevista: hoje,
+      hora_entrega_prevista: '17:30',
+    });
+    if (os3.producao?.id) {
+      await Cat.avancarEtapaProducao(env, alvaro, os3.producao.id, { etapa: 'separacao', status: 'concluido' });
+    }
   }
 
   const resumoCentral = await OS.centralHoje(env, jow);

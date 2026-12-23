@@ -1345,6 +1345,7 @@ export async function listarFilaProducao(env, u, q = null) {
       && (r.status_personalizacao === 'nao_aplica' || r.status_personalizacao === 'concluido');
     return {
       ...r,
+      fonte_web_font: r.fonte_numero ? (WEB_FONTS_MAP[Number(r.fonte_numero)] || "'Great Vibes', cursive") : null,
       itens_separacao: parseJson(r.itens_separacao_json, []),
       precisa_personalizacao: Number(r.precisa_personalizacao) === 1,
       leva_baloes_vazios: Number(r.leva_baloes_vazios) === 1,
