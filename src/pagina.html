@@ -579,10 +579,12 @@ details.more[open] > summary{margin-bottom:10px;padding-bottom:8px;border-bottom
 .pk-col.drop-over{background:#e0f2fe;border-color:var(--brand);box-shadow:inset 0 0 0 2px var(--brand)}
 .pk-hd{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 4px 10px;border-bottom:2px solid var(--line);margin-bottom:10px}
 .pk-hd b{font-size:13.5px;color:var(--ink)}
-.pk-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px;margin-bottom:9px;box-shadow:0 2px 6px rgba(15,23,42,.04);display:flex;flex-direction:column;gap:7px}
-.pk-card[draggable="true"]{cursor:grab}
-.pk-card.dragging{opacity:.5;cursor:grabbing}
-.pk-card:hover{border-color:#93c5fd;box-shadow:0 6px 14px rgba(11,61,82,.08)}
+.pk-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px;margin-bottom:9px;box-shadow:0 2px 6px rgba(15,23,42,.04);display:flex;flex-direction:column;gap:7px;transition:transform .12s,box-shadow .12s}
+.pk-card[draggable="true"],.ecard[draggable="true"]{cursor:grab;user-select:none;-webkit-user-select:none}
+.pk-card.dragging,.ecard.dragging{opacity:.45;cursor:grabbing;transform:scale(.98)}
+.pk-card:hover,.ecard[draggable="true"]:hover{border-color:#93c5fd;box-shadow:0 6px 14px rgba(11,61,82,.08)}
+.pk-card img,.ecard img{-webkit-user-drag:none;user-drag:none;user-select:none}
+.ecol.drop-over{background:#e0f2fe!important;border-color:var(--brand)!important;box-shadow:inset 0 0 0 2px var(--brand)}
 .pk-thumb{width:100%;height:110px;object-fit:contain;border-radius:8px;border:1px solid #f1f5f9;background:#fff;cursor:pointer;padding:4px}
 /* Rotas segmented bar uniforme (botão Modo Motorista integrado e proporcional) */
 .rota-seg{display:inline-flex;background:#f1f5f9;border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;flex-wrap:wrap}
@@ -606,6 +608,10 @@ details.more[open] > summary{margin-bottom:10px;padding-bottom:8px;border-bottom
   .prod-detail-grid{grid-template-columns:1fr}
   .orc-card{grid-template-columns:64px 1fr;gap:10px}
   .orc-card > :last-child{grid-column:1 / -1;justify-content:flex-start}
+  .prod-kanban{grid-template-columns:repeat(4,minmax(260px,84vw));scroll-snap-type:x proximity}
+  .pk-col{scroll-snap-align:start}
+  .rota-seg button{padding:8px 11px;font-size:12.5px}
+  .modal .dh{flex-wrap:wrap;gap:8px}
 }
 .price-tbl{width:100%;border-collapse:collapse;font-size:13px}
 .price-tbl th,.price-tbl td{padding:8px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
@@ -769,6 +775,10 @@ const IC = {
 };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Blindagem para strings dentro de aspas simples em atributos onclick="fn('...')" (impede que apóstrofos como 'LOVE' ou Mother's quebrem o JS!)
+const escJs = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r?\n/g, ' ').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// Blindagem para objetos JSON dentro de atributos onclick='fn(...)' (zero aspas simples ou tags HTML cruas)
+const escJsonAttr = (obj) => JSON.stringify(obj).replace(/&/g, '&amp;').replace(/'/g, '\\u0027').replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
 const dataBR = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—');
 const numBR = (v, dec = 2) => (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
 const brl = (v) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -1443,7 +1453,7 @@ function renderResultadosBusca(res, qTexto, modoModal = false) {
     return `<div class="small" style="padding:14px;text-align:center">Nenhum resultado para "${esc(qTexto)}"</div>`;
   }
   return `
-    ${cils.length ? `<div class="gsearch-grp">Cilindros</div>${cils.map((c) => `<button class="gsearch-it" onclick="${limpar}abrirCilindro('${esc(c.codigo)}')">
+    ${cils.length ? `<div class="gsearch-grp">Cilindros</div>${cils.map((c) => `<button class="gsearch-it" onclick="${limpar}abrirCilindro('${escJs(c.codigo)}')">
       <span><b class="mono">${esc(c.codigo)}</b> · ${esc(tipoLabel(c))}${c.cliente_nome ? ` · <span class="small">${esc(c.cliente_nome)}</span>` : ''}</span>
       <span class="badge ${c.etapa ? badgeCorEtapa(c.etapa) : 'brand'}">${esc(c.estado_atual_label || lbl(c.condicao_op || c.localizacao || ''))}</span>
     </button>`).join('')}` : ''}
@@ -1764,7 +1774,7 @@ function renderListaElegivelFluxo(lado) {
     const sel = new Set(w.saidas.map((x) => x.codigo));
     const list = cils.filter((c) => elegivelFluxo(c, 'saida') && !sel.has(c.codigo) && (!w.capSai || c.tipo === w.capSai) && buscaCilMatch(c, q));
     if (!list.length) return `<div class="small" style="padding:10px;text-align:center">Nenhum cilindro pronto elegível neste filtro (${w.capSai ? 'tente limpar o tamanho' : 'verifique os cilindros na Play'}).</div>`;
-    return list.slice(0, 25).map((c) => `<button type="button" class="tap-item" onclick="addSaidaFluxo('${esc(c.codigo)}')">
+    return list.slice(0, 25).map((c) => `<button type="button" class="tap-item" onclick="addSaidaFluxo('${escJs(c.codigo)}')">
       <div class="tap-item-main">
         <div class="tap-item-top"><b class="mono">${esc(c.codigo)}</b><span>·</span><b>${esc(tipoLabel(c))}</b>${c.numero_gravado ? `<span class="small">· Série ${esc(c.numero_gravado)}</span>` : ''}</div>
         <div class="tap-item-sub">Gás aferido: ${esc(c.gas_info?.gas_label || numBR(c.m3) + ' m³')}</div>
@@ -1776,7 +1786,7 @@ function renderListaElegivelFluxo(lado) {
   const sel = new Set(w.entradas.filter((x) => !x.sem_identificacao).map((x) => x.codigo));
   const list = cils.filter((c) => elegivelFluxo(c, 'entrada') && !sel.has(c.codigo) && (!w.capEnt || c.tipo === w.capEnt) && (!w.cliente_id || Number(c.cliente_id) === Number(w.cliente_id) || (q && w.modo !== 'retirada')) && buscaCilMatch(c, q));
   if (!list.length) return `<div class="small" style="padding:10px;text-align:center">${w.cliente_id && w.modo === 'retirada' ? 'Este cliente não possui cilindros fora da Play neste filtro.' : 'Nenhum cilindro fora da Play neste filtro.'}</div>`;
-  return list.slice(0, 25).map((c) => `<button type="button" class="tap-item" onclick="addEntradaFluxo('${esc(c.codigo)}')">
+  return list.slice(0, 25).map((c) => `<button type="button" class="tap-item" onclick="addEntradaFluxo('${escJs(c.codigo)}')">
     <div class="tap-item-main">
       <div class="tap-item-top"><b class="mono">${esc(c.codigo)}</b><span>·</span><b>${esc(tipoLabel(c))}</b></div>
       <div class="tap-item-sub">${esc(c.cliente_nome || 'Fora da Play')} · há ${c.dias_na_situacao || 0}d${c.diasAtraso ? ` · <b style="color:var(--err)">${c.diasAtraso}d atraso</b>` : ''}</div>
@@ -1808,7 +1818,7 @@ function renderListaCliFluxo(baseArg = null) {
   }
   return list.slice(0, 25).map((c) => {
     const qFora = foraPorCli.get(Number(c.id)) || 0;
-    return `<button type="button" class="cli-pick-it" onclick="selecionarClienteFluxo(${c.id},'${esc(c.nome).replace(/'/g, '')}')">
+    return `<button type="button" class="cli-pick-it" onclick="selecionarClienteFluxo(${c.id},'${escJs(c.nome).replace(/'/g, '')}')">
       <div style="min-width:0">
         <div style="font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.nome)}</div>
         <div class="small">${esc([c.documento, c.bairro, c.whatsapp || c.telefone].filter(Boolean).join(' · ') || 'Sem detalhes')}</div>
@@ -1884,11 +1894,11 @@ function renderFluxo() {
           <button type="button" class="btn xs ghost" style="padding:2px 6px" onclick="verificarContratoClienteOS(${w.cliente_id})">↻ Atualizar</button>
         </div>
         <div class="row" style="gap:5px;flex-wrap:wrap">
-          <button type="button" class="btn xs pri" onclick="window.open('${esc(ctrPend.link)}','_blank')">Ver / Assinar</button>
+          <button type="button" class="btn xs pri" onclick="window.open('${escJs(ctrPend.link)}','_blank')">Ver / Assinar</button>
           <button type="button" class="btn xs" onclick="enviarCtr(${ctrPend.id})">${IC.send} WhatsApp</button>
-          <button type="button" class="btn xs" onclick="copiar('${esc(ctrPend.link)}','Link copiado!')">Copiar link</button>
+          <button type="button" class="btn xs" onclick="copiar('${escJs(ctrPend.link)}','Link copiado!')">Copiar link</button>
           <button type="button" class="btn xs" onclick="gerarContratoNoFluxo()">+ Novo comodato</button>
-          <button type="button" class="btn xs danger" onclick="excluirContratoNoFluxo(${ctrPend.id},'${esc(ctrPend.codigo)}')">Excluir este</button>
+          <button type="button" class="btn xs danger" onclick="excluirContratoNoFluxo(${ctrPend.id},'${escJs(ctrPend.codigo)}')">Excluir este</button>
         </div>
       </div>`;
     } else {
@@ -2039,7 +2049,7 @@ function renderFluxo() {
                 <div class="tap-item-top"><b class="mono">${esc(c.codigo)}</b><span>·</span><b>${esc(tipoLabel(c))}</b></div>
                 <div class="tap-item-sub">Na Play · ${esc(lbl(c.condicao_op))}${c.numero_gravado ? ' · Série ' + esc(c.numero_gravado) : ''}</div>
               </div>
-              <button type="button" class="btn xs pri" onclick="fecharModal();abrirModalEncherPequenos({destino:'${esc(c.codigo)}'})">Encher agora →</button>
+              <button type="button" class="btn xs pri" onclick="fecharModal();abrirModalEncherPequenos({destino:'${escJs(c.codigo)}'})">Encher agora →</button>
             </div>`).join('')}</div>
           </div>` : ''}
 
@@ -2050,7 +2060,7 @@ function renderFluxo() {
                 <button type="button" class="btn xs ghost" onclick="_W.entradas.splice(${idx},1);renderFluxo()">Remover</button>
               </div>
               ${canal === 'balcao' ? `<div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap">
-                ${!it.nao_aferido ? `<input class="input num" style="width:124px;padding:5px 8px;min-height:34px;font-size:13px" type="number" step="1" min="0" value="${it.bar ?? ''}" placeholder="Manômetro (bar)" oninput="_W.entradas[${idx}].bar=this.value;_W.entradas[${idx}].gas_m3=calcM3Bar('${esc(it.tipo)}',this.value);atualizarRodapeFluxo()">` : ''}
+                ${!it.nao_aferido ? `<input class="input num" style="width:124px;padding:5px 8px;min-height:34px;font-size:13px" type="number" step="1" min="0" value="${it.bar ?? ''}" placeholder="Manômetro (bar)" oninput="_W.entradas[${idx}].bar=this.value;_W.entradas[${idx}].gas_m3=calcM3Bar('${escJs(it.tipo)}',this.value);atualizarRodapeFluxo()">` : ''}
                 <label class="row small" style="cursor:pointer"><input type="checkbox" ${it.nao_aferido ? 'checked' : ''} onchange="_W.entradas[${idx}].nao_aferido=this.checked;if(this.checked){_W.entradas[${idx}].bar='';_W.entradas[${idx}].gas_m3=null;}renderFluxo()"> Não medi</label>
               </div>
               ${it.nao_aferido ? `<input class="input" style="margin-top:5px;padding:5px 8px;min-height:34px;font-size:13px" value="${esc(it.motivo || '')}" placeholder="Motivo *" oninput="_W.entradas[${idx}].motivo=this.value">` : ''}` : `<div class="small" style="margin-top:3px">Motorista coletará este casco na rota</div>`}
@@ -2058,7 +2068,7 @@ function renderFluxo() {
 
           ${cascosFora.length ? `<div>
             <div class="small" style="font-weight:600;margin-bottom:5px;color:var(--muted)">Cascos cadastrados com o cliente (toque para ${canal === 'rota' ? 'agendar coleta' : 'receber no balcão'}):</div>
-            <div class="tap-list" style="max-height:170px">${cascosFora.map((c) => `<button type="button" class="tap-item" onclick="addEntradaFluxo('${esc(c.codigo)}')">
+            <div class="tap-list" style="max-height:170px">${cascosFora.map((c) => `<button type="button" class="tap-item" onclick="addEntradaFluxo('${escJs(c.codigo)}')">
               <div class="tap-item-main">
                 <div class="tap-item-top"><b class="mono">${esc(c.codigo)}</b><span>·</span><b>${esc(tipoLabel(c))}</b></div>
                 <div class="tap-item-sub">Com cliente${c.numero_gravado ? ' · Série ' + esc(c.numero_gravado) : ''}</div>
@@ -2078,7 +2088,7 @@ function renderFluxo() {
               <span><b class="mono">${esc(it.codigo)}</b> · ${esc(tipoLabel(it))} <span class="small">(gás ${numBR(it.gas_aferido_m3)} m³ · Casco próprio)</span></span>
               <button type="button" class="btn xs ghost" onclick="_W.saidas.splice(${idx},1);renderFluxo()">Remover</button>
             </div>`).join('')}</div>` : ''}
-          ${cascosNaPlayCheios.length ? `<div class="tap-list" style="max-height:200px">${cascosNaPlayCheios.map((c) => `<button type="button" class="tap-item" onclick="addSaidaFluxo('${esc(c.codigo)}')">
+          ${cascosNaPlayCheios.length ? `<div class="tap-list" style="max-height:200px">${cascosNaPlayCheios.map((c) => `<button type="button" class="tap-item" onclick="addSaidaFluxo('${escJs(c.codigo)}')">
             <div class="tap-item-main">
               <div class="tap-item-top"><b class="mono">${esc(c.codigo)}</b><span>·</span><b>${esc(tipoLabel(c))}</b></div>
               <div class="tap-item-sub">Gás aferido: ${esc(c.gas_info?.gas_label || numBR(c.m3) + ' m³')} · Casco próprio</div>
@@ -2087,7 +2097,7 @@ function renderFluxo() {
           </button>`).join('')}</div>` : (!w.saidas.length ? `<div class="small" style="padding:10px;text-align:center">Nenhum casco cheio deste cliente pronto na Play.${cascosNaPlayVazios.length ? ` Há ${cascosNaPlayVazios.length} casco(s) vazio(s) aguardando enchimento.` : ''}</div>` : '')}
           ${cascosNaPlayVazios.length ? `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)">
             <div class="small" style="margin-bottom:5px">Ainda vazio(s) na Play — clique para encher:</div>
-            <div class="row" style="gap:5px;flex-wrap:wrap">${cascosNaPlayVazios.map((c) => `<button type="button" class="btn xs" onclick="fecharModal();abrirModalEncherPequenos({destino:'${esc(c.codigo)}'})">Encher <b class="mono">${esc(c.codigo)}</b> →</button>`).join('')}</div>
+            <div class="row" style="gap:5px;flex-wrap:wrap">${cascosNaPlayVazios.map((c) => `<button type="button" class="btn xs" onclick="fecharModal();abrirModalEncherPequenos({destino:'${escJs(c.codigo)}'})">Encher <b class="mono">${esc(c.codigo)}</b> →</button>`).join('')}</div>
           </div>` : ''}
         </div>`;
     }
@@ -2110,7 +2120,7 @@ function renderFluxo() {
 
       ${cilsDoCli.length ? `<div style="margin-bottom:8px">
         <div class="small" style="font-weight:600;margin-bottom:4px;color:var(--brand)">Com ${esc(w.cliente_nome)} agora (toque para adicionar):</div>
-        <div class="row" style="gap:5px;flex-wrap:wrap">${cilsDoCli.map((c) => `<button type="button" class="btn xs" style="border-color:var(--brand);color:var(--brand)" onclick="addEntradaFluxo('${esc(c.codigo)}')">+ <b class="mono">${esc(c.codigo)}</b> · ${esc(tipoLabel(c))}</button>`).join('')}</div>
+        <div class="row" style="gap:5px;flex-wrap:wrap">${cilsDoCli.map((c) => `<button type="button" class="btn xs" style="border-color:var(--brand);color:var(--brand)" onclick="addEntradaFluxo('${escJs(c.codigo)}')">+ <b class="mono">${esc(c.codigo)}</b> · ${esc(tipoLabel(c))}</button>`).join('')}</div>
       </div>` : (w.modo === 'retirada' && w.cliente_id && !w.entradas.length ? `<div class="small" style="padding:8px 10px;border-radius:8px;background:var(--warn-bg);color:var(--warn);font-weight:600;margin-bottom:8px">Este cliente não tem cilindros fora da Play no momento.</div>` : '')}
 
       ${w.provFormAberto ? `<form style="background:#fff;border:1px solid var(--line-2);border-radius:10px;padding:10px;margin-bottom:10px" onsubmit="event.preventDefault();addProvisorioFluxo(this)">
@@ -2139,7 +2149,7 @@ function renderFluxo() {
             <button type="button" class="btn xs ghost" onclick="_W.entradas.splice(${idx},1);renderFluxo()">Remover</button>
           </div>
           ${canal === 'balcao' ? `<div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap">
-            ${!it.nao_aferido ? `<input class="input num" style="width:124px;padding:5px 8px;min-height:34px;font-size:13px" type="number" step="1" min="0" value="${it.bar ?? ''}" placeholder="Manômetro (bar)" oninput="_W.entradas[${idx}].bar=this.value;_W.entradas[${idx}].gas_m3=calcM3Bar('${esc(it.tipo)}',this.value);const s=document.getElementById('fl-m3-${idx}');if(s)s.textContent=_W.entradas[${idx}].gas_m3!=null?numBR(_W.entradas[${idx}].gas_m3)+' m³':'0 = vazio';atualizarRodapeFluxo()">
+            ${!it.nao_aferido ? `<input class="input num" style="width:124px;padding:5px 8px;min-height:34px;font-size:13px" type="number" step="1" min="0" value="${it.bar ?? ''}" placeholder="Manômetro (bar)" oninput="_W.entradas[${idx}].bar=this.value;_W.entradas[${idx}].gas_m3=calcM3Bar('${escJs(it.tipo)}',this.value);const s=document.getElementById('fl-m3-${idx}');if(s)s.textContent=_W.entradas[${idx}].gas_m3!=null?numBR(_W.entradas[${idx}].gas_m3)+' m³':'0 = vazio';atualizarRodapeFluxo()">
             <span id="fl-m3-${idx}" class="small num">${it.gas_m3 != null ? `${numBR(it.gas_m3)} m³` : `0 = vazio · cheio ${barCheioTipo(it.tipo)} bar`}</span>` : ''}
             <label class="row small" style="cursor:pointer"><input type="checkbox" ${it.condicao_op === 'bloqueado_inspecao' ? 'checked' : ''} onchange="_W.entradas[${idx}].condicao_op=this.checked?'bloqueado_inspecao':'';renderFluxo()"> Avaria</label>
             <label class="row small" style="cursor:pointer"><input type="checkbox" ${it.nao_aferido ? 'checked' : ''} onchange="_W.entradas[${idx}].nao_aferido=this.checked;if(this.checked){_W.entradas[${idx}].bar='';_W.entradas[${idx}].gas_m3=null;}renderFluxo()"> Não medi</label>
@@ -2149,7 +2159,7 @@ function renderFluxo() {
 
       <div class="cap-pills">
         <button type="button" class="${!w.capEnt ? 'on' : ''}" onclick="_W.capEnt='';renderFluxo()">Todos</button>
-        ${tipos.map((t) => `<button type="button" class="${w.capEnt === t.codigo ? 'on' : ''}" onclick="_W.capEnt='${esc(t.codigo)}';renderFluxo()">${esc(tipoLabelCurto(t))}</button>`).join('')}
+        ${tipos.map((t) => `<button type="button" class="${w.capEnt === t.codigo ? 'on' : ''}" onclick="_W.capEnt='${escJs(t.codigo)}';renderFluxo()">${esc(tipoLabelCurto(t))}</button>`).join('')}
       </div>
       <input class="input" style="margin-bottom:6px;padding:7px 10px;font-size:13.5px" placeholder="Filtrar código, tamanho (2,2 / 7,8) ou cliente..." value="${esc(w.buscaEnt)}" oninput="_W.buscaEnt=this.value;document.getElementById('fl-ent-l').innerHTML=renderListaElegivelFluxo('entrada')">
       <div id="fl-ent-l" class="tap-list" style="max-height:${w.modo === 'retirada' ? '230px' : '150px'}">${renderListaElegivelFluxo('entrada')}</div>
@@ -2170,7 +2180,7 @@ function renderFluxo() {
 
       <div class="cap-pills">
         <button type="button" class="${!w.capSai ? 'on' : ''}" onclick="_W.capSai='';renderFluxo()">Todos</button>
-        ${tipos.map((t) => `<button type="button" class="${w.capSai === t.codigo ? 'on' : ''}" onclick="_W.capSai='${esc(t.codigo)}';renderFluxo()">${esc(tipoLabelCurto(t))}</button>`).join('')}
+        ${tipos.map((t) => `<button type="button" class="${w.capSai === t.codigo ? 'on' : ''}" onclick="_W.capSai='${escJs(t.codigo)}';renderFluxo()">${esc(tipoLabelCurto(t))}</button>`).join('')}
       </div>
       <input class="input" style="margin-bottom:8px;padding:7px 10px;font-size:13.5px" placeholder="Filtrar código, tamanho (1 / 2,2 / 5,3 / 7,8) ou série..." value="${esc(w.buscaSai)}" oninput="_W.buscaSai=this.value;document.getElementById('fl-sai-l').innerHTML=renderListaElegivelFluxo('saida')">
       <div id="fl-sai-l" class="tap-list" style="max-height:${w.modo === 'troca' ? '160px' : '260px'}">${renderListaElegivelFluxo('saida')}</div>
@@ -2567,8 +2577,8 @@ function telaVisaoGeral() {
           <div class="small" style="margin-top:3px">${esc(it.detalhe)}</div>
         </div>
         <div class="row" style="gap:6px;flex-wrap:wrap">
-          ${it.ref?.whatsapp && it.acao !== 'whatsapp' ? `<button class="btn xs ghost" onclick="abrirWhatsApp('${esc(it.ref.whatsapp)}','${wppMsg}','${wppNome}')">WhatsApp</button>` : ''}
-          <button class="btn xs ${nivel === 'agora' ? 'pri' : ''}" onclick="executarAcaoCentral('${esc(it.id)}')">${esc(it.acao_label)}</button>
+          ${it.ref?.whatsapp && it.acao !== 'whatsapp' ? `<button class="btn xs ghost" onclick="abrirWhatsApp('${escJs(it.ref.whatsapp)}','${wppMsg}','${wppNome}')">WhatsApp</button>` : ''}
+          <button class="btn xs ${nivel === 'agora' ? 'pri' : ''}" onclick="executarAcaoCentral('${escJs(it.id)}')">${esc(it.acao_label)}</button>
         </div>
       </div>`;
       }).join('')}`;
@@ -2607,7 +2617,7 @@ function telaVisaoGeral() {
     ${c?.pode_filtrar_dono && (c.contagem_por_dono || []).length ? `
     <div class="pills" style="margin-bottom:12px">
       <button class="${!S.centralDono ? 'on' : ''}" onclick="filtrarCentralDono('')">Todos</button>
-      ${c.contagem_por_dono.map((d) => `<button class="${S.centralDono === d.papel ? 'on' : ''}" onclick="filtrarCentralDono('${esc(d.papel)}')">${esc(d.nome)} ${d.total}${d.agora ? ` · ${d.agora} agora` : ''}</button>`).join('')}
+      ${c.contagem_por_dono.map((d) => `<button class="${S.centralDono === d.papel ? 'on' : ''}" onclick="filtrarCentralDono('${escJs(d.papel)}')">${esc(d.nome)} ${d.total}${d.agora ? ` · ${d.agora} agora` : ''}</button>`).join('')}
     </div>` : ''}
 
     <div class="card flush">
@@ -2740,25 +2750,25 @@ function linhaCilindro(c) {
 
   return `<div class="crow ${sel ? 'sel' : ''}">
     <label class="crow-chk" onclick="event.stopPropagation()">
-      <input type="checkbox" ${sel ? 'checked' : ''} onchange="toggleSelCil('${esc(c.codigo)}',this.checked)">
+      <input type="checkbox" ${sel ? 'checked' : ''} onchange="toggleSelCil('${escJs(c.codigo)}',this.checked)">
     </label>
-    <div class="crow-id" onclick="abrirCilindro('${esc(c.codigo)}')">
+    <div class="crow-id" onclick="abrirCilindro('${escJs(c.codigo)}')">
       <div><b class="mono">${esc(c.codigo)}</b> <span style="font-weight:600">${esc(tipoLabel(c))}</span></div>
       <div class="small num">há ${c.dias_na_situacao || 0}d</div>
     </div>
-    <div onclick="abrirCilindro('${esc(c.codigo)}')" style="cursor:pointer">
+    <div onclick="abrirCilindro('${escJs(c.codigo)}')" style="cursor:pointer">
       <span class="badge ${badgeCorEtapa(c.etapa)}">${esc(c.estado_atual_label || c.etapa_nome || lbl(c.condicao_op))}</span>
     </div>
-    <div onclick="abrirCilindro('${esc(c.codigo)}')" style="cursor:pointer;font-size:13px">
+    <div onclick="abrirCilindro('${escJs(c.codigo)}')" style="cursor:pointer;font-size:13px">
       ${ctxHtml}
       ${pends ? `<div class="row" style="margin-top:3px;gap:4px">${pends}</div>` : ''}
     </div>
-    <div class="num" onclick="abrirCilindro('${esc(c.codigo)}')" style="cursor:pointer;font-size:13px;font-weight:600;color:${gasCor}">
+    <div class="num" onclick="abrirCilindro('${escJs(c.codigo)}')" style="cursor:pointer;font-size:13px;font-weight:600;color:${gasCor}">
       ${esc(g.gas_label)}
     </div>
     <div class="crow-act" onclick="event.stopPropagation()">
-      <button class="btn xs ${btnCls} btn-main" onclick="executarAcaoCilindro('${esc(act.acao)}','${esc(c.codigo)}')">${esc(act.label)} →</button>
-      <button class="btn xs ghost" onclick="abrirCilindro('${esc(c.codigo)}')">Ficha</button>
+      <button class="btn xs ${btnCls} btn-main" onclick="executarAcaoCilindro('${escJs(act.acao)}','${escJs(c.codigo)}')">${esc(act.label)} →</button>
+      <button class="btn xs ghost" onclick="abrirCilindro('${escJs(c.codigo)}')">Ficha</button>
     </div>
   </div>`;
 }
@@ -2869,7 +2879,7 @@ function cardCilindro(c, { draggable = false, inColumn = false } = {}) {
   const act = c.proxima_acao_gv || { acao: 'detalhe', label: 'Abrir ficha', estilo: 'sec' };
   const btnCls = act.estilo === 'pri' ? 'pri' : '';
   const pends = (c.pendencias || []).map((p) => `<span class="badge ${p.severidade === 'err' ? 'err' : 'warn'}">${esc(p.label)}</span>`).join(' ');
-  const dragAttr = draggable ? `draggable="true" ondragstart="gvDragStart(event,'${esc(c.codigo)}','${esc(c.etapa)}')"` : '';
+  const dragAttr = draggable ? `draggable="true" ondragstart="gvDragStart(event,'${escJs(c.codigo)}','${escJs(c.etapa)}')"` : '';
 
   const linhasMeta = [];
   if (c.etapa === 'nos_clientes') {
@@ -2882,7 +2892,7 @@ function cardCilindro(c, { draggable = false, inColumn = false } = {}) {
   }
 
   return `<div class="ccard" ${dragAttr}>
-    <div class="ccard-top" onclick="abrirCilindro('${esc(c.codigo)}')">
+    <div class="ccard-top" onclick="abrirCilindro('${escJs(c.codigo)}')">
       <div class="row" style="gap:6px">
         <span class="ccard-code">${esc(c.codigo)}</span>
         <span style="font-weight:700;font-size:13.5px">${esc(tipoLabel(c))}</span>
@@ -2891,13 +2901,13 @@ function cardCilindro(c, { draggable = false, inColumn = false } = {}) {
       <span class="small num">há ${c.dias_na_situacao || 0}d</span>
     </div>
     ${c.numero_gravado ? `<div class="small mono" style="margin-top:2px">Série ${esc(c.numero_gravado)}</div>` : ''}
-    <div class="ccard-meta" onclick="abrirCilindro('${esc(c.codigo)}')">
+    <div class="ccard-meta" onclick="abrirCilindro('${escJs(c.codigo)}')">
       ${linhasMeta.join('')}
       ${pends ? `<div class="row" style="margin-top:3px;gap:4px">${pends}</div>` : ''}
     </div>
     <div class="ccard-act" onclick="event.stopPropagation()">
-      <button class="btn sm ${btnCls} btn-main" onclick="executarAcaoCilindro('${esc(act.acao)}','${esc(c.codigo)}')">${esc(act.label)} →</button>
-      <button class="btn sm ghost" onclick="abrirCilindro('${esc(c.codigo)}')">Ficha</button>
+      <button class="btn sm ${btnCls} btn-main" onclick="executarAcaoCilindro('${escJs(act.acao)}','${escJs(c.codigo)}')">${esc(act.label)} →</button>
+      <button class="btn sm ghost" onclick="abrirCilindro('${escJs(c.codigo)}')">Ficha</button>
     </div>
   </div>`;
 }
@@ -2968,7 +2978,7 @@ function abrirModalEncerrarUsoInterno(codigo) {
   const volAntes = c?.gas_info?.gas_aferido_m3 ?? cap;
   abrirModal(`
     <div class="dh"><div><h3>Encerrar Uso Interno · <span class="mono">${esc(codigo)}</span></h3><div class="small">Volume antes: ${numBR(volAntes)} m³ · Informe como voltou para o ciclo</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
-    <form class="db" id="f-eui" onsubmit="event.preventDefault();confirmarEncerrarUISub('${esc(codigo)}',this)">
+    <form class="db" id="f-eui" onsubmit="event.preventDefault();confirmarEncerrarUISub('${escJs(codigo)}',this)">
       <div class="field"><label>Condição após o uso *</label>
         <select class="input" name="condicao_op" onchange="const w=document.getElementById('eui-m3');w.style.display=this.value==='parcial'?'block':'none'">
           <option value="vazio">Vazio (0,00 m³)</option>
@@ -3069,10 +3079,10 @@ function abrirModalLocalizar(codigo) {
     : `Estado atual: ${c?.estado_atual_label || lbl(c?.localizacao)} · Registre a leitura do manômetro na Play`;
   abrirModal(`
     <div class="dh"><div><h3>${tituloModal} · <span class="mono">${esc(codigo)}</span></h3><div class="small">${esc(subModal)}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
-    <form class="db" id="f-loc" onsubmit="event.preventDefault();confirmarLocalizarSub('${esc(codigo)}',this,${ehExtraviado ? 'true' : 'false'})">
+    <form class="db" id="f-loc" onsubmit="event.preventDefault();confirmarLocalizarSub('${escJs(codigo)}',this,${ehExtraviado ? 'true' : 'false'})">
       <div class="field"><label>${ehExtraviado ? 'Localização real encontrada *' : 'Local da conferência *'}</label><input class="input" name="localizacao_real" value="Galpão Play Balão" required></div>
       <div class="field" id="loc-bar-w"><label>Leitura do manômetro (bar) — 0 = vazio · cheio = ${bc} bar (${numBR(cap)} m³)</label>
-        <input class="input num" name="bar" type="number" step="1" min="0" placeholder="Ex.: 0 ou ${bc}" oninput="const m=calcM3Bar('${esc(c?.tipo || '')}',this.value);document.getElementById('loc-m3-prev').textContent=m!=null?'Equivalente: '+numBR(m)+' m³':''">
+        <input class="input num" name="bar" type="number" step="1" min="0" placeholder="Ex.: 0 ou ${bc}" oninput="const m=calcM3Bar('${escJs(c?.tipo || '')}',this.value);document.getElementById('loc-m3-prev').textContent=m!=null?'Equivalente: '+numBR(m)+' m³':''">
         <div id="loc-m3-prev" class="small num" style="margin-top:4px"></div>
       </div>
       <label class="row small" style="margin-bottom:8px;cursor:pointer"><input type="checkbox" name="avaria"> Com avaria / bloquear para inspeção</label>
@@ -3139,25 +3149,25 @@ function abrirModalEncher(codigo) {
   const origens = cils.filter((x) => x.codigo !== codigo && x.propriedade === 'play' && x.localizacao === 'na_play' && ['cheio', 'parcial'].includes(x.condicao_op) && !x.bloqueado && x.situacao_com !== 'uso_interno');
   abrirModal(`
     <div class="dh"><div><h3>Registrar Enchimento · <span class="mono">${esc(codigo)}</span></h3><div class="small">${esc(c?.tipo_nome || '')} · ${numBR(cap)} m³ · cheio = ${bc} bar</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
-    <form class="db" id="f-enc" onsubmit="event.preventDefault();confirmarEncherSub('${esc(codigo)}',this)">
+    <form class="db" id="f-enc" onsubmit="event.preventDefault();confirmarEncherSub('${escJs(codigo)}',this)">
       <div class="field"><label>Origem do gás *</label>
-        <select class="input" name="modo_enc" onchange="document.getElementById('enc-orig-b').style.display=this.value==='preparacao'?'block':'none';document.getElementById('enc-forn-b').style.display=this.value==='retorno_fornecedor'?'block':'none';atualizarPrevEncher('${esc(c?.tipo || '')}')">
+        <select class="input" name="modo_enc" onchange="document.getElementById('enc-orig-b').style.display=this.value==='preparacao'?'block':'none';document.getElementById('enc-forn-b').style.display=this.value==='retorno_fornecedor'?'block':'none';atualizarPrevEncher('${escJs(c?.tipo || '')}')">
           <option value="preparacao">Transferência de cilindro de origem (na Play)</option>
           <option value="retorno_fornecedor">Entrada do fornecedor (Nota Fiscal)</option>
         </select>
       </div>
       <div id="enc-orig-b">
         <div class="field"><label>Cilindro de origem *</label>
-          <select class="input" name="cilindro_origem" onchange="atualizarPrevEncher('${esc(c?.tipo || '')}')">
+          <select class="input" name="cilindro_origem" onchange="atualizarPrevEncher('${escJs(c?.tipo || '')}')">
             <option value="">Selecione o cilindro de origem...</option>
             ${origens.map((o) => `<option value="${esc(o.codigo)}">${esc(o.codigo)} · ${esc(o.tipo_nome)} (${numBR(o.gas_info?.gas_aferido_m3 ?? o.m3)} m³ · cheio ${barCheioTipo(o.tipo)} bar)</option>`).join('')}
           </select>
         </div>
         <div class="grid g2">
-          <div class="field"><label>Origem ANTES (bar) *</label><input class="input num" name="bar_origem_antes" type="number" step="1" min="0" placeholder="Ex.: 200" oninput="atualizarPrevEncher('${esc(c?.tipo || '')}')"></div>
-          <div class="field"><label>Origem DEPOIS (bar) *</label><input class="input num" name="bar_origem_depois" type="number" step="1" min="0" placeholder="Ex.: 150" oninput="atualizarPrevEncher('${esc(c?.tipo || '')}')"></div>
+          <div class="field"><label>Origem ANTES (bar) *</label><input class="input num" name="bar_origem_antes" type="number" step="1" min="0" placeholder="Ex.: 200" oninput="atualizarPrevEncher('${escJs(c?.tipo || '')}')"></div>
+          <div class="field"><label>Origem DEPOIS (bar) *</label><input class="input num" name="bar_origem_depois" type="number" step="1" min="0" placeholder="Ex.: 150" oninput="atualizarPrevEncher('${escJs(c?.tipo || '')}')"></div>
         </div>
-        <div class="field"><label>Destino DEPOIS — ${esc(codigo)} (bar) *</label><input class="input num" name="bar" type="number" step="1" min="0" placeholder="Ex.: ${bc}" oninput="atualizarPrevEncher('${esc(c?.tipo || '')}')"></div>
+        <div class="field"><label>Destino DEPOIS — ${esc(codigo)} (bar) *</label><input class="input num" name="bar" type="number" step="1" min="0" placeholder="Ex.: ${bc}" oninput="atualizarPrevEncher('${escJs(c?.tipo || '')}')"></div>
       </div>
       <div id="enc-forn-b" style="display:none">
         <div class="grid g2">
@@ -3165,8 +3175,8 @@ function abrirModalEncher(codigo) {
           <div class="field"><label>Nº da Nota Fiscal *</label><input class="input mono" name="nota" placeholder="Ex.: NF-12345"></div>
         </div>
         <div class="grid ${S.eu?.gestao ? 'g2' : ''}">
-          <div class="field"><label>Leitura manômetro (bar) *</label><input class="input num" name="bar_forn" type="number" step="1" min="0" value="${bc}" oninput="atualizarPrevEncher('${esc(c?.tipo || '')}')"></div>
-          ${S.eu?.gestao ? `<div class="field"><label>Custo por m³ (R$)</label><input class="input num" name="custo_m3" type="number" step="0.01" min="0" value="165" oninput="atualizarPrevEncher('${esc(c?.tipo || '')}')"></div>` : ''}
+          <div class="field"><label>Leitura manômetro (bar) *</label><input class="input num" name="bar_forn" type="number" step="1" min="0" value="${bc}" oninput="atualizarPrevEncher('${escJs(c?.tipo || '')}')"></div>
+          ${S.eu?.gestao ? `<div class="field"><label>Custo por m³ (R$)</label><input class="input num" name="custo_m3" type="number" step="0.01" min="0" value="165" oninput="atualizarPrevEncher('${escJs(c?.tipo || '')}')"></div>` : ''}
         </div>
       </div>
       <div id="enc-prev" class="small" style="margin-bottom:10px"></div>
@@ -3257,7 +3267,7 @@ function renderListaCargaForn() {
     return pa - pb || (Number(b.m3) - Number(a.m3)) || a.codigo.localeCompare(b.codigo);
   });
   if (!cils.length) return `<div class="small" style="padding:10px;text-align:center">Nenhum cilindro disponível neste filtro.</div>`;
-  return cils.slice(0, 30).map((c) => `<button type="button" class="tap-item" onclick="addCilCargaForn('${esc(c.codigo)}')">
+  return cils.slice(0, 30).map((c) => `<button type="button" class="tap-item" onclick="addCilCargaForn('${escJs(c.codigo)}')">
     <div class="tap-item-main">
       <div class="tap-item-top"><b class="mono">${esc(c.codigo)}</b><span>·</span><b>${esc(c.tipo_nome)}</b><span class="small">(${numBR(c.m3)} m³)</span></div>
       <div class="tap-item-sub">${esc(c.estado_atual_label || lbl(c.condicao_op))}</div>
@@ -3571,7 +3581,11 @@ function calcularMatrizLocal(tipos, lista, etapasMeta, provisorios = []) {
 }
 
 function gvDragStart(ev, codigo, etapaOrigem) {
-  ev.dataTransfer.setData('text/plain', JSON.stringify({ codigo, etapaOrigem }));
+  ev.currentTarget.classList.add('dragging');
+  try {
+    ev.dataTransfer.effectAllowed = 'move';
+    ev.dataTransfer.setData('text/plain', JSON.stringify({ codigo, etapaOrigem }));
+  } catch {}
 }
 function gvDrop(ev, etapaDestino) {
   ev.preventDefault();
@@ -3704,7 +3718,7 @@ function renderGVCorpo() {
           const cards = col.id === 'aguardando_id'
             ? (col.provisorios || []).map((pr) => cardProvisorio(pr)).join('')
             : col.itens.slice(0, lim).map((c) => cardCilindro(c, { draggable: true, inColumn: true })).join('');
-          return `<div class="gv-col" ondragover="event.preventDefault();this.classList.add('drop-over')" ondragleave="this.classList.remove('drop-over')" ondrop="gvDrop(event,'${esc(col.id)}')">
+          return `<div class="gv-col" ondragover="event.preventDefault();try{event.dataTransfer.dropEffect='move'}catch{};this.classList.add('drop-over')" ondragleave="if(!this.contains(event.relatedTarget))this.classList.remove('drop-over')" ondrop="gvDrop(event,'${escJs(col.id)}')">
             <div class="gv-col-h" style="border-top-color:${col.cor}">
               <div class="between">
                 <b style="font-size:13.5px">${esc(col.nome)}</b>
@@ -3714,7 +3728,7 @@ function renderGVCorpo() {
             </div>
             <div class="gv-col-body">
               ${cards || `<div class="small" style="text-align:center;padding:16px">Nenhum cilindro</div>`}
-              ${col.id !== 'aguardando_id' && col.itens.length > lim ? `<button class="btn xs" onclick="S.gvLimitesCol['${esc(col.id)}']=${lim + 25};atualizarGVCorpo()">Ver mais (${col.itens.length - lim})</button>` : ''}
+              ${col.id !== 'aguardando_id' && col.itens.length > lim ? `<button class="btn xs" onclick="S.gvLimitesCol['${escJs(col.id)}']=${lim + 25};atualizarGVCorpo()">Ver mais (${col.itens.length - lim})</button>` : ''}
             </div>
           </div>`;
         }).join('') || `<div class="card empty"><b>Nenhuma etapa neste filtro</b></div>`}
@@ -3748,7 +3762,7 @@ function renderGVCorpo() {
               <td><b>${esc(fmtM3(l.m3))}</b> <span class="small">(${esc(l.nome)})</span></td>
               ${etapasMtx.map((e) => {
                 const cel = l.celulas[e.id];
-                return `<td><button class="mtx-cell ${cel.qtd ? '' : 'z'}" onclick="abrirCelulaMatriz('${esc(l.codigo)}','${esc(e.id)}')">${fmt(cel)}</button></td>`;
+                return `<td><button class="mtx-cell ${cel.qtd ? '' : 'z'}" onclick="abrirCelulaMatriz('${escJs(l.codigo)}','${escJs(e.id)}')">${fmt(cel)}</button></td>`;
               }).join('')}
               <td><b>${un === 'qtd' ? l.total_qtd : un === 'nominal' ? numBR(l.total_nominal_m3) : numBR(l.total_gas_aferido_m3)}</b></td>
             </tr>`).join('')}
@@ -3858,7 +3872,7 @@ function renderGVCorpo() {
         const lblSub = ehEncher ? 'Para encher' : e.nome;
         const qtdSub = ehEncher ? qtdParaEncher : e.qtd;
         const onSub = ehEncher ? (etapaAtiva === 'vazios' || etapaAtiva === 'residual') : (etapaAtiva === e.id);
-        return `<button class="${onSub ? 'on' : ''}" onclick="S.gvF.etapa=S.gvF.etapa==='${esc(e.id)}'?'':'${esc(e.id)}';render()"><span class="sdot" style="background:${e.cor};width:7px;height:7px;margin-right:5px"></span>${esc(lblSub)} (${qtdSub})</button>`;
+        return `<button class="${onSub ? 'on' : ''}" onclick="S.gvF.etapa=S.gvF.etapa==='${escJs(e.id)}'?'':'${escJs(e.id)}';render()"><span class="sdot" style="background:${e.cor};width:7px;height:7px;margin-right:5px"></span>${esc(lblSub)} (${qtdSub})</button>`;
       }).join('')}
     </div>`;
   } else if (macroEfetivo === 'entrega' || macroEfetivo === 'retirada') {
@@ -4063,7 +4077,7 @@ function telaRotasDia() {
     </div>
 
     <div class="esteira3">
-      <div class="ecol">
+      <div class="ecol" ondragover="expDragOver(event,this)" ondragleave="expDragLeave(event,this)" ondrop="expDrop(event,'fila')">
         <div class="ecol-h"><span>1. Fila de Saída · Expedição</span><span class="badge warn">${c1.length}</span></div>
         <div class="ecol-sub">Prontos da Produção/Gás aguardando retirada na loja, Uber ou embarque na rota</div>
         ${c1.map((p) => {
@@ -4072,9 +4086,10 @@ function telaRotasDia() {
           const ehRota = (p.modalidade || 'entrega_play') === 'entrega_play';
           const ehLoja = p.modalidade === 'retirada_loja';
           const ehUber = p.modalidade === 'uber_app';
-          return `<div class="ecard" style="border-left:3px solid ${p.status === 'frustrado' ? 'var(--err)' : ehLoja ? 'var(--ok)' : ehUber ? '#7c3aed' : p.tipo === 'retirada' || p.tipo === 'devolucao' ? 'var(--warn)' : 'var(--brand)'}">
+          return `<div class="ecard" ${podeExecutarRota ? `draggable="true" ondragstart="expDragStart(event,${p.id})" ondragend="this.classList.remove('dragging')"` : ''} style="border-left:3px solid ${p.status === 'frustrado' ? 'var(--err)' : ehLoja ? 'var(--ok)' : ehUber ? '#7c3aed' : p.tipo === 'retirada' || p.tipo === 'devolucao' ? 'var(--warn)' : 'var(--brand)'}">
             <div class="between" style="gap:4px">
               <div class="row" style="gap:4px;flex-wrap:wrap">
+                ${podeExecutarRota ? `<span title="Arraste para outra coluna" style="color:var(--muted);font-weight:800;letter-spacing:-1px">⋮⋮</span>` : ''}
                 <span class="badge ${mi.cor}">${esc(mi.lbl)}</span>
                 <span class="badge ${ti.cor}">${esc(ti.nome)}</span>
                 ${p.os_numero ? `<span class="badge mono">${esc(p.os_numero)}</span>` : ''}
@@ -4095,7 +4110,7 @@ function telaRotasDia() {
                   ? `<button class="btn sm pri" style="flex:1" onclick="abrirConcluirParada(${p.id})">🚗 Despachar p/ Uber / App ✓</button>`
                   : `<button class="btn sm acc" style="flex:1" onclick="mudarStatusParada(${p.id},'em_rota')">🚚 Iniciar rota →</button>
                      <button class="btn sm ok" onclick="abrirConcluirParada(${p.id})" title="${esc(ti.confirmar)}">Concluir ✓</button>`) : ''}
-              ${podeCancelarRota ? `<button class="btn sm ghost" onclick="cancelarParadaRota(${p.id},'${esc(p.os_numero || p.cliente_nome).replace(/'/g, '')}')" title="Cancelar">×</button>` : ''}
+              ${podeCancelarRota ? `<button class="btn sm ghost" onclick="cancelarParadaRota(${p.id},'${escJs(p.os_numero || p.cliente_nome)}')" title="Cancelar">×</button>` : ''}
             </div>` : ''}
           </div>`;
         }).join('')}
@@ -4107,19 +4122,20 @@ function telaRotasDia() {
             <div style="font-weight:700;margin-top:4px">${esc(a.cliente_nome)}</div>
             <div class="small">${esc(tipoLabel(a))} · ${esc(a.bairro || 'Sem bairro')}</div>
             <div class="row" style="margin-top:8px">
-              <button class="btn sm pri" style="flex:1" onclick="mandarRecolhimentoParaEsteira(${a.cliente_id},'${esc(a.codigo)}','retirada')">+ Gerar OS coleta</button>
-              <button class="btn sm" style="flex:1" onclick="mandarRecolhimentoParaEsteira(${a.cliente_id},'${esc(a.codigo)}','troca')">+ Gerar OS troca</button>
+              <button class="btn sm pri" style="flex:1" onclick="mandarRecolhimentoParaEsteira(${a.cliente_id},'${escJs(a.codigo)}','retirada')">+ Gerar OS coleta</button>
+              <button class="btn sm" style="flex:1" onclick="mandarRecolhimentoParaEsteira(${a.cliente_id},'${escJs(a.codigo)}','troca')">+ Gerar OS troca</button>
             </div>
           </div>`).join('')}` : ''}
       </div>
-      <div class="ecol">
+      <div class="ecol" ondragover="expDragOver(event,this)" ondragleave="expDragLeave(event,this)" ondrop="expDrop(event,'em_rota')">
         <div class="ecol-h"><span>2. Em Rota · Na Rua</span><span class="badge acc">${c2.length}</span></div>
-        <div class="ecol-sub">Motorista a caminho entregando ou recolhendo</div>
+        <div class="ecol-sub">Motorista a caminho entregando ou recolhendo (arraste para mover)</div>
         ${c2.map((p) => {
           const ti = rotaTipoInfo(p.tipo);
-          return `<div class="ecard" style="border-left:3px solid var(--acc)">
+          return `<div class="ecard" ${podeExecutarRota ? `draggable="true" ondragstart="expDragStart(event,${p.id})" ondragend="this.classList.remove('dragging')"` : ''} style="border-left:3px solid var(--acc)">
             <div class="between" style="gap:4px">
               <div class="row" style="gap:4px;flex-wrap:wrap">
+                ${podeExecutarRota ? `<span title="Arraste para outra coluna" style="color:var(--muted);font-weight:800;letter-spacing:-1px">⋮⋮</span>` : ''}
                 <span class="badge acc">${esc(ti.emRota)}</span>
                 ${p.os_numero ? `<span class="badge mono">${esc(p.os_numero)}</span>` : ''}
               </div>
@@ -4137,7 +4153,7 @@ function telaRotasDia() {
           </div>`;
         }).join('') || `<div class="small" style="text-align:center;padding:18px">Nenhuma entrega ou coleta em andamento</div>`}
       </div>
-      <div class="ecol">
+      <div class="ecol" ondragover="expDragOver(event,this)" ondragleave="expDragLeave(event,this)" ondrop="expDrop(event,'concluido')">
         <div class="ecol-h"><span>3. Concluídas · Expedidos</span><span class="badge ok">${c3.length}</span></div>
         <div class="ecol-sub">Retirados na loja, enviados por Uber e entregas finalizadas</div>
         ${c3.map((p) => {
@@ -4159,6 +4175,42 @@ function telaRotasDia() {
         }).join('') || `<div class="small" style="text-align:center;padding:18px">Nenhuma expedição concluída hoje</div>`}
       </div>
     </div>`;
+}
+let _expDragId = null;
+function expDragStart(ev, id) {
+  _expDragId = id;
+  ev.currentTarget.classList.add('dragging');
+  try {
+    ev.dataTransfer.effectAllowed = 'move';
+    ev.dataTransfer.setData('text/plain', String(id));
+  } catch {}
+}
+function expDragOver(ev, el) {
+  ev.preventDefault();
+  try { ev.dataTransfer.dropEffect = 'move'; } catch {}
+  el.classList.add('drop-over');
+}
+function expDragLeave(ev, el) {
+  if (!el.contains(ev.relatedTarget)) el.classList.remove('drop-over');
+}
+async function expDrop(ev, dest) {
+  ev.preventDefault();
+  ev.currentTarget.classList.remove('drop-over');
+  const id = _expDragId || Number(ev.dataTransfer?.getData('text/plain') || 0);
+  _expDragId = null;
+  if (!id) return;
+  const p = (S.gvData?.paradas || []).find((x) => Number(x.id) === Number(id));
+  if (dest === 'concluido') return abrirConcluirParada(id);
+  if (p) {
+    const colAtual = p.status === 'em_rota' ? 'em_rota' : (p.status === 'concluido' ? 'concluido' : 'fila');
+    if (colAtual === dest) return;
+    if (dest === 'em_rota' && p.modalidade === 'retirada_loja') {
+      toast('Retirada na Loja não sai em rota — arraste para "Concluídas" quando o cliente retirar.', 'warn');
+      return;
+    }
+  }
+  const stDest = dest === 'em_rota' ? 'em_rota' : 'programado';
+  await mudarStatusParada(id, stDest);
 }
 async function mudarStatusParada(id, status) {
   try {
@@ -4344,7 +4396,7 @@ function renderRowsOS(itens) {
       <div class="row" style="gap:6px">
         ${o.parada_id && o.tem_foto_comprovante ? `<button class="btn xs" onclick="verFotoParada(${o.parada_id})">Ver foto</button>` : ''}
         ${o.parada_id && ['aberta', 'em_rota'].includes(o.status) ? `<button class="btn xs pri" onclick="ir('rotas','dia')">Ver na rota</button>` : ''}
-        ${(o.cilindros || [])[0] ? `<button class="btn xs ghost" onclick="abrirCilindro('${esc(o.cilindros[0])}')">${esc(o.cilindros[0])}</button>` : ''}
+        ${(o.cilindros || [])[0] ? `<button class="btn xs ghost" onclick="abrirCilindro('${escJs(o.cilindros[0])}')">${esc(o.cilindros[0])}</button>` : ''}
       </div>
     </div>`;
   }).join('') || `<div class="empty"><b>Nenhuma ordem de serviço neste filtro</b></div>`;
@@ -4412,7 +4464,7 @@ function telaCacaCilindros() {
       ${tab === 'vencidos' ? ((d.vencidos || []).map((v) => `<div class="item-row">
         <div style="flex:1;min-width:220px">
           <div class="row" style="gap:6px;flex-wrap:wrap">
-            <b class="mono" style="cursor:pointer" onclick="abrirCilindro('${esc(v.codigo)}')">${esc(v.codigo)}</b>
+            <b class="mono" style="cursor:pointer" onclick="abrirCilindro('${escJs(v.codigo)}')">${esc(v.codigo)}</b>
             <span class="badge">${esc(tipoLabel(v))}</span>
             <span class="badge err">${v.dias_atraso}d atraso</span>
             ${v.os_retirada_agendada ? `<span class="badge ok">Retirada ${esc(v.os_retirada_agendada)}</span>` : ''}
@@ -4421,16 +4473,16 @@ function telaCacaCilindros() {
           <div class="small">${resumoTent(v.ultima_tentativa, v.tentativas_qtd)}</div>
         </div>
         <div class="row" style="gap:5px;flex-wrap:wrap">
-          ${v.whatsapp ? `<button class="btn xs pri" onclick="abrirWhatsApp('${esc(v.whatsapp)}','Olá ${esc(v.cliente_nome).replace(/'/g, '')}! O cilindro ${esc(v.codigo)} da Play Balão está com ${v.dias_atraso} dia(s) de atraso (saldo ${brl(v.saldo_diarias)}). Podemos combinar a devolução ou retirada?','${esc(v.cliente_nome).replace(/'/g, '')}')">WhatsApp</button>` : ''}
-          <button class="btn xs" onclick="abrirModalTentativaCaca({cliente_id:${v.cliente_id},comodato_id:${v.comodato_id},cilindro_id:${v.cilindro_id},titulo:'${esc(v.codigo)} · ${esc(v.cliente_nome).replace(/'/g, '')}'})">Registrar tentativa</button>
-          ${!v.os_retirada_agendada ? `<button class="btn xs ok" onclick="mandarRecolhimentoParaEsteira(${v.cliente_id},'${esc(v.codigo)}','retirada')">Agendar retirada</button>` : ''}
+          ${v.whatsapp ? `<button class="btn xs pri" onclick="abrirWhatsApp('${escJs(v.whatsapp)}','Olá ${escJs(v.cliente_nome).replace(/'/g, '')}! O cilindro ${esc(v.codigo)} da Play Balão está com ${v.dias_atraso} dia(s) de atraso (saldo ${brl(v.saldo_diarias)}). Podemos combinar a devolução ou retirada?','${esc(v.cliente_nome).replace(/'/g, '')}')">WhatsApp</button>` : ''}
+          <button class="btn xs" onclick="abrirModalTentativaCaca({cliente_id:${v.cliente_id},comodato_id:${v.comodato_id},cilindro_id:${v.cilindro_id},titulo:'${escJs(v.codigo)} · ${escJs(v.cliente_nome).replace(/'/g, '')}'})">Registrar tentativa</button>
+          ${!v.os_retirada_agendada ? `<button class="btn xs ok" onclick="mandarRecolhimentoParaEsteira(${v.cliente_id},'${escJs(v.codigo)}','retirada')">Agendar retirada</button>` : ''}
         </div>
       </div>`).join('') || `<div class="empty"><b>Nenhum cilindro vencido</b></div>`) : ''}
 
       ${tab === 'perdidos' ? ((d.perdidos || []).map((p) => `<div class="item-row">
         <div style="flex:1;min-width:220px">
           <div class="row" style="gap:6px;flex-wrap:wrap">
-            <b class="mono" style="cursor:pointer" onclick="abrirCilindro('${esc(p.codigo)}')">${esc(p.codigo)}</b>
+            <b class="mono" style="cursor:pointer" onclick="abrirCilindro('${escJs(p.codigo)}')">${esc(p.codigo)}</b>
             <span class="badge">${esc(tipoLabel(p))}</span>
             <span class="badge err">${p.dias_sem_noticia}d sem notícia</span>
           </div>
@@ -4438,16 +4490,16 @@ function telaCacaCilindros() {
           <div class="small">${resumoTent(p.ultima_tentativa, p.tentativas_qtd)}</div>
         </div>
         <div class="row" style="gap:5px;flex-wrap:wrap">
-          ${p.ultimo_cliente_whatsapp ? `<button class="btn xs pri" onclick="abrirWhatsApp('${esc(p.ultimo_cliente_whatsapp)}','Olá ${esc(p.ultimo_cliente_nome || '').replace(/'/g, '')}! Estamos localizando o cilindro ${esc(p.codigo)} da Play Balão. Poderia confirmar se ainda está por aí?','${esc(p.ultimo_cliente_nome || '').replace(/'/g, '')}')">WhatsApp</button>` : ''}
-          <button class="btn xs" onclick="abrirModalTentativaCaca({cliente_id:${p.ultimo_cliente_id || 'null'},comodato_id:${p.comodato_id || 'null'},cilindro_id:${p.cilindro_id},titulo:'${esc(p.codigo)}'})">Registrar tentativa</button>
-          ${(S.eu?.gestao || ['estoque', 'operacao'].includes(S.eu?.funcao)) ? `<button class="btn xs ok" onclick="abrirModalLocalizar('${esc(p.codigo)}')">Encontrei</button>` : ''}
+          ${p.ultimo_cliente_whatsapp ? `<button class="btn xs pri" onclick="abrirWhatsApp('${escJs(p.ultimo_cliente_whatsapp)}','Olá ${escJs(p.ultimo_cliente_nome || '').replace(/'/g, '')}! Estamos localizando o cilindro ${esc(p.codigo)} da Play Balão. Poderia confirmar se ainda está por aí?','${esc(p.ultimo_cliente_nome || '').replace(/'/g, '')}')">WhatsApp</button>` : ''}
+          <button class="btn xs" onclick="abrirModalTentativaCaca({cliente_id:${p.ultimo_cliente_id || 'null'},comodato_id:${p.comodato_id || 'null'},cilindro_id:${p.cilindro_id},titulo:'${escJs(p.codigo)}'})">Registrar tentativa</button>
+          ${(S.eu?.gestao || ['estoque', 'operacao'].includes(S.eu?.funcao)) ? `<button class="btn xs ok" onclick="abrirModalLocalizar('${escJs(p.codigo)}')">Encontrei</button>` : ''}
         </div>
       </div>`).join('') || `<div class="empty"><b>Nenhum cilindro perdido ou extraviado</b></div>`) : ''}
 
       ${tab === 'caminhao' ? ((d.parados_caminhao || []).map((c) => `<div class="item-row">
         <div style="flex:1;min-width:220px">
           <div class="row" style="gap:6px;flex-wrap:wrap">
-            <b class="mono" style="cursor:pointer" onclick="abrirCilindro('${esc(c.codigo)}')">${esc(c.codigo)}</b>
+            <b class="mono" style="cursor:pointer" onclick="abrirCilindro('${escJs(c.codigo)}')">${esc(c.codigo)}</b>
             <span class="badge">${esc(c.tipo_nome)}</span>
             <span class="badge warn">${c.horas_uteis}h úteis no caminhão</span>
             ${c.os_numero ? `<span class="badge mono">${esc(c.os_numero)}</span>` : ''}
@@ -4456,7 +4508,7 @@ function telaCacaCilindros() {
         </div>
         <div class="row" style="gap:5px">
           ${c.direcao === 'voltando_sem_medir' && (S.eu?.gestao || ['estoque', 'operacao'].includes(S.eu?.funcao))
-            ? `<button class="btn xs pri" onclick="iniciarFluxo('retirada',{cilindro_retorno:'${esc(c.codigo)}'})">Receber e medir</button>`
+            ? `<button class="btn xs pri" onclick="iniciarFluxo('retirada',{cilindro_retorno:'${escJs(c.codigo)}'})">Receber e medir</button>`
             : `<button class="btn xs pri" onclick="ir('rotas','dia')">Abrir rota</button>`}
         </div>
       </div>`).join('') || `<div class="empty"><b>Nenhum cilindro parado no caminhão</b></div>`) : ''}
@@ -4600,18 +4652,18 @@ async function abrirCilindro(codigo, opts = {}) {
     const ehCascoCliente = c.propriedade && c.propriedade !== 'play';
     let acaoPrincipal = '';
     if (baixado) acaoPrincipal = `<div class="notice"><span>Cilindro <b>baixado</b> definitivamente (somente consulta histórica).</span></div>`;
-    else if (ext && podeEstoque) acaoPrincipal = `<button class="btn lg" style="width:100%" onclick="fecharModal();abrirModalLocalizar('${esc(c.codigo)}')">Registrar localização →</button>`;
-    else if (c.situacao_com === 'uso_interno' && podeEstoque) acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();abrirModalEncerrarUsoInterno('${esc(c.codigo)}')">Encerrar uso interno →</button>`;
-    else if (c.localizacao === 'em_conferencia' && podeEstoque) acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();abrirModalLocalizar('${esc(c.codigo)}')">Conferir manômetro e classificar →</button>`;
-    else if (bloqManut && podeEstoque) acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();abrirModalInspecao('${esc(c.codigo)}')">Registrar inspeção / liberação →</button>`;
-    else if (c.localizacao === 'no_fornecedor' && podeEstoque) acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();abrirModalCargaFornecedor('${esc(c.codigo)}')">Confirmar retorno do fornecedor →</button>`;
-    else if (c.localizacao === 'em_transporte' && c.situacao_com === 'aguardando_retirada' && podeEstoque) acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();iniciarFluxo('retirada',{cilindro_retorno:'${esc(c.codigo)}'})">Receber e medir manômetro →</button>`;
+    else if (ext && podeEstoque) acaoPrincipal = `<button class="btn lg" style="width:100%" onclick="fecharModal();abrirModalLocalizar('${escJs(c.codigo)}')">Registrar localização →</button>`;
+    else if (c.situacao_com === 'uso_interno' && podeEstoque) acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();abrirModalEncerrarUsoInterno('${escJs(c.codigo)}')">Encerrar uso interno →</button>`;
+    else if (c.localizacao === 'em_conferencia' && podeEstoque) acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();abrirModalLocalizar('${escJs(c.codigo)}')">Conferir manômetro e classificar →</button>`;
+    else if (bloqManut && podeEstoque) acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();abrirModalInspecao('${escJs(c.codigo)}')">Registrar inspeção / liberação →</button>`;
+    else if (c.localizacao === 'no_fornecedor' && podeEstoque) acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();abrirModalCargaFornecedor('${escJs(c.codigo)}')">Confirmar retorno do fornecedor →</button>`;
+    else if (c.localizacao === 'em_transporte' && c.situacao_com === 'aguardando_retirada' && podeEstoque) acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();iniciarFluxo('retirada',{cilindro_retorno:'${escJs(c.codigo)}'})">Receber e medir manômetro →</button>`;
     else if (c.localizacao === 'em_transporte' || c.situacao_com === 'reservado') acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();ir('rotas','dia')">Abrir Rotas do dia →</button>`;
-    else if (ehCascoCliente && c.localizacao === 'na_play' && ['cheio', 'parcial'].includes(c.condicao_op) && podeCriarOS) acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();iniciarFluxo('enchimento',{enchEtapa:'devolver',cliente_id:${Number(c.dono_cliente_id || 0)},cilindro_saida:'${esc(c.codigo)}'})">Devolver casco cheio ao cliente →</button>`;
-    else if (c.localizacao === 'na_play' && c.condicao_op === 'cheio' && podeCriarOS) acaoPrincipal = `<div class="grid ${podeEstoque ? 'g2' : ''}"><button class="btn pri lg" onclick="fecharModal();iniciarFluxo('entrega',{cilindro_saida:'${esc(c.codigo)}'})">Entregar →</button>${podeEstoque ? `<button class="btn lg" onclick="fecharModal();abrirModalUsoInterno('${esc(c.codigo)}')">Uso Interno</button>` : ''}</div>`;
-    else if (c.localizacao === 'na_play' && c.condicao_op === 'parcial' && podeEstoque) acaoPrincipal = `<div class="grid g2"><button class="btn pri lg" onclick="fecharModal();abrirModalEncher('${esc(c.codigo)}')">Encher cilindro →</button><button class="btn lg" onclick="fecharModal();abrirModalUsoInterno('${esc(c.codigo)}')">Uso Interno</button></div>`;
-    else if (c.localizacao === 'no_cliente' && podeCriarOS) acaoPrincipal = `<div class="grid g2"><button class="btn acc lg" onclick="fecharModal();iniciarFluxo('troca',{cilindro_retorno:'${esc(c.codigo)}',cliente_id:${c.cliente_id},cliente_nome:'${esc(c.cliente_nome || '').replace(/'/g, '')}'})">Trocar →</button><button class="btn pri lg" onclick="fecharModal();iniciarFluxo('retirada',{cilindro_retorno:'${esc(c.codigo)}',cliente_id:${c.cliente_id},cliente_nome:'${esc(c.cliente_nome || '').replace(/'/g, '')}'})">Retirar / Devolver</button></div>`;
-    else if (c.localizacao === 'na_play' && podeEstoque) acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();abrirModalEncher('${esc(c.codigo)}')">Registrar enchimento →</button>`;
+    else if (ehCascoCliente && c.localizacao === 'na_play' && ['cheio', 'parcial'].includes(c.condicao_op) && podeCriarOS) acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();iniciarFluxo('enchimento',{enchEtapa:'devolver',cliente_id:${Number(c.dono_cliente_id || 0)},cilindro_saida:'${escJs(c.codigo)}'})">Devolver casco cheio ao cliente →</button>`;
+    else if (c.localizacao === 'na_play' && c.condicao_op === 'cheio' && podeCriarOS) acaoPrincipal = `<div class="grid ${podeEstoque ? 'g2' : ''}"><button class="btn pri lg" onclick="fecharModal();iniciarFluxo('entrega',{cilindro_saida:'${escJs(c.codigo)}'})">Entregar →</button>${podeEstoque ? `<button class="btn lg" onclick="fecharModal();abrirModalUsoInterno('${escJs(c.codigo)}')">Uso Interno</button>` : ''}</div>`;
+    else if (c.localizacao === 'na_play' && c.condicao_op === 'parcial' && podeEstoque) acaoPrincipal = `<div class="grid g2"><button class="btn pri lg" onclick="fecharModal();abrirModalEncher('${escJs(c.codigo)}')">Encher cilindro →</button><button class="btn lg" onclick="fecharModal();abrirModalUsoInterno('${escJs(c.codigo)}')">Uso Interno</button></div>`;
+    else if (c.localizacao === 'no_cliente' && podeCriarOS) acaoPrincipal = `<div class="grid g2"><button class="btn acc lg" onclick="fecharModal();iniciarFluxo('troca',{cilindro_retorno:'${escJs(c.codigo)}',cliente_id:${c.cliente_id},cliente_nome:'${escJs(c.cliente_nome || '').replace(/'/g, '')}'})">Trocar →</button><button class="btn pri lg" onclick="fecharModal();iniciarFluxo('retirada',{cilindro_retorno:'${escJs(c.codigo)}',cliente_id:${c.cliente_id},cliente_nome:'${escJs(c.cliente_nome || '').replace(/'/g, '')}'})">Retirar / Devolver</button></div>`;
+    else if (c.localizacao === 'na_play' && podeEstoque) acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();abrirModalEncher('${escJs(c.codigo)}')">Registrar enchimento →</button>`;
 
     const gasAferidoHtml = (ext || c.localizacao === 'no_cliente' || c.gas_m3 == null || c.gas_m3 === '')
       ? `<span class="small">Não aferido (${numBR(c.m3)} m³ nominal)</span>`
@@ -4637,10 +4689,10 @@ async function abrirCilindro(codigo, opts = {}) {
         </div>
         ${acaoPrincipal ? `<div style="margin-bottom:14px"><div class="small" style="font-weight:700;margin-bottom:6px;text-transform:uppercase">Ação disponível</div>${acaoPrincipal}</div>` : ''}
         <div class="row" style="margin-bottom:14px">
-          ${!baixado ? `<button class="btn sm" onclick="imprimirEtiquetaQR('${esc(c.codigo)}','${esc(tipoLabel(c))}','${esc(c.numero_gravado || '')}')">Etiqueta QR</button>` : ''}
-          ${podeEstoque && !baixado ? `<button class="btn sm" onclick="abrirModalInspecao('${esc(c.codigo)}')">Inspeção / Manut.</button>` : ''}
-          ${podeEstoque && !baixado ? `<button class="btn sm" onclick="abrirModalEditarCil('${esc(c.codigo)}')">Editar</button>` : ''}
-          ${S.eu.gestao && !ext && !baixado ? `<button class="btn sm danger" onclick="registrarExtravioRapido('${esc(c.codigo)}')">Registrar extravio</button>` : ''}
+          ${!baixado ? `<button class="btn sm" onclick="imprimirEtiquetaQR('${escJs(c.codigo)}','${escJs(tipoLabel(c))}','${escJs(c.numero_gravado || '')}')">Etiqueta QR</button>` : ''}
+          ${podeEstoque && !baixado ? `<button class="btn sm" onclick="abrirModalInspecao('${escJs(c.codigo)}')">Inspeção / Manut.</button>` : ''}
+          ${podeEstoque && !baixado ? `<button class="btn sm" onclick="abrirModalEditarCil('${escJs(c.codigo)}')">Editar</button>` : ''}
+          ${S.eu.gestao && !ext && !baixado ? `<button class="btn sm danger" onclick="registrarExtravioRapido('${escJs(c.codigo)}')">Registrar extravio</button>` : ''}
         </div>
         <div class="small" style="font-weight:700;text-transform:uppercase;margin-bottom:6px">Histórico (${d.movimentos.length})</div>
         ${d.movimentos.slice(0, 20).map((m) => `<div style="padding:6px 0;border-bottom:1px solid #f1f5f9;font-size:12.5px">
@@ -4654,7 +4706,7 @@ async function abrirCilindro(codigo, opts = {}) {
 
 function abrirModalInspecao(codigo) {
   abrirModal(`<div class="dh"><h3>Inspeção / Manutenção · ${esc(codigo)}</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
-    <form class="db" id="f-ins" onsubmit="event.preventDefault();api('/api/operacoes',{method:'POST',body:{idempotency_key:uuidIdem(),tipo:this.resultado.value==='em_andamento'?'manutencao':'inspecao',cilindro_id:'${esc(codigo)}',subtipo:this.subtipo.value,resultado:this.resultado.value,validade_nova:this.validade_nova.value,obs:this.obs.value}}).then(()=>{fecharTodosModais();carregar(S.aba);toast('Registrado!','ok')}).catch(e=>toast(e.message,'err'))">
+    <form class="db" id="f-ins" onsubmit="event.preventDefault();api('/api/operacoes',{method:'POST',body:{idempotency_key:uuidIdem(),tipo:this.resultado.value==='em_andamento'?'manutencao':'inspecao',cilindro_id:'${escJs(codigo)}',subtipo:this.subtipo.value,resultado:this.resultado.value,validade_nova:this.validade_nova.value,obs:this.obs.value}}).then(()=>{fecharTodosModais();carregar(S.aba);toast('Registrado!','ok')}).catch(e=>toast(e.message,'err'))">
       <div class="field"><label>Serviço</label><select class="input" name="subtipo"><option value="hidrostatico">Teste Hidrostático</option><option value="valvula">Válvula / Reparo</option><option value="visual">Inspeção Visual</option></select></div>
       <div class="field"><label>Resultado</label><select class="input" name="resultado"><option value="aprovado">Aprovado (liberar p/ uso)</option><option value="em_andamento">Enviado p/ manutenção</option><option value="reprovado">Reprovado (inapto)</option></select></div>
       <div class="field"><label>Nova validade do teste</label><input class="input" name="validade_nova" type="date"></div>
@@ -4787,10 +4839,10 @@ function telaDiariasLista() {
         <div class="row" style="gap:5px;flex-wrap:wrap">
           ${(() => {
             const podeCobrar = S.eu?.gestao || (S.eu?.permissoes || []).includes('cobranca_diarias') || S.eu?.funcao === 'coordenacao';
-            return `${x.whatsapp && (x.status === 'aberta' || x.status === 'cobrado') ? `<button class="btn xs pri" onclick="abrirWhatsApp('${esc(x.whatsapp)}','${esc(x.msg_whatsapp).replace(/'/g, '')}','${esc(x.cliente_nome).replace(/'/g, '')}')">WhatsApp</button>` : ''}
+            return `${x.whatsapp && (x.status === 'aberta' || x.status === 'cobrado') ? `<button class="btn xs pri" onclick="abrirWhatsApp('${escJs(x.whatsapp)}','${escJs(x.msg_whatsapp).replace(/'/g, '')}','${esc(x.cliente_nome).replace(/'/g, '')}')">WhatsApp</button>` : ''}
               ${podeCobrar && x.status === 'aberta' ? `<button class="btn xs" onclick="marcarDiariaSub(${x.comodato_id},'cobrado')">Marcar Cobrado</button>` : ''}
               ${podeCobrar && (x.status === 'aberta' || x.status === 'cobrado') ? `<button class="btn xs ok" onclick="marcarDiariaSub(${x.comodato_id},'pago',${x.saldo_cobrar})">Marcar Pago</button>` : ''}
-              ${S.eu?.gestao && (x.status === 'aberta' || x.status === 'cobrado') ? `<button class="btn xs danger" onclick="abonarDiariaSub(${x.comodato_id},'${esc(x.cliente_nome).replace(/'/g, '')}','${esc(x.cilindro_codigo)}')">Abonar</button>` : ''}`;
+              ${S.eu?.gestao && (x.status === 'aberta' || x.status === 'cobrado') ? `<button class="btn xs danger" onclick="abonarDiariaSub(${x.comodato_id},'${escJs(x.cliente_nome).replace(/'/g, '')}','${esc(x.cilindro_codigo)}')">Abonar</button>` : ''}`;
           })()}
         </div>
       </div>`).join('') || `<div class="empty"><b>Nenhuma diária neste filtro</b></div>`}
@@ -4862,8 +4914,8 @@ function renderCliRows(arg = null) {
       ${c.contratos_ativos ? `<span class="badge ok">${c.contratos_ativos} contrato(s)</span>` : ''}
       ${c.cilindros_posse ? `<span class="badge brand">${c.cilindros_posse} cil (${numBR(c.capacidade_posse_m3)} m³)</span>` : `<span class="small">0 cil</span>`}
       ${c.regime_cilindros === 'casco_cliente'
-        ? `<button class="btn sm pri" onclick="iniciarFluxo('enchimento',{cliente_id:${c.id},cliente_nome:'${esc(c.nome).replace(/'/g, '')}'})">Encher casco</button>`
-        : `<button class="btn sm pri" onclick="iniciarFluxo('entrega',{cliente_id:${c.id},cliente_nome:'${esc(c.nome).replace(/'/g, '')}'})">Entregar</button>`}
+        ? `<button class="btn sm pri" onclick="iniciarFluxo('enchimento',{cliente_id:${c.id},cliente_nome:'${escJs(c.nome).replace(/'/g, '')}'})">Encher casco</button>`
+        : `<button class="btn sm pri" onclick="iniciarFluxo('entrega',{cliente_id:${c.id},cliente_nome:'${escJs(c.nome).replace(/'/g, '')}'})">Entregar</button>`}
     </div>
   </div>`).join('') + (lista.length > S.cliLimite ? `<div style="padding:12px;text-align:center"><button class="btn sm" onclick="S.cliLimite+=30;atualizarListaCli()">Ver mais (${lista.length - S.cliLimite} restantes)</button></div>` : '');
 }
@@ -4877,16 +4929,16 @@ async function abrirCliente(id) {
         ${c.rua || c.endereco || c.bairro ? `<div class="small" style="margin-bottom:10px"><b>Endereço:</b> ${esc([c.rua && c.numero ? `${c.rua}, ${c.numero}${c.complemento ? ' - ' + c.complemento : ''}` : c.endereco, c.bairro, [c.cidade, c.estado].filter(Boolean).join('/'), c.cep ? 'CEP ' + c.cep : '', c.pais].filter(Boolean).join(' · '))}</div>` : ''}
         <div class="row" style="margin-bottom:14px">
           ${c.regime_cilindros === 'casco_cliente'
-            ? `<button class="btn sm pri" onclick="fecharModal();iniciarFluxo('enchimento',{cliente_id:${c.id},cliente_nome:'${esc(c.nome).replace(/'/g, '')}'})">Encher casco</button>
-               <button class="btn sm" onclick="fecharModal();iniciarFluxo('entrega',{cliente_id:${c.id},cliente_nome:'${esc(c.nome).replace(/'/g, '')}'})">Entregar casco Play</button>`
-            : `<button class="btn sm pri" onclick="fecharModal();iniciarFluxo('entrega',{cliente_id:${c.id},cliente_nome:'${esc(c.nome).replace(/'/g, '')}'})">Entregar</button>`}
-          ${c.cilindros_posse ? `<button class="btn sm acc" onclick="fecharModal();iniciarFluxo('troca',{cliente_id:${c.id},cliente_nome:'${esc(c.nome).replace(/'/g, '')}'})">Trocar</button>
-            <button class="btn sm" onclick="fecharModal();iniciarFluxo('retirada',{cliente_id:${c.id},cliente_nome:'${esc(c.nome).replace(/'/g, '')}'})">Retirar / Devolver</button>` : ''}
+            ? `<button class="btn sm pri" onclick="fecharModal();iniciarFluxo('enchimento',{cliente_id:${c.id},cliente_nome:'${escJs(c.nome).replace(/'/g, '')}'})">Encher casco</button>
+               <button class="btn sm" onclick="fecharModal();iniciarFluxo('entrega',{cliente_id:${c.id},cliente_nome:'${escJs(c.nome).replace(/'/g, '')}'})">Entregar casco Play</button>`
+            : `<button class="btn sm pri" onclick="fecharModal();iniciarFluxo('entrega',{cliente_id:${c.id},cliente_nome:'${escJs(c.nome).replace(/'/g, '')}'})">Entregar</button>`}
+          ${c.cilindros_posse ? `<button class="btn sm acc" onclick="fecharModal();iniciarFluxo('troca',{cliente_id:${c.id},cliente_nome:'${escJs(c.nome).replace(/'/g, '')}'})">Trocar</button>
+            <button class="btn sm" onclick="fecharModal();iniciarFluxo('retirada',{cliente_id:${c.id},cliente_nome:'${escJs(c.nome).replace(/'/g, '')}'})">Retirar / Devolver</button>` : ''}
           <button class="btn sm" onclick="fecharModal();abrirNovoContrato(${c.id})">+ Contrato</button>
           <button class="btn sm ghost" onclick="abrirModalNovoCliente(${c.id})">Editar</button>
         </div>
         <div class="small" style="font-weight:700;text-transform:uppercase;margin-bottom:6px">Cilindros em custódia (${(c.cilindros_lista || []).length})</div>
-        ${(c.cilindros_lista || []).map((x) => `<div class="item-row click" style="padding:8px 0" onclick="abrirCilindro('${esc(x.codigo)}',{sub:true})">
+        ${(c.cilindros_lista || []).map((x) => `<div class="item-row click" style="padding:8px 0" onclick="abrirCilindro('${escJs(x.codigo)}',{sub:true})">
           <span><b class="mono">${esc(x.codigo)}</b> · ${esc(x.tipo_nome)} (${x.dias_posse}d)</span>
           <span class="badge ${c.regime_cilindros === 'troca_livre' ? 'ok' : x.vencido ? 'err' : 'brand'}">${c.regime_cilindros === 'troca_livre' ? 'Troca livre' : x.contrato_devolucao ? 'até ' + dataBR(x.contrato_devolucao) : 'Em custódia'}</span>
         </div>`).join('') || `<div class="sub" style="margin-bottom:12px">Nenhum cilindro sob custódia.</div>`}
@@ -5133,10 +5185,10 @@ function renderCtrRows(arg = null) {
         ${cils.length ? `<div class="row" style="margin-top:5px;gap:4px">${cils.map((x) => `<span class="badge brand mono">${esc(x.codigo)} · ${esc(x.tipo)}</span>`).join('')}</div>` : ''}
       </div>
       <div class="row" onclick="event.stopPropagation()">
-        ${aberto && !c.assinado_em ? `<button class="btn xs pri" onclick="window.open('/contrato/${esc(c.token)}','_blank')">Ver contrato</button><button class="btn xs" onclick="enviarCtr(${c.id})">WhatsApp</button><button class="btn xs ghost" onclick="copiar('${esc(link)}','Link de assinatura copiado!')">Copiar link</button>` : ''}
+        ${aberto && !c.assinado_em ? `<button class="btn xs pri" onclick="window.open('/contrato/${escJs(c.token)}','_blank')">Ver contrato</button><button class="btn xs" onclick="enviarCtr(${c.id})">WhatsApp</button><button class="btn xs ghost" onclick="copiar('${escJs(link)}','Link de assinatura copiado!')">Copiar link</button>` : ''}
         ${aberto && c.assinado_em && c.vencido ? `<button class="btn xs danger" onclick="cobrarCtrVencido(${c.id})">Cobrar</button><button class="btn xs" onclick="abrirProrrogarCtr(${c.id})">Renovar / Prorrogar</button>` : ''}
-        ${aberto && c.assinado_em && !c.vencido ? `<button class="btn xs" onclick="abrirProrrogarCtr(${c.id})">Renovar / Prorrogar</button><button class="btn xs" onclick="window.open('/contrato/${esc(c.token)}','_blank')">PDF</button>` : ''}
-        ${!aberto ? `<button class="btn xs" onclick="window.open('/contrato/${esc(c.token)}','_blank')">PDF</button>` : ''}
+        ${aberto && c.assinado_em && !c.vencido ? `<button class="btn xs" onclick="abrirProrrogarCtr(${c.id})">Renovar / Prorrogar</button><button class="btn xs" onclick="window.open('/contrato/${escJs(c.token)}','_blank')">PDF</button>` : ''}
+        ${!aberto ? `<button class="btn xs" onclick="window.open('/contrato/${escJs(c.token)}','_blank')">PDF</button>` : ''}
       </div>
     </div>`;
   }).join('');
@@ -5144,6 +5196,9 @@ function renderCtrRows(arg = null) {
 
 let _nc = null;
 async function abrirNovoContrato(preCliId = null) {
+  const optsObj = (preCliId && typeof preCliId === 'object') ? preCliId : null;
+  const cliId = optsObj ? optsObj.cliente_id : preCliId;
+  const pedidoRef = optsObj?.pedido_olist || optsObj?.pedido_gestor || '';
   if (!S.clientesBase?.length || !S.cilData?.cilindros?.length) {
     try {
       const [cl, ci] = await Promise.all([
@@ -5154,9 +5209,27 @@ async function abrirNovoContrato(preCliId = null) {
       if (ci?.cilindros) { S.cilData = ci; S.tipos = ci.tipos || S.tipos; }
     } catch {}
   }
+  const extra = [];
+  if (cliId && !(S.clientesBase || []).some((c) => Number(c.id) === Number(cliId))) {
+    try {
+      const cf = await api('/api/clientes-custodia/' + Number(cliId));
+      if (cf?.cliente) extra.push(cf.cliente);
+    } catch {}
+  }
   const dr = hojeIso();
   const diasPadrao = Number(S.ref?.dias_livres) || 5;
-  _nc = { tipo: 'cilindro', cliente_id: preCliId ? String(preCliId) : '', dias: diasPadrao, data_retirada: dr, data_devolucao: somarDiasIso(dr, diasPadrao), cils: [], buscaCil: '', buscaCli: '', clientesExtra: [] };
+  _nc = {
+    tipo: 'cilindro',
+    cliente_id: cliId ? String(cliId) : '',
+    obs: pedidoRef ? `Pedido Gestor ${pedidoRef}` : (optsObj?.obs || ''),
+    dias: diasPadrao,
+    data_retirada: dr,
+    data_devolucao: somarDiasIso(dr, diasPadrao),
+    cils: [],
+    buscaCil: '',
+    buscaCli: '',
+    clientesExtra: extra,
+  };
   renderNovoContrato();
 }
 function renderCilsNovoContrato() {
@@ -5182,7 +5255,11 @@ function renderNovoContrato() {
   const subCtr = n.tipo === 'custodia'
     ? 'Termo de Custódia · Casco próprio do cliente'
     : `Contrato de Comodato · Prazo padrão: ${diasPadrao} dias livres`;
-  const todosClis = [...(S.clientesBase || []), ...(n.clientesExtra || [])].filter((c, i, arr) => arr.findIndex((x) => Number(x.id) === Number(c.id)) === i);
+  const todosClis = [...(n.clientesExtra || []), ...(S.clientesBase || [])].filter((c, i, arr) => arr.findIndex((x) => Number(x.id) === Number(c.id)) === i);
+  if (n.cliente_id) {
+    const idxSel = todosClis.findIndex((c) => String(c.id) === String(n.cliente_id));
+    if (idxSel > 150) { const [selObj] = todosClis.splice(idxSel, 1); todosClis.unshift(selObj); }
+  }
   abrirModal(`
     <div class="dh"><div><h3>Novo Contrato de Comodato</h3><div class="small">${subCtr}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <div class="db">
@@ -5265,7 +5342,7 @@ async function criarCtrSub() {
   try {
     const r = await api('/api/contratos', {
       method: 'POST',
-      body: { tipo: n.tipo === 'custodia' ? 'custodia' : 'cilindro', contrato_mae: 0, cliente_id: Number(cli.id), cliente_nome: cli.nome || undefined, cliente_telefone: cli.whatsapp || cli.telefone || undefined, data_retirada: n.data_retirada, data_devolucao: n.data_devolucao, cilindro_ids: n.cils, itens },
+      body: { tipo: n.tipo === 'custodia' ? 'custodia' : 'cilindro', contrato_mae: 0, cliente_id: Number(cli.id), cliente_nome: cli.nome || undefined, cliente_telefone: cli.whatsapp || cli.telefone || undefined, data_retirada: n.data_retirada, data_devolucao: n.data_devolucao, cilindro_ids: n.cils, itens, obs: n.obs || undefined },
     });
     await carregar(S.aba);
     toast(`Contrato ${r.contrato.codigo} gerado!`, 'ok');
@@ -5299,14 +5376,14 @@ function renderContratoCriado(ctr, cli, cilsSel = []) {
       </div>
       <div class="grid g2" style="gap:8px">
         <button type="button" class="btn pri" onclick="enviarCtr(${ctr.id})">${IC.send} Enviar no WhatsApp</button>
-        <button type="button" class="btn" onclick="window.open('${esc(link)}','_blank')">Ver contrato / Assinar</button>
-        <button type="button" class="btn" onclick="copiar('${esc(link)}','Link do contrato copiado!')">Copiar link</button>
+        <button type="button" class="btn" onclick="window.open('${escJs(link)}','_blank')">Ver contrato / Assinar</button>
+        <button type="button" class="btn" onclick="copiar('${escJs(link)}','Link do contrato copiado!')">Copiar link</button>
         <button type="button" class="btn" onclick="abrirContrato(${ctr.id})">Abrir ficha do contrato</button>
       </div>
     </div>
     <div class="df">
       <button class="btn pri" onclick="fecharModal()">Concluir</button>
-      <button id="ctr-criado-os-btn" class="btn" title="O cliente precisa assinar o contrato antes de liberar a entrega" onclick="fecharModal();iniciarFluxo('entrega',{cliente_id:${Number(cli?.id || ctr.cliente_id || 0)},cliente_nome:'${cliNomeEsc}'${cilCod ? `,cilindro_saida:'${esc(cilCod)}'` : ''}})">Próxima etapa: Criar OS (após assinar) →</button>
+      <button id="ctr-criado-os-btn" class="btn" title="O cliente precisa assinar o contrato antes de liberar a entrega" onclick="fecharModal();iniciarFluxo('entrega',{cliente_id:${Number(cli?.id || ctr.cliente_id || 0)},cliente_nome:'${cliNomeEsc}'${cilCod ? `,cilindro_saida:'${escJs(cilCod)}'` : ''}})">Próxima etapa: Criar OS (após assinar) →</button>
     </div>`);
   setTimeout(() => desenharQR('ctr-qr-sign', link, 108), 20);
   if (ctr?.id && !ctr.assinado_em) {
@@ -5349,12 +5426,12 @@ async function abrirContrato(id, opts = {}) {
                 <div><b>Assinado eletronicamente</b> por ${esc(c.assinado_nome)} em ${dataBR(c.assinado_em)}</div>
                 <div class="small" style="margin-top:3px">IP ${esc(c.assinado_ip || '—')}${c.assinado_hash ? ` · SHA-256 <span class="mono">${esc(c.assinado_hash.slice(0, 16))}…</span>` : ''}</div>
               </div>
-              <button class="btn xs" onclick="window.open('/contrato/${esc(c.token)}','_blank')">PDF / Certificado</button>
+              <button class="btn xs" onclick="window.open('/contrato/${escJs(c.token)}','_blank')">PDF / Certificado</button>
             </div>`
           : `<div class="notice warn"><span><b>Aguardando assinatura do cliente</b> · Devolução ${dataBR(c.data_devolucao)}</span>
               <div class="row">
-                <button class="btn xs pri" onclick="window.open('/contrato/${esc(c.token)}','_blank')">Abrir contrato</button>
-                <button class="btn xs" onclick="copiar('${esc(link)}','Link copiado!')">Copiar link</button>
+                <button class="btn xs pri" onclick="window.open('/contrato/${escJs(c.token)}','_blank')">Abrir contrato</button>
+                <button class="btn xs" onclick="copiar('${escJs(link)}','Link copiado!')">Copiar link</button>
               </div>
             </div>
             ${aberto ? `<div class="ctr-qr-box">
@@ -5372,8 +5449,8 @@ async function abrirContrato(id, opts = {}) {
 
         ${cils.length ? `<div class="small" style="font-weight:700;text-transform:uppercase;margin-bottom:6px">Cilindros vinculados (${cils.length})</div>
           <div class="card flush" style="margin-bottom:12px">${cils.map((x) => `<div class="item-row" style="padding:9px 12px">
-            <div><b class="mono" style="cursor:pointer" onclick="abrirCilindro('${esc(x.codigo)}',{sub:true})">${esc(x.codigo)}</b> · ${esc(x.tipo_nome)} <span class="badge ${x.papel === 'ativo' ? 'ok' : ''}">${esc(lbl(x.papel))}</span>${x.substituido_por_codigo ? `<span class="small"> → ${esc(x.substituido_por_codigo)}</span>` : ''}</div>
-            ${aberto && x.papel === 'ativo' && (S.eu?.gestao || ['estoque', 'operacao'].includes(S.eu?.funcao)) ? `<button class="btn xs" onclick="devolverParcialCtr(${c.id},${x.cilindro_id},'${esc(x.codigo)}')">Devolver este</button>` : `<span class="small">${dataBR(x.devolvido_em)}</span>`}
+            <div><b class="mono" style="cursor:pointer" onclick="abrirCilindro('${escJs(x.codigo)}',{sub:true})">${esc(x.codigo)}</b> · ${esc(x.tipo_nome)} <span class="badge ${x.papel === 'ativo' ? 'ok' : ''}">${esc(lbl(x.papel))}</span>${x.substituido_por_codigo ? `<span class="small"> → ${esc(x.substituido_por_codigo)}</span>` : ''}</div>
+            ${aberto && x.papel === 'ativo' && (S.eu?.gestao || ['estoque', 'operacao'].includes(S.eu?.funcao)) ? `<button class="btn xs" onclick="devolverParcialCtr(${c.id},${x.cilindro_id},'${escJs(x.codigo)}')">Devolver este</button>` : `<span class="small">${dataBR(x.devolvido_em)}</span>`}
           </div>`).join('')}</div>` : ''}
 
         <details class="more"><summary>Ver texto completo do contrato</summary>
@@ -5385,16 +5462,16 @@ async function abrirContrato(id, opts = {}) {
       </div>
       <div class="df">
         <div class="row" style="gap:6px">
-          <button class="btn sm" onclick="window.open('/contrato/${esc(c.token)}','_blank')">Ver contrato / PDF</button>
+          <button class="btn sm" onclick="window.open('/contrato/${escJs(c.token)}','_blank')">Ver contrato / PDF</button>
           ${aberto && !c.assinado_em ? `<button class="btn sm" onclick="enviarCtr(${c.id})">${IC.send} WhatsApp</button>` : ''}
         </div>
         ${aberto ? `<div class="row" style="gap:6px">
           ${c.assinado_em ? `<button class="btn sm" onclick="abrirProrrogarCtr(${c.id})">Renovar / Prorrogar</button>` : ''}
           ${!c.assinado_em && (S.eu?.gestao || ['vendas', 'coordenacao', 'comercial'].includes(S.eu?.funcao))
-            ? `<button class="btn sm danger" onclick="excluirCtrSub(${c.id},'${esc(c.codigo)}')">Excluir contrato</button>`
+            ? `<button class="btn sm danger" onclick="excluirCtrSub(${c.id},'${escJs(c.codigo)}')">Excluir contrato</button>`
             : ((S.eu?.gestao || !cils.some((x) => x.papel === 'ativo')) ? `<button class="btn sm ghost" onclick="abrirEncerrarCtr(${c.id})">Encerrar</button>` : `<span class="small" title="Devolva os cilindros antes de encerrar">Com cilindro ativo</span>`)}
           ${c.assinado_em && !cils.some((x) => x.papel === 'ativo')
-            ? `<button class="btn sm ok" onclick="fecharTodosModais();iniciarFluxo('entrega',{cliente_id:${Number(c.cliente_id || 0)},cliente_nome:'${esc(c.cliente_nome || '').replace(/'/g, '')}'})">Próxima etapa: Criar OS →</button>`
+            ? `<button class="btn sm ok" onclick="fecharTodosModais();iniciarFluxo('entrega',{cliente_id:${Number(c.cliente_id || 0)},cliente_nome:'${escJs(c.cliente_nome || '').replace(/'/g, '')}'})">Próxima etapa: Criar OS →</button>`
             : `<button class="btn sm pri" onclick="fecharModal()">Concluir</button>`}
         </div>` : `<button class="btn sm pri" onclick="fecharModal()">Concluir</button>`}
       </div>`, { side: true, sub: Boolean(opts?.sub) });
@@ -5586,9 +5663,9 @@ function telaFilaDoDia() {
             <button class="btn xs pri" onclick="iniciarInvCiclicoRapido()">Conferência rápida</button>
           </div>
         </div>
-        ${aMedir.map((c) => `<div class="item-row click" onclick="abrirModalLocalizar('${esc(c.codigo)}')">
+        ${aMedir.map((c) => `<div class="item-row click" onclick="abrirModalLocalizar('${escJs(c.codigo)}')">
           <div><b class="mono">${esc(c.codigo)}</b> · ${esc(c.tipo_nome)} <span class="badge warn">${c.localizacao === 'em_transporte' ? 'Em retorno' : 'Sem leitura'}</span></div>
-          <button class="btn xs pri" onclick="event.stopPropagation();abrirModalLocalizar('${esc(c.codigo)}')">Medir →</button>
+          <button class="btn xs pri" onclick="event.stopPropagation();abrirModalLocalizar('${escJs(c.codigo)}')">Medir →</button>
         </div>`).join('') || `<div class="item-row"><span class="small">Tudo medido hoje ✓</span>${testes.length ? `<span class="badge err">${testes.length} teste(s) vencendo</span>` : ''}</div>`}
       </div>`;
   } else if (f.pessoa === 'wagner') {
@@ -5633,8 +5710,8 @@ function telaFilaDoDia() {
     corpoPessoa = `
       <div class="card flush" style="margin-bottom:12px">
         <div class="clist-head"><b style="color:var(--ink)">Oportunidades de Recompra (${venc.length + dev.length})</b><span class="small">Vencendo ou recém-devolvidos</span></div>
-        ${venc.map((v) => `<div class="item-row"><div><b>${esc(v.cliente_nome)}</b> · <span class="mono">${esc(v.cilindro_codigo)}</span> <span class="badge acc">${esc(v.quando)}</span></div>${v.whatsapp ? `<button class="btn xs pri" onclick="abrirWhatsApp('${esc(v.whatsapp)}','Olá ${esc(v.cliente_nome).replace(/'/g, '')}! Vi que o prazo do cilindro ${esc(v.cilindro_codigo)} vence em breve. Vai precisar de gás para o próximo evento?','${esc(v.cliente_nome).replace(/'/g, '')}')">WhatsApp</button>` : ''}</div>`).join('')}
-        ${dev.slice(0, 8).map((d) => `<div class="item-row"><div><b>${esc(d.cliente_nome)}</b> <span class="small">· devolveu ${dataBR(d.ultima_devolucao)}</span></div>${d.whatsapp || d.telefone ? `<button class="btn xs" onclick="abrirWhatsApp('${esc(d.whatsapp || d.telefone)}','Olá ${esc(d.cliente_nome).replace(/'/g, '')}! Passando para saber se já tem próximo evento precisando de gás hélio!','${esc(d.cliente_nome).replace(/'/g, '')}')">WhatsApp</button>` : ''}</div>`).join('')}
+        ${venc.map((v) => `<div class="item-row"><div><b>${esc(v.cliente_nome)}</b> · <span class="mono">${esc(v.cilindro_codigo)}</span> <span class="badge acc">${esc(v.quando)}</span></div>${v.whatsapp ? `<button class="btn xs pri" onclick="abrirWhatsApp('${escJs(v.whatsapp)}','Olá ${escJs(v.cliente_nome).replace(/'/g, '')}! Vi que o prazo do cilindro ${esc(v.cilindro_codigo)} vence em breve. Vai precisar de gás para o próximo evento?','${esc(v.cliente_nome).replace(/'/g, '')}')">WhatsApp</button>` : ''}</div>`).join('')}
+        ${dev.slice(0, 8).map((d) => `<div class="item-row"><div><b>${esc(d.cliente_nome)}</b> <span class="small">· devolveu ${dataBR(d.ultima_devolucao)}</span></div>${d.whatsapp || d.telefone ? `<button class="btn xs" onclick="abrirWhatsApp('${escJs(d.whatsapp || d.telefone)}','Olá ${escJs(d.cliente_nome).replace(/'/g, '')}! Passando para saber se já tem próximo evento precisando de gás hélio!','${esc(d.cliente_nome).replace(/'/g, '')}')">WhatsApp</button>` : ''}</div>`).join('')}
         ${!venc.length && !dev.length ? `<div class="item-row"><span class="small">Nenhuma oportunidade listada hoje</span></div>` : ''}
       </div>`;
   }
@@ -5718,7 +5795,7 @@ function telaIndicadores() {
         ${fatias.filter((f) => f.qtd > 0).map((f) => `<div style="width:${Math.max(3, (f.qtd / tot) * 100)}%;background:${f.cor}" title="${f.nome}: ${f.qtd}"></div>`).join('') || `<div style="width:100%;background:var(--line)"></div>`}
       </div>
       <div class="sleg">
-        ${fatias.map((f) => `<button onclick="abrirFrotaPorFiltroLeg('${esc(f.filtro)}')"><span class="sdot" style="background:${f.cor}"></span>${f.nome}: <b>${f.qtd}</b></button>`).join('')}
+        ${fatias.map((f) => `<button onclick="abrirFrotaPorFiltroLeg('${escJs(f.filtro)}')"><span class="sdot" style="background:${f.cor}"></span>${f.nome}: <b>${f.qtd}</b></button>`).join('')}
       </div>
     </div>
 
@@ -5772,20 +5849,20 @@ function telaIndicadores() {
               <div class="small" style="margin-top:3px"><b>${x.qtd_cilindros} cilindro(s)</b> (${numBR(x.m3_alocado)} m³) · ${x.movimentacoes_90d} giro(s) em 90d · máx. ${x.max_dias_parado}d parado${x.vencidos_qtd ? ` · <b style="color:var(--err)">${x.vencidos_qtd} vencido(s)</b>` : ''}</div>
             </div>
             <div class="row" onclick="event.stopPropagation()">
-              ${x.whatsapp ? `<button class="btn xs" onclick="abrirWhatsApp('${esc(x.whatsapp)}','Olá ${esc(x.cliente_nome).replace(/'/g, '')}! Verificamos que há ${x.qtd_cilindros} cilindro(s) da Play Balão sob sua custódia. Podemos agendar uma troca ou recolhimento?','${esc(x.cliente_nome).replace(/'/g, '')}')">WhatsApp</button>` : ''}
-              <button class="btn xs ok" onclick="iniciarFluxo('retirada',{cliente_id:${x.cliente_id},cliente_nome:'${esc(x.cliente_nome).replace(/'/g, '')}'})">Recolher</button>
+              ${x.whatsapp ? `<button class="btn xs" onclick="abrirWhatsApp('${escJs(x.whatsapp)}','Olá ${escJs(x.cliente_nome).replace(/'/g, '')}! Verificamos que há ${x.qtd_cilindros} cilindro(s) da Play Balão sob sua custódia. Podemos agendar uma troca ou recolhimento?','${esc(x.cliente_nome).replace(/'/g, '')}')">WhatsApp</button>` : ''}
+              <button class="btn xs ok" onclick="iniciarFluxo('retirada',{cliente_id:${x.cliente_id},cliente_nome:'${escJs(x.cliente_nome).replace(/'/g, '')}'})">Recolher</button>
             </div>
           </div>`).join('') || `<div class="empty"><b>Nenhum cilindro em clientes no momento</b></div>`)
-        : (listaRank.map((c) => `<div class="item-row click" onclick="abrirCilindro('${esc(c.codigo)}')">
+        : (listaRank.map((c) => `<div class="item-row click" onclick="abrirCilindro('${escJs(c.codigo)}')">
             <div>
               <div><b class="mono">${esc(c.codigo)}</b> <span class="badge">${esc(c.tipo)} · ${numBR(c.m3)} m³</span> ${c.cliente_nome ? `· <b>${esc(c.cliente_nome)}</b>` : ''} ${c.sem_assinatura ? `<span class="badge warn">Sem assinatura</span>` : ''}</div>
               <div class="small">${c.ciclos} ciclos · ${c.dias_cliente}d em clientes / ${c.dias_play}d na Play · ${c.manutencoes} manut. · <b>${numBR(c.utilizacao_pct, 0)}% ocupação</b></div>
             </div>
             <div class="row" onclick="event.stopPropagation()">
               <span class="badge ${c.extraviado ? 'err' : c.dias_sem_mov >= 60 ? 'err' : c.dias_sem_mov >= 30 ? 'warn' : 'ok'}">${c.extraviado ? 'Extraviado' : c.dias_sem_mov + 'd sem mov.'}</span>
-              ${c.extraviado ? `<button class="btn sm" onclick="abrirModalLocalizar('${esc(c.codigo)}')">Registrar localização</button>`
-                : c.localizacao === 'no_cliente' ? `<button class="btn sm pri" onclick="iniciarFluxo('retirada',{cilindro_retorno:'${esc(c.codigo)}',cliente_id:${c.cliente_id},cliente_nome:'${esc(c.cliente_nome || '').replace(/'/g, '')}'})">Receber</button>`
-                : c.localizacao === 'na_play' && c.condicao_op === 'cheio' ? `<button class="btn sm pri" onclick="iniciarFluxo('entrega',{cilindro_saida:'${esc(c.codigo)}'})">Entregar</button>` : ''}
+              ${c.extraviado ? `<button class="btn sm" onclick="abrirModalLocalizar('${escJs(c.codigo)}')">Registrar localização</button>`
+                : c.localizacao === 'no_cliente' ? `<button class="btn sm pri" onclick="iniciarFluxo('retirada',{cilindro_retorno:'${escJs(c.codigo)}',cliente_id:${c.cliente_id},cliente_nome:'${escJs(c.cliente_nome || '').replace(/'/g, '')}'})">Receber</button>`
+                : c.localizacao === 'na_play' && c.condicao_op === 'cheio' ? `<button class="btn sm pri" onclick="iniciarFluxo('entrega',{cilindro_saida:'${escJs(c.codigo)}'})">Entregar</button>` : ''}
             </div>
           </div>`).join('') || `<div class="empty"><b>Nenhum cilindro neste recorte</b></div>`)}
     </div>`;
@@ -6109,7 +6186,7 @@ function renderHistLista(lista, { cntEnt, cntTr, cntDev, cntUI }) {
           <span class="badge ${o.status === 'cancelado' || o.tipo === 'extravio' ? 'err' : o.tipo.includes('uso_interno') ? 'acc' : cat === 'fisica' ? 'brand' : ''}">${esc(lbl(o.tipo))}</span>
           <span class="small">${cat === 'fisica' ? 'Física' : 'Status'}</span>
         </div>
-        <div class="mono" style="font-weight:700;cursor:pointer" onclick="${cilCodClick ? `abrirCilindro('${esc(cilCodClick)}')` : ''}">
+        <div class="mono" style="font-weight:700;cursor:pointer" onclick="${cilCodClick ? `abrirCilindro('${escJs(cilCodClick)}')` : ''}">
           ${o.cil_retorno_codigo ? `<span style="color:var(--ok)">← ${esc(o.cil_retorno_codigo)}</span> ` : ''}
           ${o.cil_saida_codigo ? `<span style="color:var(--brand)">→ ${esc(o.cil_saida_codigo)}</span> ` : ''}
           ${!o.cil_saida_codigo && !o.cil_retorno_codigo && o.cil_destino_codigo ? esc(o.cil_destino_codigo) : ''}
@@ -6303,7 +6380,7 @@ function renderDecorRows(lista) {
       <div class="row" style="gap:6px" onclick="event.stopPropagation()">
         <b class="num" style="font-size:15px;margin-right:4px">${brl(x.preco_final || 0)}</b>
         <button class="btn xs pri" onclick="enviarOrcamentoWhatsApp(${x.id})">WhatsApp</button>
-        <button class="btn xs" onclick="window.open('${esc(link)}','_blank')">Proposta</button>
+        <button class="btn xs" onclick="window.open('${escJs(link)}','_blank')">Proposta</button>
         <button class="btn xs ghost" onclick="duplicarCotacaoSub(${x.id})">Duplicar</button>
       </div>
     </div>`;
@@ -6577,8 +6654,8 @@ function renderModalCotacao() {
 
       ${dc.id ? `<div class="row" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line);gap:6px">
         <button type="button" class="btn sm pri" onclick="enviarOrcamentoWhatsApp(${dc.id})">Enviar no WhatsApp</button>
-        <button type="button" class="btn sm" onclick="window.open('${esc(link)}','_blank')">Abrir Proposta / PDF</button>
-        <button type="button" class="btn sm" onclick="copiar('${esc(link)}','Link do orçamento copiado!')">Copiar link</button>
+        <button type="button" class="btn sm" onclick="window.open('${escJs(link)}','_blank')">Abrir Proposta / PDF</button>
+        <button type="button" class="btn sm" onclick="copiar('${escJs(link)}','Link do orçamento copiado!')">Copiar link</button>
         <select class="input" style="width:auto;padding:6px 10px;font-size:13px" onchange="mudarStatusCotacao(${dc.id},this.value)">
           ${Object.entries(DECOR_ST_LABELS).map(([k, v]) => `<option value="${k}" ${dc.status === k ? 'selected' : ''}>Status: ${v}</option>`).join('')}
         </select>
@@ -6685,7 +6762,7 @@ function telaConfiguracoes() {
         <div class="sec-h"><h2>Capacidades & Manômetro (bar de cheio)</h2><button class="btn xs pri" onclick="abrirNovaCap()">+ Nova</button></div>
         ${(S.tipos || []).map((t) => `<div class="between" style="padding:7px 0;border-bottom:1px solid #f1f5f9">
           <span><b class="mono">${esc(t.codigo)}</b> · ${esc(t.nome)} <span class="small">(${numBR(t.m3)} m³ · cheio ${Number(t.bar_cheio || 200)} bar)</span></span>
-          <button class="btn xs ghost" onclick="abrirNovaCap('${esc(t.codigo)}')">Editar</button>
+          <button class="btn xs ghost" onclick="abrirNovaCap('${escJs(t.codigo)}')">Editar</button>
         </div>`).join('')}
       </div>
       <div class="card">
@@ -6715,7 +6792,7 @@ function telaConfiguracoes() {
           const btnAcesso = !u.ativo || ehProprio ? ''
             : pendente
               ? (u.convite
-                ? `<button class="btn xs pri" onclick="abrirLinkAcessoExistente(${u.id},'${nomeEsc}','${esc(u.convite)}',true)">${IC.send} Enviar acesso</button>`
+                ? `<button class="btn xs pri" onclick="abrirLinkAcessoExistente(${u.id},'${nomeEsc}','${escJs(u.convite)}',true)">${IC.send} Enviar acesso</button>`
                 : `<button class="btn xs pri" onclick="gerarAcessoFunc(${u.id},'${nomeEsc}',true)">${IC.send} Gerar convite</button>`)
               : `<button class="btn xs ghost" onclick="redefinirAcessoFunc(${u.id},'${nomeEsc}')">Redefinir acesso</button>`;
           return `<div class="between" style="padding:9px 0;border-bottom:1px solid #f1f5f9;gap:10px;${!u.ativo ? 'opacity:.6' : ''}">
@@ -6928,7 +7005,7 @@ function abrirLinkAcessoExistente(id, nome, token, ehPrimeiroAcesso = true) {
     <div class="df">
       <button class="btn sm ghost" onclick="gerarAcessoFunc(${id},'${nomeEsc}',${ehPrimeiroAcesso ? 'true' : 'false'})">Gerar novo link</button>
       <div class="row" style="gap:6px">
-        <button class="btn sm" onclick="copiar('${esc(link)}','Link copiado!')">Copiar link</button>
+        <button class="btn sm" onclick="copiar('${escJs(link)}','Link copiado!')">Copiar link</button>
         <button class="btn sm ok" onclick="abrirWhatsApp('',window._conviteWpp.msg,window._conviteWpp.nome)">${IC.send} Enviar no WhatsApp</button>
       </div>
     </div>`);
@@ -6961,7 +7038,7 @@ function abrirFrotaPorFiltroLeg(filtro) {
 function renderInvItensBox(s, filtrados) {
   return `<div class="clist-head"><b style="color:var(--ink)">Itens da conferência (${filtrados.length})</b><span>Toque no código para abrir a ficha</span></div>
     ${filtrados.slice(0, 120).map((it) => `<div class="item-row" style="padding:10px 14px;${it.excluido ? 'opacity:.65;text-decoration:line-through' : ''}">
-      <div style="cursor:pointer" onclick="abrirCilindro('${esc(it.codigo)}')">
+      <div style="cursor:pointer" onclick="abrirCilindro('${escJs(it.codigo)}')">
         <div class="row" style="gap:6px">
           <b class="mono">${esc(it.codigo)}</b>
           <span class="badge">${esc(it.tipo || '—')}</span>
@@ -6976,10 +7053,10 @@ function renderInvItensBox(s, filtrados) {
         <span class="badge ${it.excluido ? 'err' : it.divergencia ? (it.aprovado_em ? 'ok' : 'err') : (it.encontrado ? 'ok' : '')}">${it.excluido ? 'Excluído' : it.aprovado_em ? 'Conciliado ✓' : it.divergencia ? esc(lbl(it.divergencia)) : it.encontrado ? 'OK ✓' : 'Pendente'}</span>
         ${!it.excluido && !s.excluido && it.divergencia && !it.aprovado_em
           ? (S.eu.gestao
-            ? `<button class="btn xs ${it.divergencia === 'falta' ? 'danger' : 'pri'}" onclick="conciliarInv(${it.id},'${esc(it.codigo)}','${esc(it.divergencia)}')">${it.divergencia === 'falta' ? 'Marcar extraviado' : 'Ajustar cadastro'}</button>`
+            ? `<button class="btn xs ${it.divergencia === 'falta' ? 'danger' : 'pri'}" onclick="conciliarInv(${it.id},'${escJs(it.codigo)}','${escJs(it.divergencia)}')">${it.divergencia === 'falta' ? 'Marcar extraviado' : 'Ajustar cadastro'}</button>`
             : `<span class="badge warn">Aguardando gestão</span>`)
           : ''}
-        ${S.eu.gestao && !it.excluido && !s.excluido ? `<button class="btn xs ghost" onclick="abrirModalEditarItemInv(${it.id})">Editar</button><button class="btn xs ghost" style="color:var(--err)" onclick="abrirModalExcluirItemInv(${it.id},'${esc(it.codigo)}')">Excluir</button>` : ''}
+        ${S.eu.gestao && !it.excluido && !s.excluido ? `<button class="btn xs ghost" onclick="abrirModalEditarItemInv(${it.id})">Editar</button><button class="btn xs ghost" style="color:var(--err)" onclick="abrirModalExcluirItemInv(${it.id},'${escJs(it.codigo)}')">Excluir</button>` : ''}
       </div>
     </div>`).join('') || `<div class="empty"><b>Nenhum item neste filtro</b></div>`}
     ${filtrados.length > 120 ? `<div class="small" style="padding:10px;text-align:center">Mostrando 120 de ${filtrados.length} itens — use a busca ou os filtros acima.</div>` : ''}`;
@@ -7062,7 +7139,7 @@ function atualizarListaIdentificar() {
   const box = document.getElementById('id-lista');
   if (!box) return;
   box.innerHTML = cils.slice(0, _idLim).map((c) => `
-    <button type="button" class="tap-item" onclick="procQR('${esc(c.codigo)}')">
+    <button type="button" class="tap-item" onclick="procQR('${escJs(c.codigo)}')">
       <div class="tap-item-main">
         <div class="tap-item-top"><b class="mono">${esc(c.codigo)}</b><span>·</span><b>${esc(tipoLabel(c))}</b>${c.numero_gravado ? `<span class="small">· Série ${esc(c.numero_gravado)}</span>` : ''}</div>
         <div class="tap-item-sub">${esc(c.localizacao_label || lbl(c.localizacao))} · Gás: ${esc(c.gas_info?.gas_label || 'Não aferido')}</div>
@@ -7173,7 +7250,7 @@ function buscarListaCatalogoFluxo(val) {
       const itens = r?.itens || [];
       if (!itens.length) { box.innerHTML = ''; return; }
       box.innerHTML = `<div class="os-cat-drop">${itens.slice(0, 8).map((it) => `
-        <button type="button" class="os-cat-opt" onclick="_W.decoracao_codigo='${esc(it.codigo)}';document.getElementById('fl-cat-drop').innerHTML='';buscarReferenciaDecoracaoFluxo()">
+        <button type="button" class="os-cat-opt" onclick="_W.decoracao_codigo='${escJs(it.codigo)}';document.getElementById('fl-cat-drop').innerHTML='';buscarReferenciaDecoracaoFluxo()">
           ${it.foto ? `<img src="${esc(it.foto)}" style="width:38px;height:38px;object-fit:contain;border:1px solid var(--line);border-radius:6px;background:#fff;flex-shrink:0">` : `<div style="width:38px;height:38px;border-radius:6px;background:var(--brand-soft);color:var(--brand);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;flex-shrink:0">${it.tipo_ref === 'selecao' ? 'ORC' : 'DEC'}</div>`}
           <div style="min-width:0;flex:1">
             <div style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span class="mono" style="color:var(--brand)">${esc(it.codigo)}</span> · ${esc(it.titulo)}</div>
@@ -7319,7 +7396,7 @@ function abrirExportarCatalogoCliente() {
         <label>O que incluir no catálogo</label>
         <div class="row" style="gap:8px;flex-wrap:wrap">
           <label class="row small" style="cursor:pointer;font-weight:600"><input type="radio" name="exp_esc" ${!temFiltro ? 'checked' : ''} onchange="window._expCat.usarFiltro=false;document.getElementById('exp-cat-url').value='${location.origin}/catalogo-cliente'+(window._expCat.comPrecos?'':'?precos=0')"> Catálogo completo (todos disponíveis)</label>
-          ${temFiltro ? `<label class="row small" style="cursor:pointer;font-weight:600"><input type="radio" name="exp_esc" checked onchange="window._expCat.usarFiltro=true;document.getElementById('exp-cat-url').value='${esc(urlInit)}'.replace(/&?precos=0/,'')+(window._expCat.comPrecos?'':('${esc(urlInit)}'.includes('?')?'&precos=0':'?precos=0'))"> Apenas o filtro atual (${esc([f.categoria, f.marca, f.tema, f.q].filter(Boolean).join(' · '))})</label>` : ''}
+          ${temFiltro ? `<label class="row small" style="cursor:pointer;font-weight:600"><input type="radio" name="exp_esc" checked onchange="window._expCat.usarFiltro=true;document.getElementById('exp-cat-url').value='${escJs(urlInit)}'.replace(/&?precos=0/,'')+(window._expCat.comPrecos?'':('${escJs(urlInit)}'.includes('?')?'&precos=0':'?precos=0'))"> Apenas o filtro atual (${esc([f.categoria, f.marca, f.tema, f.q].filter(Boolean).join(' · '))})</label>` : ''}
         </div>
       </div>
       <div class="field">
@@ -7426,9 +7503,9 @@ function renderCatProdutos() {
             </div>
             <div class="row" style="gap:5px;margin-top:auto;padding-top:6px;flex-wrap:wrap">
               ${!p.esgotado ? `
-                ${p.preco_vazio != null ? `<button class="btn xs" style="flex:1" onclick='addCarrinhoCat(${JSON.stringify({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'vazio', preco_unit: p.preco_vazio, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor }).replace(/'/g, '&#39;')})'>+ Vazio</button>` : ''}
-                ${p.preco_ar != null ? `<button class="btn xs" style="flex:1" onclick='addCarrinhoCat(${JSON.stringify({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'ar', preco_unit: p.preco_ar, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor }).replace(/'/g, '&#39;')})'>+ Ar</button>` : ''}
-                ${p.preco_gas != null ? `<button class="btn xs pri" style="flex:1" onclick='addCarrinhoCat(${JSON.stringify({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'gas', preco_unit: p.preco_gas, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor }).replace(/'/g, '&#39;')})'>+ Gás</button>` : ''}
+                ${p.preco_vazio != null ? `<button class="btn xs" style="flex:1" onclick='addCarrinhoCat(${escJsonAttr({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'vazio', preco_unit: p.preco_vazio, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor })})'>+ Vazio</button>` : ''}
+                ${p.preco_ar != null ? `<button class="btn xs" style="flex:1" onclick='addCarrinhoCat(${escJsonAttr({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'ar', preco_unit: p.preco_ar, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor })})'>+ Ar</button>` : ''}
+                ${p.preco_gas != null ? `<button class="btn xs pri" style="flex:1" onclick='addCarrinhoCat(${escJsonAttr({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'gas', preco_unit: p.preco_gas, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor })})'>+ Gás</button>` : ''}
               ` : `<span class="small" style="color:var(--err);font-weight:600">Oculto p/ cliente</span>`}
               ${podeEsg ? `<button class="btn xs ${p.esgotado ? 'ok' : 'ghost'}" onclick="alternarEsgotadoProd(${p.id},${p.esgotado ? 'false' : 'true'})">${p.esgotado ? 'Reativar' : 'Esg.'}</button>` : ''}
             </div>
@@ -7510,11 +7587,11 @@ function renderModalFichaProduto() {
           <div class="prod-hero-box">
             ${p.esgotado ? `<span class="cat-esg-rib">ESGOTADO</span>` : ''}
             ${p.tamanho ? `<span class="cat-size-rib">${esc(p.tamanho)} · ~${fmtMedidaBR(cmReal)}</span>` : ''}
-            <div class="prod-hero-img" onclick="verImagemAmpliada('${esc(p.foto_url)}','${esc(p.codigo + ' · ' + p.nome)}')" title="Clique para ampliar em tela cheia">
+            <div class="prod-hero-img" onclick="verImagemAmpliada('${escJs(p.foto_url)}','${escJs(p.codigo + ' · ' + p.nome)}')" title="Clique para ampliar em tela cheia">
               <img src="${esc(p.foto_url)}" alt="${esc(p.nome)}">
             </div>
             <div class="row" style="gap:6px;flex-wrap:wrap;justify-content:center;width:100%">
-              <button type="button" class="btn xs" onclick="verImagemAmpliada('${esc(p.foto_url)}','${esc(p.codigo + ' · ' + p.nome)}')">🔍 Ampliar</button>
+              <button type="button" class="btn xs" onclick="verImagemAmpliada('${escJs(p.foto_url)}','${escJs(p.codigo + ' · ' + p.nome)}')">🔍 Ampliar</button>
               ${podeEditarFoto ? `<label class="btn xs pri" style="cursor:pointer;margin:0">📷 Trocar foto<input type="file" accept="image/*" style="display:none" onchange="uploadFotoRapidaProduto(${p.id},this)"></label>` : ''}
             </div>
           </div>
@@ -7610,7 +7687,7 @@ function renderModalFichaProduto() {
     </div>
     <div class="df">
       <div class="row" style="gap:6px;flex-wrap:wrap">
-        <button class="btn sm" onclick="copiar('${esc(p.codigo)}','Código ${esc(p.codigo)} copiado!')">Copiar código</button>
+        <button class="btn sm" onclick="copiar('${escJs(p.codigo)}','Código ${escJs(p.codigo)} copiado!')">Copiar código</button>
         ${p.pode_marcar_esgotado ? `<button class="btn sm ${p.esgotado ? 'ok' : 'ghost'}" onclick="alternarEsgotadoProd(${p.id},${p.esgotado ? 'false' : 'true'}).then(()=>fecharModal())">${p.esgotado ? 'Reativar no catálogo' : 'Marcar Esgotado'}</button>` : ''}
       </div>
       ${!p.esgotado ? `<button class="btn sm pri" onclick="adicionarDaFichaProduto()">+ Adicionar ${_FP.qtd}× à Montagem (${brl(subtot)})</button>` : ''}
@@ -7710,21 +7787,22 @@ function renderCatModelos() {
   const podeEsg = Boolean(d.pode_marcar_esgotado);
 
   const tf = f.tipo_foto || 'com_foto';
+  const temSemFoto = Number(d.total_sem_foto || 0) > 0;
   return `
-    <div class="pills" style="margin-bottom:8px">
+    ${temSemFoto ? `<div class="pills" style="margin-bottom:8px">
       <button class="${tf === 'com_foto' ? 'on' : ''}" onclick="S.catModFiltros.tipo_foto='com_foto';carregarCatalogo('modelos')">📸 Com foto real (${d.total_com_foto ?? d.total})</button>
-      <button class="${tf === 'sem_foto' ? 'on' : ''}" onclick="S.catModFiltros.tipo_foto='sem_foto';carregarCatalogo('modelos')">📒 Receitas do caderno s/ foto (${d.total_sem_foto ?? 0})</button>
+      <button class="${tf === 'sem_foto' ? 'on' : ''}" onclick="S.catModFiltros.tipo_foto='sem_foto';carregarCatalogo('modelos')">📒 Sem foto (${d.total_sem_foto ?? 0})</button>
       <button class="${tf === 'todas' ? 'on' : ''}" onclick="S.catModFiltros.tipo_foto='todas';carregarCatalogo('modelos')">Todas (${d.total_geral ?? d.total})</button>
-    </div>
+    </div>` : ''}
 
     <div class="pills" style="margin-bottom:10px">
-      <button class="${!f.categoria ? 'on' : ''}" onclick="S.catModFiltros.categoria='';carregarCatalogo('modelos')">Todas categorias (${d.total})</button>
-      ${Object.entries(fl.categorias || {}).map(([k, v]) => `<button class="${f.categoria === k ? 'on' : ''}" onclick="S.catModFiltros.categoria='${esc(k)}';carregarCatalogo('modelos')">${esc(v)}</button>`).join('')}
+      <button class="${!f.categoria ? 'on' : ''}" onclick="S.catModFiltros.categoria='';carregarCatalogo('modelos')">Todas (${d.total})</button>
+      ${Object.entries(fl.categorias || {}).map(([k, v]) => `<button class="${f.categoria === k ? 'on' : ''}" onclick="S.catModFiltros.categoria='${escJs(k)}';carregarCatalogo('modelos')">${esc(v)}</button>`).join('')}
     </div>
 
     <div class="card" style="padding:12px;margin-bottom:14px">
       <div class="grid g3" style="gap:8px">
-        <input class="input" placeholder="Buscar DEC-001, tema, balão ou cor..." value="${esc(f.q)}" oninput="S.catModFiltros.q=this.value;clearTimeout(_catBuscaTimer);_catBuscaTimer=setTimeout(()=>carregarCatalogo('modelos'),240)">
+        <input class="input" placeholder="Buscar DEC-001, tema, cor ou nome..." value="${esc(f.q)}" oninput="S.catModFiltros.q=this.value;clearTimeout(_catBuscaTimer);_catBuscaTimer=setTimeout(()=>carregarCatalogo('modelos'),240)">
         <select class="input" onchange="S.catModFiltros.tema=this.value;carregarCatalogo('modelos')">
           <option value="">Todos os temas</option>
           ${(fl.temas || []).map((t) => `<option value="${esc(t)}" ${f.tema === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
@@ -7740,29 +7818,27 @@ function renderCatModelos() {
     <div class="cat-grid">
       ${(d.itens || []).map((m) => `
         <div class="cat-card ${m.esgotado ? 'esg' : ''}">
-          <div class="cat-img-wrap studio-full" onclick="abrirDetalheModelo('${esc(m.codigo)}')" title="Clique para ver detalhes e montar">
+          <div class="cat-img-wrap studio-full" onclick="abrirDetalheModelo('${escJs(m.codigo)}')" title="Clique para ampliar foto e montar">
             ${m.esgotado ? `<span class="cat-esg-rib">ESGOTADO</span>` : ''}
             <span class="cat-size-rib">${esc(m.categoria_nome)}</span>
             ${renderCapaModelo(m)}
-            <span class="cat-zoom-hint">${m.foto_real ? '🔍 Ampliar foto real' : '📒 Ver receita do caderno'}</span>
+            <span class="cat-zoom-hint">🔍 Ampliar foto</span>
           </div>
           <div class="cat-body">
             <div class="between" style="gap:4px">
               <span class="mono" style="font-size:11.5px;font-weight:700;color:var(--brand)">${esc(m.codigo)}</span>
               <span class="small">~${m.minutos_montagem} min</span>
             </div>
-            <div class="cat-title" onclick="abrirDetalheModelo('${esc(m.codigo)}')">${esc(m.nome)}</div>
-            <div class="small">${esc(m.tema)} · ${m.itens.length ? `${m.itens.length} item(ns) na receita` : 'Portfólio real · Sob medida'}</div>
+            <div class="cat-title" onclick="abrirDetalheModelo('${escJs(m.codigo)}')">${esc(m.nome)}</div>
+            <div class="small">${esc(m.tema)}</div>
             <div class="cat-prices">
               ${m.preco_venda != null
-                ? `<span class="cat-pchip ${m.usa_gas ? 'gas' : 'ar'}">${brl(m.preco_venda)}</span>
-                   <span class="cat-pchip">${m.preco_modo === 'tabela' ? 'Tabela' : 'Receita Auto'}</span>`
+                ? `<span class="cat-pchip ${m.usa_gas ? 'gas' : 'ar'}">${brl(m.preco_venda)}</span>`
                 : `<span class="cat-pchip">Sob medida</span>`}
-              ${m.tem_item_esgotado ? `<span class="badge err" style="font-size:10px">Insumo esgotado</span>` : ''}
             </div>
             <div class="row" style="gap:5px;margin-top:auto;padding-top:6px;flex-wrap:wrap">
-              <button class="btn xs" style="flex:1" onclick="abrirDetalheModelo('${esc(m.codigo)}')">Ver detalhes</button>
-              ${!m.esgotado ? `<button class="btn xs pri" onclick="carregarModeloNoConfigurador('${esc(m.codigo)}')">Montar →</button>` : ''}
+              <button class="btn xs" style="flex:1" onclick="abrirDetalheModelo('${escJs(m.codigo)}')">Ver foto</button>
+              ${!m.esgotado ? `<button class="btn xs pri" onclick="carregarModeloNoConfigurador('${escJs(m.codigo)}')">Montar →</button>` : ''}
               ${podeEsg ? `<button class="btn xs ghost" onclick="alternarEsgotadoMod(${m.id},${m.esgotado ? 'false' : 'true'})">${m.esgotado ? 'Ativar' : 'Esg.'}</button>` : ''}
             </div>
           </div>
@@ -7775,7 +7851,7 @@ async function carregarModeloNoConfigurador(codigo) {
   try {
     const m = await api('/api/catalogo/modelos/' + encodeURIComponent(codigo));
     S.cfgStudio.formato = m.nome;
-    if (m.foto_real) S.cfgStudio.foto_ref = m.foto_real;
+    if (m.foto_real) { S.cfgStudio.foto_ref = m.foto_real; S.cfgStudio.imagem_ia = m.foto_real; }
     S.cfgStudio.itens.length = 0;
     const skusAdicionados = [];
     for (const it of (m.itens || [])) {
@@ -7833,72 +7909,71 @@ async function abrirDetalheModelo(codigo) {
       </div>
       <div class="db">
         ${fotosShow.length ? `<div style="margin-bottom:14px">
-          <div class="small" style="text-align:center;margin-bottom:6px;font-weight:600;color:var(--muted)">${m.foto_real ? 'Foto real da decoração (Play Balão)' : 'Balões do estoque utilizados nesta composição (subir foto real da montagem em Editar)'}</div>
           <div class="row" style="justify-content:center;gap:10px;flex-wrap:wrap">
-            ${fotosShow.map((u) => `<img src="${esc(u)}" style="height:${fotosShow.length === 1 ? '190px' : '115px'};max-width:100%;object-fit:contain;border:1px solid var(--line);border-radius:12px;padding:6px;background:#fff;cursor:zoom-in" onclick="verImagemAmpliada('${esc(u)}','${esc(m.codigo + ' · ' + m.nome)}')">`).join('')}
+            ${fotosShow.map((u) => `<img src="${esc(u)}" style="max-height:${fotosShow.length === 1 ? '380px' : '150px'};max-width:100%;object-fit:contain;border:1px solid var(--line);border-radius:14px;padding:6px;background:#fff;cursor:zoom-in;box-shadow:0 4px 16px rgba(15,23,42,.08)" onclick="verImagemAmpliada('${escJs(u)}','${escJs(m.codigo + ' · ' + m.nome)}')" title="Clique para ampliar em tela cheia">`).join('')}
           </div>
+          <div class="small" style="text-align:center;margin-top:6px;color:var(--muted)">Clique na imagem para ampliar em tela cheia</div>
         </div>` : ''}
-        ${m.descricao ? `<div class="card" style="padding:10px;margin-bottom:10px;background:#f8fafc"><b>Descrição / Montagem:</b> ${esc(m.descricao)}</div>` : ''}
+        ${m.descricao ? `<div class="card" style="padding:10px 12px;margin-bottom:10px;background:#f8fafc">${esc(m.descricao)}</div>` : ''}
         ${m.itens.length ? `
         <div class="between" style="margin-bottom:8px;flex-wrap:wrap;gap:6px">
-          <b>Composição & Lista de Separação (${m.itens.length} itens)</b>
+          <b>Itens cadastrados manualmente (${m.itens.length})</b>
           <div class="row" style="gap:6px">
-            <span class="badge brand">Composição: ${brl(m.preco_composicao)}</span>
-            <span class="badge ok">Venda atual: ${brl(m.preco_venda)} (${m.preco_modo === 'tabela' ? 'Tabela' : 'Auto'})</span>
+            <span class="badge ok">Venda: ${brl(m.preco_venda)}</span>
           </div>
         </div>
         <div class="card flush" style="margin-bottom:10px">
           ${m.itens.map((it) => `<div class="item-row" style="padding:8px 12px">
             <div class="row" style="gap:8px;flex:1;min-width:180px">
-              ${it.sku_foto ? `<img src="${esc(it.sku_foto)}" style="width:42px;height:42px;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer" onclick="${it.codigo_sku ? `abrirFichaProduto('${esc(it.codigo_sku)}')` : `verImagemAmpliada('${esc(it.sku_foto)}','${esc(it.item)}')`}">` : ''}
+              ${it.sku_foto ? `<img src="${esc(it.sku_foto)}" style="width:42px;height:42px;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer" onclick="${it.codigo_sku ? `abrirFichaProduto('${escJs(it.codigo_sku)}')` : `verImagemAmpliada('${escJs(it.sku_foto)}','${escJs(it.item)}')`}">` : ''}
               <div>
                 <div style="font-weight:600;font-size:13px">${esc(it.qtd)}× ${esc(it.item)} ${it.codigo_sku ? `<span class="mono small">[${esc(it.codigo_sku)}]</span>` : ''}</div>
-                <div class="small">${it.modo === 'gas' ? 'Cheio c/ Gás Hélio' : 'Cheio c/ Ar'}${it.sku_esgotado ? ' · <b style="color:var(--err)">SKU ESGOTADO</b>' : ''}</div>
+                <div class="small">${it.modo === 'gas' ? 'Cheio c/ Gás Hélio' : 'Cheio c/ Ar'}</div>
               </div>
             </div>
             <div class="mono" style="font-size:13px;font-weight:700">${brl(it.subtotal_venda)}</div>
           </div>`).join('')}
-          ${m.personalizacao_valor > 0 ? `<div class="item-row" style="padding:8px 12px;background:#fffbeb"><div><b>Personalização inclusa</b></div><div class="mono"><b>${brl(m.personalizacao_valor)}</b></div></div>` : ''}
         </div>` : `
         <div class="card" style="padding:12px;margin-bottom:10px;background:#f0f9ff;border:1px solid #bae6fd">
           <div class="between" style="margin-bottom:4px;flex-wrap:wrap;gap:6px">
-            <b>📸 Portfólio Real · Composição sob medida</b>
-            ${m.preco_venda != null ? `<span class="badge ok">Preço tabela: ${brl(m.preco_venda)}</span>` : `<span class="badge">Orçamento conforme balões escolhidos</span>`}
+            <b>📸 Referência Oficial Play Balão · Orçamento sob medida</b>
+            ${m.preco_venda != null ? `<span class="badge ok">Preço tabela: ${brl(m.preco_venda)}</span>` : `<span class="badge">Personalizável em cores, número e frase</span>`}
           </div>
-          <div class="small" style="color:#0c4a6e">Esta decoração não possui ficha técnica fixa ainda — clique em <b>Montar / Personalizar →</b> para selecionar exatamente os balões, cores e quantidades do estoque real, ou clique em <b>Editar</b> para cadastrar a composição padrão.</div>
+          <div class="small" style="color:#0c4a6e">Clique em <b>Personalizar e Montar Orçamento →</b> para selecionar os balões reais do estoque e calcular o valor exato na Central de Pricing.</div>
         </div>`}
       </div>
       <div class="df">
         <div class="row" style="gap:6px;flex-wrap:wrap">
-          ${(S.eu?.gestao || ['estoque', 'operacao'].includes(S.eu?.funcao)) ? `<label class="btn sm" style="cursor:pointer;margin:0">📷 Trocar foto<input type="file" accept="image/*" style="display:none" onchange="uploadFotoRapidaModelo(${m.id},'${esc(m.codigo)}',this)"></label>` : ''}
+          ${(S.eu?.gestao || ['estoque', 'operacao'].includes(S.eu?.funcao)) ? `<label class="btn sm" style="cursor:pointer;margin:0">📷 Trocar foto<input type="file" accept="image/*" style="display:none" onchange="uploadFotoRapidaModelo(${m.id},'${escJs(m.codigo)}',this)"></label>` : ''}
           ${S.eu?.gestao ? `<button class="btn sm" onclick="abrirEditarModelo(${m.id})">Editar / Preço</button>` : ''}
-          <button class="btn sm" onclick="copiar('${esc(m.codigo)}','Código ${esc(m.codigo)} copiado p/ o Gestor!')">Copiar ${esc(m.codigo)}</button>
+          <button class="btn sm" onclick="copiar('${escJs(m.codigo)}','Código ${escJs(m.codigo)} copiado p/ o Gestor!')">Copiar ${esc(m.codigo)}</button>
         </div>
         <div class="row" style="gap:6px;flex-wrap:wrap">
-          ${!m.esgotado ? `<button class="btn sm pri" onclick="carregarModeloNoConfigurador('${esc(m.codigo)}')">🎨 Personalizar e Montar Orçamento →</button>` : ''}
+          ${!m.esgotado ? `<button class="btn sm pri" onclick="carregarModeloNoConfigurador('${escJs(m.codigo)}')">🎨 Personalizar e Montar Orçamento →</button>` : ''}
         </div>
       </div>`, { wide: true });
   } catch (e) { toast(e.message, 'err'); }
 }
 
 async function abrirEditarModelo(id) {
-  let m = { nome: '', categoria: 'arranjo', tema: 'Aniversário / Geral', descricao: '', preco_modo: 'composicao', preco_tabela: '', personalizacao_valor: 0, minutos_montagem: 20, foto_real: '' };
+  let m = { nome: '', categoria: 'arranjo', tema: 'Aniversário / Geral', descricao: '', preco_modo: 'tabela', preco_tabela: '', personalizacao_valor: 0, minutos_montagem: 20, foto_real: '', itens: [] };
   if (id) {
     try { m = await api('/api/catalogo/modelos/' + id); } catch (e) { return toast(e.message, 'err'); }
   }
+  const usarTabela = m.preco_modo === 'tabela' || !(m.itens && m.itens.length);
   abrirModal(`
-    <div class="dh"><h3>${id ? `Editar ${esc(m.codigo)}` : 'Novo Modelo no Catálogo'}</h3><button class="btn xs ghost" onclick="fecharSubModal()">Fechar</button></div>
+    <div class="dh"><h3>${id ? `Editar ${esc(m.codigo)}` : 'Nova Decoração no Catálogo'}</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <form class="db" id="form-mod-cat" onsubmit="event.preventDefault();salvarModeloForm(this,${id || 'null'})">
       <div class="grid g2" style="gap:10px">
-        <div class="field"><label>Nome do modelo *</label><input class="input" name="nome" value="${esc(m.nome || '')}" required></div>
+        <div class="field"><label>Nome da decoração *</label><input class="input" name="nome" value="${esc(m.nome || '')}" required></div>
         <div class="field"><label>Tema</label><input class="input" name="tema" value="${esc(m.tema || '')}"></div>
         <div class="field"><label>Modo de precificação</label>
           <select class="input" name="preco_modo">
-            <option value="composicao" ${m.preco_modo !== 'tabela' ? 'selected' : ''}>Automático pela composição (Central de Pricing)</option>
-            <option value="tabela" ${m.preco_modo === 'tabela' ? 'selected' : ''}>Preço fixo de tabela</option>
+            <option value="tabela" ${usarTabela ? 'selected' : ''}>Preço fixo de tabela (recomendado)</option>
+            <option value="composicao" ${!usarTabela ? 'selected' : ''}>Automático pela composição</option>
           </select>
         </div>
-        <div class="field"><label>Preço de tabela (se modo = tabela)</label><input class="input num" name="preco_tabela" type="number" step="0.01" value="${m.preco_tabela ?? ''}" placeholder="Ex.: 189.90"></div>
+        <div class="field"><label>Preço de tabela (R$)</label><input class="input num" name="preco_tabela" type="number" step="0.01" value="${m.preco_tabela ?? ''}" placeholder="Ex.: 189.90"></div>
         <div class="field"><label>Valor personalização (R$)</label><input class="input num" name="personalizacao_valor" type="number" step="0.01" value="${m.personalizacao_valor || 0}"></div>
         <div class="field"><label>Tempo montagem (min)</label><input class="input num" name="minutos_montagem" type="number" value="${m.minutos_montagem || 15}"></div>
       </div>
@@ -7910,8 +7985,8 @@ async function abrirEditarModelo(id) {
         <div id="mod-foto-prev" style="margin-top:6px">${m.foto_real ? `<img src="${esc(m.foto_real)}" style="max-height:110px;border-radius:8px;border:1px solid var(--line)">` : ''}</div>
       </div>
       <div class="row" style="justify-content:flex-end;gap:8px;margin-top:10px">
-        <button type="button" class="btn sm ghost" onclick="fecharSubModal()">Cancelar</button>
-        <button class="btn sm pri">Salvar modelo ✓</button>
+        <button type="button" class="btn sm ghost" onclick="fecharModal()">Cancelar</button>
+        <button class="btn sm pri">Salvar decoração ✓</button>
       </div>
     </form>`, { sub: true });
 }
@@ -8015,7 +8090,7 @@ function renderCatPricing() {
 
     <div class="pills" style="margin-bottom:10px">
       <button class="${!S.catPricingGrupo ? 'on' : ''}" onclick="S.catPricingGrupo='';carregarPricingGestao()">Todas as seções</button>
-      ${Object.entries(grupos).map(([k, v]) => `<button class="${S.catPricingGrupo === k ? 'on' : ''}" onclick="S.catPricingGrupo='${esc(k)}';carregarPricingGestao()">${esc(v)}</button>`).join('')}
+      ${Object.entries(grupos).map(([k, v]) => `<button class="${S.catPricingGrupo === k ? 'on' : ''}" onclick="S.catPricingGrupo='${escJs(k)}';carregarPricingGestao()">${esc(v)}</button>`).join('')}
     </div>
 
     <div class="card" style="padding:12px;margin-bottom:12px">
@@ -8317,9 +8392,9 @@ function renderCatConfigurador() {
                 </div>
               </div>
               <div class="row" style="gap:4px;flex-shrink:0;flex-wrap:wrap">
-                ${p.preco_vazio != null ? `<button type="button" class="btn xs" onclick='addItemCfgStudio(${JSON.stringify({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'vazio', preco_unit: p.preco_vazio, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor }).replace(/'/g, '&#39;')})'>+ Vazio ${brl(p.preco_vazio)}</button>` : ''}
-                ${p.preco_ar != null ? `<button type="button" class="btn xs" onclick='addItemCfgStudio(${JSON.stringify({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'ar', preco_unit: p.preco_ar, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor }).replace(/'/g, '&#39;')})'>+ Ar ${brl(p.preco_ar)}</button>` : ''}
-                ${p.preco_gas != null ? `<button type="button" class="btn xs pri" onclick='addItemCfgStudio(${JSON.stringify({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'gas', preco_unit: p.preco_gas, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor }).replace(/'/g, '&#39;')})'>+ Gás ${brl(p.preco_gas)}</button>` : ''}
+                ${p.preco_vazio != null ? `<button type="button" class="btn xs" onclick='addItemCfgStudio(${escJsonAttr({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'vazio', preco_unit: p.preco_vazio, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor })})'>+ Vazio ${brl(p.preco_vazio)}</button>` : ''}
+                ${p.preco_ar != null ? `<button type="button" class="btn xs" onclick='addItemCfgStudio(${escJsonAttr({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'ar', preco_unit: p.preco_ar, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor })})'>+ Ar ${brl(p.preco_ar)}</button>` : ''}
+                ${p.preco_gas != null ? `<button type="button" class="btn xs pri" onclick='addItemCfgStudio(${escJsonAttr({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'gas', preco_unit: p.preco_gas, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor })})'>+ Gás ${brl(p.preco_gas)}</button>` : ''}
               </div>
             </div>`).join('') || `<div class="small" style="text-align:center;padding:12px">Nenhum balão disponível para esta busca.</div>`}
           </div>` : `<div class="small" style="color:var(--muted)">Digite acima para buscar rápido, ou escolha na aba <b>1. Vitrine</b> / <b>2. Decorações</b> — tudo cai automaticamente aqui.</div>`}
@@ -8333,7 +8408,7 @@ function renderCatConfigurador() {
           </div>
           ${c.itens.length ? `<div style="display:flex;flex-direction:column;gap:7px">
             ${c.itens.map((it, idx) => `<div class="mont-item">
-              ${it.foto_url ? `<img src="${esc(it.foto_url)}" alt="" onclick="${(it.tipo || 'produto') === 'produto' ? `abrirFichaProduto('${esc(it.codigo)}')` : `abrirDetalheModelo('${esc(it.codigo)}')`}">` : ''}
+              ${it.foto_url ? `<img src="${esc(it.foto_url)}" alt="" onclick="${(it.tipo || 'produto') === 'produto' ? `abrirFichaProduto('${escJs(it.codigo)}')` : `abrirDetalheModelo('${escJs(it.codigo)}')`}">` : ''}
               <div style="min-width:0;flex:1">
                 <div style="font-weight:700;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.nome)}</div>
                 <div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap">
@@ -8376,7 +8451,7 @@ function renderCatConfigurador() {
             <div class="field" style="margin-bottom:8px">
               <label>Cor do vinil: <b>${esc(c.cor_vinil)}</b></label>
               <div class="row" style="gap:6px;flex-wrap:wrap">
-                ${CORES_VINIL.map((cv) => `<button type="button" class="cfg-swatch ${c.cor_vinil === cv.nome ? 'on' : ''}" style="background:${cv.hex}" title="${esc(cv.nome)}" onclick="S.cfgStudio.cor_vinil='${esc(cv.nome)}';S.cfgStudio.cor_hex='${cv.hex}';render()"></button>`).join('')}
+                ${CORES_VINIL.map((cv) => `<button type="button" class="cfg-swatch ${c.cor_vinil === cv.nome ? 'on' : ''}" style="background:${cv.hex}" title="${esc(cv.nome)}" onclick="S.cfgStudio.cor_vinil='${escJs(cv.nome)}';S.cfgStudio.cor_hex='${cv.hex}';render()"></button>`).join('')}
               </div>
             </div>
             <div class="between" style="gap:6px;margin-bottom:6px">
@@ -8422,7 +8497,7 @@ function renderCatConfigurador() {
         <div class="pb-studio-stage" style="border-radius:14px 14px 0 0;min-height:330px;justify-content:center;padding:54px 16px 20px">
           <div class="pb-studio-logo"><img src="/logo.png" alt="Play Balão"></div>
           ${c.imagem_ia ? `
-            <img class="ia-hero" src="${esc(c.imagem_ia)}" alt="Foto de referência da decoração" style="max-height:290px;border-radius:12px;cursor:zoom-in;box-shadow:0 10px 28px rgba(0,0,0,.35)" onclick="verImagemAmpliada('${esc(c.imagem_ia)}','Foto de referência · Play Balão')">
+            <img class="ia-hero" src="${esc(c.imagem_ia)}" alt="Foto de referência da decoração" style="max-height:290px;border-radius:12px;cursor:zoom-in;box-shadow:0 10px 28px rgba(0,0,0,.35)" onclick="verImagemAmpliada('${escJs(c.imagem_ia)}','Foto de referência · Play Balão')">
           ` : c.itens.length ? `
             <div style="font-size:11.5px;font-weight:700;color:#f3d9a4;margin-bottom:10px;text-transform:uppercase;letter-spacing:.4px">${esc(c.formato)} · ${qtdTotal} item(ns)</div>
             <div class="cfg-mini-stage" style="width:100%">
@@ -8449,7 +8524,7 @@ function renderCatConfigurador() {
             ${c.imagem_ia ? `<div class="row" style="gap:5px"><a class="btn xs" href="${esc(c.imagem_ia)}" download="referencia-play-balao.jpg">Baixar foto</a><button type="button" class="btn xs ghost" style="color:var(--err)" onclick="S.cfgStudio.imagem_ia='';render()">Remover foto</button></div>` : ''}
           </div>
           <div class="row" style="gap:5px;flex-wrap:wrap;margin-bottom:10px">
-            ${FORMATOS_CFG.slice(0, 6).map((fm) => `<button type="button" class="btn xs ${c.formato === fm.nome ? 'pri' : ''}" onclick="S.cfgStudio.formato='${esc(fm.nome)}';render()">${esc(fm.nome.replace(' Flutuante de Loja', '').replace(' Desconstruído', '').replace(' 24" Personalizado', '').replace(' c/ Confete', '').replace(' com Balões', ''))}</button>`).join('')}
+            ${FORMATOS_CFG.slice(0, 6).map((fm) => `<button type="button" class="btn xs ${c.formato === fm.nome ? 'pri' : ''}" onclick="S.cfgStudio.formato='${escJs(fm.nome)}';render()">${esc(fm.nome.replace(' Flutuante de Loja', '').replace(' Desconstruído', '').replace(' 24" Personalizado', '').replace(' c/ Confete', '').replace(' com Balões', ''))}</button>`).join('')}
           </div>
           <div class="field" style="margin:0">
             <label style="font-size:12px">📷 Anexar foto real de referência para este orçamento (opcional)</label>
@@ -8539,11 +8614,11 @@ async function salvarConfiguradorParaCliente(irDiretoProducao = false) {
       </div>
       <div class="df" style="flex-wrap:wrap;gap:6px">
         <div class="row" style="gap:6px;flex-wrap:wrap">
-          <button class="btn sm" onclick="copiar('${esc(r.codigo)}','Código ${esc(r.codigo)} copiado!')">Copiar código</button>
-          <button class="btn sm" onclick="copiar('${esc(r.url)}','Link copiado!')">Copiar link</button>
-          <button class="btn sm ok" onclick="abrirWhatsApp('${esc(snapTel)}','Olá! Segue a simulação e os detalhes da sua decoração (${esc(r.codigo)}): ${esc(r.url)}','${esc(snapNome)}')">${IC.send} WhatsApp</button>
+          <button class="btn sm" onclick="copiar('${escJs(r.codigo)}','Código ${escJs(r.codigo)} copiado!')">Copiar código</button>
+          <button class="btn sm" onclick="copiar('${escJs(r.url)}','Link copiado!')">Copiar link</button>
+          <button class="btn sm ok" onclick="abrirWhatsApp('${escJs(snapTel)}','Olá! Segue a simulação e os detalhes da sua decoração (${escJs(r.codigo)}): ${escJs(r.url)}','${escJs(snapNome)}')">${IC.send} WhatsApp</button>
         </div>
-        ${podeProd ? `<button class="btn sm pri" onclick='fecharModal();abrirModalEfetivarProducao(${JSON.stringify({ codigo: r.codigo, titulo: r.titulo, valor_total: r.valor_total, cliente_nome: snapNome, fonte_numero: snapFonte, texto_personalizacao: snapTexto, cor_personalizacao: snapCor }).replace(/'/g, '&#39;')})'>🚀 Efetivar Pedido → Produção</button>` : `<button class="btn sm pri" onclick="fecharModal();ir('catalogo','selecoes')">Ver Orçamentos →</button>`}
+        ${podeProd ? `<button class="btn sm pri" onclick='fecharModal();abrirModalEfetivarProducao(${escJsonAttr({ codigo: r.codigo, titulo: r.titulo, valor_total: r.valor_total, cliente_nome: snapNome, fonte_numero: snapFonte, texto_personalizacao: snapTexto, cor_personalizacao: snapCor })})'>🚀 Efetivar Pedido → Produção</button>` : `<button class="btn sm pri" onclick="fecharModal();ir('catalogo','selecoes')">Ver Orçamentos →</button>`}
       </div>`);
     render();
   } catch (e) { toast(e.message, 'err'); }
@@ -8602,7 +8677,7 @@ async function abrirModalEfetivarProducao(orc) {
       <label class="row small" style="cursor:pointer;font-weight:700;margin:6px 0"><input type="checkbox" name="leva_baloes_vazios" onchange="document.getElementById('ef-vaz-box').style.display=this.checked?'block':'none'"> Também leva pacotes / balões vazios do Gestor</label>
       <div id="ef-vaz-box" style="display:none;margin-bottom:8px"><input class="input" name="descricao_vazios" placeholder="Ex.: 2 pcts látex 11&quot; pérola + fitilho"></div>
       <div class="small" style="background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0">
-        <b>Vai cilindro de gás neste mesmo pedido?</b> <button type="button" class="btn xs" style="margin-left:6px" onclick="fecharModal();iniciarFluxo('entrega',{tem_gas:true,tem_decoracao:true,decoracao_codigo:'${esc(orc.codigo)}'})">Abrir OS completa com Cilindro + Decoração →</button>
+        <b>Vai cilindro de gás neste mesmo pedido?</b> <button type="button" class="btn xs" style="margin-left:6px" onclick="fecharModal();iniciarFluxo('entrega',{tem_gas:true,tem_decoracao:true,decoracao_codigo:'${escJs(orc.codigo)}'})">Abrir OS completa com Cilindro + Decoração →</button>
       </div>
       <div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px">
         <button type="button" class="btn sm ghost" onclick="fecharModal()">Cancelar</button>
@@ -8642,7 +8717,7 @@ async function confirmarEfetivarProducao(f) {
 
 function verImagemAmpliada(url, titulo) {
   abrirModal(`
-    <div class="dh"><h3>${esc(titulo || 'Visualização')}</h3><button class="btn xs ghost" onclick="fecharSubModal()">Fechar</button></div>
+    <div class="dh"><h3>${esc(titulo || 'Visualização')}</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <div class="db" style="text-align:center"><img src="${esc(url)}" style="max-width:100%;max-height:76vh;border-radius:10px"></div>`, { wide: true, sub: true });
 }
 
@@ -8654,7 +8729,7 @@ function renderCatSelecoes() {
       ${(d.itens || []).map((s) => `
         <div class="orc-card">
           ${s.imagem_preview
-            ? `<img class="orc-thumb" src="${esc(s.imagem_preview)}" alt="${esc(s.titulo)}" onclick="window.open('/vitrine/${esc(s.token)}','_blank')">`
+            ? `<img class="orc-thumb" src="${esc(s.imagem_preview)}" alt="${esc(s.titulo)}" onclick="window.open('/vitrine/${escJs(s.token)}','_blank')">`
             : `<div class="orc-thumb" style="display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--brand);font-size:12px;background:var(--brand-soft)">${esc(s.codigo)}</div>`}
           <div style="min-width:0">
             <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:4px">
@@ -8666,10 +8741,10 @@ function renderCatSelecoes() {
             <div class="small">${s.cliente_nome ? `<b>${esc(s.cliente_nome)}</b> · ` : ''}${(s.itens || []).length} item(ns)${s.texto_personalizacao ? ` · ✍ "${esc(s.texto_personalizacao)}"${s.fonte_numero ? ' (Fonte #' + s.fonte_numero + ')' : ''}` : ''}</div>
           </div>
           <div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">
-            <button class="btn xs" onclick="copiar('${esc(s.codigo)}','Código ${esc(s.codigo)} copiado p/ o Gestor!')">Copiar código</button>
-            <button class="btn xs" onclick="window.open('/vitrine/${esc(s.token)}','_blank')">Abrir vitrine</button>
-            <button class="btn xs" onclick="abrirWhatsApp('${esc(s.cliente_telefone || '')}','Olá! Segue a seleção de balões (${esc(s.codigo)}): '+location.origin+'/vitrine/${esc(s.token)}','${esc(s.cliente_nome || '')}')">${IC.send} WhatsApp</button>
-            ${(S.eu?.gestao || ['estoque', 'operacao', 'coordenacao'].includes(S.eu?.funcao)) ? `<button class="btn xs pri" onclick='abrirModalEfetivarProducao(${JSON.stringify({ codigo: s.codigo, titulo: s.titulo, valor_total: s.valor_total, cliente_nome: s.cliente_nome || '', fonte_numero: s.fonte_numero || null, texto_personalizacao: s.texto_personalizacao || '', cor_personalizacao: s.cor_personalizacao || '' }).replace(/'/g, '&#39;')})'>🚀 Enviar p/ Produção</button>` : ''}
+            <button class="btn xs" onclick="copiar('${escJs(s.codigo)}','Código ${escJs(s.codigo)} copiado p/ o Gestor!')">Copiar código</button>
+            <button class="btn xs" onclick="window.open('/vitrine/${escJs(s.token)}','_blank')">Abrir vitrine</button>
+            <button class="btn xs" onclick="abrirWhatsApp('${escJs(s.cliente_telefone || '')}','Olá! Segue a seleção de balões (${escJs(s.codigo)}): '+location.origin+'/vitrine/${escJs(s.token)}','${escJs(s.cliente_nome || '')}')">${IC.send} WhatsApp</button>
+            ${(S.eu?.gestao || ['estoque', 'operacao', 'coordenacao'].includes(S.eu?.funcao)) ? `<button class="btn xs pri" onclick='abrirModalEfetivarProducao(${escJsonAttr({ codigo: s.codigo, titulo: s.titulo, valor_total: s.valor_total, cliente_nome: s.cliente_nome || '', fonte_numero: s.fonte_numero || null, texto_personalizacao: s.texto_personalizacao || '', cor_personalizacao: s.cor_personalizacao || '' })})'>🚀 Enviar p/ Produção</button>` : ''}
           </div>
         </div>
       `).join('') || `<div class="card empty"><b>Nenhum orçamento gerado ainda</b>Escolha balões na aba <b>1. Produtos</b> e finalize em <b>3. Minha Montagem</b> para gerar o link do cliente.</div>`}
@@ -8731,9 +8806,9 @@ async function salvarSelecaoCliente(f) {
         <div class="field"><label>Link da Vitrine p/ enviar ao cliente</label><input class="input mono" readonly value="${esc(r.url)}"></div>
       </div>
       <div class="df">
-        <button class="btn sm" onclick="copiar('${esc(r.url)}','Link copiado!')">Copiar link</button>
-        <button class="btn sm" onclick="window.open('${esc(r.url)}','_blank')">Ver vitrine</button>
-        <button class="btn sm ok" onclick="abrirWhatsApp('${esc(b.cliente_telefone || '')}','Olá! Segue a seleção de balões (${esc(r.codigo)}): ${esc(r.url)}','${esc(b.cliente_nome || '')}')">${IC.send} WhatsApp</button>
+        <button class="btn sm" onclick="copiar('${escJs(r.url)}','Link copiado!')">Copiar link</button>
+        <button class="btn sm" onclick="window.open('${escJs(r.url)}','_blank')">Ver vitrine</button>
+        <button class="btn sm ok" onclick="abrirWhatsApp('${escJs(b.cliente_telefone || '')}','Olá! Segue a seleção de balões (${escJs(r.codigo)}): ${escJs(r.url)}','${escJs(b.cliente_nome || '')}')">${IC.send} WhatsApp</button>
       </div>`);
     if (S.aba === 'catalogo' && S.catSub === 'selecoes') carregarCatalogo('selecoes');
     else render();
@@ -8760,15 +8835,18 @@ function cardKanbanProd(p, colTipo, isPers, isMont) {
   const podeArrastar = !isPers && !isMont;
   const mi = modalidadeInfo(p.modalidade_expedicao || (p.os_canal === 'rota' ? 'entrega_play' : 'retirada_loja'));
   const envolveGas = p.os_escopo === 'mista' || p.os_escopo === 'gas';
+  const ordemCols = p.precisa_personalizacao ? ['separacao', 'personalizacao', 'montagem', 'prontos'] : ['separacao', 'montagem', 'prontos'];
+  const idxCol = ordemCols.indexOf(colTipo);
+  const prevCol = idxCol > 0 ? ordemCols[idxCol - 1] : null;
   const acaoBtn = colTipo === 'separacao'
-    ? `<button class="btn sm pri" style="width:100%" onclick="avancarProd(${p.id},'separacao','concluido')">Separação pronta →</button>`
+    ? `<button class="btn sm pri" style="flex:1" onclick="event.stopPropagation();avancarProd(${p.id},'separacao','concluido')">Separação pronta →</button>`
     : colTipo === 'personalizacao'
-      ? `<button class="btn sm ok" style="width:100%" onclick="avancarProd(${p.id},'personalizacao','concluido')">Personalização pronta →</button>`
+      ? `<button class="btn sm ok" style="flex:1" onclick="event.stopPropagation();avancarProd(${p.id},'personalizacao','concluido')">Personalização pronta →</button>`
       : colTipo === 'montagem'
-        ? `<button class="btn sm ok" style="width:100%" onclick="avancarProd(${p.id},'montagem','concluido')">✓ Pronto → Enviar p/ Expedição</button>`
-        : `<button class="btn sm ok" style="width:100%" onclick="ir('rotas','dia')">📦 Na Expedição (${esc(mi.curto)}) →</button>`;
+        ? `<button class="btn sm ok" style="flex:1" onclick="event.stopPropagation();avancarProd(${p.id},'montagem','concluido')">✓ Pronto → Expedição</button>`
+        : `<button class="btn sm ok" style="flex:1" onclick="event.stopPropagation();ir('rotas','dia')">📦 Ver na Expedição →</button>`;
 
-  return `<div class="pk-card" ${podeArrastar ? `draggable="true" ondragstart="pkDragStart(event,${p.id})" ondragend="this.classList.remove('dragging')"` : ''}>
+  return `<div class="pk-card" ${podeArrastar ? `draggable="true" ondragstart="pkDragStart(event,${p.id})" ondragend="this.classList.remove('dragging')"` : ''} onclick="abrirDetalheProducao(${p.id})" title="Clique para ver a ficha completa ou arraste para outra coluna">
     <div class="between" style="gap:4px">
       <div class="row" style="gap:4px;flex-wrap:wrap">
         ${podeArrastar ? `<span title="Arraste para outra coluna" style="color:var(--muted);font-weight:800;letter-spacing:-1px;user-select:none">⋮⋮</span>` : ''}
@@ -8777,7 +8855,7 @@ function cardKanbanProd(p, colTipo, isPers, isMont) {
       </div>
       <span class="small" style="font-weight:700;color:var(--ink)">${p.hora_entrega ? esc(p.hora_entrega) : dataBR(p.data_entrega)}</span>
     </div>
-    ${p.foto_referencia ? `<img class="pk-thumb" src="${esc(p.foto_referencia)}" alt="${esc(p.titulo)}" onclick="verImagemAmpliada('${esc(p.foto_referencia)}','${esc(p.os_numero + ' · ' + p.titulo)}')">` : ''}
+    ${p.foto_referencia ? `<img class="pk-thumb" draggable="false" src="${esc(p.foto_referencia)}" alt="${esc(p.titulo)}" onclick="event.stopPropagation();verImagemAmpliada('${escJs(p.foto_referencia)}','${escJs(p.os_numero + ' · ' + p.titulo)}')">` : ''}
     <div>
       <div style="font-weight:700;font-size:13.5px;line-height:1.25">${esc(p.titulo)}</div>
       <div class="row" style="gap:5px;flex-wrap:wrap;margin-top:3px">
@@ -8785,14 +8863,14 @@ function cardKanbanProd(p, colTipo, isPers, isMont) {
         <span class="badge ${mi.cor}" style="font-size:10px">${esc(mi.lbl)}</span>
       </div>
     </div>
-    ${envolveGas && !isPers && !isMont ? `<div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;gap:4px">
+    ${envolveGas && !isPers && !isMont ? `<div onclick="event.stopPropagation()" style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;gap:4px">
       <div class="between" style="gap:4px;flex-wrap:wrap">
         ${p.contrato_assinado_em
           ? `<span class="badge ok" style="font-size:10px">📄 Comodato ${esc(p.contrato_codigo || 'OK')} ✓</span>`
-          : `<button type="button" class="btn xs warn" style="font-size:10.5px;padding:2px 7px" onclick="abrirNovoContrato({cliente_id:${Number(p.cliente_id || 0)},pedido_olist:'${esc(p.pedido_gestor || '')}'})">📄 Gerar Comodato</button>`}
+          : `<button type="button" class="btn xs warn" style="font-size:10.5px;padding:2px 7px" onclick="abrirNovoContrato({cliente_id:${Number(p.cliente_id || 0)},pedido_olist:'${escJs(p.pedido_gestor || '')}'})">📄 Gerar Comodato</button>`}
         ${p.cilindro_codigo
           ? `<span class="badge brand mono" style="font-size:10px">🔵 ${esc(p.cilindro_codigo)}${p.cilindro_tipo ? ' · ' + esc(p.cilindro_tipo) : ''}</span>`
-          : (p.parada_id ? `<button type="button" class="btn xs pri" style="font-size:10.5px;padding:2px 7px" onclick="abrirVincularCilindroProd(${p.parada_id},'${esc(p.os_numero)}')">🔗 Vincular Cilindro</button>` : `<span class="badge warn" style="font-size:10px">Sem cilindro</span>`)}
+          : (p.parada_id ? `<button type="button" class="btn xs pri" style="font-size:10.5px;padding:2px 7px" onclick="abrirVincularCilindroProd(${p.parada_id},'${escJs(p.os_numero)}')">🔗 Vincular Cilindro</button>` : `<span class="badge warn" style="font-size:10px">Sem cilindro</span>`)}
       </div>
     </div>` : ''}
     ${p.precisa_personalizacao && (colTipo === 'personalizacao' || isPers || colTipo === 'montagem') ? `<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:7px 9px">
@@ -8800,12 +8878,187 @@ function cardKanbanProd(p, colTipo, isPers, isMont) {
       <div style="font-family:${p.fonte_web_font || "'Great Vibes', cursive"};font-size:22px;line-height:1.2;color:#0f172a;margin-top:2px">"${esc(p.texto_personalizacao || '')}"</div>
     </div>` : ''}
     ${(colTipo === 'separacao' || colTipo === 'montagem') && (p.itens_separacao || []).length ? `<div style="background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:6px 8px">
-      ${p.itens_separacao.slice(0, 4).map((it) => `<div class="small" style="color:var(--ink);font-size:11.5px">• <b>${esc(it.qtd)}×</b> ${esc(it.item)} (${it.modo === 'gas' ? 'Gás' : 'Ar'})</div>`).join('')}
-      ${p.itens_separacao.length > 4 ? `<div class="small" style="font-size:11px">+ ${p.itens_separacao.length - 4} item(ns)...</div>` : ''}
+      ${p.itens_separacao.slice(0, 3).map((it) => `<div class="small" style="color:var(--ink);font-size:11.5px">• <b>${esc(it.qtd)}×</b> ${esc(it.item)} (${it.modo === 'gas' ? 'Gás' : it.modo === 'vazio' ? 'Vazio' : 'Ar'})</div>`).join('')}
+      ${p.itens_separacao.length > 3 ? `<div class="small" style="font-size:11px;color:var(--brand);font-weight:600">+ ${p.itens_separacao.length - 3} item(ns) · clique p/ ver ficha completa</div>` : ''}
     </div>` : ''}
-    ${p.leva_baloes_vazios && colTipo === 'separacao' ? `<span class="badge warn" style="font-size:10.5px">+ Pacotes vazios: ${esc(p.descricao_vazios || 'ver Gestor')}</span>` : ''}
-    <div style="margin-top:auto;padding-top:4px">${acaoBtn}</div>
+    ${p.leva_baloes_vazios ? `<span class="badge warn" style="font-size:10.5px">+ Pacotes vazios: ${esc(p.descricao_vazios || 'ver Gestor')}</span>` : ''}
+    <div class="row" style="margin-top:auto;padding-top:4px;gap:5px" onclick="event.stopPropagation()">
+      ${podeArrastar && prevCol ? `<button class="btn sm ghost" style="padding:0 8px" title="Voltar etapa anterior" onclick="moverColunaProd(${p.id},'${prevCol}')">←</button>` : ''}
+      <button class="btn sm" style="padding:0 9px" title="Abrir ficha completa com todos os detalhes" onclick="abrirDetalheProducao(${p.id})">📋 Ficha</button>
+      ${acaoBtn}
+    </div>
   </div>`;
+}
+
+function abrirDetalheProducao(id) {
+  const p = (S.prodData?.itens || []).find((x) => Number(x.id) === Number(id));
+  if (!p) return toast('Ordem de produção não encontrada.', 'err');
+  const mi = modalidadeInfo(p.modalidade_expedicao || (p.os_canal === 'rota' ? 'entrega_play' : 'retirada_loja'));
+  const envolveGas = p.os_escopo === 'mista' || p.os_escopo === 'gas';
+  const endTxt = [p.parada_endereco || p.cliente_endereco, p.parada_bairro || p.cliente_bairro, p.parada_municipio || p.cliente_cidade].filter(Boolean).join(', ');
+  const etapas = [
+    { key: 'separacao', nome: '1. Separação', st: p.status_separacao, em: p.separado_em },
+    ...(p.precisa_personalizacao ? [{ key: 'personalizacao', nome: '2. Personalização', st: p.status_personalizacao, em: p.personalizado_em }] : []),
+    { key: 'montagem', nome: p.precisa_personalizacao ? '3. Montagem' : '2. Montagem', st: p.status_montagem, em: p.montado_em },
+    { key: 'prontos', nome: p.precisa_personalizacao ? '4. Expedição' : '3. Expedição', st: p.pronto_expedicao ? 'concluido' : 'pendente', em: p.pronto_expedicao ? p.montado_em : null },
+  ];
+  const podeMoverLivre = S.eu?.gestao || ['estoque', 'operacao', 'coordenacao'].includes(S.eu?.funcao);
+  const stCor = (st) => st === 'concluido' ? 'ok' : st === 'em_andamento' ? 'acc' : 'warn';
+  const stLbl = (st) => st === 'concluido' ? 'Concluído ✓' : st === 'em_andamento' ? 'Em andamento' : 'Pendente';
+
+  abrirModal(`
+    <div class="dh">
+      <div>
+        <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:2px">
+          <span class="badge brand mono">${esc(p.os_numero)}</span>
+          <span class="badge mono">Ped. Gestor ${esc(p.pedido_gestor || '—')}</span>
+          <span class="badge ${mi.cor}">${esc(mi.lbl)}</span>
+          ${Number(p.taxa_entrega) > 0 ? `<span class="badge">Taxa ${brl(p.taxa_entrega)}</span>` : ''}
+        </div>
+        <h3 style="margin:2px 0 0">${esc(p.titulo)}</h3>
+        <div class="small">Entrega/Retirada prevista: <b>${dataBR(p.data_entrega)}${p.hora_entrega ? ' às ' + esc(p.hora_entrega) : ''}</b>${p.modelo_codigo || p.selecao_codigo ? ` · Ref. <b class="mono">${esc(p.modelo_codigo || p.selecao_codigo)}</b>` : ''}</div>
+      </div>
+      <button class="btn xs ghost" onclick="fecharModal()">Fechar</button>
+    </div>
+    <div class="db">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin-bottom:14px">
+        ${etapas.map((et) => {
+          const acaoClick = podeMoverLivre
+            ? `moverColunaProd(${p.id},'${et.key}',true)`
+            : ((et.key === 'personalizacao' && S.eu?.funcao === 'personalizacao') || (et.key === 'montagem' && S.eu?.funcao === 'montagem'))
+              ? `avancarProd(${p.id},'${et.key}','concluido')`
+              : '';
+          return `
+          <button type="button" ${acaoClick ? `onclick="${acaoClick}"` : 'disabled'} style="text-align:left;padding:9px 10px;border-radius:10px;border:1.5px solid ${et.st === 'concluido' ? 'var(--ok)' : 'var(--line)'};background:${et.st === 'concluido' ? '#ecfdf5' : '#f8fafc'};cursor:${acaoClick ? 'pointer' : 'default'};opacity:${acaoClick || et.st === 'concluido' ? '1' : '.75'}">
+            <div style="font-size:12px;font-weight:800;color:var(--ink)">${esc(et.nome)}</div>
+            <div class="small" style="color:${et.st === 'concluido' ? 'var(--ok)' : 'var(--muted)'};font-weight:700;margin-top:2px">${stLbl(et.st)}</div>
+            ${et.em ? `<div class="small" style="font-size:10.5px">${esc(String(et.em).slice(11, 16))} · ${dataBR(et.em)}</div>` : `<div class="small" style="font-size:10.5px">${acaoClick ? 'Clique p/ mover' : 'Aguardando'}</div>`}
+          </button>`;
+        }).join('')}
+      </div>
+
+      <div class="grid g2" style="gap:12px;margin-bottom:14px">
+        <div class="card" style="padding:12px;margin:0;background:#fafbfd">
+          <div class="small" style="font-weight:800;color:var(--brand);text-transform:uppercase;margin-bottom:6px">👤 Cliente & Expedição</div>
+          <div style="font-weight:700;font-size:15px">${esc(p.cliente_nome || 'Cliente')}</div>
+          <div class="small" style="margin-top:4px">${endTxt ? `📍 ${esc(endTxt)}` : 'Sem endereço cadastrado'}</div>
+          <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">
+            ${(p.cliente_whatsapp || p.cliente_telefone) ? `<button type="button" class="btn xs ok" onclick="abrirWhatsApp('${escJs(p.cliente_whatsapp || p.cliente_telefone)}','Olá ${escJs(p.cliente_nome || '')}! Sobre seu pedido ${escJs(p.pedido_gestor || p.os_numero)} na Play Balão:','${escJs(p.cliente_nome || '')}')">💬 WhatsApp</button>` : ''}
+            ${endTxt ? `<a class="btn xs" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(endTxt)}" target="_blank" rel="noopener">Maps</a>
+              <a class="btn xs" href="https://waze.com/ul?q=${encodeURIComponent(endTxt)}&navigate=yes" target="_blank" rel="noopener">Waze</a>` : ''}
+          </div>
+          ${p.entregador_app ? `<div class="small" style="margin-top:6px">🚗 <b>App/Entregador:</b> ${esc(p.entregador_app)}</div>` : ''}
+        </div>
+
+        <div class="card" style="padding:12px;margin:0;background:#fff;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center">
+          ${p.foto_referencia
+            ? `<img src="${esc(p.foto_referencia)}" style="max-height:200px;max-width:100%;object-fit:contain;border-radius:10px;cursor:zoom-in" onclick="verImagemAmpliada('${escJs(p.foto_referencia)}','${escJs(p.os_numero + ' · ' + p.titulo)}')">
+               <div class="small" style="margin-top:4px">Clique na foto para ampliar</div>`
+            : `<div class="small" style="padding:20px">Sem foto de referência anexada nesta OS</div>`}
+        </div>
+      </div>
+
+      ${p.precisa_personalizacao ? `<div class="card" style="padding:12px 14px;margin-bottom:12px;background:#fffbeb;border-color:#fde68a">
+        <div class="between" style="gap:6px;flex-wrap:wrap">
+          <b style="color:#92400e">✍ Personalização em Vinil</b>
+          <span class="badge warn">Fonte #${p.fonte_numero || '?'}${p.fonte_nome ? ' · ' + esc(p.fonte_nome) : ''}${p.cor_personalizacao ? ' · Cor ' + esc(p.cor_personalizacao) : ''}</span>
+        </div>
+        <div style="font-family:${p.fonte_web_font || "'Great Vibes', cursive"};font-size:34px;line-height:1.25;color:#0f172a;text-align:center;padding:10px 6px;background:#fff;border-radius:10px;border:1px dashed #fbbf24;margin-top:8px">"${esc(p.texto_personalizacao || '(frase não informada)')}"</div>
+      </div>` : ''}
+
+      ${envolveGas ? `<div class="card" style="padding:12px;margin-bottom:12px;background:#f0f9ff;border-color:#bae6fd">
+        <div class="between" style="gap:8px;flex-wrap:wrap">
+          <div>
+            <b style="color:#0369a1">🔵 Gás Hélio & Contrato de Comodato</b>
+            <div class="small" style="margin-top:3px">
+              Contrato: ${p.contrato_assinado_em ? `<b style="color:var(--ok)">${esc(p.contrato_codigo || 'Comodato')} Assinado ✓</b>` : `<b style="color:var(--err)">Pendente de assinatura</b>`}
+              · Cilindro: ${p.cilindro_codigo ? `<b class="mono">${esc(p.cilindro_codigo)}</b> (${esc(p.cilindro_tipo_nome || p.cilindro_tipo || '')}${p.cilindro_m3 ? ' · ' + numBR(p.cilindro_m3) + ' m³' : ''}${p.cilindro_serie ? ' · Série ' + esc(p.cilindro_serie) : ''})` : `<b style="color:var(--warn)">Ainda não vinculado</b>`}
+            </div>
+          </div>
+          <div class="row" style="gap:6px;flex-wrap:wrap">
+            ${!p.contrato_assinado_em ? `<button type="button" class="btn xs warn" onclick="fecharModal();abrirNovoContrato({cliente_id:${Number(p.cliente_id || 0)},pedido_olist:'${escJs(p.pedido_gestor || '')}'})">📄 Gerar / Enviar Comodato</button>` : ''}
+            ${p.parada_id ? `<button type="button" class="btn xs pri" onclick="fecharModal();abrirVincularCilindroProd(${p.parada_id},'${escJs(p.os_numero)}')">🔗 ${p.cilindro_codigo ? 'Trocar Cilindro' : 'Vincular Cilindro'}</button>` : ''}
+          </div>
+        </div>
+      </div>` : ''}
+
+      <div style="margin-bottom:12px">
+        <div class="between" style="margin-bottom:6px">
+          <b>📦 Lista Completa de Separação (${(p.itens_separacao || []).length} item(ns))</b>
+          ${p.leva_baloes_vazios ? `<span class="badge warn">+ Pacotes vazios inclusos</span>` : ''}
+        </div>
+        ${(p.itens_separacao || []).length ? `<div class="card flush">
+          ${p.itens_separacao.map((it) => `<div class="item-row" style="padding:8px 12px">
+            <div class="row" style="gap:9px;flex:1;min-width:180px">
+              ${it.sku_foto ? `<img src="${esc(it.sku_foto)}" style="width:44px;height:44px;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer" onclick="verImagemAmpliada('${escJs(it.sku_foto)}','${escJs(it.item)}')">` : ''}
+              <div>
+                <div style="font-weight:700;font-size:13.5px">${esc(it.qtd)}× ${esc(it.item)} ${it.codigo_sku ? `<span class="mono small">[${esc(it.codigo_sku)}]</span>` : ''}</div>
+                <div class="small">${it.modo === 'gas' ? '🎈 Cheio c/ Gás Hélio' : it.modo === 'vazio' ? '📦 Balão Vazio' : '💨 Cheio c/ Ar'}${it.sku_marca ? ' · ' + esc(it.sku_marca) : ''}${it.sku_tamanho ? ' · ' + esc(it.sku_tamanho) : ''}${it.sku_obs ? ' · <b>' + esc(it.sku_obs) + '</b>' : ''}</div>
+              </div>
+            </div>
+          </div>`).join('')}
+        </div>` : `<div class="card" style="padding:10px;background:#f8fafc"><span class="small">Nenhum insumo detalhado — confira o pedido <b>${esc(p.pedido_gestor || '—')}</b> no Gestor e a foto de referência acima.</span></div>`}
+        ${p.leva_baloes_vazios ? `<div class="card" style="padding:10px 12px;margin-top:8px;background:#fffbeb;border-color:#fde68a"><b>🛍 Pacotes / Balões Vazios do Gestor:</b> ${esc(p.descricao_vazios || 'Conferir itens vazios no pedido do Gestor')}</div>` : ''}
+      </div>
+
+      ${(p.instrucoes_montagem || p.os_obs) ? `<div class="card" style="padding:10px 12px;background:#f8fafc"><b>📝 Instruções / Observações:</b> ${esc(p.instrucoes_montagem || p.os_obs)}</div>` : ''}
+    </div>
+    <div class="df" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
+      <div class="row" style="gap:6px;flex-wrap:wrap">
+        <button type="button" class="btn sm" onclick="imprimirFichaProducao(${p.id})">🖨 Imprimir Ficha / Comprovante</button>
+        ${p.pronto_expedicao ? `<button type="button" class="btn sm ok" onclick="fecharModal();ir('rotas','dia')">📦 Abrir na Expedição →</button>` : ''}
+      </div>
+      <div class="row" style="gap:6px;flex-wrap:wrap">
+        ${!p.pronto_expedicao && podeMoverLivre ? `<button type="button" class="btn sm ok" onclick="moverColunaProd(${p.id},'prontos',true)">✓ Marcar Tudo Pronto → Expedição</button>` : ''}
+        <button type="button" class="btn sm ghost" onclick="fecharModal()">Fechar</button>
+      </div>
+    </div>`, { wide: true });
+}
+
+function imprimirFichaProducao(id) {
+  const p = (S.prodData?.itens || []).find((x) => Number(x.id) === Number(id));
+  if (!p) return;
+  const mi = modalidadeInfo(p.modalidade_expedicao || (p.os_canal === 'rota' ? 'entrega_play' : 'retirada_loja'));
+  const endTxt = [p.parada_endereco || p.cliente_endereco, p.parada_bairro || p.cliente_bairro, p.parada_municipio || p.cliente_cidade].filter(Boolean).join(', ');
+  const w = window.open('', '_blank', 'width=820,height=920');
+  if (!w) return toast('Permita pop-ups para imprimir a ficha.', 'err');
+  w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Ficha ${esc(p.os_numero)} · Play Balão</title>
+  <style>body{font-family:Arial,sans-serif;padding:22px;color:#0f172a;max-width:760px;margin:0 auto}
+  .hd{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0b3d52;padding-bottom:10px;margin-bottom:14px}
+  .box{border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:12px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  table{width:100%;border-collapse:collapse;margin-top:6px}th,td{border:1px solid #cbd5e1;padding:7px;font-size:13px;text-align:left}
+  .sig{margin-top:26px;border-top:1px dashed #64748b;padding-top:14px;display:flex;justify-content:space-between;gap:24px}
+  .sig div{flex:1;border-top:1px solid #0f172a;padding-top:5px;margin-top:34px;font-size:12px;text-align:center}
+  </style></head><body>
+  <div class="hd"><div><h2 style="margin:0;color:#0b3d52">PLAY BALÃO · FICHA DE PRODUÇÃO & COMPROVANTE</h2><small>Rua Ten. Francisco Ferreira de Souza, 1539-C · Hauer · Curitiba/PR</small></div>
+  <div style="text-align:right"><b>${esc(p.os_numero)}</b><br>Pedido Gestor: <b>${esc(p.pedido_gestor || '—')}</b></div></div>
+  <div class="box grid">
+    <div><b>Cliente:</b> ${esc(p.cliente_nome || '—')}<br><b>Telefone:</b> ${esc(p.cliente_whatsapp || p.cliente_telefone || '—')}<br><b>Endereço:</b> ${esc(endTxt || 'Retirada na Loja')}</div>
+    <div><b>Modalidade:</b> ${esc(mi.lbl)}<br><b>Data / Hora:</b> ${dataBR(p.data_entrega)} ${esc(p.hora_entrega || '')}<br><b>Taxa entrega:</b> ${Number(p.taxa_entrega) > 0 ? brl(p.taxa_entrega) : 'Isento'}</div>
+  </div>
+  <div class="box"><b>Trabalho / Decoração:</b> ${esc(p.titulo)} ${p.modelo_codigo || p.selecao_codigo ? `(${esc(p.modelo_codigo || p.selecao_codigo)})` : ''}
+    ${p.precisa_personalizacao ? `<br><b>Personalização:</b> "${esc(p.texto_personalizacao || '')}" · Fonte #${p.fonte_numero || '?'} · Cor ${esc(p.cor_personalizacao || '—')}` : ''}
+    ${p.cilindro_codigo ? `<br><b>Cilindro Vinculado:</b> ${esc(p.cilindro_codigo)} (${esc(p.cilindro_tipo_nome || p.cilindro_tipo || '')})` : ''}
+    ${p.leva_baloes_vazios ? `<br><b>+ Pacotes Vazios:</b> ${esc(p.descricao_vazios || 'Conferir pedido Gestor')}` : ''}
+    ${p.instrucoes_montagem || p.os_obs ? `<br><b>Obs.:</b> ${esc(p.instrucoes_montagem || p.os_obs)}` : ''}
+  </div>
+  ${(p.itens_separacao || []).length ? `<div class="box"><b>Itens para Separação & Montagem</b><table><tr><th>Check</th><th>Qtd</th><th>Descrição</th><th>Modo</th><th>Localização</th></tr>
+    ${p.itens_separacao.map((it) => `<tr><td>☐</td><td><b>${esc(it.qtd)}×</b></td><td>${esc(it.item)} ${it.codigo_sku ? `[${esc(it.codigo_sku)}]` : ''}</td><td>${it.modo === 'gas' ? 'Gás Hélio' : 'Ar'}</td><td>${esc(it.sku_obs || '—')}</td></tr>`).join('')}
+  </table></div>` : ''}
+  <div class="sig"><div>Separado / Conferido · Play Balão</div><div>Recebido por (Cliente / Motorista App) · Data ____/____/______</div></div>
+  <script>window.onload=()=>window.print();<\/script></body></html>`);
+  w.document.close();
+}
+
+async function moverColunaProd(id, colDest, reabrirModal = false) {
+  try {
+    const r = await api(`/api/producao/${id}/etapa`, { method: 'POST', body: { coluna_destino: colDest } });
+    const nomes = { separacao: 'Separação', personalizacao: 'Personalização', montagem: 'Montagem', prontos: 'Prontos / Expedição' };
+    toast(r?.enviado_expedicao ? '✓ Pronto! Enviado automaticamente para a Expedição!' : `Movido para "${nomes[colDest] || colDest}"!`, 'ok');
+    await carregarProducao();
+    if (reabrirModal) abrirDetalheProducao(id);
+  } catch (e) { toast(e.message, 'err'); }
 }
 
 async function abrirVincularCilindroProd(paradaId, osNum) {
@@ -8911,19 +9164,19 @@ function telaProducao() {
     ${!d ? `<div class="card"><div class="sub">Carregando esteira de produção...</div></div>` : `
     <div class="small" style="margin-bottom:8px;color:var(--muted)">💡 <b>Kanban interativo:</b> arraste qualquer cartão entre as colunas ou clique no botão do cartão para avançar a etapa.</div>
     <div class="prod-kanban">
-      <div class="pk-col ${isEst ? 'focus' : ''}" ondragover="event.preventDefault();this.classList.add('drop-over')" ondragleave="this.classList.remove('drop-over')" ondrop="pkDrop(event,'separacao')">
+      <div class="pk-col ${isEst ? 'focus' : ''}" ondragover="pkDragOver(event,this)" ondragleave="pkDragLeave(event,this)" ondrop="pkDrop(event,'separacao')">
         <div class="pk-hd" style="border-color:#0284c7"><b>1. Separação · Estoque</b><span class="badge brand">${colSep.length}</span></div>
         ${colSep.map((p) => cardKanbanProd(p, 'separacao', false, false)).join('') || `<div class="small" style="text-align:center;padding:24px">Sem pendências ✓</div>`}
       </div>
-      <div class="pk-col" ondragover="event.preventDefault();this.classList.add('drop-over')" ondragleave="this.classList.remove('drop-over')" ondrop="pkDrop(event,'personalizacao')">
+      <div class="pk-col" ondragover="pkDragOver(event,this)" ondragleave="pkDragLeave(event,this)" ondrop="pkDrop(event,'personalizacao')">
         <div class="pk-hd" style="border-color:#d97706"><b>2. Personalização · Vinil</b><span class="badge warn">${colPers.length}</span></div>
         ${colPers.map((p) => cardKanbanProd(p, 'personalizacao', false, false)).join('') || `<div class="small" style="text-align:center;padding:24px">Sem pendências ✓</div>`}
       </div>
-      <div class="pk-col" ondragover="event.preventDefault();this.classList.add('drop-over')" ondragleave="this.classList.remove('drop-over')" ondrop="pkDrop(event,'montagem')">
+      <div class="pk-col" ondragover="pkDragOver(event,this)" ondragleave="pkDragLeave(event,this)" ondrop="pkDrop(event,'montagem')">
         <div class="pk-hd" style="border-color:#7c3aed"><b>3. Montagem · Balão</b><span class="badge acc">${colMont.length}</span></div>
         ${colMont.map((p) => cardKanbanProd(p, 'montagem', false, false)).join('') || `<div class="small" style="text-align:center;padding:24px">Sem pendências ✓</div>`}
       </div>
-      <div class="pk-col" ondragover="event.preventDefault();this.classList.add('drop-over')" ondragleave="this.classList.remove('drop-over')" ondrop="pkDrop(event,'prontos')">
+      <div class="pk-col" ondragover="pkDragOver(event,this)" ondragleave="pkDragLeave(event,this)" ondrop="pkDrop(event,'prontos')">
         <div class="pk-hd" style="border-color:#047857"><b>4. Prontos / Expedição</b><span class="badge ok">${colPront.length}</span></div>
         ${colPront.map((p) => cardKanbanProd(p, 'prontos', false, false)).join('') || `<div class="small" style="text-align:center;padding:24px">Nenhum pronto ainda</div>`}
       </div>
@@ -8934,7 +9187,18 @@ let _pkDragId = null;
 function pkDragStart(ev, id) {
   _pkDragId = id;
   ev.currentTarget.classList.add('dragging');
-  try { ev.dataTransfer.setData('text/plain', String(id)); } catch {}
+  try {
+    ev.dataTransfer.effectAllowed = 'move';
+    ev.dataTransfer.setData('text/plain', String(id));
+  } catch {}
+}
+function pkDragOver(ev, el) {
+  ev.preventDefault();
+  try { ev.dataTransfer.dropEffect = 'move'; } catch {}
+  el.classList.add('drop-over');
+}
+function pkDragLeave(ev, el) {
+  if (!el.contains(ev.relatedTarget)) el.classList.remove('drop-over');
 }
 async function pkDrop(ev, colDest) {
   ev.preventDefault();
@@ -8942,12 +9206,7 @@ async function pkDrop(ev, colDest) {
   const id = _pkDragId || Number(ev.dataTransfer?.getData('text/plain') || 0);
   _pkDragId = null;
   if (!id) return;
-  try {
-    const r = await api(`/api/producao/${id}/etapa`, { method: 'POST', body: { coluna_destino: colDest } });
-    const nomes = { separacao: 'Separação', personalizacao: 'Personalização', montagem: 'Montagem', prontos: 'Prontos / Expedição' };
-    toast(r?.enviado_expedicao ? '✓ Pronto! Enviado automaticamente para a Expedição!' : `Cartão movido para "${nomes[colDest] || colDest}"!`, 'ok');
-    await carregarProducao();
-  } catch (e) { toast(e.message, 'err'); }
+  await moverColunaProd(id, colDest, false);
 }
 
 async function avancarProd(id, etapa, status) {

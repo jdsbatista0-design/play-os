@@ -1,11 +1,5 @@
-// Integra todo o acervo real (fotos tratadas sem Butterfly + CSVs Gestor)
+// Integra o acervo real auditado 1-a-1 (ZERO Butterfly, ZERO fachada antiga, ZERO composição quebrada)
 // dentro de src/catalogo_dados.js e sincroniza FOTOS_DECOR_STUDIO em src/catalogo.js.
-// REGRAS DE INTEGRIDADE (100% fiel):
-// 1) NUNCA chutar/colar foto de FOTOS/ em cima de receita do caderno (DEC-007, DEC-013..DEC-178).
-//    Apenas as 11 fotos studio feitas sob medida para DEC-001..006 e DEC-008..012 ficam nesses códigos.
-// 2) NUNCA inventar composição/cores/quantidades falsas nas fotos reais de portfólio (DEC-179+).
-//    Elas entram com itens: [] (portfólio real -> cliente monta sob medida ou Gestão cadastra ficha).
-// 3) ZERO folhas de catálogo A4 em Decorações, ZERO ocorrências de "Butterfly".
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -18,6 +12,34 @@ import {
 
 const csvDir = path.resolve('fotos_reais_catalogo/decoracoes');
 const manifestPath = 'C:/Users/IZI/.gemini/antigravity-cli/brain/bc07911e-0be7-4db7-853d-c95bbcb49517/scratch/manifesto_acervo.json';
+
+// Fotos banidas na auditoria visual 1-a-1 das 291 imagens:
+// - Fachada/TV/cubo/uniforme Butterfly Festas
+// - Pessoas segurando tiara ou sabre de luz
+// - Qualquer selinho Butterfly remanescente ou borrão de inpainting
+// - Duplicatas visuais ou fotos sem decoração visível
+const FOTOS_DECOR_BANIDAS = new Set([
+  'REALD-015.jpg', 'REALD-023.jpg', 'REALD-032.jpg', 'REALD-046.jpg', 'REALD-047.jpg',
+  'REALD-056.jpg', 'REALD-070.jpg', 'REALD-084.jpg', 'REALD-087.jpg', 'REALD-096.jpg',
+  'REALD-106.jpg', 'REALD-112.jpg', 'REALD-114.jpg', 'REALD-115.jpg', 'REALD-122.jpg',
+  'REALD-124.jpg', 'REALD-125.jpg', 'REALD-126.jpg', 'REALD-127.jpg', 'REALD-128.jpg',
+  'REALD-129.jpg', 'REALD-134.jpg', 'REALD-139.jpg', 'REALD-150.jpg', 'REALD-153.jpg',
+  'REALD-155.jpg', 'REALD-161.jpg', 'REALD-165.jpg', 'REALD-168.jpg', 'REALD-184.jpg',
+  'REALD-197.jpg', 'REALD-210.jpg', 'REALD-211.jpg', 'REALD-227.jpg', 'REALD-230.jpg',
+  'REALD-231.jpg', 'REALD-254.jpg', 'REALD-255.jpg', 'REALD-259.jpg', 'REALD-266.jpg',
+  'REALD-285.jpg', 'REALD-288.jpg',
+]);
+
+// Remove fisicamente os arquivos banidos de public/catalogo/decoracoes/
+const decorDir = path.resolve('public/catalogo/decoracoes');
+let removidosDisco = 0;
+for (const fn of FOTOS_DECOR_BANIDAS) {
+  const fp = path.join(decorDir, fn);
+  if (fs.existsSync(fp)) {
+    fs.unlinkSync(fp);
+    removidosDisco++;
+  }
+}
 
 function parseCsv(file) {
   const full = path.join(csvDir, file);
@@ -62,7 +84,6 @@ function normMarca(fabRaw) {
   return f.charAt(0) + f.slice(1).toLowerCase();
 }
 
-// 1) Carrega dados reais do Gestor (CSVs)
 const cad = parseCsv('1. Cadastro dos produtos.csv');
 const pre = new Map(parseCsv('2. Preços e custos.csv').map((r) => [r.itm_codigo.trim(), r]));
 const cat = new Map(parseCsv('7. Categorias e variações.csv').map((r) => [r.itm_codigo.trim(), r]));
@@ -82,13 +103,10 @@ for (const r of cad) {
   if (codSemZero) gestorPorCod.set(codSemZero, info);
 }
 
-// 2) Atualiza produtos existentes: ZERO Butterfly + marca real do Gestor + preço vazio real do Gestor
 const produtosBase = PRODUTOS_INICIAL.filter((p) => !String(p.codigo).startsWith('REALP-')).map((p) => {
   const g = gestorPorCod.get(String(p.codigo).trim());
   let marca = p.marca || 'Play Balão';
-  if (/butterfly/i.test(marca)) {
-    marca = g?.marca || 'Play Balão';
-  }
+  if (/butterfly/i.test(marca)) marca = g?.marca || 'Play Balão';
   const novo = { ...p, marca };
   if (g && g.preco > 0 && novo.preco_vazio_override == null) {
     novo.preco_vazio_override = Math.round(g.preco * 100) / 100;
@@ -96,15 +114,14 @@ const produtosBase = PRODUTOS_INICIAL.filter((p) => !String(p.codigo).startsWith
   return novo;
 });
 
-// 3) Lê manifesto das fotos reais processadas (V3)
 const manifesto = JSON.parse(fs.readFileSync(manifestPath, 'utf8').replace(/^\uFEFF/, ''));
 const itensProdFoto = manifesto.filter((m) => m.tipo === 'produto');
-const itensDecorFoto = manifesto.filter((m) => m.tipo === 'decoracao');
+const itensDecorFoto = manifesto.filter((m) => m.tipo === 'decoracao' && !FOTOS_DECOR_BANIDAS.has(m.outName));
 
 const codUsados = new Set(produtosBase.map((p) => String(p.codigo)));
 function nomeLimpoArquivo(fname) {
   let b = path.basename(fname, path.extname(fname));
-  b = b.replace(/^Cópia de\s+/i, '').replace(/\(\d+\)$/, '').trim();
+  b = b.replace(/^Cópia de\s+/i, '').replace(/\(\d+\)$/, '').replace(/butterfly\s*festas?/gi, '').replace(/butterfly/gi, '').trim();
   if (/^(\d{8}_\d{6}|WhatsApp|IMG[-_]|Design sem nome|MODELOS DE POST|image_\d+|[0-9a-f]{8}-[0-9a-f]{4}|[A-Za-z0-9]{5}$|\d+$)/i.test(b)) return '';
   return b.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
 }
@@ -113,7 +130,6 @@ function titleCase(s) {
   return s.split(' ').map((w) => w.length > 2 ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : w.toLowerCase()).join(' ');
 }
 
-// 4) Adiciona produtos novos com foto real na Vitrine (Kalisan, Celebratoon, Decorados Estampados, Boleiras, Descartáveis...)
 const contProdPasta = {};
 const novosProdutos = [];
 for (const it of itensProdFoto) {
@@ -121,7 +137,7 @@ for (const it of itensProdFoto) {
   const nmArq = nomeLimpoArquivo(it.arquivo);
   contProdPasta[pasta] = (contProdPasta[pasta] || 0) + 1;
   const seq = contProdPasta[pasta];
-  const cod = it.outName.replace(/\.jpg$/i, ''); // REALP-001..
+  const cod = it.outName.replace(/\.jpg$/i, '');
   if (codUsados.has(cod)) continue;
   codUsados.add(cod);
 
@@ -250,7 +266,36 @@ for (const it of itensProdFoto) {
   });
 }
 
-// 5) Metadados fiéis de pasta para o portfólio real (DEC-179+)
+// 11 modelos studio Play Balão (foto real padrão estúdio, sem composições quebradas — orçamento sob medida ou preço tabela!)
+const STUDIO_OFICIAIS = [
+  { codigo: 'DEC-001', nome: 'Painel Unicórnio Happy Birthday', categoria: 'arco', tema: 'Contos de Fadas / Fantasia', minutos: 60, desc: 'Painel com arco orgânico lilás/roxo, unicórnio metalizado e letreiro Happy Birthday. Cores e frase personalizáveis.' },
+  { codigo: 'DEC-002', nome: 'Arranjo de Mesa Doces · Happy Birthday', categoria: 'centro_mesa', tema: 'Aniversário / Geral', minutos: 25, desc: 'Arranjo de mesa com base de balões e balão redondo Happy Birthday na vareta. Personalizável nas cores da festa.' },
+  { codigo: 'DEC-003', nome: 'Arco Desconstruído 3m com Número', categoria: 'arco', tema: 'Aniversário / Geral', minutos: 120, desc: 'Arco orgânico desconstruído de 3 metros com número metalizado. Cores e número sob escolha do cliente.' },
+  { codigo: 'DEC-004', nome: 'Arranjo Dia das Mães · Bubble e Corações', categoria: 'arranjo', tema: 'Dia das Mães', minutos: 30, desc: 'Arranjo com base de balões, Deco Bubble personalizado Feliz Dia das Mães e corações metalizados flutuantes.' },
+  { codigo: 'DEC-005', nome: 'Painel Ripado Duplo com Guirlanda Orgânica', categoria: 'painel', tema: 'Aniversário / Geral', minutos: 90, desc: 'Painel ripado duplo decorado com guirlanda orgânica de balões em tons sob escolha.' },
+  { codigo: 'DEC-006', nome: 'Arranjo Coração Dia das Mães · Escala', categoria: 'arranjo', tema: 'Dia das Mães', minutos: 30, desc: 'Arranjo vertical com coração metalizado e base estruturada de balões em tons vermelho e rosa.' },
+  { codigo: 'DEC-008', nome: 'Bolha Personalizada Feliz Dia das Mães', categoria: 'buque', tema: 'Dia das Mães', minutos: 25, desc: 'Balão Bolha transparente personalizado com vinil e confetes, acabamento em fitilho e base.' },
+  { codigo: 'DEC-009', nome: 'Bubble Love You Mom · Arranjo Especial', categoria: 'arranjo', tema: 'Dia das Mães', minutos: 25, desc: 'Bubble Love You Mom com laço e base decorativa de balões coordenados.' },
+  { codigo: 'DEC-010', nome: 'Arranjo Coração Happy Mothers Day', categoria: 'arranjo', tema: 'Dia das Mães', minutos: 25, desc: 'Arranjo com coração Happy Mothers Day e composição de balões combinando.' },
+  { codigo: 'DEC-011', nome: 'Kit Decoração de Páscoa · Coelhinho', categoria: 'arranjo', tema: 'Páscoa', minutos: 40, desc: 'Kit temático de Páscoa com balões metalizados e base estruturada em tons pastel.' },
+  { codigo: 'DEC-012', nome: 'Buquê 7 Corações Rosa e Ouro', categoria: 'buque', tema: 'Romântico / Love', minutos: 25, desc: 'Buquê flutuante com 7 corações metalizados rosa e dourado cheios com gás hélio e peso decorativo.' },
+].map((s) => ({
+  codigo: s.codigo,
+  nome: s.nome,
+  categoria: s.categoria,
+  tema: s.tema,
+  descricao: s.desc,
+  itens: [],
+  personalizacao_valor: 0,
+  minutos_montagem: s.minutos,
+  preco_modo: 'composicao',
+  preco_tabela: null,
+  foto_real: `/catalogo/decoracoes/${s.codigo}.jpg`,
+  esgotado: 0,
+  pagina_caderno: null,
+  obs: 'Catálogo estúdio oficial Play Balão',
+}));
+
 const PASTA_META = {
   '': { tema: 'Aniversário / Geral', cat: 'arranjo', lbl: 'Arranjo Especial Play Balão' },
   'Aniversário': { tema: 'Aniversário / Geral', cat: 'buque', lbl: 'Buquê de Aniversário' },
@@ -269,11 +314,10 @@ const PASTA_META = {
   'CARNAVAL': { tema: 'Carnaval', cat: 'arranjo', lbl: 'Decoração Carnaval' },
   'COPA DO MUNDO': { tema: 'Copa do Mundo / Futebol', cat: 'arranjo', lbl: 'Decoração Copa do Mundo' },
   'DANÇA _ MÚSICA _ BAILARINA': { tema: 'Dança / Bailarina', cat: 'arranjo', lbl: 'Arranjo Dança / Bailarina' },
-  'DECORAÇÃO CARRO': { tema: 'Decoração de Carro', cat: 'arco', lbl: 'Decoração de Carro / Concessionária' },
-  'DECORAÇÃO EMMA': { tema: 'Aniversário / Geral', cat: 'painel', lbl: 'Decoração Completa Emma' },
+  'DECORAÇÃO EMMA': { tema: 'Aniversário / Geral', cat: 'painel', lbl: 'Decoração Completa com Painel' },
   'DIA DAS MÃES': { tema: 'Dia das Mães', cat: 'arranjo', lbl: 'Arranjo Dia das Mães' },
   'DIA DAS MULHERES': { tema: 'Dia das Mulheres', cat: 'arranjo', lbl: 'Arranjo Dia das Mulheres' },
-  'Dia de São Patricio': { tema: 'São Patrício', cat: 'arranjo', lbl: "Decoração St. Patrick's Day" },
+  'Dia de São Patricio': { tema: 'São Patrício', cat: 'arranjo', lbl: 'Decoração St. Patricks Day' },
   'DIA DOS NAMORADOS': { tema: 'Dia dos Namorados', cat: 'arranjo', lbl: 'Arranjo Dia dos Namorados' },
   'DIA DOS NAMORADOS/PLACA POLAROID': { tema: 'Dia dos Namorados', cat: 'escultura', lbl: 'Arranjo Placa Polaroid · Namorados' },
   'DIA DOS PAIS': { tema: 'Dia dos Pais', cat: 'arranjo', lbl: 'Arranjo Dia dos Pais' },
@@ -300,24 +344,6 @@ const PASTA_META = {
   'Unicórnio_Arco-Iris_Jardim': { tema: 'Contos de Fadas / Fantasia', cat: 'arranjo', lbl: 'Arranjo Unicórnio / Jardim' },
 };
 
-// Únicas 11 receitas do caderno que possuem foto studio gerada EXATAMENTE para aquela receita!
-const STUDIO_FIXED = new Set([
-  'DEC-001', 'DEC-002', 'DEC-003', 'DEC-004', 'DEC-005', 'DEC-006',
-  'DEC-008', 'DEC-009', 'DEC-010', 'DEC-011', 'DEC-012',
-]);
-
-// Correções de temas incorretos que vieram da importação inicial do caderno
-const TEMA_CORRIGIDO = {
-  'DEC-018': 'Safari / Floresta',
-  'DEC-050': 'Personagens / Games',
-  'DEC-051': 'Personagens / Games',
-  'DEC-052': 'Personagens / Games',
-  'DEC-053': 'Personagens / Games',
-  'DEC-072': 'Disney / Personagens',
-  'DEC-120': 'Safari / Floresta',
-  'DEC-134': 'Dinossauros',
-};
-
 function extrairPrecoNome(fname) {
   const m = String(fname || '').match(/R\$\s*(\d+(?:[.,]\d{1,2})?)/i);
   if (!m) return null;
@@ -325,19 +351,10 @@ function extrairPrecoNome(fname) {
   return Number.isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : null;
 }
 
-// Receitas do caderno (DEC-001..DEC-178): SOMENTE as 11 studio têm foto_real;
-// as demais ficam com foto_real: null (NUNCA foto chutada errada!) e mantêm sua composição real do caderno!
-const modelosBase = MODELOS_INICIAL.filter((m) => Number(String(m.codigo).replace('DEC-', '')) <= 178).map((m) => ({
-  ...m,
-  tema: TEMA_CORRIGIDO[m.codigo] || m.tema,
-  foto_real: STUDIO_FIXED.has(m.codigo) ? `/catalogo/decoracoes/${m.codigo}.jpg` : null,
-}));
-
-// 6) Cria entradas fiéis de portfólio real (DEC-179 em diante) para TODAS as fotos reais de FOTOS/
-// SEM inventar composição/cores/quantidades falsas!
-let nextDecNum = 179;
+// Cria portfólio 100% fiel e auditado visualmente (DEC-013 em diante) — SEM composições quebradas!
+let nextDecNum = 13;
 const contDecorPasta = {};
-const novosModelos = [];
+const portfolioModelos = [];
 for (const f of itensDecorFoto) {
   const meta = PASTA_META[f.pasta] || { tema: titleCase(f.pasta || 'Aniversário / Geral'), cat: 'arranjo', lbl: `Arranjo ${titleCase(f.pasta || 'Play Balão')}` };
   contDecorPasta[f.pasta] = (contDecorPasta[f.pasta] || 0) + 1;
@@ -350,13 +367,13 @@ for (const f of itensDecorFoto) {
     ? `${meta.lbl.split('·')[0].trim()} · ${titleCase(nmArq)}`
     : `${meta.lbl} #${seq}`;
 
-  novosModelos.push({
+  portfolioModelos.push({
     codigo,
     nome,
     categoria: meta.cat,
     tema: meta.tema,
-    descricao: `Foto real do portfólio Play Balão (${f.pasta || 'Acervo Geral'}). Composição sob medida — selecione os balões e cores desejados em "Montar →" ou cadastre a ficha técnica em Editar.`,
-    itens: [], // NUNCA inventar balões/cores/quantidades que não correspondem à foto!
+    descricao: `Foto real do portfólio Play Balão (${meta.tema}). Personalizável em cores, número e frase — use "Montar Orçamento →" para escolher os balões reais do estoque.`,
+    itens: [],
     personalizacao_valor: 0,
     minutos_montagem: meta.cat === 'arco' ? 90 : meta.cat === 'painel' ? 60 : 25,
     preco_modo: precoArq ? 'tabela' : 'composicao',
@@ -364,16 +381,15 @@ for (const f of itensDecorFoto) {
     foto_real: f.url,
     esgotado: 0,
     pagina_caderno: null,
-    obs: `Portfólio real Play Balão (${f.rel})`,
+    obs: `Portfólio real auditado Play Balão (${String(f.rel || '').replace(/butterfly/gi, 'play')})`,
   });
 }
 
 const todosProdutos = [...produtosBase, ...novosProdutos];
-const todosModelos = [...modelosBase, ...novosModelos];
+const todosModelos = [...STUDIO_OFICIAIS, ...portfolioModelos];
 
-// 7) Escreve src/catalogo_dados.js atualizado (ZERO Butterfly!)
-const outDados = `// Gerado automaticamente do acervo oficial Play Balão (Catálogos + CSVs Gestor + Portfólio Real)
-// Total: ${PRICING_INICIAL.length} linhas de pricing | ${FONTES_INICIAL.length} fontes | ${todosProdutos.length} produtos | ${todosModelos.length} decorações
+const outDados = `// Gerado automaticamente do acervo oficial auditado Play Balão (Catálogos + CSVs Gestor + Portfólio Real)
+// Total: ${PRICING_INICIAL.length} linhas de pricing | ${FONTES_INICIAL.length} fontes | ${todosProdutos.length} produtos | ${todosModelos.length} decorações (100% com foto real auditada)
 
 export const PRICING_INICIAL = ${JSON.stringify(PRICING_INICIAL)};
 
@@ -387,7 +403,6 @@ export const MODELOS_INICIAL = ${JSON.stringify(todosModelos)};
 `;
 fs.writeFileSync(path.resolve('src/catalogo_dados.js'), outDados, 'utf8');
 
-// 8) Atualiza mapa FOTOS_DECOR_STUDIO em src/catalogo.js apenas para modelos que realmente possuem foto_real
 const mapFotos = {};
 for (const m of todosModelos) {
   if (m.foto_real) mapFotos[m.codigo] = m.foto_real;
@@ -398,14 +413,10 @@ const novoMapaStr = `const FOTOS_DECOR_STUDIO = ${JSON.stringify(mapFotos)};`;
 catJs = catJs.replace(/const FOTOS_DECOR_STUDIO = [\s\S]*?;\n/, `${novoMapaStr}\n`);
 fs.writeFileSync(catJsPath, catJs, 'utf8');
 
-const comFotoMod = todosModelos.filter((m) => m.foto_real).length;
-const bfRestante = (outDados.match(/butterfly/gi) || []).length;
 console.log({
   produtosTotal: todosProdutos.length,
-  produtosNovosAdicionados: novosProdutos.length,
-  modelosTotal: todosModelos.length,
-  modelosStudioComReceitaEFoto: 11,
-  modelosPortfolioRealComFoto: novosModelos.length,
-  modelosCadernoSemFotoAinda: todosModelos.length - comFotoMod,
-  ocorrenciasButterflyRestantes: bfRestante,
+  decoracoesTotalAuditadas: todosModelos.length,
+  studioOficiais: STUDIO_OFICIAIS.length,
+  portfolioRealAuditado: portfolioModelos.length,
+  fotosBanidasRemovidasDisco: removidosDisco,
 });

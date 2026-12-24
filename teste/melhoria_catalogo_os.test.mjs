@@ -133,18 +133,18 @@ test('Etapa 2: Catálogo Digital (1.435 SKUs, 62 esgotados, filtros combinados, 
   const htmlVitPos = await Cat.paginaVitrinePublica(env, sel.token);
   assert.ok(!htmlVitPos.includes(alvo.codigo), 'Item esgotado após envio deve sumir da vitrine pública');
 
-  // 469 decorações oficiais (178 receitas do caderno + 291 fotos reais do portfólio Play Balão, 302 com foto fiel e zero itens R$ 0,00!)
+  // 260 decorações oficiais 100% auditadas visualmente (11 estúdio + 249 portfólio real, ZERO Butterfly, ZERO composição quebrada!)
   const mods = await Cat.listarModelos(env, uGestao);
-  assert.equal(mods.total, 469, 'Deve conter as 469 decorações oficiais (178 receitas + 291 portfólio real)');
+  assert.equal(mods.total, 260, 'Deve conter as 260 decorações oficiais auditadas (11 estúdio + 249 portfólio real)');
   const comFoto = mods.itens.filter((x) => Boolean(x.foto_real)).length;
-  assert.equal(comFoto, 302, `Deve ter 302 decorações com foto real fiel (11 studio + 291 portfólio), veio ${comFoto}`);
+  assert.equal(comFoto, 260, `Todas as 260 decorações devem ter foto real auditada, veio ${comFoto}`);
   const itensZerados = mods.itens.flatMap((x) => x.itens).filter((it) => !it.subtotal_venda || it.subtotal_venda <= 0).length;
-  assert.equal(itensZerados, 0, 'Nenhum item das 178 decorações deve ficar com preço R$ 0,00');
+  assert.equal(itensZerados, 0, 'Nenhum item cadastrado deve ficar com preço R$ 0,00');
   const detP = await Cat.detalheProduto(env, uVendas, alvo.id);
   assert.equal(detP.codigo, alvo.codigo);
   assert.ok(Array.isArray(detP.variantes));
   const m1 = await Cat.detalheModelo(env, uGestao, 'DEC-001');
-  assert.ok(!/^2\s+/.test(m1.itens[0].item), 'Nome do item na composição não deve repetir a quantidade na frente');
+  assert.ok(m1.foto_real && m1.itens.length === 0, 'DEC-001 deve ter foto real auditada sem composição quebrada');
 
   // Catálogo Digital Exportável para Cliente (/catalogo-cliente)
   const htmlExp = await Cat.paginaCatalogoExportavel(env, new URLSearchParams('precos=1'));
@@ -175,10 +175,10 @@ test('Etapa 3: OS Unificada (Gás + Balão Cheio no mesmo Pedido do Gestor) e Fi
     nome: 'Buffet Festa Real', documento: '52998224725', aceito: true, aceite_entrega_tecnica: true,
   }, '127.0.0.1', 'TestUA');
 
-  // Referência DEC-001
+  // Referência DEC-001 (foto oficial de estúdio)
   const refDec = await Cat.obterReferenciaDecoracao(env, uEstoque, 'DEC-001');
   assert.equal(refDec.tipo_ref, 'modelo');
-  assert.ok(refDec.itens_separacao.length > 0);
+  assert.ok(String(refDec.foto_referencia || '').includes('DEC-001.jpg'));
 
   // Estoque abre 1 OS Mista (Gás + Balão Cheio + Pacotes vazios) no mesmo pedido do Gestor
   const res = await Cat.abrirOSUnificada(env, uEstoque, {
@@ -235,16 +235,16 @@ test('Etapa 3: OS Unificada (Gás + Balão Cheio no mesmo Pedido do Gestor) e Fi
   assert.equal(osList.itens[0].status_montagem, 'concluido');
 });
 
-test('Etapa 4: Catálogo sem dependência de GPT/OpenAI, zero Butterfly e fotos reais 100% fiéis (sem chutar foto em receita do caderno)', async () => {
+test('Etapa 4: Catálogo sem dependência de GPT/OpenAI, zero Butterfly e 260 decorações 100% auditadas com foto real', async () => {
   const { env, uGestao } = await prepararBase();
   const [mods, prods] = await Promise.all([
     Cat.listarModelos(env, uGestao),
     Cat.listarProdutos(env, uGestao, new URLSearchParams('limit=2000')),
   ]);
   assert.ok(prods.total >= 1400, `Esperava >= 1400 produtos no catálogo, achou ${prods.total}`);
-  assert.ok(mods.total >= 450, `Esperava >= 450 decorações no catálogo, achou ${mods.total}`);
-  assert.ok(mods.total_com_foto >= 300, `Esperava >= 300 decorações com foto real fiel, achou ${mods.total_com_foto}`);
-  assert.equal(mods.total_sem_foto, 167, 'As 167 receitas do caderno sem foto própria devem permanecer honestas (foto_real = null)');
+  assert.equal(mods.total, 260, `Esperava 260 decorações auditadas no catálogo, achou ${mods.total}`);
+  assert.equal(mods.total_com_foto, 260, `Todas as 260 decorações devem ter foto real, achou ${mods.total_com_foto}`);
+  assert.equal(mods.total_sem_foto, 0, 'Nenhuma receita sem foto quebrada deve poluir Decorações');
   const comButterfly = prods.itens.filter((p) => /butterfly/i.test(String(p.marca || '')));
   assert.equal(comButterfly.length, 0, 'Nenhum produto deve ter marca Butterfly');
 
@@ -415,16 +415,15 @@ test('Frontend: renderização completa de Catálogo, Pricing, 88 Fontes, Estúd
   assert.ok(String(mod1.foto_real || '').includes('/catalogo/decoracoes/DEC-001.jpg'), 'DEC-001 deve carregar foto padrão Play Balão');
   assert.ok(html.includes('Efetivar Pedido → Produção') && html.includes('pb-studio-stage'), 'Catálogo deve ter botão Efetivar Pedido -> Produção e palco padrão Play Balão');
 
-  // Valida integridade nome vs foto e composições honestas (sem foto errada no caderno e sem composição inventada no portfólio)
-  const mod18 = await Cat.detalheModelo(env, uGestao, 'DEC-018');
-  assert.equal(mod18.tema, 'Safari / Floresta', 'DEC-018 deve ter tema corrigido para Safari / Floresta');
-  assert.equal(mod18.foto_real, null, 'DEC-018 não deve receber foto chutada de Fundo do Mar');
-  const mod53 = await Cat.detalheModelo(env, uGestao, 'DEC-053');
-  assert.equal(mod53.foto_real, null, 'DEC-053 Boneco Mario não deve receber foto errada');
+  // Valida integridade 100% das 260 decorações (sem folhas de catálogo A4, sem composições quebradas, sem fotos banidas)
   assert.ok(!mods.itens.some((m) => /cat[aá]logo/i.test(m.obs || '')), 'Nenhuma página de catálogo A4 deve entrar em Decorações');
-  assert.ok(mods.itens[0].foto_real, 'listarModelos deve ordenar modelos com foto real primeiro');
-  const modPort = mods.itens.find((m) => m.eh_portfolio);
-  assert.ok(modPort && modPort.foto_real && modPort.itens.length === 0, 'Portfólio real não deve inventar composição falsa');
+  assert.ok(mods.itens.every((m) => Boolean(m.foto_real)), 'Todas as decorações visíveis devem ter foto real auditada');
+  assert.ok(mods.itens.every((m) => m.itens.length === 0), 'Nenhuma decoração deve carregar composições quebradas/inventadas');
+
+  // Valida modal rico da Produção, drag-and-drop blindado e escJs contra apóstrofos
+  assert.ok(html.includes('function abrirDetalheProducao(') && html.includes('function imprimirFichaProducao('), 'Produção deve ter modal rico de ficha completa e impressão');
+  assert.ok(html.includes('function pkDragOver(') && html.includes('function expDrop('), 'Kanbans de Produção e Expedição devem suportar drag-and-drop');
+  assert.ok(html.includes('const escJs ='), 'UI deve ter helper escJs para blindar onclick contra apóstrofos');
 
   // Valida transição automática Produção -> Expedição (Uber / Retirada na Loja / Entrega Play) + Taxas oficiais Play Balão
   assert.equal(Ops.calcularTaxaEntregaPlay({ escopo: 'decoracao', cidade: 'Curitiba', modalidade: 'entrega_play' }).valor, 44);
