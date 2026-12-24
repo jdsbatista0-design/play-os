@@ -246,8 +246,19 @@ test('Etapa 4: Catálogo sem dependência de GPT/OpenAI, zero Butterfly e 100% d
   assert.equal(semFoto.length, 0, `Todas as decorações devem ter foto real; ainda faltam ${semFoto.length}`);
   const comButterfly = prods.itens.filter((p) => /butterfly/i.test(String(p.marca || '')));
   assert.equal(comButterfly.length, 0, 'Nenhum produto deve ter marca Butterfly');
+
+  // Valida enriquecimento real do Gestor (232713 -> Sempertex, Látex Estampado com Gás Hélio, Loc. C-09) e upload manual de foto em Produto e Decoração
+  const p232 = await Cat.detalheProduto(env, uGestao, '232713');
+  assert.equal(p232.marca, 'Sempertex');
+  assert.ok(p232.preco_gas > 0 && String(p232.obs || '').includes('Loc.:'), '232713 deve ter preço com gás hélio e localização real do Gestor');
+  const pEdit = await Cat.salvarProduto(env, uGestao, p232.id, { foto_url: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==' });
+  assert.equal(pEdit.foto_url, 'data:image/jpeg;base64,/9j/4AAQSkZJRg==', 'Upload manual de foto em produto deve preservar base64 sem quebrar');
+  const mEdit = await Cat.salvarModelo(env, uGestao, mods.itens[0].id, { foto_real: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==' });
+  assert.equal(mEdit.foto_real, 'data:image/jpeg;base64,/9j/4AAQSkZJRg==', 'Upload manual de foto em decoração deve funcionar sem reenviar nome');
+
   const html = fs.readFileSync(new URL('../src/pagina.html', import.meta.url), 'utf8');
   assert.ok(!html.includes('OPENAI_API_KEY') && !html.includes('gpt-image-1') && !html.includes('OpenAI'), 'Sistema não deve conter dependências de OpenAI/GPT');
+  assert.ok(html.includes('uploadFotoRapidaProduto') && html.includes('uploadFotoRapidaModelo') && html.includes('prod-scale-card'), 'UI deve ter upload manual de foto em produtos/decorações e novo comparativo flutuante');
 });
 
 test('Frontend: renderização completa de Catálogo, Pricing, 88 Fontes, Estúdio IA, OS Mista e Produção por perfil', async () => {

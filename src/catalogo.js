@@ -120,11 +120,11 @@ export async function garantirCatalogoPopulado(env) {
     const ops = PRICING_INICIAL.map((p) =>
       db.prepare(`
         INSERT OR IGNORE INTO pricing_itens
-          (codigo, grupo, subgrupo, marca, linha_tipo, tamanho, nome, unidade, custo_unit, gas_litros_un, preco_ar, preco_gas, preco_vazio, tempo_sustentacao, obs)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+          (codigo, grupo, subgrupo, marca, linha_tipo, tamanho, nome, unidade, qtd_pacote, custo_pacote, custo_unit, gas_litros_un, preco_ar, preco_gas, preco_vazio, tempo_sustentacao, obs)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
       `).bind(
         p.codigo, p.grupo, p.subgrupo || null, p.marca || null, p.linha_tipo || null, p.tamanho || null,
-        p.nome, p.unidade || 'un', p.custo_unit ?? null, p.gas_litros_un ?? 0,
+        p.nome, p.unidade || 'un', p.qtd_pacote || 1, p.custo_pacote ?? null, p.custo_unit ?? null, p.gas_litros_un ?? 0,
         p.preco_ar ?? null, p.preco_gas ?? null, p.preco_vazio ?? null, p.tempo_sustentacao || null, p.obs || null,
       )
     );
@@ -143,15 +143,15 @@ export async function garantirCatalogoPopulado(env) {
     const ops = PRODUTOS_INICIAL.map((p) =>
       db.prepare(`
         INSERT OR IGNORE INTO catalogo_produtos
-          (codigo, nome, categoria, marca, linha_tipo, temas_json, cor, tamanho, pacote_qtd, pricing_codigo, preco_ar_override, preco_gas_override, preco_vazio_override, tempo_sustentacao, foto_url, esgotado)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+          (codigo, nome, categoria, marca, linha_tipo, temas_json, cor, tamanho, pacote_qtd, pricing_codigo, preco_ar_override, preco_gas_override, preco_vazio_override, tempo_sustentacao, foto_url, esgotado, obs)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
       `).bind(
         p.codigo, p.nome, p.categoria || 'metalizado', p.marca || 'Play Balão', p.linha_tipo || 'Metalizado',
         JSON.stringify(Array.isArray(p.temas) ? p.temas : []), p.cor || null, p.tamanho || null,
         p.pacote_qtd || null, p.pricing_codigo || null,
         p.preco_ar_override ?? null, p.preco_gas_override ?? null, p.preco_vazio_override ?? null,
         p.tempo_sustentacao || null,
-        p.foto_url || `/catalogo/prod/${p.codigo}.jpg`, p.esgotado ? 1 : 0,
+        p.foto_url || `/catalogo/prod/${p.codigo}.jpg`, p.esgotado ? 1 : 0, p.obs || null,
       )
     );
     await executarEmLotes(db, ops, 50);
@@ -564,9 +564,11 @@ export async function detalheProduto(env, u, idOuCodigo) {
   exigirCatalogo(u);
   await garantirCatalogoPopulado(env);
   const podeVerEsgotado = Boolean(u?.gestao || pode(u, 'catalogo_esgotado') || pode(u, 'operacoes'));
-  const row = /^\d+$/.test(String(idOuCodigo))
-    ? await env.DB.prepare(`SELECT * FROM catalogo_produtos WHERE id = ?`).bind(Number(idOuCodigo)).first()
-    : await env.DB.prepare(`SELECT * FROM catalogo_produtos WHERE upper(codigo) = upper(?)`).bind(String(idOuCodigo).trim()).first();
+  const chave = String(idOuCodigo || '').trim();
+  let row = await env.DB.prepare(`SELECT * FROM catalogo_produtos WHERE upper(codigo) = upper(?)`).bind(chave).first();
+  if (!row && /^\d+$/.test(chave)) {
+    row = await env.DB.prepare(`SELECT * FROM catalogo_produtos WHERE id = ?`).bind(Number(chave)).first();
+  }
   if (!row) throw new Erro(404, 'Produto não encontrado no catálogo.');
   const pm = await carregarMapaPricing(env);
   const prod = enriquecerProduto(row, pm);
@@ -601,12 +603,13 @@ export async function alternarEsgotadoProduto(env, u, idOuCodigo, b = {}) {
 }
 
 export async function salvarProduto(env, u, id, b = {}) {
-  if (!u?.gestao) {
-    throw new Erro(403, 'Somente a gestão pode cadastrar ou editar fichas de produtos.');
+  if (!u?.gestao && !['estoque', 'operacao'].includes(u?.funcao)) {
+    throw new Erro(403, 'Somente a gestão ou estoque pode editar fotos e fichas de produtos.');
   }
   await garantirCatalogoPopulado(env);
-  const nome = limpo(b.nome);
-  if (!nome) throw new Erro(400, 'Nome do produto é obrigatório.');
+  if (b.foto_url && String(b.foto_url).length > 2_800_000) {
+    throw new Erro(400, 'Foto muito grande (máximo ~2 MB).');
+  }
 
   const temasArr = Array.isArray(b.temas)
     ? b.temas.map((x) => String(x).trim()).filter(Boolean)
@@ -615,6 +618,7 @@ export async function salvarProduto(env, u, id, b = {}) {
   if (id) {
     const atual = await env.DB.prepare(`SELECT * FROM catalogo_produtos WHERE id = ?`).bind(Number(id)).first();
     if (!atual) throw new Erro(404, 'Produto não encontrado.');
+    const nome = b.nome !== undefined ? (limpo(b.nome) || atual.nome) : atual.nome;
     await env.DB.prepare(`
       UPDATE catalogo_produtos
       SET nome=?, categoria=?, marca=?, linha_tipo=?, temas_json=?, cor=?, tamanho=?, pacote_qtd=?,
@@ -639,9 +643,12 @@ export async function salvarProduto(env, u, id, b = {}) {
     ).run();
     const novo = await env.DB.prepare(`SELECT * FROM catalogo_produtos WHERE id = ?`).bind(atual.id).first();
     const pm = await carregarMapaPricing(env);
-    await registrar(env, u.id, 'catalogo_produto_editar', atual.codigo, nome);
+    await registrar(env, u.id, 'catalogo_produto_editar', atual.codigo, b.foto_url && b.nome === undefined ? 'Foto atualizada' : nome);
     return enriquecerProduto(novo, pm);
   }
+
+  const nome = limpo(b.nome);
+  if (!nome) throw new Erro(400, 'Nome do produto é obrigatório.');
 
   const codigo = String(b.codigo || '').trim().toUpperCase();
   if (!codigo) throw new Erro(400, 'Informe o código único do produto.');
@@ -969,18 +976,13 @@ export async function detalheModelo(env, u, codigoOuId) {
 }
 
 export async function salvarModelo(env, u, id, b = {}) {
-  if (!u?.gestao) throw new Erro(403, 'Somente a gestão pode criar ou editar modelos do catálogo.');
+  if (!u?.gestao && !['estoque', 'operacao'].includes(u?.funcao)) {
+    throw new Erro(403, 'Somente a gestão ou estoque pode editar modelos e fotos do catálogo.');
+  }
   await garantirCatalogoPopulado(env);
 
-  const nome = limpo(b.nome);
-  if (!nome) throw new Erro(400, 'Informe o nome do modelo / arranjo.');
-  const precoModo = b.preco_modo === 'tabela' ? 'tabela' : 'composicao';
-  const precoTabela = precoModo === 'tabela' ? numOuNulo(b.preco_tabela) : numOuNulo(b.preco_tabela);
-  if (precoModo === 'tabela' && precoTabela == null) {
-    throw new Erro(400, 'Informe o preço de tabela quando o modo for "Preço de tabela".');
-  }
-  if (b.foto_real && String(b.foto_real).length > 2_500_000) {
-    throw new Erro(400, 'Foto muito grande (máximo ~1,8 MB).');
+  if (b.foto_real && String(b.foto_real).length > 2_800_000) {
+    throw new Erro(400, 'Foto muito grande (máximo ~2 MB).');
   }
 
   const itensJson = Array.isArray(b.itens) ? JSON.stringify(b.itens) : null;
@@ -988,6 +990,12 @@ export async function salvarModelo(env, u, id, b = {}) {
   if (id) {
     const atual = await env.DB.prepare(`SELECT * FROM catalogo_modelos WHERE id = ?`).bind(Number(id)).first();
     if (!atual) throw new Erro(404, 'Modelo não encontrado.');
+    const nome = b.nome !== undefined ? (limpo(b.nome) || atual.nome) : atual.nome;
+    const precoModo = b.preco_modo !== undefined ? (b.preco_modo === 'tabela' ? 'tabela' : 'composicao') : atual.preco_modo;
+    const precoTabela = b.preco_tabela !== undefined ? numOuNulo(b.preco_tabela) : atual.preco_tabela;
+    if (precoModo === 'tabela' && precoTabela == null) {
+      throw new Erro(400, 'Informe o preço de tabela quando o modo for "Preço de tabela".');
+    }
     await env.DB.prepare(`
       UPDATE catalogo_modelos
       SET nome=?, categoria=?, tema=?, descricao=?, itens_json=?, personalizacao_valor=?, minutos_montagem=?,
@@ -1008,8 +1016,16 @@ export async function salvarModelo(env, u, id, b = {}) {
       b.obs !== undefined ? limpo(b.obs) : atual.obs,
       atual.id,
     ).run();
-    await registrar(env, u.id, 'catalogo_modelo_editar', atual.codigo, `${nome} (${precoModo})`);
+    await registrar(env, u.id, 'catalogo_modelo_editar', atual.codigo, b.foto_real && b.nome === undefined ? 'Foto real atualizada' : `${nome} (${precoModo})`);
     return await detalheModelo(env, u, atual.id);
+  }
+
+  const nome = limpo(b.nome);
+  if (!nome) throw new Erro(400, 'Informe o nome do modelo / arranjo.');
+  const precoModo = b.preco_modo === 'tabela' ? 'tabela' : 'composicao';
+  const precoTabela = numOuNulo(b.preco_tabela);
+  if (precoModo === 'tabela' && precoTabela == null) {
+    throw new Erro(400, 'Informe o preço de tabela quando o modo for "Preço de tabela".');
   }
 
   const seq = (await env.DB.prepare(`SELECT count(*) n FROM catalogo_modelos`).first('n')) || 0;
