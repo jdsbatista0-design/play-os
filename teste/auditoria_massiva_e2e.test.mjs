@@ -663,4 +663,10 @@ test('Auditoria 6: Roteirizador Inteligente Curitiba/RMC (otimização de ordem 
     method: 'POST', headers: { 'content-type': 'application/json', 'X-PB': '1', cookie: ckMot }, body: JSON.stringify({ modo: 'otimizar' }),
   }), env, {});
   assert.equal(rRot.status, 200, 'Motorista deve conseguir otimizar suas rotas');
+
+  // Exportação de catálogo sob medida (?codigos=...) misturando produto + decorações
+  const rExpSel = await worker.fetch(new Request('https://play-os.test/catalogo-cliente?codigos=232713,DEC-001,DEC-006'), env, {});
+  assert.equal(rExpSel.status, 200);
+  const htmlExpSel = await rExpSel.text();
+  assert.ok(htmlExpSel.includes('Seleção Personalizada para Você') && htmlExpSel.includes('232713') && htmlExpSel.includes('DEC-001') && htmlExpSel.includes('DEC-006'), 'Catálogo exportável deve exibir exatamente os itens selecionados');
 });

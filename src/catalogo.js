@@ -405,7 +405,7 @@ async function carregarMapaPricing(env) {
   return new Map(rows.map((r) => [r.codigo, r]));
 }
 
-const FOTO_VER = '20261224c';
+const FOTO_VER = '20261224d';
 const FOTOS_DECOR_STUDIO = {"DEC-001":"/catalogo/decoracoes/DEC-001.jpg","DEC-002":"/catalogo/decoracoes/DEC-002.jpg","DEC-003":"/catalogo/decoracoes/DEC-003.jpg","DEC-004":"/catalogo/decoracoes/DEC-004.jpg","DEC-005":"/catalogo/decoracoes/DEC-005.jpg","DEC-006":"/catalogo/decoracoes/DEC-006.jpg","DEC-008":"/catalogo/decoracoes/DEC-008.jpg","DEC-009":"/catalogo/decoracoes/DEC-009.jpg","DEC-010":"/catalogo/decoracoes/DEC-010.jpg","DEC-011":"/catalogo/decoracoes/DEC-011.jpg","DEC-012":"/catalogo/decoracoes/DEC-012.jpg","DEC-013":"/catalogo/decoracoes/REALD-001.jpg","DEC-014":"/catalogo/decoracoes/REALD-002.jpg","DEC-015":"/catalogo/decoracoes/REALD-003.jpg","DEC-016":"/catalogo/decoracoes/REALD-004.jpg","DEC-017":"/catalogo/decoracoes/REALD-005.jpg","DEC-018":"/catalogo/decoracoes/REALD-006.jpg","DEC-019":"/catalogo/decoracoes/REALD-007.jpg","DEC-020":"/catalogo/decoracoes/REALD-008.jpg","DEC-021":"/catalogo/decoracoes/REALD-009.jpg","DEC-022":"/catalogo/decoracoes/REALD-010.jpg","DEC-023":"/catalogo/decoracoes/REALD-011.jpg","DEC-024":"/catalogo/decoracoes/REALD-012.jpg","DEC-025":"/catalogo/decoracoes/REALD-013.jpg","DEC-026":"/catalogo/decoracoes/REALD-014.jpg","DEC-027":"/catalogo/decoracoes/REALD-016.jpg","DEC-028":"/catalogo/decoracoes/REALD-017.jpg","DEC-029":"/catalogo/decoracoes/REALD-018.jpg","DEC-030":"/catalogo/decoracoes/REALD-019.jpg","DEC-031":"/catalogo/decoracoes/REALD-020.jpg","DEC-032":"/catalogo/decoracoes/REALD-021.jpg","DEC-033":"/catalogo/decoracoes/REALD-022.jpg","DEC-034":"/catalogo/decoracoes/REALD-024.jpg","DEC-035":"/catalogo/decoracoes/REALD-025.jpg","DEC-036":"/catalogo/decoracoes/REALD-026.jpg","DEC-037":"/catalogo/decoracoes/REALD-027.jpg","DEC-038":"/catalogo/decoracoes/REALD-028.jpg","DEC-039":"/catalogo/decoracoes/REALD-029.jpg","DEC-040":"/catalogo/decoracoes/REALD-030.jpg","DEC-041":"/catalogo/decoracoes/REALD-031.jpg","DEC-042":"/catalogo/decoracoes/REALD-033.jpg","DEC-043":"/catalogo/decoracoes/REALD-034.jpg","DEC-044":"/catalogo/decoracoes/REALD-035.jpg","DEC-045":"/catalogo/decoracoes/REALD-036.jpg","DEC-046":"/catalogo/decoracoes/REALD-037.jpg","DEC-047":"/catalogo/decoracoes/REALD-038.jpg","DEC-048":"/catalogo/decoracoes/REALD-039.jpg","DEC-049":"/catalogo/decoracoes/REALD-040.jpg","DEC-050":"/catalogo/decoracoes/REALD-041.jpg","DEC-051":"/catalogo/decoracoes/REALD-042.jpg","DEC-052":"/catalogo/decoracoes/REALD-043.jpg","DEC-053":"/catalogo/decoracoes/REALD-044.jpg","DEC-054":"/catalogo/decoracoes/REALD-045.jpg","DEC-055":"/catalogo/decoracoes/REALD-048.jpg","DEC-056":"/catalogo/decoracoes/REALD-049.jpg","DEC-057":"/catalogo/decoracoes/REALD-050.jpg","DEC-058":"/catalogo/decoracoes/REALD-051.jpg","DEC-059":"/catalogo/decoracoes/REALD-052.jpg","DEC-060":"/catalogo/decoracoes/REALD-053.jpg","DEC-061":"/catalogo/decoracoes/REALD-054.jpg","DEC-062":"/catalogo/decoracoes/REALD-055.jpg","DEC-063":"/catalogo/decoracoes/REALD-057.jpg","DEC-064":"/catalogo/decoracoes/REALD-058.jpg","DEC-065":"/catalogo/decoracoes/REALD-059.jpg","DEC-066":"/catalogo/decoracoes/REALD-060.jpg","DEC-067":"/catalogo/decoracoes/REALD-061.jpg","DEC-068":"/catalogo/decoracoes/REALD-062.jpg","DEC-069":"/catalogo/decoracoes/REALD-063.jpg","DEC-070":"/catalogo/decoracoes/REALD-064.jpg","DEC-071":"/catalogo/decoracoes/REALD-065.jpg","DEC-072":"/catalogo/decoracoes/REALD-066.jpg","DEC-073":"/catalogo/decoracoes/REALD-067.jpg","DEC-074":"/catalogo/decoracoes/REALD-068.jpg","DEC-075":"/catalogo/decoracoes/REALD-069.jpg","DEC-076":"/catalogo/decoracoes/REALD-071.jpg","DEC-077":"/catalogo/decoracoes/REALD-072.jpg","DEC-078":"/catalogo/decoracoes/REALD-073.jpg","DEC-079":"/catalogo/decoracoes/REALD-074.jpg","DEC-080":"/catalogo/decoracoes/REALD-075.jpg","DEC-081":"/catalogo/decoracoes/REALD-076.jpg","DEC-082":"/catalogo/decoracoes/REALD-077.jpg","DEC-083":"/catalogo/decoracoes/REALD-078.jpg","DEC-084":"/catalogo/decoracoes/REALD-079.jpg","DEC-085":"/catalogo/decoracoes/REALD-080.jpg","DEC-086":"/catalogo/decoracoes/REALD-081.jpg","DEC-087":"/catalogo/decoracoes/REALD-082.jpg","DEC-088":"/catalogo/decoracoes/REALD-083.jpg","DEC-089":"/catalogo/decoracoes/REALD-085.jpg","DEC-090":"/catalogo/decoracoes/REALD-086.jpg","DEC-091":"/catalogo/decoracoes/REALD-088.jpg","DEC-092":"/catalogo/decoracoes/REALD-089.jpg","DEC-093":"/catalogo/decoracoes/REALD-090.jpg","DEC-094":"/catalogo/decoracoes/REALD-091.jpg","DEC-095":"/catalogo/decoracoes/REALD-092.jpg","DEC-096":"/catalogo/decoracoes/REALD-093.jpg","DEC-097":"/catalogo/decoracoes/REALD-094.jpg","DEC-098":"/catalogo/decoracoes/REALD-095.jpg","DEC-099":"/catalogo/decoracoes/REALD-097.jpg","DEC-100":"/catalogo/decoracoes/REALD-098.jpg","DEC-101":"/catalogo/decoracoes/REALD-099.jpg","DEC-102":"/catalogo/decoracoes/REALD-100.jpg","DEC-103":"/catalogo/decoracoes/REALD-101.jpg","DEC-104":"/catalogo/decoracoes/REALD-102.jpg","DEC-105":"/catalogo/decoracoes/REALD-103.jpg","DEC-106":"/catalogo/decoracoes/REALD-104.jpg","DEC-107":"/catalogo/decoracoes/REALD-105.jpg","DEC-108":"/catalogo/decoracoes/REALD-107.jpg","DEC-109":"/catalogo/decoracoes/REALD-108.jpg","DEC-110":"/catalogo/decoracoes/REALD-109.jpg","DEC-111":"/catalogo/decoracoes/REALD-110.jpg","DEC-112":"/catalogo/decoracoes/REALD-111.jpg","DEC-113":"/catalogo/decoracoes/REALD-113.jpg","DEC-114":"/catalogo/decoracoes/REALD-116.jpg","DEC-115":"/catalogo/decoracoes/REALD-117.jpg","DEC-116":"/catalogo/decoracoes/REALD-118.jpg","DEC-117":"/catalogo/decoracoes/REALD-119.jpg","DEC-118":"/catalogo/decoracoes/REALD-120.jpg","DEC-119":"/catalogo/decoracoes/REALD-121.jpg","DEC-120":"/catalogo/decoracoes/REALD-123.jpg","DEC-121":"/catalogo/decoracoes/REALD-130.jpg","DEC-122":"/catalogo/decoracoes/REALD-131.jpg","DEC-123":"/catalogo/decoracoes/REALD-132.jpg","DEC-124":"/catalogo/decoracoes/REALD-133.jpg","DEC-125":"/catalogo/decoracoes/REALD-135.jpg","DEC-126":"/catalogo/decoracoes/REALD-136.jpg","DEC-127":"/catalogo/decoracoes/REALD-137.jpg","DEC-128":"/catalogo/decoracoes/REALD-138.jpg","DEC-129":"/catalogo/decoracoes/REALD-140.jpg","DEC-130":"/catalogo/decoracoes/REALD-141.jpg","DEC-131":"/catalogo/decoracoes/REALD-142.jpg","DEC-132":"/catalogo/decoracoes/REALD-143.jpg","DEC-133":"/catalogo/decoracoes/REALD-144.jpg","DEC-134":"/catalogo/decoracoes/REALD-145.jpg","DEC-135":"/catalogo/decoracoes/REALD-146.jpg","DEC-136":"/catalogo/decoracoes/REALD-147.jpg","DEC-137":"/catalogo/decoracoes/REALD-148.jpg","DEC-138":"/catalogo/decoracoes/REALD-149.jpg","DEC-139":"/catalogo/decoracoes/REALD-151.jpg","DEC-140":"/catalogo/decoracoes/REALD-152.jpg","DEC-141":"/catalogo/decoracoes/REALD-154.jpg","DEC-142":"/catalogo/decoracoes/REALD-156.jpg","DEC-143":"/catalogo/decoracoes/REALD-157.jpg","DEC-144":"/catalogo/decoracoes/REALD-158.jpg","DEC-145":"/catalogo/decoracoes/REALD-159.jpg","DEC-146":"/catalogo/decoracoes/REALD-160.jpg","DEC-147":"/catalogo/decoracoes/REALD-162.jpg","DEC-148":"/catalogo/decoracoes/REALD-163.jpg","DEC-149":"/catalogo/decoracoes/REALD-164.jpg","DEC-150":"/catalogo/decoracoes/REALD-166.jpg","DEC-151":"/catalogo/decoracoes/REALD-167.jpg","DEC-152":"/catalogo/decoracoes/REALD-169.jpg","DEC-153":"/catalogo/decoracoes/REALD-170.jpg","DEC-154":"/catalogo/decoracoes/REALD-171.jpg","DEC-155":"/catalogo/decoracoes/REALD-172.jpg","DEC-156":"/catalogo/decoracoes/REALD-173.jpg","DEC-157":"/catalogo/decoracoes/REALD-174.jpg","DEC-158":"/catalogo/decoracoes/REALD-175.jpg","DEC-159":"/catalogo/decoracoes/REALD-176.jpg","DEC-160":"/catalogo/decoracoes/REALD-177.jpg","DEC-161":"/catalogo/decoracoes/REALD-178.jpg","DEC-162":"/catalogo/decoracoes/REALD-179.jpg","DEC-163":"/catalogo/decoracoes/REALD-180.jpg","DEC-164":"/catalogo/decoracoes/REALD-181.jpg","DEC-165":"/catalogo/decoracoes/REALD-182.jpg","DEC-166":"/catalogo/decoracoes/REALD-183.jpg","DEC-167":"/catalogo/decoracoes/REALD-185.jpg","DEC-168":"/catalogo/decoracoes/REALD-186.jpg","DEC-169":"/catalogo/decoracoes/REALD-187.jpg","DEC-170":"/catalogo/decoracoes/REALD-188.jpg","DEC-171":"/catalogo/decoracoes/REALD-189.jpg","DEC-172":"/catalogo/decoracoes/REALD-190.jpg","DEC-173":"/catalogo/decoracoes/REALD-191.jpg","DEC-174":"/catalogo/decoracoes/REALD-192.jpg","DEC-175":"/catalogo/decoracoes/REALD-193.jpg","DEC-176":"/catalogo/decoracoes/REALD-194.jpg","DEC-177":"/catalogo/decoracoes/REALD-195.jpg","DEC-178":"/catalogo/decoracoes/REALD-196.jpg","DEC-179":"/catalogo/decoracoes/REALD-198.jpg","DEC-180":"/catalogo/decoracoes/REALD-199.jpg","DEC-181":"/catalogo/decoracoes/REALD-200.jpg","DEC-182":"/catalogo/decoracoes/REALD-201.jpg","DEC-183":"/catalogo/decoracoes/REALD-202.jpg","DEC-184":"/catalogo/decoracoes/REALD-203.jpg","DEC-185":"/catalogo/decoracoes/REALD-204.jpg","DEC-186":"/catalogo/decoracoes/REALD-205.jpg","DEC-187":"/catalogo/decoracoes/REALD-206.jpg","DEC-188":"/catalogo/decoracoes/REALD-207.jpg","DEC-189":"/catalogo/decoracoes/REALD-208.jpg","DEC-190":"/catalogo/decoracoes/REALD-209.jpg","DEC-191":"/catalogo/decoracoes/REALD-212.jpg","DEC-192":"/catalogo/decoracoes/REALD-213.jpg","DEC-193":"/catalogo/decoracoes/REALD-214.jpg","DEC-194":"/catalogo/decoracoes/REALD-215.jpg","DEC-195":"/catalogo/decoracoes/REALD-216.jpg","DEC-196":"/catalogo/decoracoes/REALD-217.jpg","DEC-197":"/catalogo/decoracoes/REALD-218.jpg","DEC-198":"/catalogo/decoracoes/REALD-219.jpg","DEC-199":"/catalogo/decoracoes/REALD-220.jpg","DEC-200":"/catalogo/decoracoes/REALD-221.jpg","DEC-201":"/catalogo/decoracoes/REALD-222.jpg","DEC-202":"/catalogo/decoracoes/REALD-223.jpg","DEC-203":"/catalogo/decoracoes/REALD-224.jpg","DEC-204":"/catalogo/decoracoes/REALD-225.jpg","DEC-205":"/catalogo/decoracoes/REALD-226.jpg","DEC-206":"/catalogo/decoracoes/REALD-228.jpg","DEC-207":"/catalogo/decoracoes/REALD-229.jpg","DEC-208":"/catalogo/decoracoes/REALD-232.jpg","DEC-209":"/catalogo/decoracoes/REALD-233.jpg","DEC-210":"/catalogo/decoracoes/REALD-234.jpg","DEC-211":"/catalogo/decoracoes/REALD-235.jpg","DEC-212":"/catalogo/decoracoes/REALD-236.jpg","DEC-213":"/catalogo/decoracoes/REALD-237.jpg","DEC-214":"/catalogo/decoracoes/REALD-238.jpg","DEC-215":"/catalogo/decoracoes/REALD-239.jpg","DEC-216":"/catalogo/decoracoes/REALD-240.jpg","DEC-217":"/catalogo/decoracoes/REALD-241.jpg","DEC-218":"/catalogo/decoracoes/REALD-242.jpg","DEC-219":"/catalogo/decoracoes/REALD-243.jpg","DEC-220":"/catalogo/decoracoes/REALD-244.jpg","DEC-221":"/catalogo/decoracoes/REALD-245.jpg","DEC-222":"/catalogo/decoracoes/REALD-246.jpg","DEC-223":"/catalogo/decoracoes/REALD-247.jpg","DEC-224":"/catalogo/decoracoes/REALD-248.jpg","DEC-225":"/catalogo/decoracoes/REALD-249.jpg","DEC-226":"/catalogo/decoracoes/REALD-250.jpg","DEC-227":"/catalogo/decoracoes/REALD-251.jpg","DEC-228":"/catalogo/decoracoes/REALD-252.jpg","DEC-229":"/catalogo/decoracoes/REALD-253.jpg","DEC-230":"/catalogo/decoracoes/REALD-256.jpg","DEC-231":"/catalogo/decoracoes/REALD-257.jpg","DEC-232":"/catalogo/decoracoes/REALD-258.jpg","DEC-233":"/catalogo/decoracoes/REALD-260.jpg","DEC-234":"/catalogo/decoracoes/REALD-261.jpg","DEC-235":"/catalogo/decoracoes/REALD-262.jpg","DEC-236":"/catalogo/decoracoes/REALD-263.jpg","DEC-237":"/catalogo/decoracoes/REALD-264.jpg","DEC-238":"/catalogo/decoracoes/REALD-265.jpg","DEC-239":"/catalogo/decoracoes/REALD-267.jpg","DEC-240":"/catalogo/decoracoes/REALD-268.jpg","DEC-241":"/catalogo/decoracoes/REALD-269.jpg","DEC-242":"/catalogo/decoracoes/REALD-270.jpg","DEC-243":"/catalogo/decoracoes/REALD-271.jpg","DEC-244":"/catalogo/decoracoes/REALD-272.jpg","DEC-245":"/catalogo/decoracoes/REALD-273.jpg","DEC-246":"/catalogo/decoracoes/REALD-274.jpg","DEC-247":"/catalogo/decoracoes/REALD-275.jpg","DEC-248":"/catalogo/decoracoes/REALD-276.jpg","DEC-249":"/catalogo/decoracoes/REALD-277.jpg","DEC-250":"/catalogo/decoracoes/REALD-278.jpg","DEC-251":"/catalogo/decoracoes/REALD-279.jpg","DEC-252":"/catalogo/decoracoes/REALD-280.jpg","DEC-253":"/catalogo/decoracoes/REALD-281.jpg","DEC-254":"/catalogo/decoracoes/REALD-282.jpg","DEC-255":"/catalogo/decoracoes/REALD-283.jpg","DEC-256":"/catalogo/decoracoes/REALD-284.jpg","DEC-257":"/catalogo/decoracoes/REALD-286.jpg","DEC-258":"/catalogo/decoracoes/REALD-287.jpg","DEC-259":"/catalogo/decoracoes/REALD-289.jpg","DEC-260":"/catalogo/decoracoes/REALD-290.jpg","DEC-261":"/catalogo/decoracoes/REALD-291.jpg"};
 function comVersaoFoto(url) {
   if (!url || typeof url !== 'string') return url || null;
@@ -1900,47 +1900,83 @@ export async function paginaCatalogoExportavel(env, q = null) {
   const filtroMarca = limpo(q?.get('marca')) || '';
   const filtroTema = limpo(q?.get('tema')) || '';
   const filtroBusca = String(q?.get('q') || '').trim().toLowerCase();
+  const codigosSel = String(q?.get('codigos') || '')
+    .split(',')
+    .map((x) => x.trim().toUpperCase())
+    .filter(Boolean);
 
-  const [pricingMap, prodRows] = await Promise.all([
+  const [pricingMap, prodRows, modRows] = await Promise.all([
     carregarMapaPricing(env),
     env.DB.prepare(`SELECT * FROM catalogo_produtos WHERE ativo = 1 AND esgotado = 0 ORDER BY codigo ASC`).all(),
+    codigosSel.length
+      ? env.DB.prepare(`SELECT * FROM catalogo_modelos WHERE ativo = 1 AND esgotado = 0 ORDER BY codigo ASC`).all()
+      : Promise.resolve({ results: [] }),
   ]);
 
   const ORD_CAT = { bubble: 1, metalizado: 2, numero_letra: 3, kit_acessorio: 4, latex_liso: 5 };
-  let produtos = (prodRows.results || []).map((r) => enriquecerProduto(r, pricingMap)).sort((a, b) => {
-    const ca = ORD_CAT[a.categoria] || 9, cb = ORD_CAT[b.categoria] || 9;
-    if (ca !== cb) return ca - cb;
-    return String(a.marca || '').localeCompare(String(b.marca || ''), 'pt-BR')
-      || String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR');
-  });
+  let dadosCliente = [];
 
-  if (filtroCat) produtos = produtos.filter((p) => p.categoria === filtroCat);
-  if (filtroMarca) produtos = produtos.filter((p) => p.marca === filtroMarca);
-  if (filtroTema) produtos = produtos.filter((p) => (p.temas || []).includes(filtroTema));
-  if (filtroBusca) {
-    produtos = produtos.filter((p) => `${p.codigo} ${p.nome} ${p.marca} ${p.linha_tipo} ${(p.temas || []).join(' ')} ${p.cor || ''}`.toLowerCase().includes(filtroBusca));
+  if (codigosSel.length) {
+    const prodMap = new Map((prodRows.results || []).map((r) => {
+      const p = enriquecerProduto(r, pricingMap);
+      return [String(p.codigo).toUpperCase(), {
+        cod: p.codigo, n: p.nome, cat: p.categoria, mk: p.marca, ln: p.linha_tipo,
+        tam: p.tamanho || '', cor: p.cor || '', sust: p.tempo_sustentacao || '',
+        img: p.foto_url,
+        ar: mostrarPrecos ? p.preco_ar : null,
+        gas: mostrarPrecos ? p.preco_gas : null,
+        vaz: mostrarPrecos ? p.preco_vazio : null,
+      }];
+    }));
+    const modMap = new Map((modRows.results || []).map((r) => {
+      const foto = r.foto_real ? (String(r.foto_real).startsWith('/catalogo/') ? `${r.foto_real}?v=${FOTO_VER}` : r.foto_real) : '';
+      const pv = r.preco_modo === 'tabela' && r.preco_tabela != null ? Number(r.preco_tabela) : null;
+      return [String(r.codigo).toUpperCase(), {
+        cod: r.codigo, n: r.nome, cat: 'decoracao', mk: 'Play Balão', ln: CATEGORIAS_MODELO[r.categoria] || 'Decoração',
+        tam: r.tema || '', cor: '', sust: '', img: foto,
+        ar: null, gas: null, vaz: null, dec: mostrarPrecos ? pv : null,
+      }];
+    }));
+    const vistos = new Set();
+    for (const c of codigosSel) {
+      if (vistos.has(c)) continue;
+      vistos.add(c);
+      const item = prodMap.get(c) || modMap.get(c);
+      if (item) dadosCliente.push(item);
+    }
+  } else {
+    let produtos = (prodRows.results || []).map((r) => enriquecerProduto(r, pricingMap)).sort((a, b) => {
+      const ca = ORD_CAT[a.categoria] || 9, cb = ORD_CAT[b.categoria] || 9;
+      if (ca !== cb) return ca - cb;
+      return String(a.marca || '').localeCompare(String(b.marca || ''), 'pt-BR')
+        || String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR');
+    });
+
+    if (filtroCat) produtos = produtos.filter((p) => p.categoria === filtroCat);
+    if (filtroMarca) produtos = produtos.filter((p) => p.marca === filtroMarca);
+    if (filtroTema) produtos = produtos.filter((p) => (p.temas || []).includes(filtroTema));
+    if (filtroBusca) {
+      produtos = produtos.filter((p) => `${p.codigo} ${p.nome} ${p.marca} ${p.linha_tipo} ${(p.temas || []).join(' ')} ${p.cor || ''}`.toLowerCase().includes(filtroBusca));
+    }
+
+    dadosCliente = produtos.map((p) => ({
+      cod: p.codigo, n: p.nome, cat: p.categoria, mk: p.marca, ln: p.linha_tipo,
+      tam: p.tamanho || '', cor: p.cor || '', sust: p.tempo_sustentacao || '',
+      img: p.foto_url,
+      ar: mostrarPrecos ? p.preco_ar : null,
+      gas: mostrarPrecos ? p.preco_gas : null,
+      vaz: mostrarPrecos ? p.preco_vazio : null,
+    }));
   }
 
-  const dadosCliente = produtos.map((p) => ({
-    cod: p.codigo,
-    n: p.nome,
-    cat: p.categoria,
-    mk: p.marca,
-    ln: p.linha_tipo,
-    tam: p.tamanho || '',
-    cor: p.cor || '',
-    sust: p.tempo_sustentacao || '',
-    img: p.foto_url,
-    ar: mostrarPrecos ? p.preco_ar : null,
-    gas: mostrarPrecos ? p.preco_gas : null,
-    vaz: mostrarPrecos ? p.preco_vazio : null,
-  }));
-
-  const subtitulo = [
-    filtroCat ? (CATEGORIAS_PRODUTO[filtroCat] || filtroCat) : 'Catálogo Oficial de Balões',
-    filtroMarca || '',
-    filtroTema || '',
-  ].filter(Boolean).join(' · ');
+  const ehSelecao = codigosSel.length > 0;
+  const subtitulo = ehSelecao
+    ? 'Seleção Personalizada para Você'
+    : [
+        filtroCat ? (CATEGORIAS_PRODUTO[filtroCat] || filtroCat) : 'Catálogo Oficial de Balões',
+        filtroMarca || '',
+        filtroTema || '',
+      ].filter(Boolean).join(' · ');
 
   return `<!doctype html>
 <html lang="pt-BR">
@@ -2013,8 +2049,10 @@ export async function paginaCatalogoExportavel(env, q = null) {
   </div>
 </header>
 <main class="wrap">
+  ${ehSelecao && dadosCliente.length <= 24 ? '' : `
   <div class="pills" id="cat-pills">
     <button class="on" onclick="setCat('',this)">Todos (${dadosCliente.length})</button>
+    ${dadosCliente.some((x) => x.cat === 'decoracao') ? `<button onclick="setCat('decoracao',this)">🎨 Decorações & Arranjos</button>` : ''}
     <button onclick="setCat('bubble',this)">🫧 Bubbles & Bolhas</button>
     <button onclick="setCat('metalizado',this)">✨ Metalizados & Personagens</button>
     <button onclick="setCat('numero_letra',this)">🔢 Números & Letras</button>
@@ -2025,7 +2063,7 @@ export async function paginaCatalogoExportavel(env, q = null) {
     <select class="inp" style="max-width:200px" id="mk-sel" onchange="lim=60;desenhar()">
       <option value="">Todas as marcas</option>
     </select>
-  </div>
+  </div>`}
   <div class="grid" id="grid"></div>
   <div id="more-wrap" style="text-align:center;margin-top:18px"></div>
 </main>
@@ -2043,7 +2081,7 @@ const brl = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', curren
 let cat = '', lim = 60;
 const mks = [...new Set(ITENS.map(x => x.mk).filter(Boolean))].sort();
 const mkSel = document.getElementById('mk-sel');
-mks.forEach(m => { const o = document.createElement('option'); o.value = m; o.textContent = m; mkSel.appendChild(o); });
+if (mkSel) mks.forEach(m => { const o = document.createElement('option'); o.value = m; o.textContent = m; mkSel.appendChild(o); });
 function setCat(c, el) {
   cat = c; lim = 60;
   document.querySelectorAll('#cat-pills button').forEach(b => b.classList.remove('on'));
@@ -2059,8 +2097,9 @@ function abrirZoom(i) {
 }
 let filtradosAtual = ITENS;
 function desenhar() {
-  const q = (document.getElementById('q-inp').value || '').trim().toLowerCase();
-  const mk = mkSel.value;
+  const qInp = document.getElementById('q-inp');
+  const q = (qInp ? qInp.value : '').trim().toLowerCase();
+  const mk = mkSel ? mkSel.value : '';
   filtradosAtual = ITENS.filter(p => (!cat || p.cat === cat) && (!mk || p.mk === mk) && (!q || (p.cod + ' ' + p.n + ' ' + p.mk + ' ' + p.ln + ' ' + p.cor + ' ' + p.tam).toLowerCase().includes(q)));
   document.getElementById('cnt-lbl').textContent = filtradosAtual.length;
   const vis = filtradosAtual.slice(0, lim);
@@ -2071,6 +2110,7 @@ function desenhar() {
     + '<div class="mt">Cód. ' + p.cod + (p.cor ? ' · ' + p.cor : '') + '</div>'
     + (p.sust ? '<div class="st">⏱ ' + p.sust + '</div>' : '')
     + '<div class="prs">'
+    + (p.dec != null ? '<span class="pc g">' + brl(p.dec) + '</span>' : (p.cat === 'decoracao' ? '<span class="pc">Sob medida</span>' : ''))
     + (p.vaz != null ? '<span class="pc">Vazio ' + brl(p.vaz) + '</span>' : '')
     + (p.ar != null ? '<span class="pc a">Com Ar ' + brl(p.ar) + '</span>' : '')
     + (p.gas != null ? '<span class="pc g">Com Gás ' + brl(p.gas) + '</span>' : '')
