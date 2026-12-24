@@ -1197,7 +1197,9 @@ export async function listarSelecoes(env, u, q = null) {
     SELECT s.id, s.codigo, s.token, s.titulo, s.cliente_id, s.cliente_nome, s.cliente_telefone,
       s.itens_json, s.fonte_numero, s.texto_personalizacao, s.cor_personalizacao, s.valor_total, s.obs, s.criado_em,
       CASE WHEN s.imagem_ia IS NOT NULL AND s.imagem_ia != '' THEN 1 ELSE 0 END tem_imagem_ia,
-      CASE WHEN s.imagem_ia IS NOT NULL AND s.imagem_ia != '' THEN s.imagem_ia ELSE NULL END imagem_preview
+      CASE WHEN s.imagem_ia IS NOT NULL AND s.imagem_ia != '' THEN s.imagem_ia ELSE NULL END imagem_preview,
+      (SELECT op.id FROM os_producao op JOIN ordens_servico o ON o.id = op.os_id WHERE op.selecao_codigo = s.codigo AND o.status != 'cancelada' ORDER BY op.id DESC LIMIT 1) producao_id,
+      (SELECT o.numero FROM os_producao op JOIN ordens_servico o ON o.id = op.os_id WHERE op.selecao_codigo = s.codigo AND o.status != 'cancelada' ORDER BY op.id DESC LIMIT 1) os_numero
     FROM catalogo_selecoes s
     ORDER BY s.id DESC LIMIT 100
   `).all()).results || [];
@@ -1205,10 +1207,15 @@ export async function listarSelecoes(env, u, q = null) {
   let itens = rows.map((r) => {
     const its = parseJson(r.itens_json, []);
     const thumb = r.imagem_preview || its.find((x) => x.foto_url)?.foto_url || null;
-    return { ...r, itens: its, imagem_preview: thumb };
+    return {
+      ...r,
+      itens: its,
+      imagem_preview: thumb,
+      efetivado: Boolean(r.os_numero || r.producao_id),
+    };
   });
   if (busca) {
-    itens = itens.filter((x) => `${x.codigo} ${x.titulo} ${x.cliente_nome || ''}`.toLowerCase().includes(busca));
+    itens = itens.filter((x) => `${x.codigo} ${x.titulo} ${x.cliente_nome || ''} ${x.os_numero || ''}`.toLowerCase().includes(busca));
   }
   return { itens };
 }

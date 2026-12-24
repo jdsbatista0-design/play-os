@@ -8703,57 +8703,257 @@ function renderCatConfigurador() {
         </div>
       </div>
 
-      <!-- COLUNA DIREITA: RESUMO LIMPO DO ORÇAMENTO (SEM LOGO ESTOURADA / SEM CANTO DA IA FEIO) -->
+      <!-- COLUNA DIREITA: SIMULAÇÃO VISUAL DO ARRANJO (ESTÚDIO) + FOTO DE REFERÊNCIA OPCIONAL -->
       <div class="cfg-stage">
         <div style="background:#0B3D52;color:#fff;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px">
           <div class="row" style="gap:8px;align-items:center">
             <img src="/logo.png" alt="Play Balão" style="height:26px;width:auto;background:#fff;border-radius:6px;padding:2px 5px">
-            <b style="font-size:13.5px">Resumo do Orçamento</b>
+            <b style="font-size:13.5px">Simulação Visual & Referência</b>
           </div>
           <span class="badge" style="background:rgba(255,255,255,.18);color:#fff">${esc(c.formato)}</span>
         </div>
 
         <div style="padding:14px;background:#fff;border-bottom:1px solid var(--line)">
           ${c.imagem_ia ? `
-            <div style="text-align:center;margin-bottom:10px">
-              <img src="${esc(c.imagem_ia)}" alt="Foto de referência" style="max-height:240px;max-width:100%;object-fit:contain;border-radius:10px;border:1px solid var(--line);cursor:zoom-in" onclick="verImagemAmpliada('${escJs(c.imagem_ia)}','Foto de referência · Play Balão')">
-              <div class="row" style="justify-content:center;gap:6px;margin-top:6px">
-                <a class="btn xs" href="${esc(c.imagem_ia)}" download="referencia-play-balao.jpg">Baixar foto</a>
-                <button type="button" class="btn xs ghost" style="color:var(--err)" onclick="S.cfgStudio.imagem_ia='';render()">Remover foto</button>
+            <div style="text-align:center">
+              <img src="${esc(c.imagem_ia)}" alt="Simulação / Foto de referência" style="max-height:310px;max-width:100%;object-fit:contain;border-radius:12px;border:1px solid var(--line);cursor:zoom-in;box-shadow:0 6px 20px rgba(15,23,42,.10)" onclick="verImagemAmpliada('${escJs(c.imagem_ia)}','Simulação Visual · Play Balão')">
+              <div class="row" style="justify-content:center;gap:6px;margin-top:8px;flex-wrap:wrap">
+                <button type="button" class="btn xs pri" ${!c.itens.length || c.gerando ? 'disabled' : ''} onclick="gerarSimulacaoArranjoCanvas()">${c.gerando ? 'Gerando...' : '✨ Atualizar Simulação'}</button>
+                <a class="btn xs" href="${esc(c.imagem_ia)}" download="simulacao-play-balao.jpg">⬇ Baixar</a>
+                <button type="button" class="btn xs ghost" style="color:var(--err)" onclick="S.cfgStudio.imagem_ia='';render()">Remover</button>
               </div>
             </div>
-          ` : ''}
-
-          ${c.itens.length ? `
-            <div class="cfg-mini-stage" style="justify-content:flex-start;gap:8px;margin-bottom:10px">
-              ${c.itens.map((it) => `<div class="cfg-mini-tile" style="width:94px;padding:6px">
-                ${it.foto_url ? `<img src="${esc(it.foto_url)}" alt="${esc(it.nome)}" style="width:62px;height:62px">` : ''}
-                <div style="font-size:10.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${it.qtd}× ${esc(it.nome)}</div>
-                <div class="small" style="font-size:10px">${it.modo === 'vazio' ? 'Vazio' : it.modo === 'gas' ? 'Com Gás' : 'Com Ar'}</div>
-              </div>`).join('')}
+          ` : `
+            <div style="text-align:center;padding:26px 16px;background:linear-gradient(180deg,#0E2238 0%,#163656 100%);border-radius:12px;color:#fff">
+              <div style="font-size:32px;margin-bottom:6px">✨🎈</div>
+              <b style="font-size:15px">Simulação do Arranjo Montado</b>
+              <div class="small" style="color:#cbd5e1;margin:6px auto 14px;max-width:300px;line-height:1.4">
+                ${c.itens.length
+                  ? `Gere agora uma visualização montada em estúdio Play Balão usando os <b>${qtdTotal} balões reais</b> que você selecionou${c.personalizacao ? ' + sua frase em vinil' : ''}.`
+                  : 'Adicione os balões à esquerda e clique abaixo para gerar a simulação visual do arranjo para mostrar ao cliente.'}
+              </div>
+              <button type="button" class="btn sm" style="background:#f58220;color:#fff;border:0;font-weight:800" ${!c.itens.length || c.gerando ? 'disabled' : ''} onclick="gerarSimulacaoArranjoCanvas()">${c.gerando ? '⏳ Montando simulação...' : '✨ Simular Arranjo Visual'}</button>
             </div>
-            ${c.personalizacao ? `<div class="cfg-pers-badge" style="margin-top:6px;background:${c.cor_hex === '#ffffff' ? '#0f172a' : '#fffbeb'};color:${c.cor_hex === '#ffffff' ? '#fff' : '#0f172a'};width:100%;max-width:100%">
-              <div class="small" style="${c.cor_hex === '#ffffff' ? 'color:#93c5fd' : 'color:#92400e'}">✍ Fonte #${fonteObj.numero} (${esc(fonteObj.nome)}) · Vinil ${esc(c.cor_vinil)}</div>
-              <div class="cfg-fprev" style="font-family:${fonteObj.web_font};font-size:28px;color:${c.cor_hex};margin-top:2px">${esc(c.texto || 'Parabéns Ana!')}</div>
-            </div>` : ''}
-          ` : `<div style="text-align:center;color:var(--muted);padding:24px 12px;background:#f8fafc;border-radius:10px;border:1px dashed var(--line-2)">
-            <b style="color:var(--ink)">Nenhum balão adicionado ainda</b>
-            <div class="small" style="margin-top:4px">Busque os balões à esquerda ou escolha na aba <b>Catálogo → Vitrine / Decorações</b>.</div>
-          </div>`}
+          `}
         </div>
 
         <div style="padding:12px 14px;background:#fafbfd">
-          <div class="small" style="font-weight:700;color:var(--brand);margin-bottom:6px">Tipo de montagem</div>
+          <div class="small" style="font-weight:700;color:var(--brand);margin-bottom:6px">Formato da simulação</div>
           <div class="row" style="gap:5px;flex-wrap:wrap;margin-bottom:10px">
             ${FORMATOS_CFG.slice(0, 6).map((fm) => `<button type="button" class="btn xs ${c.formato === fm.nome ? 'pri' : ''}" onclick="S.cfgStudio.formato='${escJs(fm.nome)}';render()">${esc(fm.nome.replace(' Flutuante de Loja', '').replace(' Desconstruído', '').replace(' 24" Personalizado', '').replace(' c/ Confete', '').replace(' com Balões', ''))}</button>`).join('')}
           </div>
           <div class="field" style="margin:0">
-            <label style="font-size:12px">📷 Anexar foto de referência (opcional)</label>
+            <label style="font-size:12px">📷 Ou anexar arquivo de referência do cliente (opcional)</label>
             <input class="input" type="file" accept="image/*" style="font-size:12px;padding:6px" onchange="anexarFotoRefCfg(this)">
           </div>
         </div>
       </div>
     </div>`;
+}
+
+function carregarImgAsync(src) {
+  return new Promise((resolve) => {
+    if (!src) return resolve(null);
+    const im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.onload = () => resolve(im);
+    im.onerror = () => resolve(null);
+    im.src = src;
+  });
+}
+
+async function gerarSimulacaoArranjoCanvas() {
+  const c = S.cfgStudio;
+  if (!c.itens.length) return toast('Adicione pelo menos 1 balão para simular o arranjo.', 'err');
+  c.gerando = true;
+  render();
+  try {
+    const W = 820, H = 820;
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const g = cv.getContext('2d');
+
+    // Fundo estúdio oficial Play Balão (azul-marinho + piso + bokeh suave)
+    const bg = g.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#0D2137');
+    bg.addColorStop(0.76, '#153454');
+    bg.addColorStop(0.761, '#1E2D3C');
+    bg.addColorStop(1, '#2C3D4E');
+    g.fillStyle = bg;
+    g.fillRect(0, 0, W, H);
+
+    // Bokeh dourado nas laterais
+    for (const [bx, by, br, ba] of [[75, 290, 26, 0.14], [118, 360, 14, 0.12], [65, 430, 19, 0.1], [745, 270, 24, 0.14], [715, 360, 16, 0.12], [755, 445, 20, 0.1]]) {
+      const rg = g.createRadialGradient(bx, by, 2, bx, by, br * 2.2);
+      rg.addColorStop(0, `rgba(247,196,108,${ba})`);
+      rg.addColorStop(1, 'rgba(247,196,108,0)');
+      g.fillStyle = rg;
+      g.beginPath(); g.arc(bx, by, br * 2.2, 0, Math.PI * 2); g.fill();
+    }
+
+    // Semicírculo branco no topo + logo oficial real da Play Balão
+    g.fillStyle = '#ffffff';
+    g.beginPath(); g.ellipse(W / 2, 0, 118, 84, 0, 0, Math.PI * 2); g.fill();
+    const logoIm = await carregarImgAsync('/logo.png');
+    if (logoIm) {
+      const scL = Math.min(110 / (logoIm.width || 1), 62 / (logoIm.height || 1));
+      const lw = logoIm.width * scL, lh = logoIm.height * scL;
+      g.drawImage(logoIm, (W - lw) / 2, 10, lw, lh);
+    }
+
+    // Expande os balões reais escolhidos (até 11 balões visuais no arranjo)
+    const expandidos = [];
+    for (const it of c.itens) {
+      const q = Math.min(Math.max(1, Number(it.qtd) || 1), 6);
+      for (let k = 0; k < q && expandidos.length < 11; k++) expandidos.push(it);
+    }
+    const imgsUnicas = new Map();
+    await Promise.all([...new Set(expandidos.map((x) => x.foto_url).filter(Boolean))].map(async (u) => {
+      imgsUnicas.set(u, await carregarImgAsync(u));
+    }));
+
+    // Helper para desenhar foto de produto sem fundo branco quadrado (mistura limpa via círculo suave)
+    const desenharBalao = (it, cx, cy, size, rot = 0) => {
+      const im = imgsUnicas.get(it.foto_url);
+      g.save();
+      g.translate(cx, cy);
+      g.rotate(rot);
+      // Halo sutil de brilho
+      const sh = g.createRadialGradient(0, 0, size * 0.15, 0, 0, size * 0.56);
+      sh.addColorStop(0, 'rgba(255,255,255,0.16)');
+      sh.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = sh;
+      g.beginPath(); g.arc(0, 0, size * 0.56, 0, Math.PI * 2); g.fill();
+
+      // Recorte circular suave para eliminar qualquer fundo branco quadrado de foto de catálogo
+      g.beginPath();
+      g.arc(0, 0, size * 0.46, 0, Math.PI * 2);
+      g.closePath();
+      g.clip();
+      if (im) {
+        const sc = Math.max((size * 0.96) / (im.width || 1), (size * 0.96) / (im.height || 1));
+        const dw = im.width * sc, dh = im.height * sc;
+        g.drawImage(im, -dw / 2, -dh / 2, dw, dh);
+      } else {
+        const rgB = g.createRadialGradient(-size * 0.14, -size * 0.14, 4, 0, 0, size * 0.48);
+        rgB.addColorStop(0, '#ffffff'); rgB.addColorStop(0.4, '#38bdf8'); rgB.addColorStop(1, '#0369a1');
+        g.fillStyle = rgB; g.fillRect(-size / 2, -size / 2, size, size);
+      }
+      g.restore();
+    };
+
+    const fmtLow = String(c.formato || '').toLowerCase();
+    const ehArco = fmtLow.includes('arco');
+    const ehMesa = fmtLow.includes('mesa') || fmtLow.includes('topo');
+    const pesoY = ehMesa ? 645 : 695;
+    const pesoX = W / 2;
+
+    if (ehArco) {
+      // Arco orgânico em meia-lua
+      const n = Math.max(expandidos.length, 7);
+      for (let i = 0; i < n; i++) {
+        const it = expandidos[i % expandidos.length];
+        const ang = Math.PI + (Math.PI * i) / Math.max(1, n - 1);
+        const rx = 225, ry = 240;
+        const bx = W / 2 + Math.cos(ang) * rx;
+        const by = 600 + Math.sin(ang) * ry;
+        const sz = i % 2 === 0 ? 155 : 125;
+        desenharBalao(it, bx, by, sz, (i - n / 2) * 0.08);
+      }
+    } else {
+      // Posições harmônicas de Buquê / Centro de Mesa / Bubble (destaque no topo + secundários em cascata)
+      const coords = [
+        [W / 2, ehMesa ? 290 : 230, 215, 0],
+        [W / 2 - 118, ehMesa ? 395 : 335, 165, -0.14],
+        [W / 2 + 118, ehMesa ? 395 : 335, 165, 0.14],
+        [W / 2 - 65, ehMesa ? 485 : 430, 150, -0.07],
+        [W / 2 + 65, ehMesa ? 485 : 430, 150, 0.07],
+        [W / 2 - 150, 495, 138, -0.18],
+        [W / 2 + 150, 495, 138, 0.18],
+        [W / 2, 520, 142, 0],
+        [W / 2 - 98, 255, 132, -0.16],
+        [W / 2 + 98, 255, 132, 0.16],
+        [W / 2, 360, 150, 0],
+      ];
+      const usados = expandidos.slice(0, coords.length);
+
+      // Desenha fitilhos convergindo para o laço e pesinho/base
+      g.strokeStyle = 'rgba(243,217,164,0.78)';
+      g.lineWidth = 2.2;
+      for (let i = 0; i < usados.length; i++) {
+        const [bx, by, sz] = coords[i];
+        g.beginPath();
+        g.moveTo(bx, by + sz * 0.42);
+        g.quadraticCurveTo((bx + pesoX) / 2, (by + pesoY) / 2 + 25, pesoX, pesoY - 36);
+        g.stroke();
+      }
+
+      // Base (mesa ou pesinho decorativo com laço)
+      if (ehMesa) {
+        g.fillStyle = '#f8fafc';
+        g.fillRect(W / 2 - 150, pesoY - 12, 300, 18);
+        g.fillStyle = '#e2e8f0';
+        g.fillRect(W / 2 - 95, pesoY + 6, 190, 120);
+      } else {
+        g.fillStyle = '#b45309';
+        g.beginPath(); g.ellipse(pesoX, pesoY, 26, 20, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#f59e0b';
+        g.beginPath(); g.ellipse(pesoX - 20, pesoY - 36, 22, 10, -0.35, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.ellipse(pesoX + 20, pesoY - 36, 22, 10, 0.35, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#fde68a';
+        g.beginPath(); g.arc(pesoX, pesoY - 36, 7, 0, Math.PI * 2); g.fill();
+      }
+
+      // Desenha de trás pra frente (destaque por último no topo!)
+      for (let i = usados.length - 1; i >= 0; i--) {
+        const [bx, by, sz, rot] = coords[i];
+        desenharBalao(usados[i], bx, by, sz, rot);
+      }
+    }
+
+    // Personalização em vinil aplicada sobre o arranjo (quando ativada)
+    if (c.personalizacao && (c.texto || '').trim()) {
+      const fontesLista = S.catFontesData?.itens || [];
+      const fObj = fontesLista.find((x) => Number(x.numero) === Number(c.fonte_numero)) || { web_font: "'Great Vibes', cursive" };
+      g.save();
+      g.fillStyle = c.cor_hex === '#ffffff' ? 'rgba(15,23,42,0.72)' : 'rgba(255,255,255,0.88)';
+      g.beginPath();
+      g.roundRect(W / 2 - 195, 565, 390, 64, 14);
+      g.fill();
+      g.font = `700 34px ${fObj.web_font}`;
+      g.fillStyle = c.cor_hex || '#0f172a';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(String(c.texto).slice(0, 32), W / 2, 598);
+      g.restore();
+    }
+
+    // Cota de altura estilosa à esquerda
+    const altTxt = ehArco ? '2,40 m' : ehMesa ? '0,80 m' : '1,45 m';
+    g.strokeStyle = '#f3d9a4';
+    g.fillStyle = '#f3d9a4';
+    g.lineWidth = 2;
+    g.beginPath(); g.moveTo(118, 165); g.lineTo(118, pesoY); g.stroke();
+    g.beginPath(); g.moveTo(106, 165); g.lineTo(130, 165); g.moveTo(106, pesoY); g.lineTo(130, pesoY); g.stroke();
+    g.font = '700 18px sans-serif'; g.textAlign = 'center';
+    g.fillText('TOTAL', 66, (165 + pesoY) / 2 - 10);
+    g.font = '800 22px sans-serif';
+    g.fillText(altTxt, 66, (165 + pesoY) / 2 + 16);
+
+    // Rodapé discreto
+    g.fillStyle = 'rgba(203,213,225,0.82)';
+    g.font = '600 14px sans-serif';
+    g.textAlign = 'center';
+    g.fillText(`Simulação ilustrativa · ${c.formato} · ${c.itens.reduce((s, x) => s + (Number(x.qtd) || 1), 0)} balões reais do estoque Play Balão`, W / 2, H - 24);
+
+    c.imagem_ia = cv.toDataURL('image/jpeg', 0.86);
+    toast('Simulação visual gerada com os balões selecionados!', 'ok');
+  } catch (e) {
+    toast('Não foi possível gerar a simulação: ' + (e.message || 'erro'), 'err');
+  } finally {
+    c.gerando = false;
+    render();
+  }
 }
 
 function anexarFotoRefCfg(inp) {
@@ -8931,8 +9131,10 @@ async function confirmarEfetivarProducao(f) {
       },
     });
     fecharModal();
-    toast(`Pedido ${b.pedido_gestor} (${r.os_numero}) enviado para a esteira de Produção!`, 'ok');
-    ir('producao');
+    S.prodSub = 'esteira';
+    toast(`Orçamento ${b.decoracao_codigo} avançou para Separação (${r.os_numero})!`, 'ok');
+    await carregarProducao();
+    if (S.aba !== 'producao') ir('producao', 'esteira');
   } catch (e) { toast(e.message, 'err'); }
 }
 
@@ -8956,7 +9158,8 @@ function renderCatSelecoes() {
             <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:4px">
               <b class="mono" style="color:var(--brand);font-size:14px">${esc(s.codigo)}</b>
               <b style="font-size:15px">${esc(s.titulo)}</b>
-              ${s.tem_imagem_ia ? `<span class="badge acc">✨ Com simulação IA</span>` : ''}
+              ${s.efetivado ? `<span class="badge ok">✓ Na Produção · ${esc(s.os_numero || 'OS')}</span>` : ''}
+              ${s.tem_imagem_ia ? `<span class="badge acc">✨ Com simulação</span>` : ''}
               <span class="badge ok">${brl(s.valor_total)}</span>
             </div>
             <div class="small">${s.cliente_nome ? `<b>${esc(s.cliente_nome)}</b> · ` : ''}${(s.itens || []).length} item(ns)${s.texto_personalizacao ? ` · ✍ "${esc(s.texto_personalizacao)}"${s.fonte_numero ? ' (Fonte #' + s.fonte_numero + ')' : ''}` : ''}</div>
@@ -8965,7 +9168,9 @@ function renderCatSelecoes() {
             <button class="btn xs" onclick="copiar('${escJs(s.codigo)}','Código ${escJs(s.codigo)} copiado p/ o Gestor!')">Copiar código</button>
             <button class="btn xs" onclick="window.open('/vitrine/${escJs(s.token)}','_blank')">Abrir vitrine</button>
             <button class="btn xs" onclick="abrirWhatsApp('${escJs(s.cliente_telefone || '')}','Olá! Segue a seleção de balões (${escJs(s.codigo)}): '+location.origin+'/vitrine/${escJs(s.token)}','${escJs(s.cliente_nome || '')}')">${IC.send} WhatsApp</button>
-            ${(S.eu?.gestao || ['estoque', 'operacao', 'coordenacao'].includes(S.eu?.funcao)) ? `<button class="btn xs pri" onclick='abrirModalEfetivarProducao(${escJsonAttr({ codigo: s.codigo, titulo: s.titulo, valor_total: s.valor_total, cliente_nome: s.cliente_nome || '', fonte_numero: s.fonte_numero || null, texto_personalizacao: s.texto_personalizacao || '', cor_personalizacao: s.cor_personalizacao || '' })})'>🚀 Enviar p/ Produção</button>` : ''}
+            ${s.efetivado
+              ? `<button class="btn xs ok" onclick="S.prodSub='esteira';render()">Ver na Esteira →</button>`
+              : ((S.eu?.gestao || ['estoque', 'operacao', 'coordenacao'].includes(S.eu?.funcao)) ? `<button class="btn xs pri" onclick='abrirModalEfetivarProducao(${escJsonAttr({ codigo: s.codigo, titulo: s.titulo, valor_total: s.valor_total, cliente_nome: s.cliente_nome || '', fonte_numero: s.fonte_numero || null, texto_personalizacao: s.texto_personalizacao || '', cor_personalizacao: s.cor_personalizacao || '' })})'>🚀 Efetivar → Separação</button>` : '')}
           </div>
         </div>
       `).join('') || `<div class="card empty"><b>Nenhum orçamento gerado ainda</b>Escolha balões na aba <b>1. Produtos</b> e finalize em <b>3. Minha Montagem</b> para gerar o link do cliente.</div>`}
@@ -9365,6 +9570,7 @@ function telaProducao() {
   const vaziosQtd = (S.cilData?.cilindros || []).filter((x) => x.localizacao === 'na_play' && ['vazio', 'aguardando_envase', 'parcial'].includes(x.condicao_op) && !x.bloqueado).length;
   const todos = d?.itens || [];
   const orcs = S.catSelecoesData?.itens || [];
+  const orcsAbertos = orcs.filter((s) => !s.efetivado);
   const qtdMont = S.cfgStudio.itens.reduce((s, x) => s + (Number(x.qtd) || 1), 0);
 
   // Classifica cada OS na coluna exata da esteira Kanban
@@ -9430,7 +9636,6 @@ function telaProducao() {
         <button class="${pSub === 'orcamentos' ? 'on' : ''}" onclick="S.prodSub='orcamentos';render()">📄 Orçamentos ORC (${orcs.length})</button>
       </div>
       <div class="row" style="gap:6px;flex-wrap:wrap">
-        ${podeComodato && !isVendas ? `<button class="btn sm" onclick="abrirNovoContrato()">📄 Novo Comodato</button>` : ''}
         ${(pSub === 'esteira' || pSub === 'cilindros') ? `<input class="input" style="max-width:200px" placeholder="Buscar OS, pedido, cliente..." value="${esc(S.prodBusca)}" oninput="S.prodBusca=this.value;clearTimeout(_catBuscaTimer);_catBuscaTimer=setTimeout(()=>carregarProducao(),220)">` : ''}
         <button class="btn sm" onclick="carregarProducao()">↻ Atualizar</button>
       </div>
@@ -9453,12 +9658,11 @@ function telaProducao() {
       </div>
       <div class="prod-kanban cols5">
         <div class="pk-col ${isVendas ? 'focus' : ''}">
-          <div class="pk-hd" style="border-color:#f58220"><b>0. Orçamentos · Vendas</b><span class="badge acc">${orcs.length}</span></div>
+          <div class="pk-hd" style="border-color:#f58220"><b>0. Orçamentos · Vendas</b><span class="badge acc">${orcsAbertos.length}</span></div>
           <div class="row" style="gap:5px;margin-bottom:8px">
-            <button class="btn xs pri" style="flex:1" onclick="S.prodSub='orcamento';render()">+ Orçamento</button>
-            ${podeComodato ? `<button class="btn xs" style="flex:1" onclick="abrirNovoContrato()">+ Comodato</button>` : ''}
+            <button class="btn xs pri" style="flex:1" onclick="S.prodSub='orcamento';render()">+ Montar Orçamento</button>
           </div>
-          ${orcs.slice(0, 15).map((s) => `<div class="pk-card" style="border-left:3px solid #f58220">
+          ${orcsAbertos.slice(0, 15).map((s) => `<div class="pk-card" style="border-left:3px solid #f58220">
             <div class="between" style="gap:4px">
               <b class="mono" style="font-size:12px;color:var(--brand)">${esc(s.codigo)}</b>
               <span class="badge ok" style="font-size:10.5px">${brl(s.valor_total)}</span>
@@ -9471,7 +9675,7 @@ function telaProducao() {
               <button class="btn xs" onclick="window.open('/vitrine/${escJs(s.token)}','_blank')">Vitrine</button>
               ${podeAbrirOS ? `<button class="btn xs pri" style="flex:1" onclick='abrirModalEfetivarProducao(${escJsonAttr({ codigo: s.codigo, titulo: s.titulo, valor_total: s.valor_total, cliente_nome: s.cliente_nome || '', fonte_numero: s.fonte_numero || null, texto_personalizacao: s.texto_personalizacao || '', cor_personalizacao: s.cor_personalizacao || '' })})'>🚀 Efetivar →</button>` : ''}
             </div>
-          </div>`).join('') || `<div class="small" style="text-align:center;padding:18px">Nenhum orçamento aberto.<br>Clique em <b>+ Orçamento</b> acima.</div>`}
+          </div>`).join('') || `<div class="small" style="text-align:center;padding:18px">Nenhum orçamento aberto.<br>Clique em <b>+ Montar Orçamento</b> acima.</div>`}
         </div>
         <div class="pk-col ${isEst ? 'focus' : ''}" ${!isVendas ? `ondragover="pkDragOver(event,this)" ondragleave="pkDragLeave(event,this)" ondrop="pkDrop(event,'separacao')"` : ''}>
           <div class="pk-hd" style="border-color:#0284c7"><b>1. Separação & Cilindros</b><span class="badge brand">${colSep.length}</span></div>

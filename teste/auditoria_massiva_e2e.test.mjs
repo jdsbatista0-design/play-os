@@ -434,6 +434,12 @@ test('Auditoria 4: Fluxos E2E reais com estado (Catálogo → ORC → Produção
   assert.ok(itemProd, 'OS de decoração deve entrar na fila da Produção');
   assert.ok(itemProd.cliente_endereco && itemProd.cliente_whatsapp, 'Ficha rica deve incluir endereço e WhatsApp do cliente');
 
+  // Regressão: orçamento ORC efetivado DEVE marcar efetivado=true para sair da Coluna 0 e avançar na esteira!
+  const rSelsPos = await apiCall('GET', '/api/catalogo/selecoes');
+  const selPos = rSelsPos.json.itens.find((x) => x.codigo === rSel.json.codigo);
+  assert.equal(selPos?.efetivado, true, 'ORC efetivado deve sair da Coluna 0 (efetivado=true)');
+  assert.ok(selPos?.os_numero, 'ORC efetivado deve carregar o nº da OS');
+
   // Drag-and-drop para Personalização -> Montagem -> Prontos (Expedição automática!)
   for (const colDest of ['personalizacao', 'montagem', 'prontos']) {
     const rMov = await apiCall('POST', `/api/producao/${itemProd.id}/etapa`, { coluna_destino: colDest });
