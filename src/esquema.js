@@ -454,7 +454,7 @@ CREATE TABLE IF NOT EXISTS catalogo_produtos (
   codigo TEXT NOT NULL UNIQUE,
   nome TEXT NOT NULL,
   categoria TEXT NOT NULL DEFAULT 'metalizado',
-  marca TEXT NOT NULL DEFAULT 'Butterfly Festas',
+  marca TEXT NOT NULL DEFAULT 'Play Balão',
   linha_tipo TEXT NOT NULL DEFAULT 'Metalizado',
   temas_json TEXT NOT NULL DEFAULT '[]',
   cor TEXT,

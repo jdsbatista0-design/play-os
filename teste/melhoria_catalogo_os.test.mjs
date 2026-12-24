@@ -89,11 +89,11 @@ test('Etapa 1: Central de Pricing, 88 Fontes, Sustentação, cascata de preço e
   assert.ok(sust.latex.length > 0 && sust.microfoil.length > 0 && sust.bubbles.length > 0);
 });
 
-test('Etapa 2: Catálogo Digital (1.323 SKUs, 62 esgotados, filtros combinados, toggle esgotado, modelos e vitrine pública)', async () => {
+test('Etapa 2: Catálogo Digital (1.434 SKUs, 62 esgotados, filtros combinados, toggle esgotado, modelos e vitrine pública)', async () => {
   const { env, uGestao, uVendas, uEstoque } = await prepararBase();
 
   const todosG = await Cat.listarProdutos(env, uGestao, new URLSearchParams('limit=20'));
-  assert.equal(todosG.total_disponiveis + todosG.total_esgotados, 1323, 'Catálogo deve ter 1.323 SKUs únicos');
+  assert.equal(todosG.total_disponiveis + todosG.total_esgotados, 1434, 'Catálogo deve ter 1.434 SKUs únicos');
   assert.equal(todosG.total_esgotados, 62, 'Deve importar os 62 itens marcados ESGOTADO');
 
   // Vendas não vê esgotados por padrão
@@ -132,11 +132,11 @@ test('Etapa 2: Catálogo Digital (1.323 SKUs, 62 esgotados, filtros combinados, 
   const htmlVitPos = await Cat.paginaVitrinePublica(env, sel.token);
   assert.ok(!htmlVitPos.includes(alvo.codigo), 'Item esgotado após envio deve sumir da vitrine pública');
 
-  // 178 modelos reais do caderno (composição vs tabela fixa + fotos reais de preview + zero itens R$ 0,00!)
+  // 310 decorações reais (178 receitas + 132 acervo fotográfico real Play Balão, 100% com foto e zero itens R$ 0,00!)
   const mods = await Cat.listarModelos(env, uGestao);
-  assert.equal(mods.total, 178, 'Deve conter as 178 receitas reais do caderno');
-  const comPreview = mods.itens.filter((x) => (x.fotos_preview || []).length > 0).length;
-  assert.ok(comPreview >= 150, `Esperado >= 150 decorações com preview real de balões, veio ${comPreview}`);
+  assert.equal(mods.total, 310, 'Deve conter as 310 decorações oficiais (caderno + acervo real)');
+  const comFoto = mods.itens.filter((x) => Boolean(x.foto_real)).length;
+  assert.equal(comFoto, 310, `Todas as 310 decorações devem ter foto real, veio ${comFoto}`);
   const itensZerados = mods.itens.flatMap((x) => x.itens).filter((it) => !it.subtotal_venda || it.subtotal_venda <= 0).length;
   assert.equal(itensZerados, 0, 'Nenhum item das 178 decorações deve ficar com preço R$ 0,00');
   const detP = await Cat.detalheProduto(env, uVendas, alvo.id);
@@ -234,11 +234,18 @@ test('Etapa 3: OS Unificada (Gás + Balão Cheio no mesmo Pedido do Gestor) e Fi
   assert.equal(osList.itens[0].status_montagem, 'concluido');
 });
 
-test('Etapa 4: Catálogo sem dependência de GPT/OpenAI e decorações no Padrão Play Balão', async () => {
+test('Etapa 4: Catálogo sem dependência de GPT/OpenAI, zero Butterfly e 100% das decorações com foto real', async () => {
   const { env, uGestao } = await prepararBase();
-  const mods = await Cat.listarModelos(env, uGestao);
-  const comFotoStudio = mods.itens.filter((m) => String(m.foto_real || '').includes('/catalogo/decoracoes/DEC-'));
-  assert.ok(comFotoStudio.length >= 11, `Esperava ao menos 11 decorações com foto padrão Play Balão, achou ${comFotoStudio.length}`);
+  const [mods, prods] = await Promise.all([
+    Cat.listarModelos(env, uGestao),
+    Cat.listarProdutos(env, uGestao, new URLSearchParams('limit=2000')),
+  ]);
+  assert.ok(prods.total >= 1400, `Esperava >= 1400 produtos no catálogo, achou ${prods.total}`);
+  assert.ok(mods.total >= 300, `Esperava >= 300 decorações no catálogo, achou ${mods.total}`);
+  const semFoto = mods.itens.filter((m) => !m.foto_real);
+  assert.equal(semFoto.length, 0, `Todas as decorações devem ter foto real; ainda faltam ${semFoto.length}`);
+  const comButterfly = prods.itens.filter((p) => /butterfly/i.test(String(p.marca || '')));
+  assert.equal(comButterfly.length, 0, 'Nenhum produto deve ter marca Butterfly');
   const html = fs.readFileSync(new URL('../src/pagina.html', import.meta.url), 'utf8');
   assert.ok(!html.includes('OPENAI_API_KEY') && !html.includes('gpt-image-1') && !html.includes('OpenAI'), 'Sistema não deve conter dependências de OpenAI/GPT');
 });

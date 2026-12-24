@@ -7144,8 +7144,8 @@ function telaCatalogo() {
     : isMont
       ? [['modelos', 'Decorações & Arranjos']]
       : [
-          ['produtos', '1. Vitrine (1.323)'],
-          ['modelos', '2. Decorações & Arranjos'],
+          ['produtos', `1. Vitrine (${S.catProdData?.total_disponiveis ? S.catProdData.total_disponiveis.toLocaleString('pt-BR') : '1.434'})`],
+          ['modelos', `2. Decorações & Arranjos (${S.catModData?.total || '310'})`],
           ['configurador', qtdMont ? `3. Montar Orçamento (${qtdMont})` : '3. Montar Orçamento'],
           ['selecoes', '4. Orçamentos (ORC)'],
           ['fontes', 'Fontes (88)'],
@@ -7163,7 +7163,7 @@ function telaCatalogo() {
   const subTit = isPers
     ? 'Digite a frase do cliente para testar ao vivo em qualquer uma das 88 fontes'
     : isMont
-      ? 'Composição e instruções de montagem das 178 decorações oficiais'
+      ? 'Composição e instruções de montagem das 310 decorações oficiais'
       : 'Escolha os balões na vitrine → monte o orçamento na hora → gere o código ORC (ou efetive direto para a Produção)';
 
   return `
@@ -7241,7 +7241,7 @@ function abrirExportarCatalogoCliente() {
 
 function renderCatProdutos() {
   const d = S.catProdData;
-  if (!d) return `<div class="card"><div class="sub">Carregando catálogo real (1.323 produtos)...</div></div>`;
+  if (!d) return `<div class="card"><div class="sub">Carregando catálogo real...</div></div>`;
   const f = S.catProdFiltros;
   const fl = d.filtros || {};
   const cntCat = fl.contagem_categorias || {};
@@ -7253,7 +7253,8 @@ function renderCatProdutos() {
     ['bubble', `🫧 Bubbles & Bolhas${cntCat.bubble ? ` (${cntCat.bubble})` : ''}`],
     ['numero_letra', `🔢 Números & Letras${cntCat.numero_letra ? ` (${cntCat.numero_letra})` : ''}`],
     ['latex_liso', `🎈 Látex Lisos${cntCat.latex_liso ? ` (${cntCat.latex_liso})` : ''}`],
-    ['kit_acessorio', `🎁 Kits & Acessórios${cntCat.kit_acessorio ? ` (${cntCat.kit_acessorio})` : ''}`],
+    ['latex_estampado', `🎨 Látex Estampados${cntCat.latex_estampado ? ` (${cntCat.latex_estampado})` : ''}`],
+    ['acessorio', `🎁 Boleiras & Acessórios${cntCat.acessorio ? ` (${cntCat.acessorio})` : ''}`],
   ];
 
   return `
@@ -7262,7 +7263,7 @@ function renderCatProdutos() {
     </div>
 
     ${f.categoria === 'latex_liso' ? `<div class="row" style="gap:6px;margin-bottom:10px;flex-wrap:wrap">
-      ${['', 'Belbal', 'Qualatex', 'Sempertex', 'São Roque'].map((mk) => `<button type="button" class="btn xs ${(f.marca || '') === mk ? 'pri' : ''}" onclick="S.catProdFiltros.marca='${mk}';S.catProdFiltros.linha_tipo='';carregarCatalogo('produtos',true)">${mk || 'Todas as marcas'}</button>`).join('')}
+      ${['', 'Belbal', 'Qualatex', 'Sempertex', 'São Roque', 'Kalisan', 'Play Balão'].map((mk) => `<button type="button" class="btn xs ${(f.marca || '') === mk ? 'pri' : ''}" onclick="S.catProdFiltros.marca='${mk}';S.catProdFiltros.linha_tipo='';carregarCatalogo('produtos',true)">${mk || 'Todas as marcas'}</button>`).join('')}
     </div>` : ''}
 
     <div class="card" style="padding:12px;margin-bottom:14px">
@@ -7807,7 +7808,7 @@ function renderCatPricing() {
     <div class="between" style="margin-bottom:12px;gap:10px;flex-wrap:wrap">
       <div>
         <h1 class="h1" style="margin:0">Central de Pricing · Motor de Preços (R$)</h1>
-        <div class="sub">Configure quantidade no pacote, custo e preços em Reais — qualquer ajuste atualiza automaticamente o Catálogo (1.323 itens) e as 178 Decorações</div>
+        <div class="sub">Configure quantidade no pacote, custo e preços em Reais — qualquer ajuste atualiza automaticamente o Catálogo (1.434 itens) e as 310 Decorações</div>
       </div>
       ${podeEd ? `<button class="btn sm pri" onclick="abrirNovoPricing()">+ Novo item de pricing</button>` : ''}
     </div>
@@ -7815,7 +7816,7 @@ function renderCatPricing() {
     ${podeEd ? `<div class="kpi-strip" style="margin-bottom:12px">
       <div class="kpi-cell"><div class="kpi-l">Itens no motor</div><div class="kpi-v">${(d.itens || []).length}</div><div class="kpi-s">Linhas ativas de precificação</div></div>
       <div class="kpi-cell"><div class="kpi-l">Custo do gás hélio</div><div class="kpi-v" style="color:var(--brand)">${brl(custoM3)}</div><div class="kpi-s">por m³ (usado na margem Gás)</div></div>
-      <div class="kpi-cell"><div class="kpi-l">Cascata automática</div><div class="kpi-v" style="color:var(--ok)">100%</div><div class="kpi-s">Catálogo + 178 receitas ao vivo</div></div>
+      <div class="kpi-cell"><div class="kpi-l">Cascata automática</div><div class="kpi-v" style="color:var(--ok)">100%</div><div class="kpi-s">Catálogo + 310 decorações ao vivo</div></div>
     </div>` : ''}
 
     <div class="pills" style="margin-bottom:10px">

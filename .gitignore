@@ -169,3 +169,5 @@ dist
 *.db
 src/index.js.map
 catalogos_brutos/
+fotos_reais_catalogo/decoracoes/
+fotos_reais_catalogo/produtos/
