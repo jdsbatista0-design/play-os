@@ -3370,8 +3370,15 @@ async function confirmarCargaFornecedor() {
 // ---------- ENCHER PEQUENOS (TRANSVASE EM SEQUÊNCIA A PARTIR DE CILINDRO GRANDE) ----------
 let _EP = null;
 async function abrirModalEncherPequenos(pre = {}) {
-  if (!S.cilData?.cilindros?.length) {
-    try { S.cilData = await api('/api/cilindros/matriz'); S.tipos = S.cilData.tipos || S.tipos; } catch {}
+  if (!S.cilData?.cilindros?.length || !S.clientesBase?.length) {
+    try {
+      const [ci, cl] = await Promise.all([
+        S.cilData?.cilindros?.length ? Promise.resolve(S.cilData) : api('/api/cilindros/matriz'),
+        S.clientesBase?.length ? Promise.resolve(S.clientesBase) : api('/api/clientes'),
+      ]);
+      if (ci?.cilindros) { S.cilData = ci; S.tipos = ci.tipos || S.tipos; }
+      if (Array.isArray(cl)) S.clientesBase = cl;
+    } catch {}
   }
   const cils = S.cilData?.cilindros || [];
   const origens = cils.filter((x) => x.propriedade === 'play' && x.localizacao === 'na_play' && ['cheio', 'parcial'].includes(x.condicao_op) && !x.bloqueado && x.situacao_com !== 'uso_interno')
@@ -3383,12 +3390,18 @@ async function abrirModalEncherPequenos(pre = {}) {
     : (origObj && origObj.m3 > 0 && origObj.gas_info?.gas_aferido_m3 != null
       ? Math.round((Number(origObj.gas_info.gas_aferido_m3) / Number(origObj.m3)) * barCheioTipo(origObj.tipo))
       : barCheioTipo(origObj?.tipo));
+  const destPreObj = pre.destino ? cils.find((x) => x.codigo === pre.destino) : null;
+  const modoInit = pre.modo || (destPreObj && destPreObj.propriedade !== 'play' ? 'cliente' : 'play');
   _EP = {
+    modo: modoInit,
+    cliente_id: pre.cliente_id ? String(pre.cliente_id) : (destPreObj?.dono_cliente_id ? String(destPreObj.dono_cliente_id) : ''),
+    buscaCli: '',
+    novoCascoAberto: false,
     origem: origDef,
     bar_origem_antes: barOrigEst || '',
     bar_origem_depois: '',
     destino: pre.destino || '',
-    bar_destino: '',
+    bar_destino: destPreObj ? barCheioTipo(destPreObj.tipo) : '',
     obs: '',
     feitos: pre.feitos || 0,
   };
@@ -3399,8 +3412,20 @@ function renderEncherPequenos() {
   const cils = S.cilData?.cilindros || [];
   const origens = cils.filter((x) => x.propriedade === 'play' && x.localizacao === 'na_play' && ['cheio', 'parcial'].includes(x.condicao_op) && !x.bloqueado && x.situacao_com !== 'uso_interno')
     .sort((a, b) => (Number(b.m3) - Number(a.m3)) || a.codigo.localeCompare(b.codigo));
-  const destinos = cils.filter((x) => x.codigo !== ep.origem && x.localizacao === 'na_play' && ['vazio', 'parcial', 'aguardando_envase'].includes(x.condicao_op) && !x.bloqueado)
-    .sort((a, b) => (a.propriedade !== 'play' ? -1 : 0) - (b.propriedade !== 'play' ? -1 : 0) || (Number(a.m3) - Number(b.m3)) || a.codigo.localeCompare(b.codigo));
+  const ehCli = ep.modo === 'cliente';
+  const destinos = cils.filter((x) => {
+    if (x.codigo === ep.origem || x.localizacao !== 'na_play' || x.bloqueado) return false;
+    if (!['vazio', 'parcial', 'aguardando_envase'].includes(x.condicao_op)) return false;
+    if (ehCli) {
+      if (x.propriedade === 'play') return false;
+      if (ep.cliente_id && Number(x.dono_cliente_id) !== Number(ep.cliente_id)) return false;
+      return true;
+    }
+    return x.propriedade === 'play';
+  }).sort((a, b) => (Number(a.m3) - Number(b.m3)) || a.codigo.localeCompare(b.codigo));
+  const qCli = (ep.buscaCli || '').trim().toLowerCase();
+  const clisPool = Array.isArray(S.clientesBase) ? S.clientesBase : (S.clientesBase?.clientes || []);
+  const clisFilt = clisPool.filter((cl) => !qCli || `${cl.nome} ${cl.documento || ''} ${cl.bairro || ''}`.toLowerCase().includes(qCli)).slice(0, 120);
   const oObj = cils.find((x) => x.codigo === ep.origem);
   const dObj = cils.find((x) => x.codigo === ep.destino);
   const mAntes = oObj ? calcM3Bar(oObj.tipo, ep.bar_origem_antes) : null;
@@ -3410,10 +3435,38 @@ function renderEncherPequenos() {
   const perda = (saiu != null && mDest != null) ? Math.max(0, Number((saiu - mDest).toFixed(2))) : null;
 
   abrirModal(`
-    <div class="dh"><div><h3>Encher cilindro</h3><div class="small">Transferência de gás entre cilindros na Play${ep.feitos ? ` · ${ep.feitos} abastecido(s) nesta sessão` : ''}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <div class="dh"><div><h3>⚡ Encher Cilindro</h3><div class="small">Controle total do gás saindo da origem → casco Play (locação/troca) ou casco próprio do cliente${ep.feitos ? ` · ${ep.feitos} abastecido(s)` : ''}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <div class="db">
+      <div class="pills" style="margin-bottom:12px">
+        <button type="button" class="${!ehCli ? 'on' : ''}" onclick="_EP.modo='play';_EP.destino='';_EP.novoCascoAberto=false;renderEncherPequenos()">🔵 Casco da Play Balão</button>
+        <button type="button" class="${ehCli ? 'on' : ''}" onclick="_EP.modo='cliente';_EP.destino='';renderEncherPequenos()">👤 Casco Próprio do Cliente (Recarga)</button>
+      </div>
+
+      ${ehCli ? `<div class="card" style="padding:12px;background:#fffbeb;border-color:#fde68a;margin-bottom:10px">
+        <div class="between" style="margin-bottom:6px;gap:6px;flex-wrap:wrap">
+          <b style="font-size:13px;color:#92400e">Cliente dono do casco</b>
+          <button type="button" class="btn xs" onclick="abrirModalNovoCliente(null,(nid)=>{_EP.cliente_id=String(nid);renderEncherPequenos()})">+ Novo cliente</button>
+        </div>
+        <input class="input" style="margin-bottom:6px;padding:7px 10px" placeholder="Buscar cliente pelo nome ou CPF/CNPJ..." value="${esc(ep.buscaCli || '')}" oninput="_EP.buscaCli=this.value;renderEncherPequenos()">
+        <select class="input" onchange="_EP.cliente_id=this.value;_EP.destino='';renderEncherPequenos()">
+          <option value="">Selecione o cliente dono do casco...</option>
+          ${clisFilt.map((cl) => `<option value="${cl.id}" ${String(ep.cliente_id) === String(cl.id) ? 'selected' : ''}>${esc(cl.nome)}${cl.documento ? ' · ' + esc(cl.documento) : ''}</option>`).join('')}
+        </select>
+        ${ep.cliente_id ? `<div style="margin-top:8px">
+          <button type="button" class="btn xs pri" onclick="_EP.novoCascoAberto=!_EP.novoCascoAberto;renderEncherPequenos()">${ep.novoCascoAberto ? 'Fechar cadastro de casco' : '+ Cadastrar casco próprio deste cliente na hora'}</button>
+          ${ep.novoCascoAberto ? `<div class="card" style="padding:10px;margin-top:8px;background:#fff">
+            <div class="grid g3" style="gap:6px;margin-bottom:6px">
+              <div class="field" style="margin:0"><label>Tamanho *</label><select id="ep-nc-tipo" class="input">${(S.tipos || []).map((t) => `<option value="${esc(t.codigo)}">${esc(tipoLabel(t))}</option>`).join('')}</select></div>
+              <div class="field" style="margin:0"><label>Nº série gravado</label><input id="ep-nc-ser" class="input mono" placeholder="Ex.: CLI-01"></div>
+              <div class="field" style="margin:0"><label>Validade teste</label><input id="ep-nc-val" class="input" type="date"></div>
+            </div>
+            <button type="button" class="btn xs ok" onclick="cadastrarCascoClienteNoEnchimento()">Salvar casco e selecionar p/ encher ✓</button>
+          </div>` : ''}
+        </div>` : ''}
+      </div>` : ''}
+
       <div class="card" style="padding:12px;background:#fafbfc;margin-bottom:10px">
-        <b style="font-size:13px;display:block;margin-bottom:6px">1. Cilindro de origem (de onde sai o gás)</b>
+        <b style="font-size:13px;display:block;margin-bottom:6px">1. Cilindro de origem da Play (de onde sai o gás)</b>
         <div class="field">
           <select class="input" onchange="_EP.origem=this.value;const o=(S.cilData?.cilindros||[]).find(x=>x.codigo===this.value);if(o&&o.m3>0&&o.gas_info?.gas_aferido_m3!=null)_EP.bar_origem_antes=Math.round((Number(o.gas_info.gas_aferido_m3)/Number(o.m3))*barCheioTipo(o.tipo));renderEncherPequenos()">
             <option value="">Selecione a origem (ex.: 7,8 m³ (T) ou 10 m³ cheio)...</option>
@@ -3428,16 +3481,19 @@ function renderEncherPequenos() {
 
       <div class="card" style="padding:12px;background:#fafbfc;margin-bottom:10px">
         <div class="between" style="margin-bottom:6px">
-          <b style="font-size:13px">2. Cilindro de destino (que está enchendo)</b>
+          <b style="font-size:13px">2. ${ehCli ? 'Casco próprio do cliente' : 'Cilindro Play de destino'} (que está enchendo)</b>
           <button type="button" class="btn xs" onclick="abrirLeitorQR((cod)=>{_EP.destino=cod;const d=(S.cilData?.cilindros||[]).find(x=>x.codigo===cod);if(d&&!_EP.bar_destino)_EP.bar_destino=barCheioTipo(d.tipo);renderEncherPequenos()})">${IC.qr} Bipar</button>
         </div>
         <div class="field">
           <select class="input" onchange="_EP.destino=this.value;const d=(S.cilData?.cilindros||[]).find(x=>x.codigo===this.value);if(d)_EP.bar_destino=barCheioTipo(d.tipo);renderEncherPequenos()">
-            <option value="">Selecione o cilindro vazio/parcial...</option>
-            ${destinos.map((d) => `<option value="${esc(d.codigo)}" ${ep.destino === d.codigo ? 'selected' : ''}>${esc(d.codigo)} · ${esc(tipoLabel(d))} · ${esc(lbl(d.condicao_op))}${d.propriedade !== 'play' ? ` · [CASCO DE ${esc(d.dono_nome || 'CLIENTE')}]` : ''}</option>`).join('')}
+            <option value="">${ehCli ? (destinos.length ? 'Selecione o casco do cliente...' : 'Nenhum casco na loja — cadastre acima na hora') : 'Selecione o cilindro Play vazio/residual...'}</option>
+            ${destinos.map((d) => `<option value="${esc(d.codigo)}" ${ep.destino === d.codigo ? 'selected' : ''}>${esc(d.codigo)} · ${esc(tipoLabel(d))} · ${esc(lbl(d.condicao_op))}${d.gas_info?.gas_aferido_m3 > 0 ? ` (residual ${numBR(d.gas_info.gas_aferido_m3)} m³)` : ''}${d.propriedade !== 'play' ? ` · [${esc(d.dono_nome || 'CLIENTE')}]` : ''}</option>`).join('')}
           </select>
         </div>
-        <div class="field" style="margin:0"><label>Manômetro no destino DEPOIS (bar) *</label><input class="input num" type="number" step="1" min="0" value="${ep.bar_destino}" placeholder="Ex.: 200" oninput="_EP.bar_destino=this.value;atualizarPrevEP()"></div>
+        <div class="grid g2">
+          <div class="field" style="margin:0"><label>Manômetro no destino DEPOIS (bar) *</label><input class="input num" type="number" step="1" min="0" value="${ep.bar_destino}" placeholder="Ex.: 200" oninput="_EP.bar_destino=this.value;atualizarPrevEP()"></div>
+          <div class="field" style="margin:0"><label>Observação (ex.: Troca Livre / Balcão)</label><input class="input" value="${esc(ep.obs || '')}" placeholder="Opcional" oninput="_EP.obs=this.value"></div>
+        </div>
       </div>
 
       <div id="ep-prev" class="ctx-line num">
@@ -3451,6 +3507,33 @@ function renderEncherPequenos() {
         <button class="btn sm pri" onclick="confirmarEncherPequenoSub(false)">Salvar ✓</button>
       </div>
     </div>`, { side: true });
+}
+async function cadastrarCascoClienteNoEnchimento() {
+  const ep = _EP; if (!ep?.cliente_id) return toast('Selecione o cliente primeiro.', 'err');
+  const tipo = document.getElementById('ep-nc-tipo')?.value;
+  const serie = document.getElementById('ep-nc-ser')?.value || '';
+  const val = document.getElementById('ep-nc-val')?.value || '';
+  if (!tipo) return toast('Escolha o tamanho do casco.', 'err');
+  try {
+    const r = await api('/api/cilindros', {
+      method: 'POST',
+      body: {
+        tipo, propriedade: 'cliente', dono_cliente_id: Number(ep.cliente_id),
+        localizacao: 'na_play', condicao_op: 'vazio',
+        numero_gravado: serie || undefined, validade_teste: val || undefined,
+        obs: 'Casco próprio trazido pelo cliente para recarga na loja',
+      },
+    });
+    const codNovo = r.criados?.[0];
+    S.cilData = await api('/api/cilindros/matriz');
+    ep.novoCascoAberto = false;
+    if (codNovo) {
+      ep.destino = codNovo;
+      ep.bar_destino = barCheioTipo(tipo);
+    }
+    toast(`Casco próprio ${codNovo || ''} cadastrado e selecionado!`, 'ok');
+    renderEncherPequenos();
+  } catch (e) { toast(e.message, 'err'); }
 }
 function atualizarPrevEP() {
   const ep = _EP, box = document.getElementById('ep-prev');
@@ -3493,7 +3576,23 @@ async function confirmarEncherPequenoSub(continuar) {
     S.cilData = await api('/api/cilindros/matriz');
     await carregar(S.aba);
     if (continuar) {
-      await abrirModalEncherPequenos({ origem: ep.origem, bar_origem_antes: Number(ep.bar_origem_depois), feitos: (ep.feitos || 0) + 1 });
+      await abrirModalEncherPequenos({ modo: ep.modo, cliente_id: ep.cliente_id, origem: ep.origem, bar_origem_antes: Number(ep.bar_origem_depois), feitos: (ep.feitos || 0) + 1 });
+    } else if (ep.modo === 'cliente') {
+      const destObj = (S.cilData?.cilindros || []).find((x) => x.codigo === ep.destino);
+      const cliId = Number(destObj?.dono_cliente_id || ep.cliente_id || 0);
+      abrirModal(`
+        <div class="dh"><h3>✓ Casco ${esc(ep.destino)} cheio!</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+        <div class="db">
+          <div class="card" style="background:var(--ok-bg);border-color:#9ad7b3;margin-bottom:10px">
+            <b>Recarga registrada com sucesso${perda}!</b><br>
+            <span class="small">Gás debitado da origem <b class="mono">${esc(ep.origem)}</b> e contabilizado no balanço de gás da Play Balão.</span>
+          </div>
+          <div class="small" style="color:var(--ink-2)">O cliente está retirando o casco cheio agora no balcão ou vai retirar depois?</div>
+        </div>
+        <div class="df" style="flex-wrap:wrap;gap:6px">
+          <button class="btn sm" onclick="fecharModal();abrirNovoContrato({cliente_id:${cliId},obs:'Termo de Custódia · Casco próprio ${escJs(ep.destino)}'})">📄 Emitir Termo de Custódia</button>
+          <button class="btn sm pri" onclick="fecharModal();iniciarFluxo('enchimento',{enchEtapa:'devolver',cliente_id:${cliId},cilindro_saida:'${escJs(ep.destino)}'})">✓ Devolver casco cheio ao cliente →</button>
+        </div>`);
     } else {
       fecharModal();
     }
@@ -4232,7 +4331,7 @@ function telaRotasDia() {
           const ehRota = (p.modalidade || 'entrega_play') === 'entrega_play';
           const ehLoja = p.modalidade === 'retirada_loja';
           const ehUber = p.modalidade === 'uber_app';
-          return `<div class="ecard" ${podeExecutarRota ? `draggable="true" ondragstart="expDragStart(event,${p.id})" ondragend="this.classList.remove('dragging')"` : ''} style="border-left:3px solid ${p.status === 'frustrado' ? 'var(--err)' : ehLoja ? 'var(--ok)' : ehUber ? '#7c3aed' : p.tipo === 'retirada' || p.tipo === 'devolucao' ? 'var(--warn)' : 'var(--brand)'}">
+          return `<div class="ecard" ${podeExecutarRota ? `draggable="true" ondragstart="expDragStart(event,${p.id})" ondragend="this.classList.remove('dragging')"` : ''} onclick="abrirDetalheParadaGas(${p.id})" title="Clique para ver detalhes completos ou arraste" style="cursor:pointer;border-left:3px solid ${p.status === 'frustrado' ? 'var(--err)' : ehLoja ? 'var(--ok)' : ehUber ? '#7c3aed' : p.tipo === 'retirada' || p.tipo === 'devolucao' ? 'var(--warn)' : 'var(--brand)'}">
             <div class="between" style="gap:4px">
               <div class="row" style="gap:4px;flex-wrap:wrap">
                 ${podeExecutarRota ? `<span title="Arraste para outra coluna" style="color:var(--muted);font-weight:800;letter-spacing:-1px">⋮⋮</span>` : ''}
@@ -4250,7 +4349,7 @@ function telaRotasDia() {
             ${ehRota && linksNavegacaoRota(p, true) ? `<div class="row" style="margin-top:5px;gap:4px">${linksNavegacaoRota(p, true)}</div>` : ''}
             ${(p.cil_entrega_codigo || p.cil_recolha_codigo) ? `<div class="small mono" style="margin-top:4px">${p.cil_entrega_codigo ? `Cilindro: <b>${esc(p.cil_entrega_codigo)}</b> ` : ''}${p.cil_recolha_codigo ? `Recolher: <b>${esc(p.cil_recolha_codigo)}</b>` : ''}</div>` : (p.os_escopo === 'mista' && podeCancelarRota ? `<div style="margin-top:4px"><button type="button" class="btn xs warn" onclick="abrirVincularCilindroProd(${p.id},'${escJs(p.os_numero || p.cliente_nome)}')">⚠ Vincular cilindro (Pedido Misto)</button></div>` : '')}
             ${p.ocorrencia ? `<div class="small" style="color:var(--err);margin-top:3px">Não atendida: ${esc(p.ocorrencia)}</div>` : ''}
-            ${podeExecutarRota || podeCancelarRota ? `<div class="row" style="margin-top:8px;gap:5px">
+            ${podeExecutarRota || podeCancelarRota ? `<div class="row" style="margin-top:8px;gap:5px" onclick="event.stopPropagation()">
               ${podeExecutarRota ? (ehLoja
                 ? `<button class="btn sm ok" style="flex:1" onclick="abrirConcluirParada(${p.id})">🏪 Confirmar Retirada na Loja ✓</button>`
                 : ehUber
@@ -4816,16 +4915,24 @@ async function abrirCilindro(codigo, opts = {}) {
       ? `<span class="small">Não aferido (${numBR(c.m3)} m³ nominal)</span>`
       : `${numBR(c.gas_m3)} m³ / ${numBR(c.m3)} m³ nominal`;
 
+    // Métricas completas da cadeia deste casco (saídas, retornos, residual recuperado, enchimentos)
+    const movs = d.movimentos || [];
+    const qtdSaidas = movs.filter((m) => ['entrega', 'troca'].includes(m.tipo)).length;
+    const qtdEnchs = movs.filter((m) => ['preparacao', 'envase', 'retorno_fornecedor'].includes(m.tipo)).length;
+    const m3ResidRec = movs.filter((m) => ['retirada', 'devolucao', 'recebimento'].includes(m.tipo) && Number(m.gas_depois) > 0)
+      .reduce((s, m) => s + Number(m.gas_depois || 0), 0);
+    const propLabel = ehCascoCliente ? `👤 Casco próprio (${c.dono_nome || 'Cliente'})` : (c.situacao_com === 'uso_interno' ? '🎈 Play Balão · Uso Interno' : '🔵 Patrimônio Play Balão');
+
     abrirModal(`
       <div class="dh">
-        <div><h3><span class="mono">${esc(c.codigo)}</span> · ${esc(tipoLabel(c))}</h3><div class="small">${c.numero_gravado ? 'Série: ' + esc(c.numero_gravado) : 'Sem nº série'} · Estado: <b>${esc(lbl(c.condicao_op))}</b></div></div>
+        <div><h3><span class="mono">${esc(c.codigo)}</span> · ${esc(tipoLabel(c))}</h3><div class="small">${esc(propLabel)} · ${c.numero_gravado ? 'Série: ' + esc(c.numero_gravado) : 'Sem nº série'} · Estado: <b>${esc(lbl(c.condicao_op))}</b></div></div>
         <button class="btn xs ghost" onclick="fecharModal()">Fechar</button>
       </div>
       <div class="db">
         <div class="card" style="padding:12px">
           <div class="between">
             <div style="font-size:13.5px;display:flex;flex-direction:column;gap:4px">
-              <div><b>Estado atual:</b> <span class="badge ${ext ? 'err' : c.condicao_op === 'cheio' ? 'ok' : 'brand'}">${ext ? 'Extraviado' : esc(lbl(c.condicao_op))}</span></div>
+              <div><b>Estado atual:</b> <span class="badge ${ext ? 'err' : c.condicao_op === 'cheio' ? 'ok' : 'brand'}">${ext ? 'Extraviado' : esc(lbl(c.condicao_op))}</span> ${c.comodato_regime === 'troca_livre' ? `<span class="badge acc">Troca Livre</span>` : ''}</div>
               <div><b>Localização:</b> ${esc(c.localizacao_nome)}${c.cliente_nome ? ` (${esc(c.cliente_nome)})` : ''} · há ${c.dias_na_situacao}d</div>
               <div><b>Gás aferido:</b> ${gasAferidoHtml}</div>
               <div><b>Teste hidrostático:</b> ${dataBR(c.validade_teste)} <span class="badge ${c.teste === 'ok' ? 'ok' : c.teste === 'vencido' ? 'err' : 'warn'}">${esc(lbl(c.teste))}</span></div>
@@ -4833,6 +4940,11 @@ async function abrirCilindro(codigo, opts = {}) {
             </div>
             <div id="cil-qr-${opts?.sub ? 'sub' : 'main'}"></div>
           </div>
+        </div>
+        <div class="grid g3" style="gap:8px;margin-bottom:12px">
+          <div class="card" style="padding:8px 10px;margin:0;background:#f8fafc"><div class="small">Ciclos / Saídas</div><b class="num" style="font-size:16px">${qtdSaidas}</b></div>
+          <div class="card" style="padding:8px 10px;margin:0;background:#f8fafc"><div class="small">Enchimentos</div><b class="num" style="font-size:16px">${qtdEnchs}</b></div>
+          <div class="card" style="padding:8px 10px;margin:0;background:#ecfdf5;border-color:#a7f3d0"><div class="small" style="color:#047857">Residual recuperado</div><b class="num" style="font-size:16px;color:#047857">${numBR(m3ResidRec)} m³</b></div>
         </div>
         ${acaoPrincipal ? `<div style="margin-bottom:14px"><div class="small" style="font-weight:700;margin-bottom:6px;text-transform:uppercase">Ação disponível</div>${acaoPrincipal}</div>` : ''}
         <div class="row" style="margin-bottom:14px">
@@ -9699,6 +9811,64 @@ function telaProducao() {
   return acoesTopo + tabsProd + corpoProd;
 }
 
+function abrirDetalheParadaGas(paradaId) {
+  const pool = [...(S.prodLogi?.paradas || []), ...(S.gvData?.paradas || [])];
+  const p = pool.find((x) => Number(x.id) === Number(paradaId));
+  if (!p) return toast('Detalhes desta OS de gás não encontrados.', 'err');
+  const mi = modalidadeInfo(p.modalidade || 'entrega_play');
+  const ti = rotaTipoInfo(p.tipo);
+  const endTxt = montarEnderecoRota(p) || 'Sem endereço cadastrado';
+  const tel = p.cliente_whatsapp || p.cliente_telefone || '';
+  const podeEst = S.eu?.gestao || ['estoque', 'operacao', 'coordenacao'].includes(S.eu?.funcao);
+  const podeExec = S.eu?.gestao || ['motorista', 'entrega', 'estoque', 'operacao'].includes(S.eu?.funcao);
+
+  abrirModal(`
+    <div class="dh">
+      <div>
+        <div class="row" style="gap:5px;flex-wrap:wrap;margin-bottom:3px">
+          <span class="badge brand mono">${esc(p.os_numero || 'OS #' + p.id)}</span>
+          <span class="badge ${ti.cor}">${esc(ti.nome)}</span>
+          <span class="badge ${mi.cor}">${esc(mi.lbl)}</span>
+          ${p.os_escopo === 'mista' ? `<span class="badge brand">🔗 Pedido Misto · Balão + Cilindro</span>` : ''}
+        </div>
+        <h3 style="margin:0">${esc(p.cliente_nome)}</h3>
+        <div class="small">${p.pedido_gestor ? `Pedido Gestor: <b class="mono">${esc(p.pedido_gestor)}</b> · ` : ''}Previsto: <b>${dataBR(p.data_programada)}${p.hora_programada ? ' às ' + esc(p.hora_programada) : ''}</b>${Number(p.taxa_entrega) > 0 ? ` · Taxa ${brl(p.taxa_entrega)}` : ''}</div>
+      </div>
+      <button class="btn xs ghost" onclick="fecharModal()">Fechar</button>
+    </div>
+    <div class="db">
+      <div class="grid g2" style="gap:10px;margin-bottom:12px">
+        <div class="card" style="padding:12px;margin:0;background:#fafbfd">
+          <div class="small" style="font-weight:800;color:var(--brand);text-transform:uppercase;margin-bottom:5px">📍 Local & Contato</div>
+          <div style="font-size:13.5px;margin-bottom:8px">${esc(endTxt)}</div>
+          <div class="row" style="gap:6px;flex-wrap:wrap">
+            ${tel ? `<button type="button" class="btn xs ok" onclick="abrirWhatsApp('${escJs(tel)}','Olá ${escJs(p.cliente_nome || '')}! Sobre seu pedido ${escJs(p.pedido_gestor || p.os_numero || '')} de gás hélio na Play Balão:','${escJs(p.cliente_nome || '')}')">💬 WhatsApp</button>` : ''}
+            ${linksNavegacaoRota(p, true)}
+          </div>
+        </div>
+        <div class="card" style="padding:12px;margin:0;background:#f0f9ff;border-color:#bae6fd">
+          <div class="small" style="font-weight:800;color:#0369a1;text-transform:uppercase;margin-bottom:5px">🔵 Cilindro & Comodato</div>
+          <div class="small" style="margin-bottom:4px"><b>Contrato:</b> ${p.contrato_assinado_em ? `<span style="color:var(--ok);font-weight:700">${esc(p.contrato_codigo || 'Comodato')} Assinado ✓</span>` : `<span style="color:var(--err);font-weight:700">Pendente de assinatura</span>`}</div>
+          <div class="small" style="margin-bottom:4px"><b>Cilindro saída:</b> ${p.cil_entrega_codigo ? `<a href="javascript:void(0)" class="mono" style="font-weight:800" onclick="abrirCilindro('${escJs(p.cil_entrega_codigo)}',{sub:true})">${esc(p.cil_entrega_codigo)}</a>` : `<span style="color:var(--warn);font-weight:700">Não vinculado</span>`}</div>
+          ${p.cil_recolha_codigo ? `<div class="small"><b>Cilindro recolha:</b> <a href="javascript:void(0)" class="mono" style="font-weight:800" onclick="abrirCilindro('${escJs(p.cil_recolha_codigo)}',{sub:true})">${esc(p.cil_recolha_codigo)}</a></div>` : ''}
+          ${podeEst ? `<div class="row" style="gap:5px;margin-top:8px;flex-wrap:wrap">
+            ${!p.contrato_assinado_em ? `<button type="button" class="btn xs warn" onclick="fecharModal();abrirNovoContrato({cliente_id:${Number(p.cliente_id || 0)},pedido_olist:'${escJs(p.pedido_gestor || '')}'})">📄 Gerar Comodato</button>` : ''}
+            ${p.tipo !== 'retirada' ? `<button type="button" class="btn xs pri" onclick="fecharModal();abrirVincularCilindroProd(${p.id},'${escJs(p.os_numero || p.cliente_nome)}')">🔗 ${p.cil_entrega_codigo ? 'Trocar Cilindro' : 'Vincular Cilindro'}</button>` : ''}
+          </div>` : ''}
+        </div>
+      </div>
+      ${p.decoracao_resumo ? `<div class="card" style="padding:10px 12px;margin-bottom:10px;background:#f5f3ff;border-color:#ddd6fe"><b>🎈 Parte de Balão Cheio no mesmo pedido:</b> ${esc(p.decoracao_resumo)} ${p.status === 'aguardando_producao' ? '<span class="badge warn">Em montagem na Esteira Balão Cheio</span>' : '<span class="badge ok">Pronto p/ sair junto ✓</span>'}</div>` : ''}
+      ${p.obs ? `<div class="card" style="padding:10px 12px;background:#f8fafc"><b>📝 Observações:</b> ${esc(p.obs)}</div>` : ''}
+    </div>
+    <div class="df" style="justify-content:space-between;flex-wrap:wrap;gap:6px">
+      <button type="button" class="btn sm" onclick="fecharModal();ir('rotas','dia')">📦 Ver na Expedição →</button>
+      <div class="row" style="gap:6px">
+        ${podeExec && p.status !== 'aguardando_producao' && p.status !== 'concluido' ? `<button type="button" class="btn sm ok" onclick="fecharModal();abrirConcluirParada(${p.id})">✓ Concluir Entrega / Retirada</button>` : ''}
+        <button type="button" class="btn sm ghost" onclick="fecharModal()">Fechar</button>
+      </div>
+    </div>`, { wide: true });
+}
+
 function renderEsteiraCilindrosProd(cilsAll, ctrsPendAss, parTodas, isVendas, podeEstoque, podeComodato) {
   const q = (S.prodBusca || '').trim().toLowerCase();
   const matchQ = (txt) => !q || String(txt || '').toLowerCase().includes(q);
@@ -9707,11 +9877,49 @@ function renderEsteiraCilindrosProd(cilsAll, ctrsPendAss, parTodas, isVendas, po
   const colExp = parTodas.filter((p) => p.status !== 'aguardando_producao' && (p.cil_entrega_codigo || p.tipo === 'retirada') && matchQ(`${p.os_numero} ${p.pedido_gestor} ${p.cliente_nome} ${p.cil_entrega_codigo} ${p.cil_recolha_codigo}`));
   const colCli = cilsAll.filter((c) => c.localizacao === 'no_cliente' && c.condicao_op !== 'baixado' && matchQ(`${c.codigo} ${c.cliente_nome} ${c.tipo_nome} ${c.numero_gravado}`)).sort((a, b) => (Number(b.dias_atraso) || 0) - (Number(a.dias_atraso) || 0));
   const colRet = cilsAll.filter((c) => c.condicao_op !== 'baixado' && (c.localizacao === 'em_transporte' || (c.localizacao === 'na_play' && c.gas_m3 == null && c.condicao_op !== 'vazio')) && matchQ(`${c.codigo} ${c.cliente_nome} ${c.tipo_nome}`));
-  const colEnch = cilsAll.filter((c) => c.localizacao === 'na_play' && !c.bloqueado && c.condicao_op !== 'baixado' && (['vazio', 'aguardando_envase', 'parcial'].includes(c.condicao_op) || c.situacao_com === 'uso_interno') && matchQ(`${c.codigo} ${c.tipo_nome} ${c.numero_gravado}`));
+  const colEnch = cilsAll.filter((c) => c.localizacao === 'na_play' && !c.bloqueado && c.condicao_op !== 'baixado' && (['vazio', 'aguardando_envase', 'parcial'].includes(c.condicao_op) || c.situacao_com === 'uso_interno') && matchQ(`${c.codigo} ${c.tipo_nome} ${c.numero_gravado} ${c.dono_nome || ''}`));
+
+  // Painel executivo de controle total da cadeia do cilindro
+  const prontosPlay = cilsAll.filter((c) => c.propriedade === 'play' && c.localizacao === 'na_play' && c.condicao_op === 'cheio' && !c.bloqueado && c.situacao_com !== 'uso_interno');
+  const m3Prontos = prontosPlay.reduce((s, c) => s + Number(c.gas_info?.gas_aferido_m3 ?? c.m3 ?? 0), 0);
+  const emCliVenc = colCli.filter((c) => Number(c.dias_atraso) > 0).length;
+  const emCliTL = colCli.filter((c) => c.comodato_regime === 'troca_livre' || c.regime === 'troca_livre').length;
+  const residuais = cilsAll.filter((c) => c.localizacao === 'na_play' && c.condicao_op === 'parcial' && c.situacao_com !== 'uso_interno');
+  const m3Residual = residuais.reduce((s, c) => s + Number(c.gas_info?.gas_aferido_m3 ?? c.gas_m3 ?? 0), 0);
+  const cascosClientes = cilsAll.filter((c) => c.propriedade && c.propriedade !== 'play' && c.localizacao === 'na_play' && c.condicao_op !== 'baixado');
+  const usoIntCils = cilsAll.filter((c) => c.situacao_com === 'uso_interno' && c.condicao_op !== 'baixado');
 
   return `
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:8px;margin-bottom:12px">
+      <div class="card" style="padding:10px 12px;margin:0;border-left:3px solid var(--ok)">
+        <div class="small">Cheios Prontos (Play)</div>
+        <b class="num" style="font-size:17px;color:var(--ok)">${prontosPlay.length} casco(s)</b>
+        <div class="small num">${numBR(m3Prontos)} m³ disponíveis</div>
+      </div>
+      <div class="card" style="padding:10px 12px;margin:0;border-left:3px solid #4f46e5">
+        <div class="small">Em Cliente (Locação / TL)</div>
+        <b class="num" style="font-size:17px">${colCli.length} casco(s)</b>
+        <div class="small">${emCliVenc ? `<span style="color:var(--err);font-weight:700">${emCliVenc} vencido(s)</span>` : '0 vencidos'}${emCliTL ? ` · ${emCliTL} Troca Livre` : ''}</div>
+      </div>
+      <div class="card" style="padding:10px 12px;margin:0;border-left:3px solid #d97706">
+        <div class="small">Retorno / Sem Manômetro</div>
+        <b class="num" style="font-size:17px;color:${colRet.length ? 'var(--warn)' : 'var(--ok)'}">${colRet.length} casco(s)</b>
+        <div class="small">Aguardando aferição bar</div>
+      </div>
+      <div class="card" style="padding:10px 12px;margin:0;border-left:3px solid #0284c7">
+        <div class="small">Gás Residual na Play</div>
+        <b class="num" style="font-size:17px;color:#0369a1">${numBR(m3Residual)} m³</b>
+        <div class="small">${residuais.length} casco(s) c/ sobra</div>
+      </div>
+      <div class="card" style="padding:10px 12px;margin:0;border-left:3px solid #6d28d9">
+        <div class="small">Uso Interno · Cascos Cli.</div>
+        <b class="num" style="font-size:17px;color:#5b21b6">${usoIntCils.length} UI · ${cascosClientes.length} Cli.</b>
+        <div class="small">Balão cheio & recargas</div>
+      </div>
+    </div>
+
     <div class="small" style="margin-bottom:8px;color:var(--muted)">
-      🔵 <b>Esteira Paralela de Cilindros (Ciclo Completo):</b> Comodato → Vincular Cilindro Cheio → Expedição/Rota (cai junto com Balão Cheio se for mesmo pedido!) → Em Cliente → Retorno & Manômetro → Enchimento / Uso Interno.
+      💡 <b>Clique em qualquer cartão</b> para abrir o dossiê completo (contrato, OS, cadeia de clientes, gás retornado e enchimentos).
     </div>
     <div class="prod-kanban cols6">
       <div class="pk-col ${isVendas ? 'focus' : ''}">
@@ -9719,14 +9927,14 @@ function renderEsteiraCilindrosProd(cilsAll, ctrsPendAss, parTodas, isVendas, po
         ${podeComodato ? `<button class="btn xs pri" style="width:100%;margin-bottom:8px" onclick="abrirNovoContrato()">+ Novo Comodato (Gás)</button>` : ''}
         ${ctrs.slice(0, 15).map((ct) => {
           const link = `${location.origin}/contrato/${ct.token}`;
-          return `<div class="pk-card" style="border-left:3px solid #f58220">
+          return `<div class="pk-card" style="border-left:3px solid #f58220;cursor:pointer" onclick="abrirContrato(${ct.id})" title="Clique para ver o contrato completo">
             <div class="between" style="gap:4px">
               <b class="mono" style="font-size:12px;color:var(--brand)">${esc(ct.codigo)}</b>
               <span class="badge warn" style="font-size:10px">Aguard. assinatura</span>
             </div>
             <div style="font-weight:700;font-size:13px">${esc(ct.cliente_nome)}</div>
             <div class="small">Devolução: <b>${dataBR(ct.data_devolucao)}</b>${ct.obs ? ` · ${esc(ct.obs)}` : ''}</div>
-            <div class="row" style="gap:4px;margin-top:4px;flex-wrap:wrap">
+            <div class="row" style="gap:4px;margin-top:4px;flex-wrap:wrap" onclick="event.stopPropagation()">
               <button class="btn xs ok" style="flex:1" onclick="abrirWhatsApp('${escJs(ct.cliente_telefone || '')}','Olá ${escJs(ct.cliente_nome || '')}! Segue o link do Contrato de Comodato (${escJs(ct.codigo)}) da Play Balão para assinatura eletrônica: ${escJs(link)}','${escJs(ct.cliente_nome || '')}')">💬 WhatsApp</button>
               <button class="btn xs" onclick="copiar('${escJs(link)}','Link do comodato copiado!')">Link</button>
             </div>
@@ -9736,7 +9944,7 @@ function renderEsteiraCilindrosProd(cilsAll, ctrsPendAss, parTodas, isVendas, po
 
       <div class="pk-col ${!isVendas ? 'focus' : ''}">
         <div class="pk-hd" style="border-color:#0284c7"><b>2. Separar / Vincular</b><span class="badge brand">${colPrep.length}</span></div>
-        ${colPrep.map((p) => `<div class="pk-card" style="border-left:3px solid #0284c7">
+        ${colPrep.map((p) => `<div class="pk-card" style="border-left:3px solid #0284c7;cursor:pointer" onclick="abrirDetalheParadaGas(${p.id})" title="Clique para ver a ficha completa desta OS">
           <div class="between" style="gap:4px">
             <b class="mono" style="font-size:12px;color:var(--brand)">${esc(p.os_numero || 'OS')}</b>
             ${p.os_escopo === 'mista' ? `<span class="badge brand" style="font-size:10px">🔗 c/ Balão Cheio</span>` : `<span class="badge" style="font-size:10px">Só Gás</span>`}
@@ -9745,7 +9953,7 @@ function renderEsteiraCilindrosProd(cilsAll, ctrsPendAss, parTodas, isVendas, po
           <div class="small">${p.pedido_gestor ? `Ped. <b class="mono">${esc(p.pedido_gestor)}</b> · ` : ''}${dataBR(p.data_programada)}${p.hora_programada ? ' ' + esc(p.hora_programada) : ''}</div>
           <div class="small">${p.cil_entrega_codigo ? `Cilindro: <b class="mono" style="color:var(--ok)">${esc(p.cil_entrega_codigo)} ✓</b>` : `<span style="color:var(--warn);font-weight:700">⚠ Falta vincular cilindro cheio</span>`}</div>
           ${p.status === 'aguardando_producao' ? `<div class="small" style="color:#6d28d9">🎈 Aguardando balão cheio terminar → saem juntos na Expedição</div>` : ''}
-          ${podeEstoque ? `<div class="row" style="gap:4px;margin-top:4px">
+          ${podeEstoque ? `<div class="row" style="gap:4px;margin-top:4px" onclick="event.stopPropagation()">
             <button class="btn xs pri" style="flex:1" onclick="abrirVincularCilindroProd(${p.id},'${escJs(p.os_numero || p.cliente_nome)}')">🔗 ${p.cil_entrega_codigo ? 'Trocar Cilindro' : 'Vincular Cilindro'}</button>
           </div>` : ''}
         </div>`).join('') || `<div class="small" style="text-align:center;padding:18px">Nenhuma OS de gás aguardando cilindro ✓</div>`}
@@ -9753,7 +9961,7 @@ function renderEsteiraCilindrosProd(cilsAll, ctrsPendAss, parTodas, isVendas, po
 
       <div class="pk-col">
         <div class="pk-hd" style="border-color:#0d9488"><b>3. Expedição / Rota</b><span class="badge ok">${colExp.length}</span></div>
-        ${colExp.map((p) => `<div class="pk-card" style="border-left:3px solid ${p.status === 'em_rota' ? 'var(--acc)' : '#0d9488'}">
+        ${colExp.map((p) => `<div class="pk-card" style="border-left:3px solid ${p.status === 'em_rota' ? 'var(--acc)' : '#0d9488'};cursor:pointer" onclick="abrirDetalheParadaGas(${p.id})" title="Clique para abrir a ficha completa da OS">
           <div class="between" style="gap:4px">
             <span class="badge ${p.status === 'em_rota' ? 'acc' : 'ok'}" style="font-size:10px">${p.status === 'em_rota' ? '🚚 Em Rota' : '📦 Na Expedição'}</span>
             ${p.os_escopo === 'mista' ? `<span class="badge brand" style="font-size:10px">🔗 Misto</span>` : ''}
@@ -9761,7 +9969,7 @@ function renderEsteiraCilindrosProd(cilsAll, ctrsPendAss, parTodas, isVendas, po
           <div style="font-weight:700;font-size:13px">${esc(p.cliente_nome)}</div>
           <div class="small mono">${p.cil_entrega_codigo ? `Levar: <b>${esc(p.cil_entrega_codigo)}</b> ` : ''}${p.cil_recolha_codigo ? `Recolher: <b>${esc(p.cil_recolha_codigo)}</b>` : ''}</div>
           <div class="small">${esc(p.bairro || p.cliente_bairro || '')} ${p.hora_programada ? '· ⏰ ' + esc(p.hora_programada) : ''}</div>
-          ${!isVendas ? `<button class="btn xs" style="margin-top:4px;width:100%" onclick="ir('rotas','dia')">Abrir na Expedição →</button>` : ''}
+          ${!isVendas ? `<button class="btn xs" style="margin-top:4px;width:100%" onclick="event.stopPropagation();ir('rotas','dia')">Abrir na Expedição →</button>` : ''}
         </div>`).join('') || `<div class="small" style="text-align:center;padding:18px">Nenhum cilindro em expedição</div>`}
       </div>
 
@@ -9769,16 +9977,17 @@ function renderEsteiraCilindrosProd(cilsAll, ctrsPendAss, parTodas, isVendas, po
         <div class="pk-hd" style="border-color:#4f46e5"><b>4. Em Cliente (Locação)</b><span class="badge brand">${colCli.length}</span></div>
         ${colCli.slice(0, 18).map((c) => {
           const atr = Number(c.dias_atraso) || 0;
-          return `<div class="pk-card" style="border-left:3px solid ${atr > 0 ? 'var(--err)' : '#4f46e5'}">
+          const ehTL = c.comodato_regime === 'troca_livre' || c.regime === 'troca_livre';
+          return `<div class="pk-card" style="border-left:3px solid ${atr > 0 ? 'var(--err)' : '#4f46e5'};cursor:pointer" onclick="abrirCilindro('${escJs(c.codigo)}')" title="Clique para ver a cadeia completa deste cilindro">
             <div class="between" style="gap:4px">
               <b class="mono" style="font-size:12.5px;color:var(--brand)">${esc(c.codigo)}</b>
-              ${atr > 0 ? `<span class="badge err" style="font-size:10px">Vencido ${atr}d</span>` : `<span class="badge" style="font-size:10px">${esc(tipoLabel(c))}</span>`}
+              ${atr > 0 ? `<span class="badge err" style="font-size:10px">Vencido ${atr}d</span>` : ehTL ? `<span class="badge acc" style="font-size:10px">Troca Livre</span>` : `<span class="badge" style="font-size:10px">${esc(tipoLabel(c))}</span>`}
             </div>
             <div style="font-weight:700;font-size:13px">${esc(c.cliente_nome || 'Cliente')}</div>
-            <div class="small">${c.limite ? `Prazo: <b>${dataBR(c.limite)}</b>` : `${c.dias_na_situacao || 0}d no cliente`}</div>
-            ${!isVendas ? `<div class="row" style="gap:4px;margin-top:4px">
+            <div class="small">${ehTL ? 'Regime Troca Livre' : (c.limite ? `Prazo: <b>${dataBR(c.limite)}</b>` : `${c.dias_na_situacao || 0}d no cliente`)}</div>
+            ${!isVendas ? `<div class="row" style="gap:4px;margin-top:4px" onclick="event.stopPropagation()">
               <button class="btn xs pri" style="flex:1" onclick="mandarRecolhimentoParaEsteira(${c.cliente_id},'${escJs(c.codigo)}','retirada')">+ Retirada</button>
-              <button class="btn xs" onclick="abrirCilindro('${escJs(c.codigo)}')">Ficha</button>
+              <button class="btn xs" onclick="mandarRecolhimentoParaEsteira(${c.cliente_id},'${escJs(c.codigo)}','troca')">Troca</button>
             </div>` : ''}
           </div>`;
         }).join('') || `<div class="small" style="text-align:center;padding:18px">Nenhum cilindro em cliente</div>`}
@@ -9786,30 +9995,34 @@ function renderEsteiraCilindrosProd(cilsAll, ctrsPendAss, parTodas, isVendas, po
 
       <div class="pk-col">
         <div class="pk-hd" style="border-color:#d97706"><b>5. Retorno · Manômetro</b><span class="badge warn">${colRet.length}</span></div>
-        ${colRet.slice(0, 18).map((c) => `<div class="pk-card" style="border-left:3px solid #d97706">
+        ${colRet.slice(0, 18).map((c) => `<div class="pk-card" style="border-left:3px solid #d97706;cursor:pointer" onclick="abrirCilindro('${escJs(c.codigo)}')" title="Clique para ver o histórico completo do cilindro">
           <div class="between" style="gap:4px">
             <b class="mono" style="font-size:12.5px;color:var(--brand)">${esc(c.codigo)}</b>
             <span class="badge warn" style="font-size:10px">${c.localizacao === 'em_transporte' ? 'Em retorno' : 'Sem leitura'}</span>
           </div>
           <div class="small">${esc(tipoLabel(c))}${c.numero_gravado ? ` · Série ${esc(c.numero_gravado)}` : ''}</div>
-          ${podeEstoque ? `<button class="btn xs pri" style="margin-top:4px;width:100%" onclick="abrirModalLocalizar('${escJs(c.codigo)}')">📏 Conferir Manômetro</button>` : ''}
+          ${podeEstoque ? `<button class="btn xs pri" style="margin-top:4px;width:100%" onclick="event.stopPropagation();abrirModalLocalizar('${escJs(c.codigo)}')">📏 Conferir Manômetro</button>` : ''}
         </div>`).join('') || `<div class="small" style="text-align:center;padding:18px">Tudo conferido ✓</div>`}
       </div>
 
       <div class="pk-col">
         <div class="pk-hd" style="border-color:#7c3aed"><b>6. Para Encher / Uso Int.</b><span class="badge acc">${colEnch.length}</span></div>
-        ${podeEstoque ? `<button class="btn xs pri" style="width:100%;margin-bottom:8px" onclick="abrirModalEncherPequenos()">⚡ Encher Cilindro</button>` : ''}
+        ${podeEstoque ? `<div class="row" style="gap:4px;margin-bottom:8px">
+          <button class="btn xs pri" style="flex:1" onclick="abrirModalEncherPequenos({modo:'play'})">⚡ Play</button>
+          <button class="btn xs acc" style="flex:1" onclick="abrirModalEncherPequenos({modo:'cliente'})">👤 Casco Cli.</button>
+        </div>` : ''}
         ${colEnch.slice(0, 18).map((c) => {
           const ehUI = c.situacao_com === 'uso_interno';
-          return `<div class="pk-card" style="border-left:3px solid ${ehUI ? '#6d28d9' : '#7c3aed'}">
+          const ehCli = c.propriedade && c.propriedade !== 'play';
+          return `<div class="pk-card" style="border-left:3px solid ${ehUI ? '#6d28d9' : ehCli ? '#f58220' : '#7c3aed'};cursor:pointer" onclick="abrirCilindro('${escJs(c.codigo)}')" title="Clique para ver a cadeia completa deste casco">
             <div class="between" style="gap:4px">
               <b class="mono" style="font-size:12.5px;color:var(--brand)">${esc(c.codigo)}</b>
-              <span class="badge ${ehUI ? 'brand' : c.condicao_op === 'parcial' ? 'warn' : ''}" style="font-size:10px">${ehUI ? '🎈 Uso Interno' : c.condicao_op === 'parcial' ? 'Gás residual' : 'Vazio'}</span>
+              <span class="badge ${ehUI ? 'brand' : ehCli ? 'acc' : c.condicao_op === 'parcial' ? 'warn' : ''}" style="font-size:10px">${ehUI ? '🎈 Uso Interno' : ehCli ? '👤 Cliente' : c.condicao_op === 'parcial' ? 'Gás residual' : 'Vazio'}</span>
             </div>
-            <div class="small">${esc(tipoLabel(c))}${c.gas_info?.gas_aferido_m3 != null ? ` · <b>${numBR(c.gas_info.gas_aferido_m3)} m³</b>` : ''}</div>
+            <div class="small">${esc(tipoLabel(c))}${ehCli && c.dono_nome ? ` · <b>${esc(c.dono_nome)}</b>` : ''}${c.gas_info?.gas_aferido_m3 != null ? ` · <b>${numBR(c.gas_info.gas_aferido_m3)} m³</b>` : ''}</div>
             ${podeEstoque ? (ehUI
-              ? `<button class="btn xs" style="margin-top:4px;width:100%" onclick="abrirModalEncerrarUsoInterno('${escJs(c.codigo)}')">📏 Aferir / Encerrar Uso Int.</button>`
-              : `<button class="btn xs ok" style="margin-top:4px;width:100%" onclick="abrirModalEncher('${escJs(c.codigo)}')">⚡ Encher →</button>`) : ''}
+              ? `<button class="btn xs" style="margin-top:4px;width:100%" onclick="event.stopPropagation();abrirModalEncerrarUsoInterno('${escJs(c.codigo)}')">📏 Aferir / Encerrar Uso Int.</button>`
+              : `<button class="btn xs ok" style="margin-top:4px;width:100%" onclick="event.stopPropagation();abrirModalEncherPequenos({modo:'${ehCli ? 'cliente' : 'play'}',destino:'${escJs(c.codigo)}'})">⚡ Encher →</button>`) : ''}
           </div>`;
         }).join('') || `<div class="small" style="text-align:center;padding:18px">Nenhum cilindro para encher ✓</div>`}
       </div>
