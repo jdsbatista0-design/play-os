@@ -612,7 +612,12 @@ test('Auditoria 5: Renderização de UI nos 7 perfis + empilhamento de modais (z
       for (const aba of ['producao', 'rotas', 'catalogo']) {
         S.aba = aba;
         if (aba === 'rotas') S.sub = 'dia';
-        if (aba === 'catalogo') S.catSub = 'selecoes';
+        if (aba === 'catalogo') S.catSub = 'produtos';
+        if (aba === 'producao') {
+          S.prodSub = 'esteira';
+          render();
+          S.prodSub = 'cilindros';
+        }
         render();
       }
     `, ctx);

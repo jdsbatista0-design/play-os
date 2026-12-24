@@ -511,6 +511,7 @@ details.more[open] > summary{margin-bottom:10px;padding-bottom:8px;border-bottom
 .rot-num{width:34px;height:34px;border-radius:50%;background:var(--brand);color:#fff;font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .rot-num.rota{background:var(--acc)}
 .prod-kanban.cols5{grid-template-columns:repeat(5,minmax(250px,1fr))}
+.prod-kanban.cols6{grid-template-columns:repeat(6,minmax(248px,1fr))}
 /* Visualizador limpo da Ficha do Produto + Comparativo Físico Real (Gás Flutuando c/ fitilho vs Ar na mesa) */
 .prod-hero-box{position:relative;background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
 .prod-hero-img{width:100%;max-width:270px;height:245px;display:flex;align-items:center;justify-content:center;cursor:zoom-in;position:relative}
@@ -756,7 +757,7 @@ const S = {
   },
   get catCarrinho() { return this.cfgStudio.itens; },
   set catCarrinho(v) { this.cfgStudio.itens = Array.isArray(v) ? v : []; },
-  prodData: null, prodSetor: '', prodBusca: '', prodModo: 'kanban', prodSub: 'esteira',
+  prodData: null, prodLogi: null, prodSetor: '', prodBusca: '', prodModo: 'kanban', prodSub: 'esteira',
   rotaPlano: null, rotaRespHor: true,
 };
 
@@ -1034,7 +1035,7 @@ function ir(aba, sub = '') {
   if (aba === 'clientes' && ['clientes', 'contratos'].includes(sub)) S.cliSub = sub;
   if (aba === 'catalogo' && ['produtos', 'modelos', 'fontes'].includes(sub)) S.catSub = sub;
   if (aba === 'producao') {
-    if (['esteira', 'orcamento', 'orcamentos'].includes(sub)) S.prodSub = sub;
+    if (['esteira', 'cilindros', 'orcamento', 'orcamentos'].includes(sub)) S.prodSub = sub;
     else if (['separacao', 'personalizacao', 'montagem', 'prontos', 'todos'].includes(sub)) { S.prodSub = 'esteira'; S.prodSetor = sub; }
   }
   if (aba === 'decoracao' && ['cotacoes', 'insumos'].includes(sub)) S.decorSub = sub;
@@ -4237,6 +4238,7 @@ function telaRotasDia() {
                 ${podeExecutarRota ? `<span title="Arraste para outra coluna" style="color:var(--muted);font-weight:800;letter-spacing:-1px">⋮⋮</span>` : ''}
                 <span class="badge ${mi.cor}">${esc(mi.lbl)}</span>
                 <span class="badge ${ti.cor}">${esc(ti.nome)}</span>
+                ${p.os_escopo === 'mista' ? `<span class="badge brand" title="Este pedido reúne Balão Cheio + Cilindro de Locação na mesma saída">🔗 Misto · Balão + Cilindro</span>` : ''}
                 ${p.os_numero ? `<span class="badge mono">${esc(p.os_numero)}</span>` : ''}
                 ${p.status === 'frustrado' ? `<span class="badge err">Reagendar</span>` : ''}
               </div>
@@ -4246,7 +4248,7 @@ function telaRotasDia() {
             <div class="small">${p.pedido_gestor ? `Ped. <b class="mono">${esc(p.pedido_gestor)}</b> · ` : ''}${ehLoja ? 'Balcão Play Balão · Hauer' : esc(p.bairro || p.cliente_bairro || p.endereco || p.cliente_endereco || 'Sem bairro')}${Number(p.taxa_entrega) > 0 ? ` · <b>Taxa ${brl(p.taxa_entrega)}</b>` : ''}</div>
             ${p.decoracao_resumo ? `<div class="small" style="color:var(--brand);font-weight:600;margin-top:2px">🎈 ${esc(p.decoracao_resumo)}${p.decoracao_codigo ? ` (${esc(p.decoracao_codigo)})` : ''}</div>` : ''}
             ${ehRota && linksNavegacaoRota(p, true) ? `<div class="row" style="margin-top:5px;gap:4px">${linksNavegacaoRota(p, true)}</div>` : ''}
-            ${(p.cil_entrega_codigo || p.cil_recolha_codigo) ? `<div class="small mono" style="margin-top:4px">${p.cil_entrega_codigo ? `Cilindro: <b>${esc(p.cil_entrega_codigo)}</b> ` : ''}${p.cil_recolha_codigo ? `Recolher: <b>${esc(p.cil_recolha_codigo)}</b>` : ''}</div>` : ''}
+            ${(p.cil_entrega_codigo || p.cil_recolha_codigo) ? `<div class="small mono" style="margin-top:4px">${p.cil_entrega_codigo ? `Cilindro: <b>${esc(p.cil_entrega_codigo)}</b> ` : ''}${p.cil_recolha_codigo ? `Recolher: <b>${esc(p.cil_recolha_codigo)}</b>` : ''}</div>` : (p.os_escopo === 'mista' && podeCancelarRota ? `<div style="margin-top:4px"><button type="button" class="btn xs warn" onclick="abrirVincularCilindroProd(${p.id},'${escJs(p.os_numero || p.cliente_nome)}')">⚠ Vincular cilindro (Pedido Misto)</button></div>` : '')}
             ${p.ocorrencia ? `<div class="small" style="color:var(--err);margin-top:3px">Não atendida: ${esc(p.ocorrencia)}</div>` : ''}
             ${podeExecutarRota || podeCancelarRota ? `<div class="row" style="margin-top:8px;gap:5px">
               ${podeExecutarRota ? (ehLoja
@@ -9048,13 +9050,42 @@ async function carregarProducao() {
       api('/api/producao?' + p.toString()),
       (!isPers && !isMont) ? api('/api/catalogo/selecoes') : Promise.resolve(null),
       (!isPers && !isMont && !S.catFontesData) ? api('/api/catalogo/fontes') : Promise.resolve(null),
+      (!isPers && !isMont) ? api('/api/contratos') : Promise.resolve(null),
+      (!isPers && !isMont) ? api('/api/gestao-vista') : Promise.resolve(null),
+      (!isPers && !isMont) ? api('/api/logistica?incluir_producao=1') : Promise.resolve(null),
     ];
-    const [pr, se, fo] = await Promise.allSettled(reqs);
+    const [pr, se, fo, ct, gv, lg] = await Promise.allSettled(reqs);
     if (pr.status === 'fulfilled') S.prodData = pr.value;
     if (se.status === 'fulfilled' && se.value) S.catSelecoesData = se.value;
     if (fo.status === 'fulfilled' && fo.value) S.catFontesData = fo.value;
+    if (ct.status === 'fulfilled' && ct.value) S.ctrDados = ct.value;
+    if (gv.status === 'fulfilled' && gv.value) { S.gvData = gv.value; S.cilData = gv.value; S.tipos = gv.value.tipos || S.tipos; }
+    if (lg.status === 'fulfilled' && lg.value) S.prodLogi = lg.value;
     render();
   } catch (e) { toast(e.message, 'err'); }
+}
+
+function renderBannerUsoInterno(compacto = false) {
+  const cils = S.gvData?.cilindros || S.cilData?.cilindros || [];
+  const ativosUI = cils.filter((c) => c.situacao_com === 'uso_interno' && c.condicao_op !== 'baixado');
+  const podeEst = S.eu?.gestao || ['estoque', 'operacao'].includes(S.eu?.funcao);
+  return `<div class="card" style="padding:${compacto ? '9px 12px' : '10px 14px'};margin-bottom:12px;background:#f5f3ff;border-color:#ddd6fe">
+    <div class="between" style="gap:8px;flex-wrap:wrap">
+      <div style="min-width:0">
+        <b style="color:#5b21b6;font-size:13px">🎈 Gás Hélio p/ Balões Cheios · Cilindro de Uso Interno</b>
+        <div class="small" style="color:#4c1d95;margin-top:2px">
+          ${ativosUI.length
+            ? ativosUI.map((c) => `<b class="mono">${esc(c.codigo)}</b> (${esc(tipoLabel(c))} · ${c.gas_info?.gas_aferido_m3 != null ? numBR(c.gas_info.gas_aferido_m3) + ' m³' : lbl(c.condicao_op)})`).join(' · ')
+            : 'Nenhum cilindro ativo em Uso Interno no momento — o hélio dos balões cheios baixa sempre do cilindro de uso interno da loja (separado dos cilindros de locação).'}
+        </div>
+      </div>
+      ${podeEst ? `<div class="row" style="gap:6px;flex-wrap:wrap">
+        ${ativosUI.length
+          ? `<button type="button" class="btn xs" style="border-color:#c4b5fd;color:#5b21b6" onclick="abrirModalEncerrarUsoInterno('${escJs(ativosUI[0].codigo)}')">📏 Aferir bar / Trocar</button>`
+          : `<button type="button" class="btn xs pri" style="background:#6d28d9;border:0" onclick="abrirModalUsoInterno()">+ Ativar Uso Interno</button>`}
+      </div>` : ''}
+    </div>
+  </div>`;
 }
 
 function cardKanbanProd(p, colTipo, isPers, isMont) {
@@ -9198,7 +9229,7 @@ function abrirDetalheProducao(id) {
       ${envolveGas ? `<div class="card" style="padding:12px;margin-bottom:12px;background:#f0f9ff;border-color:#bae6fd">
         <div class="between" style="gap:8px;flex-wrap:wrap">
           <div>
-            <b style="color:#0369a1">🔵 Gás Hélio & Contrato de Comodato</b>
+            <b style="color:#0369a1">🔵 Cilindro de Locação & Comodato (Esteira Paralela)</b>
             <div class="small" style="margin-top:3px">
               Contrato: ${p.contrato_assinado_em ? `<b style="color:var(--ok)">${esc(p.contrato_codigo || 'Comodato')} Assinado ✓</b>` : `<b style="color:var(--err)">Pendente de assinatura</b>`}
               · Cilindro: ${p.cilindro_codigo ? `<b class="mono">${esc(p.cilindro_codigo)}</b> (${esc(p.cilindro_tipo_nome || p.cilindro_tipo || '')}${p.cilindro_m3 ? ' · ' + numBR(p.cilindro_m3) + ' m³' : ''}${p.cilindro_serie ? ' · Série ' + esc(p.cilindro_serie) : ''})` : `<b style="color:var(--warn)">Ainda não vinculado</b>`}
@@ -9210,6 +9241,7 @@ function abrirDetalheProducao(id) {
           </div>
         </div>
       </div>` : ''}
+      ${(p.itens_separacao || []).some((it) => it.modo === 'gas') ? renderBannerUsoInterno(true) : ''}
 
       <div style="margin-bottom:12px">
         <div class="between" style="margin-bottom:6px">
@@ -9369,7 +9401,13 @@ function telaProducao() {
       </div>`;
   }
 
-  const pSub = ['esteira', 'orcamento', 'orcamentos'].includes(S.prodSub) ? S.prodSub : (isVendas ? 'orcamento' : 'esteira');
+  const pSub = ['esteira', 'cilindros', 'orcamento', 'orcamentos'].includes(S.prodSub) ? S.prodSub : (isVendas ? 'orcamento' : 'esteira');
+
+  // Contagem rápida da Esteira Paralela de Cilindros
+  const cilsAll = S.gvData?.cilindros || S.cilData?.cilindros || [];
+  const ctrsPendAss = (S.ctrDados?.contratos || []).filter((ct) => !ct.assinado_em && !['arquivado', 'cancelado'].includes(ct.status));
+  const parTodas = (S.prodLogi?.paradas || S.gvData?.paradas || []).filter((p) => !['concluido', 'cancelado'].includes(p.status) && (p.os_escopo === 'gas' || p.os_escopo === 'mista' || p.cil_entrega_codigo || p.cil_recolha_codigo));
+  const cilTotalAtivo = ctrsPendAss.length + parTodas.length;
 
   const acoesTopo = isVendas ? `
     <div class="hero-actions" style="margin-bottom:14px">
@@ -9386,13 +9424,14 @@ function telaProducao() {
   const tabsProd = `
     <div class="between" style="margin-bottom:12px;gap:10px;flex-wrap:wrap">
       <div class="rota-seg">
-        <button class="${pSub === 'esteira' ? 'on' : ''}" onclick="S.prodSub='esteira';render()">📋 Esteira de Produção (${todos.length})</button>
+        <button class="${pSub === 'esteira' ? 'on' : ''}" onclick="S.prodSub='esteira';render()">🎈 Esteira Balão Cheio (${todos.length})</button>
+        <button class="${pSub === 'cilindros' ? 'on' : ''}" onclick="S.prodSub='cilindros';render()">🔵 Esteira Cilindros (${cilTotalAtivo})</button>
         <button class="${pSub === 'orcamento' ? 'on' : ''}" onclick="S.prodSub='orcamento';render()">🧮 Montar Orçamento${qtdMont ? ` (${qtdMont})` : ''}</button>
         <button class="${pSub === 'orcamentos' ? 'on' : ''}" onclick="S.prodSub='orcamentos';render()">📄 Orçamentos ORC (${orcs.length})</button>
       </div>
       <div class="row" style="gap:6px;flex-wrap:wrap">
         ${podeComodato && !isVendas ? `<button class="btn sm" onclick="abrirNovoContrato()">📄 Novo Comodato</button>` : ''}
-        ${pSub === 'esteira' ? `<input class="input" style="max-width:210px" placeholder="Buscar OS, pedido, cliente..." value="${esc(S.prodBusca)}" oninput="S.prodBusca=this.value;clearTimeout(_catBuscaTimer);_catBuscaTimer=setTimeout(()=>carregarProducao(),220)">` : ''}
+        ${(pSub === 'esteira' || pSub === 'cilindros') ? `<input class="input" style="max-width:200px" placeholder="Buscar OS, pedido, cliente..." value="${esc(S.prodBusca)}" oninput="S.prodBusca=this.value;clearTimeout(_catBuscaTimer);_catBuscaTimer=setTimeout(()=>carregarProducao(),220)">` : ''}
         <button class="btn sm" onclick="carregarProducao()">↻ Atualizar</button>
       </div>
     </div>`;
@@ -9402,12 +9441,15 @@ function telaProducao() {
     corpoProd = renderCatConfigurador();
   } else if (pSub === 'orcamentos') {
     corpoProd = renderCatSelecoes();
+  } else if (pSub === 'cilindros') {
+    corpoProd = renderEsteiraCilindrosProd(cilsAll, ctrsPendAss, parTodas, isVendas, podeEstoque, podeComodato);
   } else {
     corpoProd = !d ? `<div class="card"><div class="sub">Carregando esteira de produção...</div></div>` : `
+      ${renderBannerUsoInterno(false)}
       <div class="small" style="margin-bottom:8px;color:var(--muted)">
         ${isVendas
-          ? '👀 <b>Acompanhamento Comercial:</b> monte orçamentos de balão cheio e gere comodatos de gás na coluna 0 — após faturar no Gestor, o Estoque e a Produção assumem as próximas etapas.'
-          : '💡 <b>Esteira completa:</b> Orçamentos/Comodatos (Vendas) → Separação & Cilindros (Estoque) → Personalização → Montagem → Expedição automática. Arraste os cartões ou clique para abrir a ficha completa.'}
+          ? '👀 <b>Acompanhamento Comercial:</b> monte orçamentos de balão cheio na coluna 0 e comodatos de gás na aba <b>Esteira Cilindros</b> — após faturar no Gestor, o Estoque e a Produção assumem.'
+          : '💡 <b>Esteira de Balão Cheio:</b> o gás hélio aqui baixa do <b>Cilindro de Uso Interno</b>. Se o pedido também levar cilindro de locação, ele corre em paralelo na <b>Esteira Cilindros</b> e os dois caem juntos na <b>Expedição</b>.'}
       </div>
       <div class="prod-kanban cols5">
         <div class="pk-col ${isVendas ? 'focus' : ''}">
@@ -9451,6 +9493,123 @@ function telaProducao() {
   }
 
   return acoesTopo + tabsProd + corpoProd;
+}
+
+function renderEsteiraCilindrosProd(cilsAll, ctrsPendAss, parTodas, isVendas, podeEstoque, podeComodato) {
+  const q = (S.prodBusca || '').trim().toLowerCase();
+  const matchQ = (txt) => !q || String(txt || '').toLowerCase().includes(q);
+  const ctrs = ctrsPendAss.filter((ct) => matchQ(`${ct.codigo} ${ct.cliente_nome} ${ct.obs || ''}`));
+  const colPrep = parTodas.filter((p) => (p.status === 'aguardando_producao' || (!p.cil_entrega_codigo && p.tipo !== 'retirada')) && matchQ(`${p.os_numero} ${p.pedido_gestor} ${p.cliente_nome} ${p.cil_entrega_codigo}`));
+  const colExp = parTodas.filter((p) => p.status !== 'aguardando_producao' && (p.cil_entrega_codigo || p.tipo === 'retirada') && matchQ(`${p.os_numero} ${p.pedido_gestor} ${p.cliente_nome} ${p.cil_entrega_codigo} ${p.cil_recolha_codigo}`));
+  const colCli = cilsAll.filter((c) => c.localizacao === 'no_cliente' && c.condicao_op !== 'baixado' && matchQ(`${c.codigo} ${c.cliente_nome} ${c.tipo_nome} ${c.numero_gravado}`)).sort((a, b) => (Number(b.dias_atraso) || 0) - (Number(a.dias_atraso) || 0));
+  const colRet = cilsAll.filter((c) => c.condicao_op !== 'baixado' && (c.localizacao === 'em_transporte' || (c.localizacao === 'na_play' && c.gas_m3 == null && c.condicao_op !== 'vazio')) && matchQ(`${c.codigo} ${c.cliente_nome} ${c.tipo_nome}`));
+  const colEnch = cilsAll.filter((c) => c.localizacao === 'na_play' && !c.bloqueado && c.condicao_op !== 'baixado' && (['vazio', 'aguardando_envase', 'parcial'].includes(c.condicao_op) || c.situacao_com === 'uso_interno') && matchQ(`${c.codigo} ${c.tipo_nome} ${c.numero_gravado}`));
+
+  return `
+    <div class="small" style="margin-bottom:8px;color:var(--muted)">
+      🔵 <b>Esteira Paralela de Cilindros (Ciclo Completo):</b> Comodato → Vincular Cilindro Cheio → Expedição/Rota (cai junto com Balão Cheio se for mesmo pedido!) → Em Cliente → Retorno & Manômetro → Enchimento / Uso Interno.
+    </div>
+    <div class="prod-kanban cols6">
+      <div class="pk-col ${isVendas ? 'focus' : ''}">
+        <div class="pk-hd" style="border-color:#f58220"><b>1. Comodato · Assinatura</b><span class="badge acc">${ctrs.length}</span></div>
+        ${podeComodato ? `<button class="btn xs pri" style="width:100%;margin-bottom:8px" onclick="abrirNovoContrato()">+ Novo Comodato (Gás)</button>` : ''}
+        ${ctrs.slice(0, 15).map((ct) => {
+          const link = `${location.origin}/contrato/${ct.token}`;
+          return `<div class="pk-card" style="border-left:3px solid #f58220">
+            <div class="between" style="gap:4px">
+              <b class="mono" style="font-size:12px;color:var(--brand)">${esc(ct.codigo)}</b>
+              <span class="badge warn" style="font-size:10px">Aguard. assinatura</span>
+            </div>
+            <div style="font-weight:700;font-size:13px">${esc(ct.cliente_nome)}</div>
+            <div class="small">Devolução: <b>${dataBR(ct.data_devolucao)}</b>${ct.obs ? ` · ${esc(ct.obs)}` : ''}</div>
+            <div class="row" style="gap:4px;margin-top:4px;flex-wrap:wrap">
+              <button class="btn xs ok" style="flex:1" onclick="abrirWhatsApp('${escJs(ct.cliente_telefone || '')}','Olá ${escJs(ct.cliente_nome || '')}! Segue o link do Contrato de Comodato (${escJs(ct.codigo)}) da Play Balão para assinatura eletrônica: ${escJs(link)}','${escJs(ct.cliente_nome || '')}')">💬 WhatsApp</button>
+              <button class="btn xs" onclick="copiar('${escJs(link)}','Link do comodato copiado!')">Link</button>
+            </div>
+          </div>`;
+        }).join('') || `<div class="small" style="text-align:center;padding:18px">Nenhum comodato aguardando assinatura ✓</div>`}
+      </div>
+
+      <div class="pk-col ${!isVendas ? 'focus' : ''}">
+        <div class="pk-hd" style="border-color:#0284c7"><b>2. Separar / Vincular</b><span class="badge brand">${colPrep.length}</span></div>
+        ${colPrep.map((p) => `<div class="pk-card" style="border-left:3px solid #0284c7">
+          <div class="between" style="gap:4px">
+            <b class="mono" style="font-size:12px;color:var(--brand)">${esc(p.os_numero || 'OS')}</b>
+            ${p.os_escopo === 'mista' ? `<span class="badge brand" style="font-size:10px">🔗 c/ Balão Cheio</span>` : `<span class="badge" style="font-size:10px">Só Gás</span>`}
+          </div>
+          <div style="font-weight:700;font-size:13px">${esc(p.cliente_nome)}</div>
+          <div class="small">${p.pedido_gestor ? `Ped. <b class="mono">${esc(p.pedido_gestor)}</b> · ` : ''}${dataBR(p.data_programada)}${p.hora_programada ? ' ' + esc(p.hora_programada) : ''}</div>
+          <div class="small">${p.cil_entrega_codigo ? `Cilindro: <b class="mono" style="color:var(--ok)">${esc(p.cil_entrega_codigo)} ✓</b>` : `<span style="color:var(--warn);font-weight:700">⚠ Falta vincular cilindro cheio</span>`}</div>
+          ${p.status === 'aguardando_producao' ? `<div class="small" style="color:#6d28d9">🎈 Aguardando balão cheio terminar → saem juntos na Expedição</div>` : ''}
+          ${podeEstoque ? `<div class="row" style="gap:4px;margin-top:4px">
+            <button class="btn xs pri" style="flex:1" onclick="abrirVincularCilindroProd(${p.id},'${escJs(p.os_numero || p.cliente_nome)}')">🔗 ${p.cil_entrega_codigo ? 'Trocar Cilindro' : 'Vincular Cilindro'}</button>
+          </div>` : ''}
+        </div>`).join('') || `<div class="small" style="text-align:center;padding:18px">Nenhuma OS de gás aguardando cilindro ✓</div>`}
+      </div>
+
+      <div class="pk-col">
+        <div class="pk-hd" style="border-color:#0d9488"><b>3. Expedição / Rota</b><span class="badge ok">${colExp.length}</span></div>
+        ${colExp.map((p) => `<div class="pk-card" style="border-left:3px solid ${p.status === 'em_rota' ? 'var(--acc)' : '#0d9488'}">
+          <div class="between" style="gap:4px">
+            <span class="badge ${p.status === 'em_rota' ? 'acc' : 'ok'}" style="font-size:10px">${p.status === 'em_rota' ? '🚚 Em Rota' : '📦 Na Expedição'}</span>
+            ${p.os_escopo === 'mista' ? `<span class="badge brand" style="font-size:10px">🔗 Misto</span>` : ''}
+          </div>
+          <div style="font-weight:700;font-size:13px">${esc(p.cliente_nome)}</div>
+          <div class="small mono">${p.cil_entrega_codigo ? `Levar: <b>${esc(p.cil_entrega_codigo)}</b> ` : ''}${p.cil_recolha_codigo ? `Recolher: <b>${esc(p.cil_recolha_codigo)}</b>` : ''}</div>
+          <div class="small">${esc(p.bairro || p.cliente_bairro || '')} ${p.hora_programada ? '· ⏰ ' + esc(p.hora_programada) : ''}</div>
+          ${!isVendas ? `<button class="btn xs" style="margin-top:4px;width:100%" onclick="ir('rotas','dia')">Abrir na Expedição →</button>` : ''}
+        </div>`).join('') || `<div class="small" style="text-align:center;padding:18px">Nenhum cilindro em expedição</div>`}
+      </div>
+
+      <div class="pk-col">
+        <div class="pk-hd" style="border-color:#4f46e5"><b>4. Em Cliente (Locação)</b><span class="badge brand">${colCli.length}</span></div>
+        ${colCli.slice(0, 18).map((c) => {
+          const atr = Number(c.dias_atraso) || 0;
+          return `<div class="pk-card" style="border-left:3px solid ${atr > 0 ? 'var(--err)' : '#4f46e5'}">
+            <div class="between" style="gap:4px">
+              <b class="mono" style="font-size:12.5px;color:var(--brand)">${esc(c.codigo)}</b>
+              ${atr > 0 ? `<span class="badge err" style="font-size:10px">Vencido ${atr}d</span>` : `<span class="badge" style="font-size:10px">${esc(tipoLabel(c))}</span>`}
+            </div>
+            <div style="font-weight:700;font-size:13px">${esc(c.cliente_nome || 'Cliente')}</div>
+            <div class="small">${c.limite ? `Prazo: <b>${dataBR(c.limite)}</b>` : `${c.dias_na_situacao || 0}d no cliente`}</div>
+            ${!isVendas ? `<div class="row" style="gap:4px;margin-top:4px">
+              <button class="btn xs pri" style="flex:1" onclick="mandarRecolhimentoParaEsteira(${c.cliente_id},'${escJs(c.codigo)}','retirada')">+ Retirada</button>
+              <button class="btn xs" onclick="abrirCilindro('${escJs(c.codigo)}')">Ficha</button>
+            </div>` : ''}
+          </div>`;
+        }).join('') || `<div class="small" style="text-align:center;padding:18px">Nenhum cilindro em cliente</div>`}
+      </div>
+
+      <div class="pk-col">
+        <div class="pk-hd" style="border-color:#d97706"><b>5. Retorno · Manômetro</b><span class="badge warn">${colRet.length}</span></div>
+        ${colRet.slice(0, 18).map((c) => `<div class="pk-card" style="border-left:3px solid #d97706">
+          <div class="between" style="gap:4px">
+            <b class="mono" style="font-size:12.5px;color:var(--brand)">${esc(c.codigo)}</b>
+            <span class="badge warn" style="font-size:10px">${c.localizacao === 'em_transporte' ? 'Em retorno' : 'Sem leitura'}</span>
+          </div>
+          <div class="small">${esc(tipoLabel(c))}${c.numero_gravado ? ` · Série ${esc(c.numero_gravado)}` : ''}</div>
+          ${podeEstoque ? `<button class="btn xs pri" style="margin-top:4px;width:100%" onclick="abrirModalLocalizar('${escJs(c.codigo)}')">📏 Conferir Manômetro</button>` : ''}
+        </div>`).join('') || `<div class="small" style="text-align:center;padding:18px">Tudo conferido ✓</div>`}
+      </div>
+
+      <div class="pk-col">
+        <div class="pk-hd" style="border-color:#7c3aed"><b>6. Para Encher / Uso Int.</b><span class="badge acc">${colEnch.length}</span></div>
+        ${podeEstoque ? `<button class="btn xs pri" style="width:100%;margin-bottom:8px" onclick="abrirModalEncherPequenos()">⚡ Encher Cilindro</button>` : ''}
+        ${colEnch.slice(0, 18).map((c) => {
+          const ehUI = c.situacao_com === 'uso_interno';
+          return `<div class="pk-card" style="border-left:3px solid ${ehUI ? '#6d28d9' : '#7c3aed'}">
+            <div class="between" style="gap:4px">
+              <b class="mono" style="font-size:12.5px;color:var(--brand)">${esc(c.codigo)}</b>
+              <span class="badge ${ehUI ? 'brand' : c.condicao_op === 'parcial' ? 'warn' : ''}" style="font-size:10px">${ehUI ? '🎈 Uso Interno' : c.condicao_op === 'parcial' ? 'Gás residual' : 'Vazio'}</span>
+            </div>
+            <div class="small">${esc(tipoLabel(c))}${c.gas_info?.gas_aferido_m3 != null ? ` · <b>${numBR(c.gas_info.gas_aferido_m3)} m³</b>` : ''}</div>
+            ${podeEstoque ? (ehUI
+              ? `<button class="btn xs" style="margin-top:4px;width:100%" onclick="abrirModalEncerrarUsoInterno('${escJs(c.codigo)}')">📏 Aferir / Encerrar Uso Int.</button>`
+              : `<button class="btn xs ok" style="margin-top:4px;width:100%" onclick="abrirModalEncher('${escJs(c.codigo)}')">⚡ Encher →</button>`) : ''}
+          </div>`;
+        }).join('') || `<div class="small" style="text-align:center;padding:18px">Nenhum cilindro para encher ✓</div>`}
+      </div>
+    </div>`;
 }
 
 let _pkDragId = null;
