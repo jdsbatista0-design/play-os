@@ -1022,36 +1022,90 @@ export async function listarOperacoes(env, u, q) {
   }));
 }
 
-// ---------- ESTEIRA LOGÍSTICA PATRIMONIAL (Entregas, Trocas e Retiradas + Modo Motorista) ----------
+// Calculadora oficial da taxa de entrega Play Balão (tabela Curitiba e RMC)
+const BAIRROS_SJP_PROXIMOS = [
+  'ipe', 'guatupe', 'cristal', 'parque da fonte', 'ina', 'afonso pena', 'academia',
+  'boneca do iguacu', 'cidade jardim', 'aviacao', 'rio pequeno', 'aguas belas',
+  'sao domingos', 'centro', 'sao cristovao', 'aristocrata', 'aeroporto',
+];
+function normGeo(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+export function calcularTaxaEntregaPlay({ escopo = 'decoracao', tipo = 'entrega', cidade = 'Curitiba', bairro = '', modalidade = 'entrega_play', apenasVazios = false } = {}) {
+  const mod = String(modalidade || 'entrega_play').trim();
+  if (mod === 'retirada_loja') return { valor: 0, faixa: 'Retirada na loja (Hauer) · Isento' };
+  if (mod === 'uber_app') return { valor: 0, faixa: 'Uber Flash / App (frete por conta do cliente)' };
+
+  const cid = normGeo(cidade || 'curitiba');
+  const bai = normGeo(bairro || '');
+  const ehCuritiba = !cid || cid.includes('curitiba');
+  const ehSjp = cid.includes('sao jose dos pinhais') || cid === 'sjp';
+  const ehSjpProx = ehSjp && (!bai || BAIRROS_SJP_PROXIMOS.some((b) => bai.includes(b)));
+  const ehFaixa1 = ehCuritiba || cid.includes('araucaria') || cid.includes('pinhais') || ehSjpProx;
+  const ehLonge = cid.includes('balsa nova') || cid.includes('mandirituba') || cid.includes('bocaiuva') || cid.includes('bacaiuva') || cid.includes('itaperucu');
+
+  if (apenasVazios) return { valor: 25, faixa: 'Entrega de balões vazios (Buffet / Decoradora / Comércio)' };
+
+  if (escopo === 'gas') {
+    if (tipo === 'troca') {
+      if (ehCuritiba && (bai.includes('hauer') || bai.includes('carmo') || bai.includes('boqueirao'))) {
+        return { valor: 20, faixa: 'Troca cilindro · Hauer / Carmo / Boqueirão' };
+      }
+      if (ehCuritiba || cid.includes('pinhais') || ehSjpProx) {
+        return { valor: 40, faixa: 'Troca cilindro · Curitiba / Pinhais / SJP próximos' };
+      }
+      return { valor: 54, faixa: 'Troca cilindro · Região Metropolitana' };
+    }
+    if (ehCuritiba) return { valor: 0, faixa: 'Entrega de cilindro · Curitiba ISENTO' };
+    if (cid.includes('araucaria') || cid.includes('pinhais') || ehSjpProx) return { valor: 15, faixa: 'Entrega de cilindro · Araucária / Pinhais / SJP próximos' };
+    if (ehLonge) return { valor: 70, faixa: 'Entrega de cilindro · Balsa Nova / Mandirituba / Bocaiúva / Itaperuçu' };
+    return { valor: 54, faixa: 'Entrega de cilindro · Região Metropolitana' };
+  }
+
+  if (ehFaixa1) return { valor: 44, faixa: 'Entrega balões cheios · Curitiba / Araucária / Pinhais / SJP próximos' };
+  return { valor: 54, faixa: 'Entrega balões cheios · Região Metropolitana / SJP afastados' };
+}
+
+// ---------- EXPEDIÇÃO & ROTAS PATRIMONIAIS (Entrega Play, Retirada na Loja, Uber/App + Modo Motorista) ----------
 export async function listarLogistica(env, u, q) {
   const where = ['1=1'], bind = [];
   if (q.get('status')) { where.push('r.status = ?'); bind.push(q.get('status')); }
+  else if (q.get('incluir_producao') !== '1') { where.push(`r.status != 'aguardando_producao'`); }
   if (q.get('tipo')) { where.push('r.tipo = ?'); bind.push(q.get('tipo')); }
   if (q.get('data')) { where.push('r.data_programada = ?'); bind.push(q.get('data')); }
+  if (q.get('modalidade') && ['entrega_play', 'retirada_loja', 'uber_app'].includes(q.get('modalidade'))) {
+    where.push(`COALESCE(r.modalidade, 'entrega_play') = ?`); bind.push(q.get('modalidade'));
+  }
   if (q.get('motorista_id')) { where.push('r.motorista_id = ?'); bind.push(Number(q.get('motorista_id'))); }
   if (['motorista', 'entrega'].includes(u.funcao) && q.get('minhas') !== '0') {
-    where.push('(r.motorista_id = ? OR r.motorista_id IS NULL)'); bind.push(u.id);
+    where.push(`(r.motorista_id = ? OR r.motorista_id IS NULL) AND COALESCE(r.modalidade, 'entrega_play') = 'entrega_play'`);
+    bind.push(u.id);
   }
   const rows = (await env.DB.prepare(`
-    SELECT r.id, r.tipo, r.status, r.prioridade, r.data_programada, r.regiao, r.municipio, r.bairro, r.endereco,
+    SELECT r.id, r.tipo, r.status, r.prioridade, r.data_programada, r.hora_programada, r.regiao, r.municipio, r.bairro, r.endereco,
       r.cliente_id, r.motorista_id, r.capacidade_solicitada, r.cilindro_entrega_id, r.cilindro_recolha_id,
       r.contrato_id, r.operacao_id, r.os_id, r.pedido_gestor, r.saiu_em, r.obs, r.ocorrencia, r.evidencia, r.criado_em, r.concluido_em,
-      o.numero os_numero,
+      COALESCE(r.modalidade, 'entrega_play') modalidade, COALESCE(r.taxa_entrega, 0) taxa_entrega, r.entregador_app,
+      o.numero os_numero, COALESCE(o.escopo, 'gas') os_escopo, o.decoracao_codigo, o.decoracao_resumo, o.leva_baloes_vazios,
       cl.nome cliente_nome, cl.telefone cliente_telefone, cl.whatsapp cliente_whatsapp,
       cl.endereco cliente_endereco, cl.bairro cliente_bairro, cl.cidade cliente_cidade,
       mot.nome motorista_nome,
       ce.codigo cil_entrega_codigo, ce.tipo cil_entrega_tipo,
-      cr.codigo cil_recolha_codigo, cr.tipo cil_recolha_tipo
+      cr.codigo cil_recolha_codigo, cr.tipo cil_recolha_tipo,
+      ct.codigo contrato_codigo, ct.status contrato_status, ct.assinado_em contrato_assinado_em,
+      opd.id producao_id, opd.titulo producao_titulo
     FROM rotas_paradas r
     JOIN clientes cl ON cl.id = r.cliente_id
     LEFT JOIN ordens_servico o ON o.id = r.os_id
     LEFT JOIN usuarios mot ON mot.id = r.motorista_id
     LEFT JOIN cilindros ce ON ce.id = r.cilindro_entrega_id
     LEFT JOIN cilindros cr ON cr.id = r.cilindro_recolha_id
+    LEFT JOIN contratos ct ON ct.id = r.contrato_id
+    LEFT JOIN os_producao opd ON opd.os_id = r.os_id
     WHERE ${where.join(' AND ')}
     ORDER BY CASE r.status WHEN 'em_rota' THEN 0 WHEN 'programado' THEN 1 WHEN 'pendente' THEN 2 WHEN 'reagendado' THEN 3 ELSE 4 END,
       CASE r.prioridade WHEN 'urgente' THEN 0 WHEN 'alta' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,
-      COALESCE(r.data_programada, '9999'), r.id DESC
+      COALESCE(r.data_programada, '9999'), COALESCE(r.hora_programada, '23:59'), r.id DESC
     LIMIT 200
   `).bind(...bind).all()).results;
   const [motoristas, avisosRecolhimento] = await Promise.all([
@@ -1102,27 +1156,31 @@ export async function criarParada(env, u, b) {
     }
     contratoId = ctrAss.id;
   }
-  const status = (b.motorista_id || cilEnt) ? 'programado' : 'pendente';
+  const modalidade = ['entrega_play', 'retirada_loja', 'uber_app'].includes(b.modalidade) ? b.modalidade : 'entrega_play';
+  const taxaCalc = b.taxa_entrega != null && b.taxa_entrega !== ''
+    ? round2(num(b.taxa_entrega))
+    : calcularTaxaEntregaPlay({ escopo: b.escopo || 'gas', tipo, cidade: limpo(b.municipio) || cl.cidade || 'Curitiba', bairro: limpo(b.bairro) || cl.bairro || '', modalidade }).valor;
+  const status = b.aguardar_producao ? 'aguardando_producao' : ((b.motorista_id || cilEnt) ? 'programado' : 'pendente');
 
   const r = await env.DB.prepare(`
     INSERT INTO rotas_paradas (
-      tipo, status, prioridade, data_programada, regiao, municipio, bairro, endereco,
+      tipo, status, prioridade, data_programada, hora_programada, regiao, municipio, bairro, endereco,
       cliente_id, motorista_id, capacidade_solicitada, cilindro_entrega_id, cilindro_recolha_id,
-      contrato_id, pedido_gestor, receita_prevista, obs, criado_por
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?)
+      contrato_id, pedido_gestor, modalidade, taxa_entrega, entregador_app, receita_prevista, obs, criado_por
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?)
   `).bind(
     tipo, status, ['baixa', 'normal', 'alta', 'urgente'].includes(b.prioridade) ? b.prioridade : 'normal',
-    limpo(b.data_programada) || hojeBR(), limpo(b.regiao) || cl.regiao || null,
+    limpo(b.data_programada) || hojeBR(), limpo(b.hora_programada), limpo(b.regiao) || cl.regiao || null,
     limpo(b.municipio) || cl.cidade || 'Curitiba', limpo(b.bairro) || cl.bairro || null,
     limpo(b.endereco) || cl.endereco || null, cl.id, b.motorista_id ? Number(b.motorista_id) : null,
     limpo(b.capacidade_solicitada) || cilEnt?.tipo || null, cilEnt?.id || null, cilRec?.id || null,
-    contratoId, pedidoGestor, limpo(b.obs), u.id,
+    contratoId, pedidoGestor, modalidade, taxaCalc, limpo(b.entregador_app), limpo(b.obs), u.id,
   ).run();
   const paradaId = r.meta.last_row_id;
 
   const os = await criarOS(env, {
     tipo: tipo === 'devolucao' ? 'retirada' : tipo,
-    canal: 'rota',
+    canal: modalidade === 'retirada_loja' ? 'balcao' : 'rota',
     status: 'aberta',
     cliente_id: cl.id,
     pedido_gestor: pedidoGestor,
@@ -1130,7 +1188,10 @@ export async function criarParada(env, u, b) {
     aberta_por: u.id,
     obs: limpo(b.obs),
   });
-  await env.DB.prepare(`UPDATE rotas_paradas SET os_id = ? WHERE id = ?`).bind(os.id, paradaId).run();
+  await env.DB.batch([
+    env.DB.prepare(`UPDATE rotas_paradas SET os_id = ? WHERE id = ?`).bind(os.id, paradaId),
+    env.DB.prepare(`UPDATE ordens_servico SET modalidade_expedicao = ?, taxa_entrega = ? WHERE id = ?`).bind(modalidade, taxaCalc, os.id),
+  ]);
 
   if (cilEnt && derivarEstado3D(cilEnt).localizacao === 'na_play' && derivarEstado3D(cilEnt).situacao_com === 'disponivel') {
     await env.DB.prepare(`UPDATE cilindros SET situacao_com = 'reservado', ultima_mov_em = datetime('now') WHERE id = ?`).bind(cilEnt.id).run();
@@ -1152,7 +1213,7 @@ export async function atualizarParada(env, u, id, b) {
     await registrar(env, u?.id, 'acesso_negado', `rota #${id}`, 'Sem permissão para alterar parada da rota');
     throw new Erro(403, 'Sem permissão para alterar parada da rota.');
   }
-  const st = ['pendente', 'programado', 'em_rota', 'frustrado', 'reagendado', 'cancelado'].includes(b.status) ? b.status : p.status;
+  const st = ['aguardando_producao', 'pendente', 'programado', 'em_rota', 'frustrado', 'reagendado', 'cancelado'].includes(b.status) ? b.status : p.status;
   if (!podeExecutarRota) {
     const trocouCil = (b.cilindro_entrega !== undefined && String(b.cilindro_entrega || '') !== String(p.cilindro_entrega_id || ''))
       || (b.cilindro_recolha !== undefined && String(b.cilindro_recolha || '') !== String(p.cilindro_recolha_id || ''));
@@ -1165,12 +1226,15 @@ export async function atualizarParada(env, u, id, b) {
   }
   const cilEnt = b.cilindro_entrega !== undefined ? (b.cilindro_entrega ? (await buscarCilindro(env, b.cilindro_entrega)).id : null) : p.cilindro_entrega_id;
   const cilRec = b.cilindro_recolha !== undefined ? (b.cilindro_recolha ? (await buscarCilindro(env, b.cilindro_recolha)).id : null) : p.cilindro_recolha_id;
+  const modNova = ['entrega_play', 'retirada_loja', 'uber_app'].includes(b.modalidade) ? b.modalidade : (p.modalidade || 'entrega_play');
+  const taxaNova = b.taxa_entrega !== undefined && b.taxa_entrega !== '' ? round2(num(b.taxa_entrega)) : (p.taxa_entrega ?? 0);
+  const ctrNovo = b.contrato_id !== undefined ? (b.contrato_id ? Number(b.contrato_id) : null) : p.contrato_id;
 
   const os = await garantirOSParada(env, p, u);
   const ops = [
-    env.DB.prepare(`UPDATE rotas_paradas SET status = ?, motorista_id = ?, data_programada = ?, prioridade = ?, cilindro_entrega_id = ?, cilindro_recolha_id = ?, saiu_em = CASE WHEN ? = 'em_rota' THEN COALESCE(saiu_em, datetime('now')) ELSE saiu_em END, ocorrencia = COALESCE(?, ocorrencia), obs = COALESCE(?, obs) WHERE id = ?`)
+    env.DB.prepare(`UPDATE rotas_paradas SET status = ?, motorista_id = ?, data_programada = ?, hora_programada = COALESCE(?, hora_programada), prioridade = ?, cilindro_entrega_id = ?, cilindro_recolha_id = ?, contrato_id = ?, modalidade = ?, taxa_entrega = ?, entregador_app = COALESCE(?, entregador_app), saiu_em = CASE WHEN ? = 'em_rota' THEN COALESCE(saiu_em, datetime('now')) ELSE saiu_em END, ocorrencia = COALESCE(?, ocorrencia), obs = COALESCE(?, obs) WHERE id = ?`)
       .bind(st, b.motorista_id !== undefined ? (b.motorista_id ? Number(b.motorista_id) : null) : p.motorista_id,
-        limpo(b.data_programada) || p.data_programada, b.prioridade || p.prioridade, cilEnt, cilRec, st, limpo(b.ocorrencia), limpo(b.obs), id),
+        limpo(b.data_programada) || p.data_programada, limpo(b.hora_programada), b.prioridade || p.prioridade, cilEnt, cilRec, ctrNovo, modNova, taxaNova, limpo(b.entregador_app), st, limpo(b.ocorrencia), limpo(b.obs), id),
   ];
   if (st === 'em_rota') {
     ops.push(env.DB.prepare(`UPDATE ordens_servico SET status = 'em_rota', saiu_em = COALESCE(saiu_em, datetime('now')) WHERE id = ?`).bind(os.id));
@@ -1237,30 +1301,37 @@ export async function concluirParada(env, u, id, b, opc = {}) {
 
   const cilSai = b.cilindro_entrega || p.cilindro_entrega_id;
   const cilRet = b.cilindro_recolha || p.cilindro_recolha_id;
-  const condRet = b.condicao_retorno || b.condicao_op || 'vazio';
-  const opRes = await registrarOperacao(env, u, {
-    idempotency_key: `parada-${id}`,
-    tipo: tipoOp,
-    cliente_id: p.cliente_id,
-    cilindro_saida: cilSai,
-    cilindro_retorno: cilRet,
-    condicao_retorno: condRet,
-    condicao_op: condRet,
-    gas_m3: b.nao_aferido ? 'nao_aferido' : (b.gas_m3 !== undefined && b.gas_m3 !== '' ? b.gas_m3 : undefined),
-    bar: b.bar,
-    nao_aferido: !!b.nao_aferido,
-    motivo: b.motivo || b.obs,
-    concluir_recebimento: (!u.gestao && !pode(u, 'operacoes') && ['motorista', 'entrega'].includes(u.funcao)) ? false : true,
-    contrato_id: p.contrato_id || undefined,
-    os_id: os.id,
-    pedido_gestor: pedidoGestor,
-    obs: b.obs || p.obs || `Concluído na rota #${id}`,
-    evidencia: b.evidencia || `Confirmado por ${u.nome}`,
-  }, opc);
+  const temCilindroNaParada = Boolean(cilSai || cilRet || (os.escopo || 'gas') !== 'decoracao');
+  const entregadorApp = limpo(b.entregador_app) || p.entregador_app || null;
+  let opRes = null;
+  if (temCilindroNaParada) {
+    const condRet = b.condicao_retorno || b.condicao_op || 'vazio';
+    opRes = await registrarOperacao(env, u, {
+      idempotency_key: `parada-${id}`,
+      tipo: tipoOp,
+      cliente_id: p.cliente_id,
+      cilindro_saida: cilSai,
+      cilindro_retorno: cilRet,
+      condicao_retorno: condRet,
+      condicao_op: condRet,
+      gas_m3: b.nao_aferido ? 'nao_aferido' : (b.gas_m3 !== undefined && b.gas_m3 !== '' ? b.gas_m3 : undefined),
+      bar: b.bar,
+      nao_aferido: !!b.nao_aferido,
+      motivo: b.motivo || b.obs,
+      concluir_recebimento: (!u.gestao && !pode(u, 'operacoes') && ['motorista', 'entrega'].includes(u.funcao)) ? false : true,
+      contrato_id: p.contrato_id || undefined,
+      os_id: os.id,
+      pedido_gestor: pedidoGestor,
+      obs: b.obs || p.obs || `Concluído na expedição #${id}`,
+      evidencia: b.evidencia || (entregadorApp ? `Entregue via ${entregadorApp} · conf. ${u.nome}` : `Confirmado por ${u.nome}`),
+    }, opc);
+  } else {
+    await registrar(env, u.id, 'expedicao_concluida', os.numero || `parada #${id}`, `${p.modalidade || 'entrega_play'}${entregadorApp ? ` · ${entregadorApp}` : ''}${b.evidencia ? ` · ${b.evidencia}` : ''}`);
+  }
 
   await env.DB.batch([
-    env.DB.prepare(`UPDATE rotas_paradas SET status = 'concluido', operacao_id = ?, evidencia = ?, foto_comprovante = COALESCE(?, foto_comprovante), ocorrencia = COALESCE(?, ocorrencia), concluido_em = datetime('now'), concluido_por = ? WHERE id = ?`)
-      .bind(opRes?.operacao?.id || null, limpo(b.evidencia) || `Confirmado por ${u.nome}`, fotoComp, limpo(b.obs), u.id, id),
+    env.DB.prepare(`UPDATE rotas_paradas SET status = 'concluido', operacao_id = ?, entregador_app = COALESCE(?, entregador_app), evidencia = ?, foto_comprovante = COALESCE(?, foto_comprovante), ocorrencia = COALESCE(?, ocorrencia), concluido_em = datetime('now'), concluido_por = ? WHERE id = ?`)
+      .bind(opRes?.operacao?.id || null, entregadorApp, limpo(b.evidencia) || (entregadorApp ? `Retirado/Entregue: ${entregadorApp}` : `Confirmado por ${u.nome}`), fotoComp, limpo(b.obs), u.id, id),
     env.DB.prepare(`UPDATE ordens_servico SET status = 'concluida', concluida_em = datetime('now'), concluida_por = ? WHERE id = ?`)
       .bind(u.id, os.id),
   ]);

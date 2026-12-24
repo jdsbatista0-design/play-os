@@ -730,6 +730,10 @@ export async function garantirEsquema(env) {
     ['pedido_gestor', 'TEXT'],
     ['saiu_em', 'TEXT'],
     ['foto_comprovante', 'TEXT'],
+    ['modalidade', "TEXT NOT NULL DEFAULT 'entrega_play'"],
+    ['taxa_entrega', 'REAL DEFAULT 0'],
+    ['entregador_app', 'TEXT'],
+    ['hora_programada', 'TEXT'],
   ]);
   try {
     await db.prepare(`
@@ -762,6 +766,8 @@ export async function garantirEsquema(env) {
     ['leva_baloes_vazios', 'INTEGER NOT NULL DEFAULT 0'],
     ['data_entrega_prevista', 'TEXT'],
     ['hora_entrega_prevista', 'TEXT'],
+    ['modalidade_expedicao', "TEXT NOT NULL DEFAULT 'entrega_play'"],
+    ['taxa_entrega', 'REAL DEFAULT 0'],
   ]);
   try {
     await db.prepare(`

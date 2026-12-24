@@ -464,11 +464,12 @@ export async function gerarDemo30Dias(dbPath = path.resolve('.wrangler/demo-30d.
       hora_entrega_prevista: '14:30',
     });
 
-    // OS 2: Balão Cheio (Rota) com Personalização — Separação concluída, pronta para Personalização e Montagem
+    // OS 2: Balão Cheio (Uber / App) com Personalização — Separação concluída, pronta para Personalização e Montagem
     const os2 = await Cat.abrirOSUnificada(env, alvaro, {
       tem_gas: false,
       tem_decoracao: true,
       canal: 'rota',
+      modalidade_expedicao: 'uber_app',
       cliente_id: clientes[3].id,
       pedido_gestor: 'G-5102',
       decoracao_codigo: 'DEC-001',
@@ -483,11 +484,12 @@ export async function gerarDemo30Dias(dbPath = path.resolve('.wrangler/demo-30d.
       await Cat.avancarEtapaProducao(env, alvaro, os2.producao.id, { etapa: 'separacao', status: 'concluido' });
     }
 
-    // OS 3: Balão Cheio (Balcão) sem personalização — Separação concluída, aguardando só Montagem
+    // OS 3: Balão Cheio (Retirada na Loja) sem personalização — Separação concluída, aguardando só Montagem
     const os3 = await Cat.abrirOSUnificada(env, alvaro, {
       tem_gas: false,
       tem_decoracao: true,
       canal: 'balcao',
+      modalidade_expedicao: 'retirada_loja',
       cliente_id: clientes[4].id,
       pedido_gestor: 'G-5103',
       decoracao_codigo: 'DEC-005',
@@ -499,11 +501,12 @@ export async function gerarDemo30Dias(dbPath = path.resolve('.wrangler/demo-30d.
       await Cat.avancarEtapaProducao(env, alvaro, os3.producao.id, { etapa: 'separacao', status: 'concluido' });
     }
 
-    // OS 4: Balão Cheio já finalizado — aparece na coluna 4 (Prontos / Expedição) para o Kanban nascer completo!
+    // OS 4: Balão Cheio já finalizado (Retirada na Loja) — cai automaticamente na Expedição!
     const os4 = await Cat.abrirOSUnificada(env, alvaro, {
       tem_gas: false,
       tem_decoracao: true,
       canal: 'balcao',
+      modalidade_expedicao: 'retirada_loja',
       cliente_id: clientes[5].id,
       pedido_gestor: 'G-5104',
       decoracao_codigo: 'DEC-002',
@@ -513,6 +516,23 @@ export async function gerarDemo30Dias(dbPath = path.resolve('.wrangler/demo-30d.
     });
     if (os4.producao?.id) {
       await Cat.avancarEtapaProducao(env, alvaro, os4.producao.id, { coluna_destino: 'prontos' });
+    }
+
+    // OS 5: Balão Cheio já finalizado (Uber / App) — cai automaticamente na Expedição pronto para despacho!
+    const os5 = await Cat.abrirOSUnificada(env, alvaro, {
+      tem_gas: false,
+      tem_decoracao: true,
+      canal: 'rota',
+      modalidade_expedicao: 'uber_app',
+      cliente_id: clientes[6].id,
+      pedido_gestor: 'G-5105',
+      decoracao_codigo: 'DEC-004',
+      precisa_personalizacao: false,
+      data_entrega_prevista: hoje,
+      hora_entrega_prevista: '15:00',
+    });
+    if (os5.producao?.id) {
+      await Cat.avancarEtapaProducao(env, alvaro, os5.producao.id, { coluna_destino: 'prontos' });
     }
   }
 

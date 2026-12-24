@@ -405,8 +405,8 @@ async function carregarMapaPricing(env) {
   return new Map(rows.map((r) => [r.codigo, r]));
 }
 
-const FOTO_VER = '20261223f';
-const FOTOS_DECOR_STUDIO = {"DEC-001":"/catalogo/decoracoes/DEC-001.jpg","DEC-002":"/catalogo/decoracoes/DEC-002.jpg","DEC-003":"/catalogo/decoracoes/DEC-003.jpg","DEC-004":"/catalogo/decoracoes/DEC-004.jpg","DEC-005":"/catalogo/decoracoes/DEC-005.jpg","DEC-006":"/catalogo/decoracoes/DEC-006.jpg","DEC-007":"/catalogo/decoracoes/REALD-136.jpg","DEC-008":"/catalogo/decoracoes/DEC-008.jpg","DEC-009":"/catalogo/decoracoes/DEC-009.jpg","DEC-010":"/catalogo/decoracoes/DEC-010.jpg","DEC-011":"/catalogo/decoracoes/DEC-011.jpg","DEC-012":"/catalogo/decoracoes/DEC-012.jpg","DEC-013":"/catalogo/decoracoes/REALD-224.jpg","DEC-014":"/catalogo/decoracoes/REALD-225.jpg","DEC-015":"/catalogo/decoracoes/REALD-081.jpg","DEC-016":"/catalogo/decoracoes/REALD-226.jpg","DEC-017":"/catalogo/decoracoes/REALD-227.jpg","DEC-018":"/catalogo/decoracoes/REALD-082.jpg","DEC-019":"/catalogo/decoracoes/REALD-003.jpg","DEC-020":"/catalogo/decoracoes/REALD-228.jpg","DEC-021":"/catalogo/decoracoes/REALD-083.jpg","DEC-022":"/catalogo/decoracoes/REALD-084.jpg","DEC-023":"/catalogo/decoracoes/REALD-085.jpg","DEC-024":"/catalogo/decoracoes/REALD-086.jpg","DEC-025":"/catalogo/decoracoes/REALD-201.jpg","DEC-026":"/catalogo/decoracoes/REALD-045.jpg","DEC-027":"/catalogo/decoracoes/REALD-202.jpg","DEC-028":"/catalogo/decoracoes/REALD-203.jpg","DEC-029":"/catalogo/decoracoes/REALD-204.jpg","DEC-030":"/catalogo/decoracoes/REALD-205.jpg","DEC-031":"/catalogo/decoracoes/REALD-206.jpg","DEC-032":"/catalogo/decoracoes/REALD-207.jpg","DEC-033":"/catalogo/decoracoes/REALD-046.jpg","DEC-034":"/catalogo/decoracoes/REALD-208.jpg","DEC-035":"/catalogo/decoracoes/REALD-047.jpg","DEC-036":"/catalogo/decoracoes/REALD-048.jpg","DEC-037":"/catalogo/decoracoes/REALD-209.jpg","DEC-038":"/catalogo/decoracoes/REALD-210.jpg","DEC-039":"/catalogo/decoracoes/REALD-188.jpg","DEC-040":"/catalogo/decoracoes/REALD-189.jpg","DEC-041":"/catalogo/decoracoes/REALD-004.jpg","DEC-042":"/catalogo/decoracoes/REALD-033.jpg","DEC-043":"/catalogo/decoracoes/REALD-056.jpg","DEC-044":"/catalogo/decoracoes/REALD-057.jpg","DEC-045":"/catalogo/decoracoes/REALD-005.jpg","DEC-046":"/catalogo/decoracoes/REALD-152.jpg","DEC-047":"/catalogo/decoracoes/REALD-058.jpg","DEC-048":"/catalogo/decoracoes/REALD-178.jpg","DEC-049":"/catalogo/decoracoes/REALD-006.jpg","DEC-050":"/catalogo/decoracoes/REALD-034.jpg","DEC-051":"/catalogo/decoracoes/REALD-007.jpg","DEC-052":"/catalogo/decoracoes/REALD-179.jpg","DEC-053":"/catalogo/decoracoes/REALD-180.jpg","DEC-054":"/catalogo/decoracoes/REALD-008.jpg","DEC-055":"/catalogo/decoracoes/REALD-009.jpg","DEC-056":"/catalogo/decoracoes/REALD-059.jpg","DEC-057":"/catalogo/decoracoes/REALD-107.jpg","DEC-058":"/catalogo/decoracoes/REALD-010.jpg","DEC-059":"/catalogo/decoracoes/REALD-011.jpg","DEC-060":"/catalogo/decoracoes/REALD-035.jpg","DEC-061":"/catalogo/decoracoes/REALD-283.jpg","DEC-062":"/catalogo/decoracoes/REALD-284.jpg","DEC-063":"/catalogo/decoracoes/REALD-012.jpg","DEC-064":"/catalogo/decoracoes/REALD-013.jpg","DEC-065":"/catalogo/decoracoes/REALD-014.jpg","DEC-066":"/catalogo/decoracoes/REALD-285.jpg","DEC-067":"/catalogo/decoracoes/REALD-036.jpg","DEC-068":"/catalogo/decoracoes/REALD-153.jpg","DEC-069":"/catalogo/decoracoes/REALD-154.jpg","DEC-070":"/catalogo/decoracoes/REALD-155.jpg","DEC-071":"/catalogo/decoracoes/REALD-156.jpg","DEC-072":"/catalogo/decoracoes/REALD-211.jpg","DEC-073":"/catalogo/decoracoes/REALD-137.jpg","DEC-074":"/catalogo/decoracoes/REALD-138.jpg","DEC-075":"/catalogo/decoracoes/REALD-157.jpg","DEC-076":"/catalogo/decoracoes/REALD-139.jpg","DEC-077":"/catalogo/decoracoes/REALD-140.jpg","DEC-078":"/catalogo/decoracoes/REALD-141.jpg","DEC-079":"/catalogo/decoracoes/REALD-142.jpg","DEC-080":"/catalogo/decoracoes/REALD-015.jpg","DEC-081":"/catalogo/decoracoes/REALD-286.jpg","DEC-082":"/catalogo/decoracoes/REALD-287.jpg","DEC-083":"/catalogo/decoracoes/REALD-229.jpg","DEC-084":"/catalogo/decoracoes/REALD-016.jpg","DEC-085":"/catalogo/decoracoes/REALD-230.jpg","DEC-086":"/catalogo/decoracoes/REALD-231.jpg","DEC-087":"/catalogo/decoracoes/REALD-232.jpg","DEC-088":"/catalogo/decoracoes/REALD-233.jpg","DEC-089":"/catalogo/decoracoes/REALD-017.jpg","DEC-090":"/catalogo/decoracoes/REALD-037.jpg","DEC-091":"/catalogo/decoracoes/REALD-234.jpg","DEC-092":"/catalogo/decoracoes/REALD-018.jpg","DEC-093":"/catalogo/decoracoes/REALD-019.jpg","DEC-094":"/catalogo/decoracoes/REALD-020.jpg","DEC-095":"/catalogo/decoracoes/REALD-021.jpg","DEC-096":"/catalogo/decoracoes/REALD-174.jpg","DEC-097":"/catalogo/decoracoes/REALD-175.jpg","DEC-098":"/catalogo/decoracoes/REALD-114.jpg","DEC-099":"/catalogo/decoracoes/REALD-049.jpg","DEC-100":"/catalogo/decoracoes/REALD-022.jpg","DEC-101":"/catalogo/decoracoes/REALD-023.jpg","DEC-102":"/catalogo/decoracoes/REALD-024.jpg","DEC-103":"/catalogo/decoracoes/REALD-212.jpg","DEC-104":"/catalogo/decoracoes/REALD-213.jpg","DEC-105":"/catalogo/decoracoes/REALD-050.jpg","DEC-106":"/catalogo/decoracoes/REALD-025.jpg","DEC-107":"/catalogo/decoracoes/REALD-288.jpg","DEC-108":"/catalogo/decoracoes/REALD-214.jpg","DEC-109":"/catalogo/decoracoes/REALD-289.jpg","DEC-110":"/catalogo/decoracoes/REALD-215.jpg","DEC-111":"/catalogo/decoracoes/REALD-026.jpg","DEC-112":"/catalogo/decoracoes/REALD-027.jpg","DEC-113":"/catalogo/decoracoes/REALD-028.jpg","DEC-114":"/catalogo/decoracoes/REALD-216.jpg","DEC-115":"/catalogo/decoracoes/REALD-087.jpg","DEC-116":"/catalogo/decoracoes/REALD-078.jpg","DEC-117":"/catalogo/decoracoes/REALD-088.jpg","DEC-118":"/catalogo/decoracoes/REALD-029.jpg","DEC-119":"/catalogo/decoracoes/REALD-290.jpg","DEC-120":"/catalogo/decoracoes/REALD-158.jpg","DEC-121":"/catalogo/decoracoes/REALD-061.jpg","DEC-122":"/catalogo/decoracoes/REALD-176.jpg","DEC-123":"/catalogo/decoracoes/REALD-089.jpg","DEC-124":"/catalogo/decoracoes/REALD-265.jpg","DEC-125":"/catalogo/decoracoes/REALD-030.jpg","DEC-126":"/catalogo/decoracoes/REALD-243.jpg","DEC-127":"/catalogo/decoracoes/REALD-090.jpg","DEC-128":"/catalogo/decoracoes/REALD-031.jpg","DEC-129":"/catalogo/decoracoes/REALD-032.jpg","DEC-130":"/catalogo/decoracoes/REALD-038.jpg","DEC-131":"/catalogo/decoracoes/REALD-071.jpg","DEC-132":"/catalogo/decoracoes/REALD-072.jpg","DEC-133":"/catalogo/decoracoes/REALD-073.jpg","DEC-134":"/catalogo/decoracoes/REALD-235.jpg","DEC-135":"/catalogo/decoracoes/REALD-039.jpg","DEC-136":"/catalogo/decoracoes/REALD-244.jpg","DEC-137":"/catalogo/decoracoes/REALD-159.jpg","DEC-138":"/catalogo/decoracoes/REALD-160.jpg","DEC-139":"/catalogo/decoracoes/REALD-245.jpg","DEC-140":"/catalogo/decoracoes/REALD-246.jpg","DEC-141":"/catalogo/decoracoes/REALD-236.jpg","DEC-142":"/catalogo/decoracoes/REALD-108.jpg","DEC-143":"/catalogo/decoracoes/REALD-161.jpg","DEC-144":"/catalogo/decoracoes/REALD-040.jpg","DEC-145":"/catalogo/decoracoes/REALD-041.jpg","DEC-146":"/catalogo/decoracoes/REALD-162.jpg","DEC-147":"/catalogo/decoracoes/REALD-163.jpg","DEC-148":"/catalogo/decoracoes/REALD-164.jpg","DEC-149":"/catalogo/decoracoes/REALD-165.jpg","DEC-150":"/catalogo/decoracoes/REALD-166.jpg","DEC-151":"/catalogo/decoracoes/REALD-167.jpg","DEC-152":"/catalogo/decoracoes/REALD-168.jpg","DEC-153":"/catalogo/decoracoes/REALD-042.jpg","DEC-154":"/catalogo/decoracoes/REALD-237.jpg","DEC-155":"/catalogo/decoracoes/REALD-062.jpg","DEC-156":"/catalogo/decoracoes/REALD-043.jpg","DEC-157":"/catalogo/decoracoes/REALD-044.jpg","DEC-158":"/catalogo/decoracoes/REALD-063.jpg","DEC-159":"/catalogo/decoracoes/REALD-064.jpg","DEC-160":"/catalogo/decoracoes/REALD-181.jpg","DEC-161":"/catalogo/decoracoes/REALD-051.jpg","DEC-162":"/catalogo/decoracoes/REALD-065.jpg","DEC-163":"/catalogo/decoracoes/REALD-194.jpg","DEC-164":"/catalogo/decoracoes/REALD-195.jpg","DEC-165":"/catalogo/decoracoes/REALD-066.jpg","DEC-166":"/catalogo/decoracoes/REALD-067.jpg","DEC-167":"/catalogo/decoracoes/REALD-196.jpg","DEC-168":"/catalogo/decoracoes/REALD-197.jpg","DEC-169":"/catalogo/decoracoes/REALD-068.jpg","DEC-170":"/catalogo/decoracoes/REALD-069.jpg","DEC-171":"/catalogo/decoracoes/REALD-169.jpg","DEC-172":"/catalogo/decoracoes/REALD-170.jpg","DEC-173":"/catalogo/decoracoes/REALD-182.jpg","DEC-174":"/catalogo/decoracoes/REALD-070.jpg","DEC-175":"/catalogo/decoracoes/REALD-198.jpg","DEC-176":"/catalogo/decoracoes/REALD-199.jpg","DEC-177":"/catalogo/decoracoes/REALD-200.jpg","DEC-178":"/catalogo/decoracoes/REALD-191.jpg","DEC-179":"/catalogo/decoracoes/REALD-001.jpg","DEC-180":"/catalogo/decoracoes/REALD-002.jpg","DEC-181":"/catalogo/decoracoes/REALD-052.jpg","DEC-182":"/catalogo/decoracoes/REALD-053.jpg","DEC-183":"/catalogo/decoracoes/REALD-054.jpg","DEC-184":"/catalogo/decoracoes/REALD-055.jpg","DEC-185":"/catalogo/decoracoes/REALD-060.jpg","DEC-186":"/catalogo/decoracoes/REALD-074.jpg","DEC-187":"/catalogo/decoracoes/REALD-075.jpg","DEC-188":"/catalogo/decoracoes/REALD-076.jpg","DEC-189":"/catalogo/decoracoes/REALD-077.jpg","DEC-190":"/catalogo/decoracoes/REALD-079.jpg","DEC-191":"/catalogo/decoracoes/REALD-080.jpg","DEC-192":"/catalogo/decoracoes/REALD-091.jpg","DEC-193":"/catalogo/decoracoes/REALD-092.jpg","DEC-194":"/catalogo/decoracoes/REALD-093.jpg","DEC-195":"/catalogo/decoracoes/REALD-094.jpg","DEC-196":"/catalogo/decoracoes/REALD-095.jpg","DEC-197":"/catalogo/decoracoes/REALD-096.jpg","DEC-198":"/catalogo/decoracoes/REALD-097.jpg","DEC-199":"/catalogo/decoracoes/REALD-098.jpg","DEC-200":"/catalogo/decoracoes/REALD-099.jpg","DEC-201":"/catalogo/decoracoes/REALD-100.jpg","DEC-202":"/catalogo/decoracoes/REALD-101.jpg","DEC-203":"/catalogo/decoracoes/REALD-102.jpg","DEC-204":"/catalogo/decoracoes/REALD-103.jpg","DEC-205":"/catalogo/decoracoes/REALD-104.jpg","DEC-206":"/catalogo/decoracoes/REALD-105.jpg","DEC-207":"/catalogo/decoracoes/REALD-106.jpg","DEC-208":"/catalogo/decoracoes/REALD-109.jpg","DEC-209":"/catalogo/decoracoes/REALD-110.jpg","DEC-210":"/catalogo/decoracoes/REALD-111.jpg","DEC-211":"/catalogo/decoracoes/REALD-112.jpg","DEC-212":"/catalogo/decoracoes/REALD-113.jpg","DEC-213":"/catalogo/decoracoes/REALD-115.jpg","DEC-214":"/catalogo/decoracoes/REALD-116.jpg","DEC-215":"/catalogo/decoracoes/REALD-117.jpg","DEC-216":"/catalogo/decoracoes/REALD-118.jpg","DEC-217":"/catalogo/decoracoes/REALD-119.jpg","DEC-218":"/catalogo/decoracoes/REALD-120.jpg","DEC-219":"/catalogo/decoracoes/REALD-121.jpg","DEC-220":"/catalogo/decoracoes/REALD-122.jpg","DEC-221":"/catalogo/decoracoes/REALD-123.jpg","DEC-222":"/catalogo/decoracoes/REALD-124.jpg","DEC-223":"/catalogo/decoracoes/REALD-125.jpg","DEC-224":"/catalogo/decoracoes/REALD-126.jpg","DEC-225":"/catalogo/decoracoes/REALD-127.jpg","DEC-226":"/catalogo/decoracoes/REALD-128.jpg","DEC-227":"/catalogo/decoracoes/REALD-129.jpg","DEC-228":"/catalogo/decoracoes/REALD-130.jpg","DEC-229":"/catalogo/decoracoes/REALD-131.jpg","DEC-230":"/catalogo/decoracoes/REALD-132.jpg","DEC-231":"/catalogo/decoracoes/REALD-133.jpg","DEC-232":"/catalogo/decoracoes/REALD-134.jpg","DEC-233":"/catalogo/decoracoes/REALD-135.jpg","DEC-234":"/catalogo/decoracoes/REALD-143.jpg","DEC-235":"/catalogo/decoracoes/REALD-144.jpg","DEC-236":"/catalogo/decoracoes/REALD-145.jpg","DEC-237":"/catalogo/decoracoes/REALD-146.jpg","DEC-238":"/catalogo/decoracoes/REALD-147.jpg","DEC-239":"/catalogo/decoracoes/REALD-148.jpg","DEC-240":"/catalogo/decoracoes/REALD-149.jpg","DEC-241":"/catalogo/decoracoes/REALD-150.jpg","DEC-242":"/catalogo/decoracoes/REALD-151.jpg","DEC-243":"/catalogo/decoracoes/REALD-171.jpg","DEC-244":"/catalogo/decoracoes/REALD-172.jpg","DEC-245":"/catalogo/decoracoes/REALD-173.jpg","DEC-246":"/catalogo/decoracoes/REALD-177.jpg","DEC-247":"/catalogo/decoracoes/REALD-183.jpg","DEC-248":"/catalogo/decoracoes/REALD-184.jpg","DEC-249":"/catalogo/decoracoes/REALD-185.jpg","DEC-250":"/catalogo/decoracoes/REALD-186.jpg","DEC-251":"/catalogo/decoracoes/REALD-187.jpg","DEC-252":"/catalogo/decoracoes/REALD-190.jpg","DEC-253":"/catalogo/decoracoes/REALD-192.jpg","DEC-254":"/catalogo/decoracoes/REALD-193.jpg","DEC-255":"/catalogo/decoracoes/REALD-217.jpg","DEC-256":"/catalogo/decoracoes/REALD-218.jpg","DEC-257":"/catalogo/decoracoes/REALD-219.jpg","DEC-258":"/catalogo/decoracoes/REALD-220.jpg","DEC-259":"/catalogo/decoracoes/REALD-221.jpg","DEC-260":"/catalogo/decoracoes/REALD-222.jpg","DEC-261":"/catalogo/decoracoes/REALD-223.jpg","DEC-262":"/catalogo/decoracoes/REALD-238.jpg","DEC-263":"/catalogo/decoracoes/REALD-239.jpg","DEC-264":"/catalogo/decoracoes/REALD-240.jpg","DEC-265":"/catalogo/decoracoes/REALD-241.jpg","DEC-266":"/catalogo/decoracoes/REALD-242.jpg","DEC-267":"/catalogo/decoracoes/REALD-247.jpg","DEC-268":"/catalogo/decoracoes/REALD-248.jpg","DEC-269":"/catalogo/decoracoes/REALD-249.jpg","DEC-270":"/catalogo/decoracoes/REALD-250.jpg","DEC-271":"/catalogo/decoracoes/REALD-251.jpg","DEC-272":"/catalogo/decoracoes/REALD-252.jpg","DEC-273":"/catalogo/decoracoes/REALD-253.jpg","DEC-274":"/catalogo/decoracoes/REALD-254.jpg","DEC-275":"/catalogo/decoracoes/REALD-255.jpg","DEC-276":"/catalogo/decoracoes/REALD-256.jpg","DEC-277":"/catalogo/decoracoes/REALD-257.jpg","DEC-278":"/catalogo/decoracoes/REALD-258.jpg","DEC-279":"/catalogo/decoracoes/REALD-259.jpg","DEC-280":"/catalogo/decoracoes/REALD-260.jpg","DEC-281":"/catalogo/decoracoes/REALD-261.jpg","DEC-282":"/catalogo/decoracoes/REALD-262.jpg","DEC-283":"/catalogo/decoracoes/REALD-263.jpg","DEC-284":"/catalogo/decoracoes/REALD-264.jpg","DEC-285":"/catalogo/decoracoes/REALD-266.jpg","DEC-286":"/catalogo/decoracoes/REALD-267.jpg","DEC-287":"/catalogo/decoracoes/REALD-268.jpg","DEC-288":"/catalogo/decoracoes/REALD-269.jpg","DEC-289":"/catalogo/decoracoes/REALD-270.jpg","DEC-290":"/catalogo/decoracoes/REALD-271.jpg","DEC-291":"/catalogo/decoracoes/REALD-272.jpg","DEC-292":"/catalogo/decoracoes/REALD-273.jpg","DEC-293":"/catalogo/decoracoes/REALD-274.jpg","DEC-294":"/catalogo/decoracoes/REALD-275.jpg","DEC-295":"/catalogo/decoracoes/REALD-276.jpg","DEC-296":"/catalogo/decoracoes/REALD-277.jpg","DEC-297":"/catalogo/decoracoes/REALD-278.jpg","DEC-298":"/catalogo/decoracoes/REALD-279.jpg","DEC-299":"/catalogo/decoracoes/REALD-280.jpg","DEC-300":"/catalogo/decoracoes/REALD-281.jpg","DEC-301":"/catalogo/decoracoes/REALD-282.jpg","DEC-302":"/catalogo/decoracoes/REALD-291.jpg","DEC-303":"/catalogo/decoracoes/REALD-292.jpg","DEC-304":"/catalogo/decoracoes/REALD-293.jpg","DEC-305":"/catalogo/decoracoes/REALD-294.jpg","DEC-306":"/catalogo/decoracoes/REALD-295.jpg","DEC-307":"/catalogo/decoracoes/REALD-296.jpg","DEC-308":"/catalogo/decoracoes/REALD-297.jpg","DEC-309":"/catalogo/decoracoes/REALD-298.jpg","DEC-310":"/catalogo/decoracoes/REALD-299.jpg"};
+const FOTO_VER = '20261224a';
+const FOTOS_DECOR_STUDIO = {"DEC-001":"/catalogo/decoracoes/DEC-001.jpg","DEC-002":"/catalogo/decoracoes/DEC-002.jpg","DEC-003":"/catalogo/decoracoes/DEC-003.jpg","DEC-004":"/catalogo/decoracoes/DEC-004.jpg","DEC-005":"/catalogo/decoracoes/DEC-005.jpg","DEC-006":"/catalogo/decoracoes/DEC-006.jpg","DEC-008":"/catalogo/decoracoes/DEC-008.jpg","DEC-009":"/catalogo/decoracoes/DEC-009.jpg","DEC-010":"/catalogo/decoracoes/DEC-010.jpg","DEC-011":"/catalogo/decoracoes/DEC-011.jpg","DEC-012":"/catalogo/decoracoes/DEC-012.jpg","DEC-179":"/catalogo/decoracoes/REALD-001.jpg","DEC-180":"/catalogo/decoracoes/REALD-002.jpg","DEC-181":"/catalogo/decoracoes/REALD-003.jpg","DEC-182":"/catalogo/decoracoes/REALD-004.jpg","DEC-183":"/catalogo/decoracoes/REALD-005.jpg","DEC-184":"/catalogo/decoracoes/REALD-006.jpg","DEC-185":"/catalogo/decoracoes/REALD-007.jpg","DEC-186":"/catalogo/decoracoes/REALD-008.jpg","DEC-187":"/catalogo/decoracoes/REALD-009.jpg","DEC-188":"/catalogo/decoracoes/REALD-010.jpg","DEC-189":"/catalogo/decoracoes/REALD-011.jpg","DEC-190":"/catalogo/decoracoes/REALD-012.jpg","DEC-191":"/catalogo/decoracoes/REALD-013.jpg","DEC-192":"/catalogo/decoracoes/REALD-014.jpg","DEC-193":"/catalogo/decoracoes/REALD-015.jpg","DEC-194":"/catalogo/decoracoes/REALD-016.jpg","DEC-195":"/catalogo/decoracoes/REALD-017.jpg","DEC-196":"/catalogo/decoracoes/REALD-018.jpg","DEC-197":"/catalogo/decoracoes/REALD-019.jpg","DEC-198":"/catalogo/decoracoes/REALD-020.jpg","DEC-199":"/catalogo/decoracoes/REALD-021.jpg","DEC-200":"/catalogo/decoracoes/REALD-022.jpg","DEC-201":"/catalogo/decoracoes/REALD-023.jpg","DEC-202":"/catalogo/decoracoes/REALD-024.jpg","DEC-203":"/catalogo/decoracoes/REALD-025.jpg","DEC-204":"/catalogo/decoracoes/REALD-026.jpg","DEC-205":"/catalogo/decoracoes/REALD-027.jpg","DEC-206":"/catalogo/decoracoes/REALD-028.jpg","DEC-207":"/catalogo/decoracoes/REALD-029.jpg","DEC-208":"/catalogo/decoracoes/REALD-030.jpg","DEC-209":"/catalogo/decoracoes/REALD-031.jpg","DEC-210":"/catalogo/decoracoes/REALD-032.jpg","DEC-211":"/catalogo/decoracoes/REALD-033.jpg","DEC-212":"/catalogo/decoracoes/REALD-034.jpg","DEC-213":"/catalogo/decoracoes/REALD-035.jpg","DEC-214":"/catalogo/decoracoes/REALD-036.jpg","DEC-215":"/catalogo/decoracoes/REALD-037.jpg","DEC-216":"/catalogo/decoracoes/REALD-038.jpg","DEC-217":"/catalogo/decoracoes/REALD-039.jpg","DEC-218":"/catalogo/decoracoes/REALD-040.jpg","DEC-219":"/catalogo/decoracoes/REALD-041.jpg","DEC-220":"/catalogo/decoracoes/REALD-042.jpg","DEC-221":"/catalogo/decoracoes/REALD-043.jpg","DEC-222":"/catalogo/decoracoes/REALD-044.jpg","DEC-223":"/catalogo/decoracoes/REALD-045.jpg","DEC-224":"/catalogo/decoracoes/REALD-046.jpg","DEC-225":"/catalogo/decoracoes/REALD-047.jpg","DEC-226":"/catalogo/decoracoes/REALD-048.jpg","DEC-227":"/catalogo/decoracoes/REALD-049.jpg","DEC-228":"/catalogo/decoracoes/REALD-050.jpg","DEC-229":"/catalogo/decoracoes/REALD-051.jpg","DEC-230":"/catalogo/decoracoes/REALD-052.jpg","DEC-231":"/catalogo/decoracoes/REALD-053.jpg","DEC-232":"/catalogo/decoracoes/REALD-054.jpg","DEC-233":"/catalogo/decoracoes/REALD-055.jpg","DEC-234":"/catalogo/decoracoes/REALD-056.jpg","DEC-235":"/catalogo/decoracoes/REALD-057.jpg","DEC-236":"/catalogo/decoracoes/REALD-058.jpg","DEC-237":"/catalogo/decoracoes/REALD-059.jpg","DEC-238":"/catalogo/decoracoes/REALD-060.jpg","DEC-239":"/catalogo/decoracoes/REALD-061.jpg","DEC-240":"/catalogo/decoracoes/REALD-062.jpg","DEC-241":"/catalogo/decoracoes/REALD-063.jpg","DEC-242":"/catalogo/decoracoes/REALD-064.jpg","DEC-243":"/catalogo/decoracoes/REALD-065.jpg","DEC-244":"/catalogo/decoracoes/REALD-066.jpg","DEC-245":"/catalogo/decoracoes/REALD-067.jpg","DEC-246":"/catalogo/decoracoes/REALD-068.jpg","DEC-247":"/catalogo/decoracoes/REALD-069.jpg","DEC-248":"/catalogo/decoracoes/REALD-070.jpg","DEC-249":"/catalogo/decoracoes/REALD-071.jpg","DEC-250":"/catalogo/decoracoes/REALD-072.jpg","DEC-251":"/catalogo/decoracoes/REALD-073.jpg","DEC-252":"/catalogo/decoracoes/REALD-074.jpg","DEC-253":"/catalogo/decoracoes/REALD-075.jpg","DEC-254":"/catalogo/decoracoes/REALD-076.jpg","DEC-255":"/catalogo/decoracoes/REALD-077.jpg","DEC-256":"/catalogo/decoracoes/REALD-078.jpg","DEC-257":"/catalogo/decoracoes/REALD-079.jpg","DEC-258":"/catalogo/decoracoes/REALD-080.jpg","DEC-259":"/catalogo/decoracoes/REALD-081.jpg","DEC-260":"/catalogo/decoracoes/REALD-082.jpg","DEC-261":"/catalogo/decoracoes/REALD-083.jpg","DEC-262":"/catalogo/decoracoes/REALD-084.jpg","DEC-263":"/catalogo/decoracoes/REALD-085.jpg","DEC-264":"/catalogo/decoracoes/REALD-086.jpg","DEC-265":"/catalogo/decoracoes/REALD-087.jpg","DEC-266":"/catalogo/decoracoes/REALD-088.jpg","DEC-267":"/catalogo/decoracoes/REALD-089.jpg","DEC-268":"/catalogo/decoracoes/REALD-090.jpg","DEC-269":"/catalogo/decoracoes/REALD-091.jpg","DEC-270":"/catalogo/decoracoes/REALD-092.jpg","DEC-271":"/catalogo/decoracoes/REALD-093.jpg","DEC-272":"/catalogo/decoracoes/REALD-094.jpg","DEC-273":"/catalogo/decoracoes/REALD-095.jpg","DEC-274":"/catalogo/decoracoes/REALD-096.jpg","DEC-275":"/catalogo/decoracoes/REALD-097.jpg","DEC-276":"/catalogo/decoracoes/REALD-098.jpg","DEC-277":"/catalogo/decoracoes/REALD-099.jpg","DEC-278":"/catalogo/decoracoes/REALD-100.jpg","DEC-279":"/catalogo/decoracoes/REALD-101.jpg","DEC-280":"/catalogo/decoracoes/REALD-102.jpg","DEC-281":"/catalogo/decoracoes/REALD-103.jpg","DEC-282":"/catalogo/decoracoes/REALD-104.jpg","DEC-283":"/catalogo/decoracoes/REALD-105.jpg","DEC-284":"/catalogo/decoracoes/REALD-106.jpg","DEC-285":"/catalogo/decoracoes/REALD-107.jpg","DEC-286":"/catalogo/decoracoes/REALD-108.jpg","DEC-287":"/catalogo/decoracoes/REALD-109.jpg","DEC-288":"/catalogo/decoracoes/REALD-110.jpg","DEC-289":"/catalogo/decoracoes/REALD-111.jpg","DEC-290":"/catalogo/decoracoes/REALD-112.jpg","DEC-291":"/catalogo/decoracoes/REALD-113.jpg","DEC-292":"/catalogo/decoracoes/REALD-114.jpg","DEC-293":"/catalogo/decoracoes/REALD-115.jpg","DEC-294":"/catalogo/decoracoes/REALD-116.jpg","DEC-295":"/catalogo/decoracoes/REALD-117.jpg","DEC-296":"/catalogo/decoracoes/REALD-118.jpg","DEC-297":"/catalogo/decoracoes/REALD-119.jpg","DEC-298":"/catalogo/decoracoes/REALD-120.jpg","DEC-299":"/catalogo/decoracoes/REALD-121.jpg","DEC-300":"/catalogo/decoracoes/REALD-122.jpg","DEC-301":"/catalogo/decoracoes/REALD-123.jpg","DEC-302":"/catalogo/decoracoes/REALD-124.jpg","DEC-303":"/catalogo/decoracoes/REALD-125.jpg","DEC-304":"/catalogo/decoracoes/REALD-126.jpg","DEC-305":"/catalogo/decoracoes/REALD-127.jpg","DEC-306":"/catalogo/decoracoes/REALD-128.jpg","DEC-307":"/catalogo/decoracoes/REALD-129.jpg","DEC-308":"/catalogo/decoracoes/REALD-130.jpg","DEC-309":"/catalogo/decoracoes/REALD-131.jpg","DEC-310":"/catalogo/decoracoes/REALD-132.jpg","DEC-311":"/catalogo/decoracoes/REALD-133.jpg","DEC-312":"/catalogo/decoracoes/REALD-134.jpg","DEC-313":"/catalogo/decoracoes/REALD-135.jpg","DEC-314":"/catalogo/decoracoes/REALD-136.jpg","DEC-315":"/catalogo/decoracoes/REALD-137.jpg","DEC-316":"/catalogo/decoracoes/REALD-138.jpg","DEC-317":"/catalogo/decoracoes/REALD-139.jpg","DEC-318":"/catalogo/decoracoes/REALD-140.jpg","DEC-319":"/catalogo/decoracoes/REALD-141.jpg","DEC-320":"/catalogo/decoracoes/REALD-142.jpg","DEC-321":"/catalogo/decoracoes/REALD-143.jpg","DEC-322":"/catalogo/decoracoes/REALD-144.jpg","DEC-323":"/catalogo/decoracoes/REALD-145.jpg","DEC-324":"/catalogo/decoracoes/REALD-146.jpg","DEC-325":"/catalogo/decoracoes/REALD-147.jpg","DEC-326":"/catalogo/decoracoes/REALD-148.jpg","DEC-327":"/catalogo/decoracoes/REALD-149.jpg","DEC-328":"/catalogo/decoracoes/REALD-150.jpg","DEC-329":"/catalogo/decoracoes/REALD-151.jpg","DEC-330":"/catalogo/decoracoes/REALD-152.jpg","DEC-331":"/catalogo/decoracoes/REALD-153.jpg","DEC-332":"/catalogo/decoracoes/REALD-154.jpg","DEC-333":"/catalogo/decoracoes/REALD-155.jpg","DEC-334":"/catalogo/decoracoes/REALD-156.jpg","DEC-335":"/catalogo/decoracoes/REALD-157.jpg","DEC-336":"/catalogo/decoracoes/REALD-158.jpg","DEC-337":"/catalogo/decoracoes/REALD-159.jpg","DEC-338":"/catalogo/decoracoes/REALD-160.jpg","DEC-339":"/catalogo/decoracoes/REALD-161.jpg","DEC-340":"/catalogo/decoracoes/REALD-162.jpg","DEC-341":"/catalogo/decoracoes/REALD-163.jpg","DEC-342":"/catalogo/decoracoes/REALD-164.jpg","DEC-343":"/catalogo/decoracoes/REALD-165.jpg","DEC-344":"/catalogo/decoracoes/REALD-166.jpg","DEC-345":"/catalogo/decoracoes/REALD-167.jpg","DEC-346":"/catalogo/decoracoes/REALD-168.jpg","DEC-347":"/catalogo/decoracoes/REALD-169.jpg","DEC-348":"/catalogo/decoracoes/REALD-170.jpg","DEC-349":"/catalogo/decoracoes/REALD-171.jpg","DEC-350":"/catalogo/decoracoes/REALD-172.jpg","DEC-351":"/catalogo/decoracoes/REALD-173.jpg","DEC-352":"/catalogo/decoracoes/REALD-174.jpg","DEC-353":"/catalogo/decoracoes/REALD-175.jpg","DEC-354":"/catalogo/decoracoes/REALD-176.jpg","DEC-355":"/catalogo/decoracoes/REALD-177.jpg","DEC-356":"/catalogo/decoracoes/REALD-178.jpg","DEC-357":"/catalogo/decoracoes/REALD-179.jpg","DEC-358":"/catalogo/decoracoes/REALD-180.jpg","DEC-359":"/catalogo/decoracoes/REALD-181.jpg","DEC-360":"/catalogo/decoracoes/REALD-182.jpg","DEC-361":"/catalogo/decoracoes/REALD-183.jpg","DEC-362":"/catalogo/decoracoes/REALD-184.jpg","DEC-363":"/catalogo/decoracoes/REALD-185.jpg","DEC-364":"/catalogo/decoracoes/REALD-186.jpg","DEC-365":"/catalogo/decoracoes/REALD-187.jpg","DEC-366":"/catalogo/decoracoes/REALD-188.jpg","DEC-367":"/catalogo/decoracoes/REALD-189.jpg","DEC-368":"/catalogo/decoracoes/REALD-190.jpg","DEC-369":"/catalogo/decoracoes/REALD-191.jpg","DEC-370":"/catalogo/decoracoes/REALD-192.jpg","DEC-371":"/catalogo/decoracoes/REALD-193.jpg","DEC-372":"/catalogo/decoracoes/REALD-194.jpg","DEC-373":"/catalogo/decoracoes/REALD-195.jpg","DEC-374":"/catalogo/decoracoes/REALD-196.jpg","DEC-375":"/catalogo/decoracoes/REALD-197.jpg","DEC-376":"/catalogo/decoracoes/REALD-198.jpg","DEC-377":"/catalogo/decoracoes/REALD-199.jpg","DEC-378":"/catalogo/decoracoes/REALD-200.jpg","DEC-379":"/catalogo/decoracoes/REALD-201.jpg","DEC-380":"/catalogo/decoracoes/REALD-202.jpg","DEC-381":"/catalogo/decoracoes/REALD-203.jpg","DEC-382":"/catalogo/decoracoes/REALD-204.jpg","DEC-383":"/catalogo/decoracoes/REALD-205.jpg","DEC-384":"/catalogo/decoracoes/REALD-206.jpg","DEC-385":"/catalogo/decoracoes/REALD-207.jpg","DEC-386":"/catalogo/decoracoes/REALD-208.jpg","DEC-387":"/catalogo/decoracoes/REALD-209.jpg","DEC-388":"/catalogo/decoracoes/REALD-210.jpg","DEC-389":"/catalogo/decoracoes/REALD-211.jpg","DEC-390":"/catalogo/decoracoes/REALD-212.jpg","DEC-391":"/catalogo/decoracoes/REALD-213.jpg","DEC-392":"/catalogo/decoracoes/REALD-214.jpg","DEC-393":"/catalogo/decoracoes/REALD-215.jpg","DEC-394":"/catalogo/decoracoes/REALD-216.jpg","DEC-395":"/catalogo/decoracoes/REALD-217.jpg","DEC-396":"/catalogo/decoracoes/REALD-218.jpg","DEC-397":"/catalogo/decoracoes/REALD-219.jpg","DEC-398":"/catalogo/decoracoes/REALD-220.jpg","DEC-399":"/catalogo/decoracoes/REALD-221.jpg","DEC-400":"/catalogo/decoracoes/REALD-222.jpg","DEC-401":"/catalogo/decoracoes/REALD-223.jpg","DEC-402":"/catalogo/decoracoes/REALD-224.jpg","DEC-403":"/catalogo/decoracoes/REALD-225.jpg","DEC-404":"/catalogo/decoracoes/REALD-226.jpg","DEC-405":"/catalogo/decoracoes/REALD-227.jpg","DEC-406":"/catalogo/decoracoes/REALD-228.jpg","DEC-407":"/catalogo/decoracoes/REALD-229.jpg","DEC-408":"/catalogo/decoracoes/REALD-230.jpg","DEC-409":"/catalogo/decoracoes/REALD-231.jpg","DEC-410":"/catalogo/decoracoes/REALD-232.jpg","DEC-411":"/catalogo/decoracoes/REALD-233.jpg","DEC-412":"/catalogo/decoracoes/REALD-234.jpg","DEC-413":"/catalogo/decoracoes/REALD-235.jpg","DEC-414":"/catalogo/decoracoes/REALD-236.jpg","DEC-415":"/catalogo/decoracoes/REALD-237.jpg","DEC-416":"/catalogo/decoracoes/REALD-238.jpg","DEC-417":"/catalogo/decoracoes/REALD-239.jpg","DEC-418":"/catalogo/decoracoes/REALD-240.jpg","DEC-419":"/catalogo/decoracoes/REALD-241.jpg","DEC-420":"/catalogo/decoracoes/REALD-242.jpg","DEC-421":"/catalogo/decoracoes/REALD-243.jpg","DEC-422":"/catalogo/decoracoes/REALD-244.jpg","DEC-423":"/catalogo/decoracoes/REALD-245.jpg","DEC-424":"/catalogo/decoracoes/REALD-246.jpg","DEC-425":"/catalogo/decoracoes/REALD-247.jpg","DEC-426":"/catalogo/decoracoes/REALD-248.jpg","DEC-427":"/catalogo/decoracoes/REALD-249.jpg","DEC-428":"/catalogo/decoracoes/REALD-250.jpg","DEC-429":"/catalogo/decoracoes/REALD-251.jpg","DEC-430":"/catalogo/decoracoes/REALD-252.jpg","DEC-431":"/catalogo/decoracoes/REALD-253.jpg","DEC-432":"/catalogo/decoracoes/REALD-254.jpg","DEC-433":"/catalogo/decoracoes/REALD-255.jpg","DEC-434":"/catalogo/decoracoes/REALD-256.jpg","DEC-435":"/catalogo/decoracoes/REALD-257.jpg","DEC-436":"/catalogo/decoracoes/REALD-258.jpg","DEC-437":"/catalogo/decoracoes/REALD-259.jpg","DEC-438":"/catalogo/decoracoes/REALD-260.jpg","DEC-439":"/catalogo/decoracoes/REALD-261.jpg","DEC-440":"/catalogo/decoracoes/REALD-262.jpg","DEC-441":"/catalogo/decoracoes/REALD-263.jpg","DEC-442":"/catalogo/decoracoes/REALD-264.jpg","DEC-443":"/catalogo/decoracoes/REALD-265.jpg","DEC-444":"/catalogo/decoracoes/REALD-266.jpg","DEC-445":"/catalogo/decoracoes/REALD-267.jpg","DEC-446":"/catalogo/decoracoes/REALD-268.jpg","DEC-447":"/catalogo/decoracoes/REALD-269.jpg","DEC-448":"/catalogo/decoracoes/REALD-270.jpg","DEC-449":"/catalogo/decoracoes/REALD-271.jpg","DEC-450":"/catalogo/decoracoes/REALD-272.jpg","DEC-451":"/catalogo/decoracoes/REALD-273.jpg","DEC-452":"/catalogo/decoracoes/REALD-274.jpg","DEC-453":"/catalogo/decoracoes/REALD-275.jpg","DEC-454":"/catalogo/decoracoes/REALD-276.jpg","DEC-455":"/catalogo/decoracoes/REALD-277.jpg","DEC-456":"/catalogo/decoracoes/REALD-278.jpg","DEC-457":"/catalogo/decoracoes/REALD-279.jpg","DEC-458":"/catalogo/decoracoes/REALD-280.jpg","DEC-459":"/catalogo/decoracoes/REALD-281.jpg","DEC-460":"/catalogo/decoracoes/REALD-282.jpg","DEC-461":"/catalogo/decoracoes/REALD-283.jpg","DEC-462":"/catalogo/decoracoes/REALD-284.jpg","DEC-463":"/catalogo/decoracoes/REALD-285.jpg","DEC-464":"/catalogo/decoracoes/REALD-286.jpg","DEC-465":"/catalogo/decoracoes/REALD-287.jpg","DEC-466":"/catalogo/decoracoes/REALD-288.jpg","DEC-467":"/catalogo/decoracoes/REALD-289.jpg","DEC-468":"/catalogo/decoracoes/REALD-290.jpg","DEC-469":"/catalogo/decoracoes/REALD-291.jpg"};
 function comVersaoFoto(url) {
   if (!url || typeof url !== 'string') return url || null;
   if (url.startsWith('data:') || url.includes('?v=')) return url;
@@ -877,7 +877,10 @@ function calcularModelo(row, pricingMap, prodMap, fotoIdx = null) {
   const precoComposicao = round2(totalInsumos + persVal);
   const precoModo = row.preco_modo === 'tabela' ? 'tabela' : 'composicao';
   const precoTabela = row.preco_tabela != null ? round2(num(row.preco_tabela)) : null;
-  const precoVenda = precoModo === 'tabela' && precoTabela != null ? precoTabela : precoComposicao;
+  const ehPortfolio = itens.length === 0;
+  const precoVenda = precoModo === 'tabela' && precoTabela != null
+    ? precoTabela
+    : (ehPortfolio ? null : precoComposicao);
 
   return {
     id: row.id,
@@ -888,6 +891,7 @@ function calcularModelo(row, pricingMap, prodMap, fotoIdx = null) {
     tema: row.tema || 'Aniversário / Geral',
     descricao: row.descricao || '',
     itens,
+    eh_portfolio: ehPortfolio,
     total_insumos: totalInsumos,
     personalizacao_valor: persVal,
     precisa_personalizacao: persVal > 0,
@@ -913,6 +917,7 @@ export async function listarModelos(env, u, q = null) {
 
   const podeVerEsgotado = Boolean(u?.gestao || pode(u, 'catalogo_esgotado') || pode(u, 'operacoes'));
   const disp = String(q?.get('disponibilidade') || (podeVerEsgotado ? 'todos' : 'disponiveis')).trim();
+  const tipoFoto = String(q?.get('tipo_foto') || 'todas').trim();
   const categoria = limpo(q?.get('categoria'));
   const tema = limpo(q?.get('tema'));
   const busca = String(q?.get('q') || '').trim().toLowerCase();
@@ -927,16 +932,27 @@ export async function listarModelos(env, u, q = null) {
   const fotoIdx = construirIndiceFotosEstoque(prodsArr);
 
   const todos = (modRows.results || []).map((r) => calcularModelo(r, pricingMap, prodMap, fotoIdx));
+  // Ordenação limpa: 1) Studio c/ receita+foto -> 2) Portfólio real c/ foto -> 3) Receitas do caderno s/ foto
+  const prio = (m) => (m.foto_real && !m.eh_portfolio ? 0 : m.foto_real ? 1 : 2);
+  todos.sort((a, b) => (prio(a) - prio(b)) || (a.id - b.id));
+
   const temasSet = new Set();
   let totalEsg = 0;
+  let totalComFoto = 0;
+  let totalSemFoto = 0;
   for (const m of todos) {
     if (m.esgotado) totalEsg++;
     if (m.tema) temasSet.add(m.tema);
+    if (!podeVerEsgotado && m.esgotado) continue;
+    if (m.foto_real) totalComFoto++;
+    else totalSemFoto++;
   }
 
   let itens = todos;
   if (!podeVerEsgotado || disp === 'disponiveis') itens = itens.filter((x) => !x.esgotado);
   else if (disp === 'esgotados') itens = itens.filter((x) => x.esgotado);
+  if (tipoFoto === 'com_foto') itens = itens.filter((x) => Boolean(x.foto_real));
+  else if (tipoFoto === 'sem_foto') itens = itens.filter((x) => !x.foto_real);
   if (categoria) itens = itens.filter((x) => x.categoria === categoria);
   if (tema) itens = itens.filter((x) => x.tema === tema);
   if (busca) {
@@ -949,6 +965,9 @@ export async function listarModelos(env, u, q = null) {
   return {
     itens,
     total: itens.length,
+    total_geral: totalComFoto + totalSemFoto,
+    total_com_foto: totalComFoto,
+    total_sem_foto: totalSemFoto,
     total_esgotados: totalEsg,
     pode_marcar_esgotado: podeVerEsgotado,
     filtros: {
@@ -1436,13 +1455,28 @@ export async function abrirOSUnificada(env, u, b = {}, ctx = {}) {
   const pedidoGestor = limpo(b.pedido_gestor);
   if (!pedidoGestor) throw new Erro(400, 'Informe o nº do pedido no Gestor.');
 
-  const canal = b.canal === 'rota' ? 'rota' : 'balcao';
+  const modalidade = ['entrega_play', 'retirada_loja', 'uber_app'].includes(b.modalidade_expedicao || b.modalidade)
+    ? (b.modalidade_expedicao || b.modalidade)
+    : (b.canal === 'rota' ? 'entrega_play' : 'retirada_loja');
+  const canal = modalidade === 'retirada_loja' ? 'balcao' : 'rota';
   const tipoGas = ['entrega', 'troca', 'retirada'].includes(b.tipo) ? b.tipo : 'entrega';
   const escopo = temGas && temDecoracao ? 'mista' : (temDecoracao ? 'decoracao' : 'gas');
   const dataEntrega = limpo(b.data_entrega_prevista) || limpo(b.data_programada) || null;
-  const horaEntrega = limpo(b.hora_entrega_prevista) || null;
+  const horaEntrega = limpo(b.hora_entrega_prevista) || limpo(b.hora_programada) || null;
   const levaVazios = b.leva_baloes_vazios ? 1 : 0;
   const descVazios = limpo(b.descricao_vazios);
+  const prepararNaProducao = Boolean(b.preparar_na_producao);
+  const cliInfo = await env.DB.prepare(`SELECT endereco, bairro, cidade, regiao FROM clientes WHERE id = ?`).bind(clienteId).first();
+  const taxaEntrega = b.taxa_entrega != null && b.taxa_entrega !== ''
+    ? round2(num(b.taxa_entrega))
+    : Ops.calcularTaxaEntregaPlay({
+        escopo,
+        tipo: tipoGas,
+        cidade: cliInfo?.cidade || 'Curitiba',
+        bairro: cliInfo?.bairro || '',
+        modalidade,
+        apenasVazios: Boolean(levaVazios && !temDecoracao && !temGas),
+      }).valor;
 
   // Resolve referência de decoração (DEC-XXX / ORC-XXXXX / SKU ou livre)
   let refDec = null;
@@ -1475,17 +1509,21 @@ export async function abrirOSUnificada(env, u, b = {}, ctx = {}) {
   let gasResultado = null;
 
   if (temGas) {
-    if (canal === 'rota') {
+    if (canal === 'rota' || prepararNaProducao) {
       const pRes = await Ops.criarParada(env, u, {
         tipo: tipoGas,
+        escopo,
+        modalidade,
+        taxa_entrega: taxaEntrega,
+        aguardar_producao: Boolean(temDecoracao || prepararNaProducao),
         cliente_id: clienteId,
         pedido_gestor: pedidoGestor,
         data_programada: dataEntrega,
+        hora_programada: horaEntrega,
         motorista_id: b.motorista_id || null,
         capacidade_solicitada: b.capacidade_solicitada || null,
-        cilindro_entrega_id: b.cilindro_entrega_id || null,
-        cilindro_recolha_id: b.cilindro_recolha_id || null,
-        cilindros_ids: b.cilindros_ids || null,
+        cilindro_entrega: b.cilindro_entrega || b.cilindro_entrega_id || null,
+        cilindro_recolha: b.cilindro_recolha || b.cilindro_recolha_id || null,
         contrato_id: b.contrato_id || null,
         obs: limpo(b.obs),
       });
@@ -1523,7 +1561,7 @@ export async function abrirOSUnificada(env, u, b = {}, ctx = {}) {
       }
     }
   } else {
-    // Somente Balão Cheio / Decoração
+    // Somente Balão Cheio / Decoração (entra em produção; ao concluir vai automaticamente p/ Expedição!)
     const osCriada = await OS.criarOS(env, {
       tipo: 'entrega',
       canal,
@@ -1535,20 +1573,17 @@ export async function abrirOSUnificada(env, u, b = {}, ctx = {}) {
     });
     osId = osCriada.id;
     osNumero = osCriada.numero;
-    if (canal === 'rota') {
-      const cli = await env.DB.prepare(`SELECT endereco, bairro, cidade, regiao FROM clientes WHERE id = ?`).bind(clienteId).first();
-      const pr = await env.DB.prepare(`
-        INSERT INTO rotas_paradas
-          (tipo, status, data_programada, regiao, municipio, bairro, endereco, cliente_id, motorista_id, os_id, pedido_gestor, obs, criado_por)
-        VALUES ('entrega', 'pendente', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).bind(
-        dataEntrega, cli?.regiao || null, cli?.cidade || 'Curitiba', cli?.bairro || null, cli?.endereco || null,
-        clienteId, b.motorista_id ? Number(b.motorista_id) : null, osId, pedidoGestor,
-        `Balão Cheio: ${tituloDec}${decCodigo ? ` (${decCodigo})` : ''}${levaVazios ? ' + pacotes vazios' : ''}`, u.id,
-      ).run();
-      paradaId = pr.meta.last_row_id;
-      await env.DB.prepare(`UPDATE ordens_servico SET parada_id = ? WHERE id = ?`).bind(paradaId, osId).run();
-    }
+    const pr = await env.DB.prepare(`
+      INSERT INTO rotas_paradas
+        (tipo, status, data_programada, hora_programada, regiao, municipio, bairro, endereco, cliente_id, motorista_id, os_id, pedido_gestor, modalidade, taxa_entrega, obs, criado_por)
+      VALUES ('entrega', 'aguardando_producao', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).bind(
+      dataEntrega, horaEntrega, cliInfo?.regiao || null, cliInfo?.cidade || 'Curitiba', cliInfo?.bairro || null, cliInfo?.endereco || null,
+      clienteId, b.motorista_id ? Number(b.motorista_id) : null, osId, pedidoGestor, modalidade, taxaEntrega,
+      `Balão Cheio: ${tituloDec}${decCodigo ? ` (${decCodigo})` : ''}${levaVazios ? ' + pacotes vazios' : ''}`, u.id,
+    ).run();
+    paradaId = pr.meta.last_row_id;
+    await env.DB.prepare(`UPDATE ordens_servico SET parada_id = ? WHERE id = ?`).bind(paradaId, osId).run();
   }
 
   // Garante atualização dos campos unificados na OS
@@ -1556,17 +1591,21 @@ export async function abrirOSUnificada(env, u, b = {}, ctx = {}) {
     await env.DB.prepare(`
       UPDATE ordens_servico
       SET escopo = ?, decoracao_codigo = ?, decoracao_resumo = ?, leva_baloes_vazios = ?,
+          modalidade_expedicao = ?, taxa_entrega = ?,
           data_entrega_prevista = COALESCE(?, data_entrega_prevista),
           hora_entrega_prevista = COALESCE(?, hora_entrega_prevista)
       WHERE id = ?
-    `).bind(escopo, decCodigo, temDecoracao ? tituloDec : null, levaVazios, dataEntrega, horaEntrega, osId).run();
+    `).bind(escopo, decCodigo, temDecoracao ? tituloDec : null, levaVazios, modalidade, taxaEntrega, dataEntrega, horaEntrega, osId).run();
     if (!osNumero) {
       osNumero = await env.DB.prepare(`SELECT numero FROM ordens_servico WHERE id = ?`).bind(osId).first('numero');
     }
   }
 
   let producao = null;
-  if (temDecoracao && osId) {
+  if ((temDecoracao || prepararNaProducao) && osId) {
+    const titProd = temDecoracao
+      ? tituloDec
+      : `Preparo Gás & Comodato${b.capacidade_solicitada ? ' · ' + b.capacidade_solicitada : ''}`;
     const rProd = await env.DB.prepare(`
       INSERT INTO os_producao (
         os_id, modelo_codigo, selecao_codigo, titulo, foto_referencia, itens_separacao_json,
@@ -1576,22 +1615,22 @@ export async function abrirOSUnificada(env, u, b = {}, ctx = {}) {
       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pendente',?,'pendente')
     `).bind(
       osId,
-      refDec?.tipo_ref === 'modelo' ? refDec.codigo : (decCodigo?.startsWith('DEC-') ? decCodigo : null),
-      refDec?.tipo_ref === 'selecao' ? refDec.codigo : (decCodigo?.startsWith('ORC-') ? decCodigo : null),
-      tituloDec,
-      fotoRef,
-      JSON.stringify(itensSep),
-      precisaPers ? 1 : 0,
-      fonteNumero,
-      fonteNome,
-      textoPers,
-      corPers,
+      temDecoracao ? (refDec?.tipo_ref === 'modelo' ? refDec.codigo : (decCodigo?.startsWith('DEC-') ? decCodigo : null)) : null,
+      temDecoracao ? (refDec?.tipo_ref === 'selecao' ? refDec.codigo : (decCodigo?.startsWith('ORC-') ? decCodigo : null)) : null,
+      titProd,
+      temDecoracao ? fotoRef : null,
+      JSON.stringify(temDecoracao ? itensSep : [{ qtd: 1, item: `Conferir contrato de comodato e vincular cilindro ${b.capacidade_solicitada || 'cheio'}`, modo: 'gas' }]),
+      temDecoracao && precisaPers ? 1 : 0,
+      temDecoracao ? fonteNumero : null,
+      temDecoracao ? fonteNome : null,
+      temDecoracao ? textoPers : null,
+      temDecoracao ? corPers : null,
       levaVazios,
       descVazios,
       instrucoes,
       dataEntrega,
       horaEntrega,
-      precisaPers ? 'pendente' : 'nao_aplica',
+      temDecoracao && precisaPers ? 'pendente' : 'nao_aplica',
     ).run();
     producao = await env.DB.prepare(`SELECT * FROM os_producao WHERE id = ?`).bind(rProd.meta.last_row_id).first();
   }
@@ -1622,13 +1661,19 @@ export async function listarFilaProducao(env, u, q = null) {
 
   const rows = (await env.DB.prepare(`
     SELECT p.*, o.numero os_numero, o.escopo os_escopo, o.canal os_canal, o.status os_status,
-      o.pedido_gestor, o.parada_id, cl.nome cliente_nome, cl.whatsapp cliente_whatsapp,
-      rp.status parada_status, rp.data_programada, ce.codigo cilindro_codigo
+      o.cliente_id, o.pedido_gestor, o.parada_id,
+      COALESCE(rp.modalidade, o.modalidade_expedicao, CASE WHEN o.canal = 'rota' THEN 'entrega_play' ELSE 'retirada_loja' END) modalidade_expedicao,
+      COALESCE(rp.taxa_entrega, o.taxa_entrega, 0) taxa_entrega,
+      cl.nome cliente_nome, cl.whatsapp cliente_whatsapp, cl.cidade cliente_cidade, cl.bairro cliente_bairro,
+      rp.status parada_status, rp.data_programada, rp.contrato_id, rp.cilindro_entrega_id,
+      ce.codigo cilindro_codigo, ce.tipo cilindro_tipo,
+      ct.codigo contrato_codigo, ct.status contrato_status, ct.assinado_em contrato_assinado_em
     FROM os_producao p
     JOIN ordens_servico o ON o.id = p.os_id
     LEFT JOIN clientes cl ON cl.id = o.cliente_id
     LEFT JOIN rotas_paradas rp ON rp.id = o.parada_id
     LEFT JOIN cilindros ce ON ce.id = rp.cilindro_entrega_id
+    LEFT JOIN contratos ct ON ct.id = rp.contrato_id
     WHERE o.status != 'cancelada'
     ORDER BY COALESCE(p.data_entrega, '9999-12-31') ASC, COALESCE(p.hora_entrega, '23:59') ASC, p.id DESC
     LIMIT 200
@@ -1672,6 +1717,51 @@ export async function listarFilaProducao(env, u, q = null) {
   return { itens, contadores: cont, setor };
 }
 
+async function liberarParaExpedicaoAutomatico(env, u, prodRow) {
+  const os = await env.DB.prepare(`SELECT * FROM ordens_servico WHERE id = ?`).bind(prodRow.os_id).first();
+  if (!os || os.status === 'cancelada' || os.status === 'concluida') return { parada_id: os?.parada_id || null, enviado: false };
+  const modalidade = ['entrega_play', 'retirada_loja', 'uber_app'].includes(os.modalidade_expedicao)
+    ? os.modalidade_expedicao
+    : (os.canal === 'rota' ? 'entrega_play' : 'retirada_loja');
+
+  if (os.parada_id) {
+    const p = await env.DB.prepare(`SELECT * FROM rotas_paradas WHERE id = ?`).bind(os.parada_id).first();
+    if (p && p.status === 'aguardando_producao') {
+      const novoSt = (p.motorista_id || p.cilindro_entrega_id) ? 'programado' : 'pendente';
+      await env.DB.prepare(`UPDATE rotas_paradas SET status = ? WHERE id = ?`).bind(novoSt, p.id).run();
+      await registrar(env, u.id, 'producao_para_expedicao', os.numero, `Liberado automaticamente para Expedição (${modalidade})`);
+      return { parada_id: p.id, enviado: true, modalidade };
+    }
+    return { parada_id: os.parada_id, enviado: Boolean(p && p.status !== 'cancelado'), modalidade };
+  }
+
+  // Se a OS ainda não tinha parada (ex.: pedido de balcão / loja / uber criado antes), cria automaticamente na Expedição!
+  const cli = os.cliente_id ? await env.DB.prepare(`SELECT endereco, bairro, cidade, regiao FROM clientes WHERE id = ?`).bind(os.cliente_id).first() : null;
+  const taxa = os.taxa_entrega != null ? Number(os.taxa_entrega) : Ops.calcularTaxaEntregaPlay({
+    escopo: os.escopo || 'decoracao',
+    tipo: os.tipo || 'entrega',
+    cidade: cli?.cidade || 'Curitiba',
+    bairro: cli?.bairro || '',
+    modalidade,
+  }).valor;
+  const r = await env.DB.prepare(`
+    INSERT INTO rotas_paradas
+      (tipo, status, data_programada, hora_programada, regiao, municipio, bairro, endereco, cliente_id, os_id, pedido_gestor, modalidade, taxa_entrega, obs, criado_por)
+    VALUES (?, 'pendente', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).bind(
+    os.tipo || 'entrega',
+    prodRow.data_entrega || os.data_entrega_prevista || null,
+    prodRow.hora_entrega || os.hora_entrega_prevista || null,
+    cli?.regiao || null, cli?.cidade || 'Curitiba', cli?.bairro || null, cli?.endereco || null,
+    os.cliente_id, os.id, os.pedido_gestor || null, modalidade, taxa,
+    `${prodRow.titulo}${prodRow.leva_baloes_vazios ? ' + pacotes vazios' : ''}`, u.id,
+  ).run();
+  const novaParadaId = r.meta.last_row_id;
+  await env.DB.prepare(`UPDATE ordens_servico SET parada_id = ? WHERE id = ?`).bind(novaParadaId, os.id).run();
+  await registrar(env, u.id, 'producao_para_expedicao', os.numero, `Criado automaticamente na Expedição #${novaParadaId} (${modalidade})`);
+  return { parada_id: novaParadaId, enviado: true, modalidade };
+}
+
 export async function avancarEtapaProducao(env, u, id, b = {}) {
   exigirProducao(u);
   const row = await env.DB.prepare(`SELECT * FROM os_producao WHERE id = ?`).bind(Number(id)).first();
@@ -1712,8 +1802,10 @@ export async function avancarEtapaProducao(env, u, id, b = {}) {
     const tudoPronto = novo.status_separacao === 'concluido'
       && novo.status_montagem === 'concluido'
       && (novo.status_personalizacao === 'nao_aplica' || novo.status_personalizacao === 'concluido');
+    let expRes = { parada_id: null, enviado: false };
+    if (tudoPronto) expRes = await liberarParaExpedicaoAutomatico(env, u, novo);
     await registrar(env, u.id, 'producao_kanban_mover', `OS#${novo.os_id}`, `${novo.titulo} -> coluna ${colDest}`);
-    return { ...novo, pronto_expedicao: tudoPronto };
+    return { ...novo, pronto_expedicao: tudoPronto, enviado_expedicao: expRes.enviado, expedicao_parada_id: expRes.parada_id };
   }
 
   const etapa = String(b.etapa || '').trim();
@@ -1750,15 +1842,20 @@ export async function avancarEtapaProducao(env, u, id, b = {}) {
     && novo.status_montagem === 'concluido'
     && (novo.status_personalizacao === 'nao_aplica' || novo.status_personalizacao === 'concluido');
 
-  if (tudoPronto && b.concluir_os) {
-    const os = await env.DB.prepare(`SELECT * FROM ordens_servico WHERE id = ?`).bind(novo.os_id).first();
-    if (os && os.escopo === 'decoracao' && os.canal === 'balcao' && os.status === 'aberta') {
-      await env.DB.prepare(`UPDATE ordens_servico SET status='concluida', concluida_em=datetime('now'), concluida_por=? WHERE id=?`).bind(u.id, os.id).run();
+  let expRes = { parada_id: null, enviado: false };
+  if (tudoPronto) {
+    if (b.concluir_os) {
+      const os = await env.DB.prepare(`SELECT * FROM ordens_servico WHERE id = ?`).bind(novo.os_id).first();
+      if (os && os.escopo === 'decoracao' && os.canal === 'balcao' && os.status === 'aberta') {
+        await env.DB.prepare(`UPDATE ordens_servico SET status='concluida', concluida_em=datetime('now'), concluida_por=? WHERE id=?`).bind(u.id, os.id).run();
+      }
+    } else {
+      expRes = await liberarParaExpedicaoAutomatico(env, u, novo);
     }
   }
 
   await registrar(env, u.id, `producao_${etapa}`, `OS#${novo.os_id}`, `${novo.titulo} · ${etapa} -> ${status}`);
-  return { ...novo, pronto_expedicao: tudoPronto };
+  return { ...novo, pronto_expedicao: tudoPronto, enviado_expedicao: expRes.enviado, expedicao_parada_id: expRes.parada_id };
 }
 
 // =====================================================================
