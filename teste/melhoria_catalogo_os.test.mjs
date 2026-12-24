@@ -414,6 +414,26 @@ test('Frontend: renderização completa de Catálogo, Pricing, 88 Fontes, Estúd
   const iGasE = htmlExport.indexOf('Com Gás \'');
   assert.ok(iVazE > 0 && iArE > iVazE && iGasE > iArE, 'Catálogo exportável deve exibir preços na ordem Vazio -> Com Ar -> Com Gás');
 
-  // Valida drag-and-drop do Kanban da Produção (coluna_destino)
+  // Valida drag-and-drop do Kanban da Produção (coluna_destino) e 4 botões operacionais em Produção (fora do Hoje e fora de Rotas)
   assert.ok(htmlProdK.includes('ondrop="pkDrop(event,\'separacao\')"') && htmlProdK.includes('ondrop="pkDrop(event,\'prontos\')"'), 'Kanban de Produção deve suportar drag-and-drop nas 4 colunas');
+  assert.ok(htmlProdK.includes('Nova OS (Entrega / Troca)') && htmlProdK.includes('Carga White Martins') && htmlProdK.includes('Encher cilindro'), 'Produção deve concentrar os 4 botões operacionais e abertura de Nova OS');
+
+  vm.runInContext(`S.eu=__d.uGestao;S.aba='inicio';render();`, ctx);
+  const htmlHoje = els.get('root').innerHTML;
+  assert.ok(!htmlHoje.includes('hero-actions'), 'Hoje não deve mais exibir os 4 botões de abertura de OS');
+
+  // Valida ordem natural do menu: Hoje -> Catálogo -> Produção -> Rotas -> Cilindros -> Clientes -> Gestão
+  const iHoje = htmlHoje.indexOf('>Hoje<');
+  const iCat = htmlHoje.indexOf('>Catálogo<');
+  const iProd = htmlHoje.indexOf('>Produção<');
+  const iRotas = htmlHoje.indexOf('>Rotas<');
+  const iCil = htmlHoje.indexOf('>Cilindros<');
+  const iCli = htmlHoje.indexOf('>Clientes<');
+  const iGest = htmlHoje.indexOf('>Gestão<');
+  assert.ok(iHoje > 0 && iCat > iHoje && iProd > iCat && iRotas > iProd && iCil > iRotas && iCli > iCil && iGest > iCli, 'Menu lateral deve seguir a ordem natural: Hoje -> Catálogo -> Produção -> Rotas -> Cilindros -> Clientes -> Gestão');
+
+  // Valida fluxo Catálogo -> Montar Orçamento -> Efetivar Pedido -> Produção e fotos padrão Play Balão em DEC-001..DEC-004
+  const mod1 = await Cat.detalheModelo(env, uGestao, 'DEC-001');
+  assert.ok(String(mod1.foto_real || '').includes('/catalogo/decoracoes/DEC-001.jpg'), 'DEC-001 deve carregar foto padrão Play Balão');
+  assert.ok(html.includes('Efetivar Pedido → Produção') && html.includes('pb-studio-stage'), 'Catálogo deve ter botão Efetivar Pedido -> Produção e palco padrão Play Balão');
 });

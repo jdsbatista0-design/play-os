@@ -34,6 +34,17 @@ if (regen || !fs.existsSync(dbPath)) {
 }
 
 const env = abrirEnvSqlite(dbPath);
+// Carrega variáveis opcionais do .dev.vars e process.env (ex.: OPENAI_API_KEY) sem tocar em produção
+try {
+  const devVarsPath = path.resolve('.dev.vars');
+  if (fs.existsSync(devVarsPath)) {
+    for (const ln of fs.readFileSync(devVarsPath, 'utf8').split(/\r?\n/)) {
+      const m = ln.match(/^\s*([A-Z0-9_]+)\s*=\s*(.+?)\s*$/);
+      if (m && !env[m[1]]) env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+    }
+  }
+} catch {}
+if (process.env.OPENAI_API_KEY) env.OPENAI_API_KEY = process.env.OPENAI_API_KEY;
 const { default: worker } = await import('../src/index.js');
 
 const publicDir = path.resolve('public');
