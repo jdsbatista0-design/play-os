@@ -498,6 +498,22 @@ export async function gerarDemo30Dias(dbPath = path.resolve('.wrangler/demo-30d.
     if (os3.producao?.id) {
       await Cat.avancarEtapaProducao(env, alvaro, os3.producao.id, { etapa: 'separacao', status: 'concluido' });
     }
+
+    // OS 4: Balão Cheio já finalizado — aparece na coluna 4 (Prontos / Expedição) para o Kanban nascer completo!
+    const os4 = await Cat.abrirOSUnificada(env, alvaro, {
+      tem_gas: false,
+      tem_decoracao: true,
+      canal: 'balcao',
+      cliente_id: clientes[5].id,
+      pedido_gestor: 'G-5104',
+      decoracao_codigo: 'DEC-002',
+      precisa_personalizacao: false,
+      data_entrega_prevista: hoje,
+      hora_entrega_prevista: '11:30',
+    });
+    if (os4.producao?.id) {
+      await Cat.avancarEtapaProducao(env, alvaro, os4.producao.id, { coluna_destino: 'prontos' });
+    }
   }
 
   const resumoCentral = await OS.centralHoje(env, jow);

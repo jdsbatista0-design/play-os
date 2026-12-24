@@ -88,7 +88,7 @@ public class StudioCropperV3
                     int b = px[o], g = px[o + 1], r = px[o + 2];
                     int mx = Math.Max(r, Math.Max(g, b)), mn = Math.Min(r, Math.Min(g, b));
                     int diff = Math.Abs(r - pR) + Math.Abs(g - pG) + Math.Abs(b - pB);
-                    if (mn > 162 && (mx - mn) < 26 && diff < 66) wMask[y * sw + x] = 1;
+                    if (mn > 158 && (mx - mn) < 26 && diff < 68) wMask[y * sw + x] = 1;
                 }
             }
 
@@ -146,10 +146,10 @@ public class StudioCropperV3
                 int yOut = (int)(c[1] / scale);
                 int wOut = (int)((c[2] - c[0] + 1) / scale);
                 int hOut = (int)((c[3] - c[1] + 1) / scale);
-                // Tira 3.4% laterais (remove molduras listradas/recortes rosa das bordas da folha), 2.6% topo e 5.8% rodapé
-                int padX = (int)(wOut * 0.034);
-                int padTop = (int)(hOut * 0.026);
-                int padBot = (int)(hOut * 0.058);
+                // Erosão 3x3 já isolou a folha branca da moldura; tira apenas margem mínima p/ não decepar balões nem invadir moldura!
+                int padX = (int)(wOut * 0.006);
+                int padTop = (int)(hOut * 0.010);
+                int padBot = (int)(hOut * 0.036);
                 return new Box
                 {
                     X = Math.Max(0, xOut + padX),
@@ -192,12 +192,14 @@ public class StudioCropperV3
     // Garante que NUNCA corta orelha/ponta de balão inclinado E NUNCA inclui barra verde de código da fileira acima!
     public static Box ExtractBalloonFromCell(Bitmap bmp, Box cell, Box sheet)
     {
-        int padOvX = (int)(cell.W * 0.11);
+        int padOvX = (int)(cell.W * 0.14);
+        int padOvTop = (int)(cell.H * 0.045);
         int x0 = Math.Max(sheet.X, cell.X - padOvX);
         int x1Lim = Math.Min(sheet.X + sheet.W, cell.X + cell.W + padOvX);
-        int y0 = Math.Max(sheet.Y, cell.Y);
+        int y0 = Math.Max(sheet.Y, cell.Y - padOvTop);
+        int y1Lim = Math.Min(sheet.Y + sheet.H, cell.Y + cell.H);
         int cw = Math.Min(bmp.Width - x0, x1Lim - x0);
-        int ch = Math.Min(bmp.Height - y0, cell.H);
+        int ch = Math.Min(bmp.Height - y0, y1Lim - y0);
         if (cw < 20 || ch < 20) return cell;
 
         double targetCxRel = (cell.X + cell.W * 0.5 - x0) / (double)cw;
@@ -251,6 +253,48 @@ public class StudioCropperV3
                 rowDens[y] = (double)cnt / sw;
             }
 
+            // Detecta e corta barra horizontal de código da fileira de cima (mesmo se chifre/sombra encostar nela!)
+            int topScanLim = Math.Min(sh - 1, (int)(sh * 0.22));
+            int barEndY = -1;
+            int maxBarRun = 0;
+            for (int y = 0; y <= Math.Min(topScanLim, (int)(sh * 0.16)); y++)
+            {
+                int curRun = 0, bestRun = 0;
+                for (int x = 0; x < sw; x++)
+                {
+                    if (mask[y * sw + x] == 1) { curRun++; if (curRun > bestRun) bestRun = curRun; }
+                    else curRun = 0;
+                }
+                if (bestRun >= sw * 0.30)
+                {
+                    if (bestRun > maxBarRun) maxBarRun = bestRun;
+                    barEndY = y;
+                }
+                else if (barEndY >= 0 && y > barEndY + 2)
+                {
+                    break;
+                }
+            }
+            if (barEndY >= 0 && barEndY <= (int)(sh * 0.16))
+            {
+                // Verifica se logo abaixo da barra há uma queda abrupta (espaço branco OU gargalo fino como chifre do narval)
+                int cutY = -1;
+                for (int y = barEndY + 1; y <= Math.Min(topScanLim, barEndY + 10); y++)
+                {
+                    int cntBelow = 0;
+                    for (int x = 0; x < sw; x++) if (mask[y * sw + x] == 1) cntBelow++;
+                    if (cntBelow < maxBarRun * 0.28) { cutY = y; break; }
+                }
+                if (cutY >= 0)
+                {
+                    for (int y = 0; y <= cutY; y++)
+                    {
+                        for (int x = 0; x < sw; x++) mask[y * sw + x] = 0;
+                        rowDens[y] = 0;
+                    }
+                }
+            }
+
             // Encontra o corte inferior antes da legenda (tipicamente entre 54% e 80% da altura da célula)
             int bBot = (int)(sh * 0.74);
             double minD = 999;
@@ -300,8 +344,8 @@ public class StudioCropperV3
                 double midY = (c[1] + c[3]) / 2.0;
                 // Descarta barra de código da fileira acima (colada no topo e achatada)
                 bool isTopCodeBar = c[1] <= 5 && cH < sh * 0.19 && (cW > cH * 1.9 || midY < sh * 0.11);
-                // Descarta texto/legenda na base
-                bool isBotText = midY > sh * 0.60 && cH < sh * 0.11;
+                // Descarta texto/legenda na base (qualquer coisa abaixo de 56% da célula que não seja um balão alto)
+                bool isBotText = (midY > sh * 0.58 && cH < sh * 0.14) || (c[1] > sh * 0.52 && cH < sh * 0.22);
                 // Descarta faixa vertical de borda
                 bool isVertStripe = (c[0] <= 4 || c[2] >= sw - 5) && cW < sw * 0.10 && cH > sh * 0.20;
                 if (isTopCodeBar || isBotText || isVertStripe || c[4] < 35) continue;
@@ -397,13 +441,29 @@ public class StudioCropperV3
                 int o = y * st + x * 3;
                 int b = px[o], g = px[o + 1], r = px[o + 2];
                 int diff = Math.Abs(r - bgR) + Math.Abs(g - bgG) + Math.Abs(b - bgB);
-                int sat = Math.Max(r, Math.Max(g, b)) - Math.Min(r, Math.Min(g, b));
-                return diff < 46 && sat < 26 && Math.Min(r, Math.Min(g, b)) > 158;
+                int mn = Math.Min(r, Math.Min(g, b));
+                int sat = Math.Max(r, Math.Max(g, b)) - mn;
+                return (diff < 46 && sat < 26 && mn > 158) || (diff < 78 && sat < 18 && mn > 152);
             };
             Action<int, int> push = (x, y) =>
             {
                 int idx = y * cw + x;
                 if (!isBg[idx] && looksPaper(x, y)) { isBg[idx] = true; q[tail++] = idx; }
+            };
+            Action<int, int, int, int, int> pushGrad = (x, y, pr, pg, pb) =>
+            {
+                int idx = y * cw + x;
+                if (isBg[idx]) return;
+                int o = y * st + x * 3;
+                int b = px[o], g = px[o + 1], r = px[o + 2];
+                int mn = Math.Min(r, Math.Min(g, b));
+                int sat = Math.Max(r, Math.Max(g, b)) - mn;
+                int step = Math.Abs(r - pr) + Math.Abs(g - pg) + Math.Abs(b - pb);
+                if (looksPaper(x, y) || (sat < 14 && mn > 168 && step < 12))
+                {
+                    isBg[idx] = true;
+                    q[tail++] = idx;
+                }
             };
             for (int x = 0; x < cw; x++) { push(x, 0); push(x, ch - 1); }
             for (int y = 0; y < ch; y++) { push(0, y); push(cw - 1, y); }
@@ -412,10 +472,48 @@ public class StudioCropperV3
             {
                 int cur = q[head++];
                 int x = cur % cw, y = cur / cw;
-                if (x > 0) push(x - 1, y);
-                if (x + 1 < cw) push(x + 1, y);
-                if (y > 0) push(x, y - 1);
-                if (y + 1 < ch) push(x, y + 1);
+                int co = y * st + x * 3;
+                int cb = px[co], cg = px[co + 1], cr = px[co + 2];
+                if (x > 0) pushGrad(x - 1, y, cr, cg, cb);
+                if (x + 1 < cw) pushGrad(x + 1, y, cr, cg, cb);
+                if (y > 0) pushGrad(x, y - 1, cr, cg, cb);
+                if (y + 1 < ch) pushGrad(x, y + 1, cr, cg, cb);
+            }
+
+            // Proteção extra em alta resolução: se ainda sobrou barra horizontal de código colada no topo (chifre/sombra encostando), limpa acima do gargalo!
+            {
+                int scanTop = Math.Min(ch - 1, (int)(ch * 0.22));
+                int bEnd = -1, bMaxRun = 0;
+                for (int y = 0; y <= Math.Min(scanTop, (int)(ch * 0.14)); y++)
+                {
+                    int curR = 0, bestR = 0;
+                    for (int x = 0; x < cw; x++)
+                    {
+                        if (!isBg[y * cw + x]) { curR++; if (curR > bestR) bestR = curR; }
+                        else curR = 0;
+                    }
+                    if (bestR >= cw * 0.34)
+                    {
+                        if (bestR > bMaxRun) bMaxRun = bestR;
+                        bEnd = y;
+                    }
+                    else if (bEnd >= 0 && y > bEnd + 3) break;
+                }
+                if (bEnd >= 0 && bEnd <= (int)(ch * 0.14))
+                {
+                    int cutY = -1;
+                    for (int y = bEnd + 1; y <= Math.Min(scanTop, bEnd + Math.Max(8, (int)(ch * 0.05))); y++)
+                    {
+                        int fgCnt = 0;
+                        for (int x = 0; x < cw; x++) if (!isBg[y * cw + x]) fgCnt++;
+                        if (fgCnt < bMaxRun * 0.26) { cutY = y; break; }
+                    }
+                    if (cutY >= 0)
+                    {
+                        for (int y = 0; y <= cutY; y++)
+                            for (int x = 0; x < cw; x++) isBg[y * cw + x] = true;
+                    }
+                }
             }
 
             // Remove componentes isolados minúsculos ou faixas finas coladas na borda (poeira de scanner / listra rosa da página)
@@ -453,12 +551,13 @@ public class StudioCropperV3
             {
                 int mnX = fc[1], mnY = fc[2], mxX = fc[3], mxY = fc[4], area = fc[5];
                 int fcW = mxX - mnX + 1, fcH = mxY - mnY + 1;
-                bool touchesLR = (mnX <= 6 || mxX >= cw - 7);
-                bool thinEdgeStripe = touchesLR && fcW <= Math.Max(18, (int)(cw * 0.16)) && fcH > ch * 0.25 && area < fgMax * 0.65;
-                bool topCodeBar = mnY <= 10 && fcH < ch * 0.26 && area < fgMax * 0.60;
-                bool botCaption = mxY >= ch - 10 && fcH < ch * 0.16 && area < fgMax * 0.35;
-                bool tinyDust = area < Math.Max(45, (int)(fgMax * 0.012));
-                if (thinEdgeStripe || topCodeBar || botCaption || tinyDust)
+                bool touchesLR = (mnX <= 8 || mxX >= cw - 9);
+                bool thinEdgeStripe = touchesLR && fcW <= Math.Max(20, (int)(cw * 0.16)) && fcH > ch * 0.20 && area < fgMax * 0.65;
+                bool edgeNeighbor = (mnX <= 3 || mxX >= cw - 4) && area < fgMax * 0.28 && ((mnX <= 3 && mxX < cw * 0.28) || (mxX >= cw - 4 && mnX > cw * 0.72));
+                bool topCodeBar = area < fgMax * 0.55 && ((mnY <= Math.Max(14, (int)(ch * 0.08)) && fcH < ch * 0.26) || (mxY < ch * 0.34 && fcW > fcH * 1.75));
+                bool botCaption = area < fgMax * 0.30 && ((mxY >= ch - Math.Max(14, (int)(ch * 0.08)) && fcH < ch * 0.18) || (mnY > ch * 0.74 && fcH < ch * 0.16));
+                bool tinyDust = area < Math.Max(45, (int)(fgMax * 0.015));
+                if (thinEdgeStripe || edgeNeighbor || topCodeBar || botCaption || tinyDust)
                 {
                     int hd = 0, tl = 0;
                     fgQ[tl++] = fc[0]; isBg[fc[0]] = true;

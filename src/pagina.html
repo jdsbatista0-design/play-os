@@ -540,11 +540,14 @@ details.more[open] > summary{margin-bottom:10px;padding-bottom:8px;border-bottom
 .rs-wrap.sm input{width:54px}
 /* Produção Kanban Esteira (4 colunas) */
 .prod-kanban{display:grid;grid-template-columns:repeat(4,minmax(255px,1fr));gap:12px;align-items:start;overflow-x:auto;padding-bottom:8px}
-.pk-col{background:#f8fafc;border:1px solid var(--line);border-radius:14px;padding:10px;min-height:360px}
+.pk-col{background:#f8fafc;border:1px solid var(--line);border-radius:14px;padding:10px;min-height:360px;transition:.15s}
 .pk-col.focus{background:#f0f9ff;border-color:#7dd3fc}
+.pk-col.drop-over{background:#e0f2fe;border-color:var(--brand);box-shadow:inset 0 0 0 2px var(--brand)}
 .pk-hd{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 4px 10px;border-bottom:2px solid var(--line);margin-bottom:10px}
 .pk-hd b{font-size:13.5px;color:var(--ink)}
 .pk-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px;margin-bottom:9px;box-shadow:0 2px 6px rgba(15,23,42,.04);display:flex;flex-direction:column;gap:7px}
+.pk-card[draggable="true"]{cursor:grab}
+.pk-card.dragging{opacity:.5;cursor:grabbing}
 .pk-card:hover{border-color:#93c5fd;box-shadow:0 6px 14px rgba(11,61,82,.08)}
 .pk-thumb{width:100%;height:110px;object-fit:contain;border-radius:8px;border:1px solid #f1f5f9;background:#fff;cursor:pointer;padding:4px}
 /* Rotas segmented bar uniforme (botão Modo Motorista integrado e proporcional) */
@@ -3622,9 +3625,28 @@ function renderGVCorpo() {
   const faixa = renderFaixaSomatorio(filtrados, nFiltros ? 'Filtro ativo' : '');
 
   if (S.gvModo === 'board') {
+    // Funde 'residual' dentro de 'vazios' ("Para encher") para não duplicar coluna no Kanban
+    const resCol = etapas.find((e) => e.id === 'residual');
+    const boardCols = etapas
+      .filter((e) => e.id !== 'residual')
+      .map((e) => {
+        if (e.id === 'vazios' && resCol && resCol.qtd > 0) {
+          return {
+            ...e,
+            nome: 'Para encher',
+            qtd: e.qtd + resCol.qtd,
+            gas_aferido_m3: e.gas_aferido_m3 + resCol.gas_aferido_m3,
+            nominal_m3: e.nominal_m3 + resCol.nominal_m3,
+            pendencias_qtd: e.pendencias_qtd + resCol.pendencias_qtd,
+            itens: [...e.itens, ...resCol.itens],
+          };
+        }
+        return e.id === 'vazios' ? { ...e, nome: 'Para encher' } : e;
+      })
+      .filter((e) => S.gvMostrarVazias || e.qtd > 0 || S.gvF.etapa === e.id);
     return faixa + `
       <div class="gv-board">
-        ${etapasVisiveis.map((col) => {
+        ${boardCols.map((col) => {
           const lim = S.gvLimitesCol[col.id] || 20;
           const cards = col.id === 'aguardando_id'
             ? (col.provisorios || []).map((pr) => cardProvisorio(pr)).join('')
@@ -7275,14 +7297,15 @@ function renderCatProdutos() {
             <div class="cat-title" onclick="abrirFichaProduto(${p.id})">${esc(p.nome)}</div>
             ${p.cor || p.tempo_sustentacao ? `<div class="small">${p.cor ? esc(p.cor) : ''}${p.cor && p.tempo_sustentacao ? ' · ' : ''}${p.tempo_sustentacao ? `<span style="color:#0369a1;font-weight:600">⏱ ${esc(p.tempo_sustentacao)}</span>` : ''}</div>` : ''}
             <div class="cat-prices">
-              ${p.preco_gas != null ? `<span class="cat-pchip gas">Gás ${brl(p.preco_gas)}</span>` : ''}
-              ${p.preco_ar != null ? `<span class="cat-pchip ar">Ar ${brl(p.preco_ar)}</span>` : ''}
               ${p.preco_vazio != null ? `<span class="cat-pchip">Vazio ${brl(p.preco_vazio)}</span>` : ''}
+              ${p.preco_ar != null ? `<span class="cat-pchip ar">Com Ar ${brl(p.preco_ar)}</span>` : ''}
+              ${p.preco_gas != null ? `<span class="cat-pchip gas">Com Gás ${brl(p.preco_gas)}</span>` : ''}
             </div>
             <div class="row" style="gap:5px;margin-top:auto;padding-top:6px;flex-wrap:wrap">
               ${!p.esgotado ? `
-                ${p.preco_gas != null ? `<button class="btn xs pri" style="flex:1" onclick='addCarrinhoCat(${JSON.stringify({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'gas', preco_unit: p.preco_gas, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor }).replace(/'/g, '&#39;')})'>+ Gás</button>` : ''}
+                ${p.preco_vazio != null ? `<button class="btn xs" style="flex:1" onclick='addCarrinhoCat(${JSON.stringify({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'vazio', preco_unit: p.preco_vazio, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor }).replace(/'/g, '&#39;')})'>+ Vazio</button>` : ''}
                 ${p.preco_ar != null ? `<button class="btn xs" style="flex:1" onclick='addCarrinhoCat(${JSON.stringify({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'ar', preco_unit: p.preco_ar, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor }).replace(/'/g, '&#39;')})'>+ Ar</button>` : ''}
+                ${p.preco_gas != null ? `<button class="btn xs pri" style="flex:1" onclick='addCarrinhoCat(${JSON.stringify({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'gas', preco_unit: p.preco_gas, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor }).replace(/'/g, '&#39;')})'>+ Gás</button>` : ''}
               ` : `<span class="small" style="color:var(--err);font-weight:600">Oculto p/ cliente</span>`}
               ${podeEsg ? `<button class="btn xs ${p.esgotado ? 'ok' : 'ghost'}" onclick="alternarEsgotadoProd(${p.id},${p.esgotado ? 'false' : 'true'})">${p.esgotado ? 'Reativar' : 'Esg.'}</button>` : ''}
             </div>
@@ -7338,17 +7361,17 @@ function renderModalFichaProduto() {
 
           <div class="small" style="font-weight:700;margin-bottom:4px">Escolha como o cliente vai levar:</div>
           <div class="mode-pick">
-            ${p.preco_gas != null ? `<button type="button" class="mode-pick-btn ${_FP.modo === 'gas' ? 'on' : ''}" onclick="_FP.modo='gas';renderModalFichaProduto()">
-              <div class="small">Cheio c/ Gás</div>
-              <div class="mono" style="font-size:16px;font-weight:800;color:#1d4ed8;margin-top:2px">${brl(p.preco_gas)}</div>
-            </button>` : ''}
-            ${p.preco_ar != null ? `<button type="button" class="mode-pick-btn ${_FP.modo === 'ar' ? 'on' : ''}" onclick="_FP.modo='ar';renderModalFichaProduto()">
-              <div class="small">Cheio c/ Ar</div>
-              <div class="mono" style="font-size:16px;font-weight:800;color:#047857;margin-top:2px">${brl(p.preco_ar)}</div>
-            </button>` : ''}
             ${p.preco_vazio != null ? `<button type="button" class="mode-pick-btn ${_FP.modo === 'vazio' ? 'on' : ''}" onclick="_FP.modo='vazio';renderModalFichaProduto()">
               <div class="small">Vazio / Pct</div>
               <div class="mono" style="font-size:16px;font-weight:800;color:var(--ink);margin-top:2px">${brl(p.preco_vazio)}</div>
+            </button>` : ''}
+            ${p.preco_ar != null ? `<button type="button" class="mode-pick-btn ${_FP.modo === 'ar' ? 'on' : ''}" onclick="_FP.modo='ar';renderModalFichaProduto()">
+              <div class="small">Com Ar</div>
+              <div class="mono" style="font-size:16px;font-weight:800;color:#047857;margin-top:2px">${brl(p.preco_ar)}</div>
+            </button>` : ''}
+            ${p.preco_gas != null ? `<button type="button" class="mode-pick-btn ${_FP.modo === 'gas' ? 'on' : ''}" onclick="_FP.modo='gas';renderModalFichaProduto()">
+              <div class="small">Com Gás</div>
+              <div class="mono" style="font-size:16px;font-weight:800;color:#1d4ed8;margin-top:2px">${brl(p.preco_gas)}</div>
             </button>` : ''}
           </div>
 
@@ -7728,9 +7751,9 @@ function renderCatPricing() {
             <th style="min-width:210px">Item / Seção / Tam.</th>
             <th style="width:76px">Qtd/Pct</th>
             ${podeEd ? `<th>Custo Pct (R$)</th><th>Custo Un. (R$)</th>` : ''}
-            <th>Venda c/ Ar (R$)</th>
-            <th>Venda c/ Gás (R$)</th>
             <th>Vazio / Pct (R$)</th>
+            <th>Com Ar (R$)</th>
+            <th>Com Gás (R$)</th>
             ${podeEd ? '<th></th>' : ''}
           </tr>
         </thead>
@@ -7754,6 +7777,11 @@ function renderCatPricing() {
               ` : ''}
               <td>
                 ${podeEd
+                  ? `<div class="rs-wrap sm"><span>R$</span><input type="number" step="0.01" id="pr-vaz-${p.id}" value="${p.preco_vazio != null ? Number(p.preco_vazio).toFixed(2) : ''}" placeholder="—"></div>`
+                  : `${p.preco_vazio != null ? brl(p.preco_vazio) : '—'}`}
+              </td>
+              <td>
+                ${podeEd
                   ? `<div><div class="rs-wrap sm"><span>R$</span><input type="number" step="0.01" id="pr-ar-${p.id}" value="${p.preco_ar != null ? Number(p.preco_ar).toFixed(2) : ''}" placeholder="—" oninput="recalcLinhaPricing(${p.id},'venda',${Number(p.gas_litros_un || 0)},${custoM3})"></div><div id="pr-mar-ar-${p.id}">${fmtMarBadge(p.margem_ar_pct)}</div></div>`
                   : `<b>${p.preco_ar != null ? brl(p.preco_ar) : '—'}</b>`}
               </td>
@@ -7761,11 +7789,6 @@ function renderCatPricing() {
                 ${podeEd
                   ? `<div><div class="rs-wrap sm"><span>R$</span><input type="number" step="0.01" id="pr-gas-${p.id}" value="${p.preco_gas != null ? Number(p.preco_gas).toFixed(2) : ''}" placeholder="—" oninput="recalcLinhaPricing(${p.id},'venda',${Number(p.gas_litros_un || 0)},${custoM3})"></div><div id="pr-mar-gas-${p.id}">${fmtMarBadge(p.margem_gas_pct)}</div></div>`
                   : `<b style="color:#1d4ed8">${p.preco_gas != null ? brl(p.preco_gas) : '—'}</b>`}
-              </td>
-              <td>
-                ${podeEd
-                  ? `<div class="rs-wrap sm"><span>R$</span><input type="number" step="0.01" id="pr-vaz-${p.id}" value="${p.preco_vazio != null ? Number(p.preco_vazio).toFixed(2) : ''}" placeholder="—"></div>`
-                  : `${p.preco_vazio != null ? brl(p.preco_vazio) : '—'}`}
               </td>
               ${podeEd ? `<td><button class="btn xs pri" onclick="salvarLinhaPricing(${p.id})">Salvar</button></td>` : ''}
             </tr>
@@ -7820,9 +7843,9 @@ function abrirNovoPricing() {
         <div class="field"><label>Tamanho</label><input class="input" name="tamanho" placeholder="Ex.: 18&quot;"></div>
         <div class="field"><label>Qtd no pacote *</label><input class="input num" name="qtd_pacote" type="number" step="1" min="1" value="50" required></div>
         <div class="field"><label>Custo do pacote (R$)</label><input class="input num" name="custo_pacote" type="number" step="0.01" placeholder="Ex.: 38.00"></div>
-        <div class="field"><label>Venda Cheio c/ Ar (R$)</label><input class="input num" name="preco_ar" type="number" step="0.01"></div>
-        <div class="field"><label>Venda Cheio c/ Gás (R$)</label><input class="input num" name="preco_gas" type="number" step="0.01"></div>
         <div class="field"><label>Venda Vazio / Pct (R$)</label><input class="input num" name="preco_vazio" type="number" step="0.01"></div>
+        <div class="field"><label>Venda Com Ar (R$)</label><input class="input num" name="preco_ar" type="number" step="0.01"></div>
+        <div class="field"><label>Venda Com Gás (R$)</label><input class="input num" name="preco_gas" type="number" step="0.01"></div>
         <div class="field"><label>Consumo gás / un (litros)</label><input class="input num" name="gas_litros_un" type="number" step="1" min="0" value="0"></div>
       </div>
       <div class="row" style="justify-content:flex-end;gap:8px;margin-top:10px">
@@ -8012,9 +8035,10 @@ function renderCatConfigurador() {
                   <div class="small">${esc(p.marca)} · ${esc(p.tamanho || p.linha_tipo)} · <span class="mono">${esc(p.codigo)}</span></div>
                 </div>
               </div>
-              <div class="row" style="gap:4px;flex-shrink:0">
-                ${p.preco_gas != null ? `<button type="button" class="btn xs pri" onclick='addItemCfgStudio(${JSON.stringify({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'gas', preco_unit: p.preco_gas, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor }).replace(/'/g, '&#39;')})'>+ Gás ${brl(p.preco_gas)}</button>` : ''}
+              <div class="row" style="gap:4px;flex-shrink:0;flex-wrap:wrap">
+                ${p.preco_vazio != null ? `<button type="button" class="btn xs" onclick='addItemCfgStudio(${JSON.stringify({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'vazio', preco_unit: p.preco_vazio, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor }).replace(/'/g, '&#39;')})'>+ Vazio ${brl(p.preco_vazio)}</button>` : ''}
                 ${p.preco_ar != null ? `<button type="button" class="btn xs" onclick='addItemCfgStudio(${JSON.stringify({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'ar', preco_unit: p.preco_ar, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor }).replace(/'/g, '&#39;')})'>+ Ar ${brl(p.preco_ar)}</button>` : ''}
+                ${p.preco_gas != null ? `<button type="button" class="btn xs pri" onclick='addItemCfgStudio(${JSON.stringify({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'gas', preco_unit: p.preco_gas, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor }).replace(/'/g, '&#39;')})'>+ Gás ${brl(p.preco_gas)}</button>` : ''}
               </div>
             </div>`).join('') || `<div class="small" style="text-align:center;padding:12px">Nenhum balão disponível para esta busca.</div>`}
           </div>` : `<div class="small" style="color:var(--muted)">Digite acima para buscar rápido, ou escolha na aba <b>1. Vitrine</b> / <b>2. Decorações</b> — tudo cai automaticamente aqui.</div>`}
@@ -8033,11 +8057,11 @@ function renderCatConfigurador() {
                 <div style="font-weight:700;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.nome)}</div>
                 <div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap">
                   <span class="mono small">${esc(it.codigo)}</span>
-                  ${(it.preco_gas != null || it.preco_ar != null) ? `<div class="mode-mini">
-                    ${it.preco_gas != null ? `<button type="button" class="${it.modo === 'gas' ? 'on' : ''}" onclick="trocarModoItemCfg(${idx},'gas')">Gás</button>` : ''}
-                    ${it.preco_ar != null ? `<button type="button" class="${it.modo === 'ar' ? 'on' : ''}" onclick="trocarModoItemCfg(${idx},'ar')">Ar</button>` : ''}
+                  ${(it.preco_vazio != null || it.preco_ar != null || it.preco_gas != null) ? `<div class="mode-mini">
                     ${it.preco_vazio != null ? `<button type="button" class="${it.modo === 'vazio' ? 'on' : ''}" onclick="trocarModoItemCfg(${idx},'vazio')">Vazio</button>` : ''}
-                  </div>` : `<span class="badge" style="font-size:10.5px">${it.modo === 'gas' ? 'Gás Hélio' : it.modo === 'vazio' ? 'Vazio' : 'Ar'}</span>`}
+                    ${it.preco_ar != null ? `<button type="button" class="${it.modo === 'ar' ? 'on' : ''}" onclick="trocarModoItemCfg(${idx},'ar')">Com Ar</button>` : ''}
+                    ${it.preco_gas != null ? `<button type="button" class="${it.modo === 'gas' ? 'on' : ''}" onclick="trocarModoItemCfg(${idx},'gas')">Com Gás</button>` : ''}
+                  </div>` : `<span class="badge" style="font-size:10.5px">${it.modo === 'vazio' ? 'Vazio' : it.modo === 'gas' ? 'Com Gás' : 'Com Ar'}</span>`}
                 </div>
               </div>
               <div class="row" style="gap:5px;flex-shrink:0">
@@ -8050,7 +8074,7 @@ function renderCatConfigurador() {
             </div>`).join('')}
           </div>` : `<div style="text-align:center;padding:20px;color:var(--muted);background:#f8fafc;border-radius:10px;border:1px dashed var(--line-2)">
             <b>Nenhum balão adicionado ainda</b>
-            <div class="small" style="margin-top:4px">Busque um balão acima ou clique em <b>+ Gás / + Ar</b> na aba <b>1. Vitrine</b>.</div>
+            <div class="small" style="margin-top:4px">Busque um balão acima ou clique em <b>+ Vazio / + Ar / + Gás</b> na aba <b>1. Vitrine</b>.</div>
           </div>`}
         </div>
 
@@ -8412,6 +8436,7 @@ async function carregarProducao() {
 }
 
 function cardKanbanProd(p, colTipo, isPers, isMont) {
+  const podeArrastar = !isPers && !isMont;
   const acaoBtn = colTipo === 'separacao'
     ? `<button class="btn sm pri" style="width:100%" onclick="avancarProd(${p.id},'separacao','concluido')">Separação pronta →</button>`
     : colTipo === 'personalizacao'
@@ -8420,9 +8445,10 @@ function cardKanbanProd(p, colTipo, isPers, isMont) {
         ? `<button class="btn sm ok" style="width:100%" onclick="avancarProd(${p.id},'montagem','concluido')">Montagem pronta ✓</button>`
         : `<span class="badge ok" style="justify-content:center;width:100%">Pronto para ${p.os_canal === 'rota' ? 'Rota' : 'Balcão'} ✓</span>`;
 
-  return `<div class="pk-card">
+  return `<div class="pk-card" ${podeArrastar ? `draggable="true" ondragstart="pkDragStart(event,${p.id})" ondragend="this.classList.remove('dragging')"` : ''}>
     <div class="between" style="gap:4px">
       <div class="row" style="gap:4px;flex-wrap:wrap">
+        ${podeArrastar ? `<span title="Arraste para outra coluna" style="color:var(--muted);font-weight:800;letter-spacing:-1px;user-select:none">⋮⋮</span>` : ''}
         <b class="mono" style="font-size:12.5px;color:var(--brand)">${esc(p.os_numero)}</b>
         <span class="badge mono" style="font-size:10px">Ped. ${esc(p.pedido_gestor || '—')}</span>
       </div>
@@ -8508,24 +8534,45 @@ function telaProducao() {
     </div>
 
     ${!d ? `<div class="card"><div class="sub">Carregando esteira de produção...</div></div>` : `
+    <div class="small" style="margin-bottom:8px;color:var(--muted)">💡 <b>Kanban interativo:</b> arraste qualquer cartão entre as colunas ou clique no botão do cartão para avançar a etapa.</div>
     <div class="prod-kanban">
-      <div class="pk-col ${isEst ? 'focus' : ''}">
+      <div class="pk-col ${isEst ? 'focus' : ''}" ondragover="event.preventDefault();this.classList.add('drop-over')" ondragleave="this.classList.remove('drop-over')" ondrop="pkDrop(event,'separacao')">
         <div class="pk-hd" style="border-color:#0284c7"><b>1. Separação · Estoque</b><span class="badge brand">${colSep.length}</span></div>
         ${colSep.map((p) => cardKanbanProd(p, 'separacao', false, false)).join('') || `<div class="small" style="text-align:center;padding:24px">Sem pendências ✓</div>`}
       </div>
-      <div class="pk-col">
+      <div class="pk-col" ondragover="event.preventDefault();this.classList.add('drop-over')" ondragleave="this.classList.remove('drop-over')" ondrop="pkDrop(event,'personalizacao')">
         <div class="pk-hd" style="border-color:#d97706"><b>2. Personalização · Vinil</b><span class="badge warn">${colPers.length}</span></div>
         ${colPers.map((p) => cardKanbanProd(p, 'personalizacao', false, false)).join('') || `<div class="small" style="text-align:center;padding:24px">Sem pendências ✓</div>`}
       </div>
-      <div class="pk-col">
+      <div class="pk-col" ondragover="event.preventDefault();this.classList.add('drop-over')" ondragleave="this.classList.remove('drop-over')" ondrop="pkDrop(event,'montagem')">
         <div class="pk-hd" style="border-color:#7c3aed"><b>3. Montagem · Balão</b><span class="badge acc">${colMont.length}</span></div>
         ${colMont.map((p) => cardKanbanProd(p, 'montagem', false, false)).join('') || `<div class="small" style="text-align:center;padding:24px">Sem pendências ✓</div>`}
       </div>
-      <div class="pk-col">
+      <div class="pk-col" ondragover="event.preventDefault();this.classList.add('drop-over')" ondragleave="this.classList.remove('drop-over')" ondrop="pkDrop(event,'prontos')">
         <div class="pk-hd" style="border-color:#047857"><b>4. Prontos / Expedição</b><span class="badge ok">${colPront.length}</span></div>
         ${colPront.map((p) => cardKanbanProd(p, 'prontos', false, false)).join('') || `<div class="small" style="text-align:center;padding:24px">Nenhum pronto ainda</div>`}
       </div>
     </div>`}`;
+}
+
+let _pkDragId = null;
+function pkDragStart(ev, id) {
+  _pkDragId = id;
+  ev.currentTarget.classList.add('dragging');
+  try { ev.dataTransfer.setData('text/plain', String(id)); } catch {}
+}
+async function pkDrop(ev, colDest) {
+  ev.preventDefault();
+  ev.currentTarget.classList.remove('drop-over');
+  const id = _pkDragId || Number(ev.dataTransfer?.getData('text/plain') || 0);
+  _pkDragId = null;
+  if (!id) return;
+  try {
+    await api(`/api/producao/${id}/etapa`, { method: 'POST', body: { coluna_destino: colDest } });
+    const nomes = { separacao: 'Separação', personalizacao: 'Personalização', montagem: 'Montagem', prontos: 'Prontos / Expedição' };
+    toast(`Cartão movido para "${nomes[colDest] || colDest}"!`, 'ok');
+    await carregarProducao();
+  } catch (e) { toast(e.message, 'err'); }
 }
 
 async function avancarProd(id, etapa, status) {

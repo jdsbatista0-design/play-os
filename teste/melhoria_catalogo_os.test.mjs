@@ -399,4 +399,21 @@ test('Frontend: renderização completa de Catálogo, Pricing, 88 Fontes, Estúd
   vm.runInContext(`S.eu = { id: 9, nome: 'Motorista', funcao: 'motorista', gestao: false, permissoes: [] }; S.aba = 'rotas'; render();`, ctx);
   const htmlMot = els.get('root').innerHTML;
   assert.ok(htmlMot.includes('Minhas Rotas') && !htmlMot.includes('>Catálogo<') && !htmlMot.includes('>Clientes<'));
+
+  // Valida ordem de preços padronizada: Vazio -> Com Ar -> Com Gás no Pricing e na Vitrine
+  const idxVazPr = htmlPricing.indexOf('Vazio / Pct (R$)');
+  const idxArPr = htmlPricing.indexOf('Com Ar (R$)');
+  const idxGasPr = htmlPricing.indexOf('Com Gás (R$)');
+  assert.ok(idxVazPr > 0 && idxArPr > idxVazPr && idxGasPr > idxArPr, 'Central de Pricing deve exibir colunas na ordem Vazio -> Com Ar -> Com Gás');
+
+  // Valida página exportável (/catalogo-cliente) com botão Voltar e ordem Vazio -> Com Ar -> Com Gás
+  const htmlExport = await Cat.paginaCatalogoExportavel(env, new URLSearchParams('precos=1'));
+  assert.ok(htmlExport.includes('← Voltar') && htmlExport.includes('voltarSistema()'), 'Catálogo exportável deve ter botão Voltar');
+  const iVazE = htmlExport.indexOf('Vazio \'');
+  const iArE = htmlExport.indexOf('Com Ar \'');
+  const iGasE = htmlExport.indexOf('Com Gás \'');
+  assert.ok(iVazE > 0 && iArE > iVazE && iGasE > iArE, 'Catálogo exportável deve exibir preços na ordem Vazio -> Com Ar -> Com Gás');
+
+  // Valida drag-and-drop do Kanban da Produção (coluna_destino)
+  assert.ok(htmlProdK.includes('ondrop="pkDrop(event,\'separacao\')"') && htmlProdK.includes('ondrop="pkDrop(event,\'prontos\')"'), 'Kanban de Produção deve suportar drag-and-drop nas 4 colunas');
 });

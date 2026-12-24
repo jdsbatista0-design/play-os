@@ -15,7 +15,7 @@ import * as OS from './os.js';
 import * as Ops from './operacoes.js';
 
 export const GRUPOS_PRICING = {
-  latex_unitario: 'Látex Unitário (Ar / Gás / Vazio)',
+  latex_unitario: 'Látex Unitário (Vazio / Com Ar / Com Gás)',
   latex_duplo: 'Látex Duplo',
   bubble_deco: 'Deco Bubble & Takahara',
   bolha_chinesa: 'Balão Bolha (Chinesa)',
@@ -400,7 +400,7 @@ async function carregarMapaPricing(env) {
   return new Map(rows.map((r) => [r.codigo, r]));
 }
 
-const FOTO_VER = '20261223c';
+const FOTO_VER = '20261223d';
 function comVersaoFoto(url) {
   if (!url || typeof url !== 'string') return url || null;
   if (url.startsWith('data:') || url.includes('?v=')) return url;
@@ -1655,6 +1655,45 @@ export async function avancarEtapaProducao(env, u, id, b = {}) {
   const row = await env.DB.prepare(`SELECT * FROM os_producao WHERE id = ?`).bind(Number(id)).first();
   if (!row) throw new Erro(404, 'Ordem de produção não encontrada.');
 
+  const colDest = String(b.coluna_destino || '').trim();
+  if (colDest) {
+    if (!['separacao', 'personalizacao', 'montagem', 'prontos'].includes(colDest)) {
+      throw new Erro(400, 'Coluna de destino inválida no Kanban.');
+    }
+    const precisaPers = Number(row.precisa_personalizacao) === 1;
+    if (colDest === 'personalizacao' && !precisaPers) {
+      throw new Erro(400, 'Esta ordem não precisa de personalização — mova direto para Montagem.');
+    }
+    const stSep = colDest === 'separacao' ? 'pendente' : 'concluido';
+    const stPers = !precisaPers ? 'nao_aplica'
+      : (colDest === 'separacao' || colDest === 'personalizacao') ? 'pendente' : 'concluido';
+    const stMont = colDest === 'prontos' ? 'concluido' : 'pendente';
+
+    await env.DB.prepare(`
+      UPDATE os_producao
+      SET status_separacao=?, separado_por=CASE WHEN ?='concluido' THEN COALESCE(separado_por, ?) ELSE NULL END,
+          separado_em=CASE WHEN ?='concluido' THEN COALESCE(separado_em, datetime('now')) ELSE NULL END,
+          status_personalizacao=?, personalizado_por=CASE WHEN ?='concluido' THEN COALESCE(personalizado_por, ?) ELSE NULL END,
+          personalizado_em=CASE WHEN ?='concluido' THEN COALESCE(personalizado_em, datetime('now')) ELSE NULL END,
+          status_montagem=?, montado_por=CASE WHEN ?='concluido' THEN COALESCE(montado_por, ?) ELSE NULL END,
+          montado_em=CASE WHEN ?='concluido' THEN COALESCE(montado_em, datetime('now')) ELSE NULL END,
+          atualizado_em=datetime('now')
+      WHERE id=?
+    `).bind(
+      stSep, stSep, u.id, stSep,
+      stPers, stPers, u.id, stPers,
+      stMont, stMont, u.id, stMont,
+      row.id,
+    ).run();
+
+    const novo = await env.DB.prepare(`SELECT * FROM os_producao WHERE id = ?`).bind(row.id).first();
+    const tudoPronto = novo.status_separacao === 'concluido'
+      && novo.status_montagem === 'concluido'
+      && (novo.status_personalizacao === 'nao_aplica' || novo.status_personalizacao === 'concluido');
+    await registrar(env, u.id, 'producao_kanban_mover', `OS#${novo.os_id}`, `${novo.titulo} -> coluna ${colDest}`);
+    return { ...novo, pronto_expedicao: tudoPronto };
+  }
+
   const etapa = String(b.etapa || '').trim();
   const status = ['pendente', 'em_andamento', 'concluido'].includes(b.status) ? b.status : 'concluido';
   if (!['separacao', 'personalizacao', 'montagem'].includes(etapa)) {
@@ -1892,6 +1931,8 @@ export async function paginaCatalogoExportavel(env, q = null) {
   .brand small{opacity:.85;font-size:12.5px}
   .act{display:flex;gap:8px;flex-wrap:wrap}
   .btn{border:0;border-radius:10px;padding:9px 14px;font-weight:700;font-size:13px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+  .btn.back{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.32)}
+  .btn.back:hover{background:rgba(255,255,255,.25)}
   .btn.pdf{background:#f58220;color:#fff}
   .btn.wpp{background:#16a34a;color:#fff}
   .wrap{max-width:1180px;margin:0 auto;padding:16px 18px 40px}
@@ -1938,6 +1979,7 @@ export async function paginaCatalogoExportavel(env, q = null) {
       </div>
     </div>
     <div class="act">
+      <button class="btn back" onclick="voltarSistema()">← Voltar</button>
       <button class="btn pdf" onclick="mostrarTodosEImprimir()">🖨 Salvar PDF / Imprimir</button>
       <a class="btn wpp" href="https://wa.me/?text=${encodeURIComponent('Olá Play Balão! Gostaria de fazer um orçamento pelo catálogo digital.')}" target="_blank" rel="noopener">💬 Pedir Orçamento</a>
     </div>
@@ -2002,13 +2044,18 @@ function desenhar() {
     + '<div class="mt">Cód. ' + p.cod + (p.cor ? ' · ' + p.cor : '') + '</div>'
     + (p.sust ? '<div class="st">⏱ ' + p.sust + '</div>' : '')
     + '<div class="prs">'
-    + (p.gas != null ? '<span class="pc g">Gás ' + brl(p.gas) + '</span>' : '')
-    + (p.ar != null ? '<span class="pc a">Ar ' + brl(p.ar) + '</span>' : '')
     + (p.vaz != null ? '<span class="pc">Vazio ' + brl(p.vaz) + '</span>' : '')
+    + (p.ar != null ? '<span class="pc a">Com Ar ' + brl(p.ar) + '</span>' : '')
+    + (p.gas != null ? '<span class="pc g">Com Gás ' + brl(p.gas) + '</span>' : '')
     + '</div></div></div>').join('') || '<div style="grid-column:1/-1;text-align:center;padding:30px;color:#64748b">Nenhum produto encontrado.</div>';
   document.getElementById('more-wrap').innerHTML = filtradosAtual.length > lim
     ? '<button class="btn pdf" onclick="lim+=60;desenhar()">Carregar mais (' + (filtradosAtual.length - lim) + ' restantes)</button>'
     : '';
+}
+function voltarSistema() {
+  if (window.opener && !window.opener.closed) { window.close(); return; }
+  if (document.referrer && document.referrer.startsWith(location.origin)) { history.back(); return; }
+  location.href = '/#/catalogo/produtos';
 }
 function mostrarTodosEImprimir() {
   lim = Math.min(filtradosAtual.length, 300);
