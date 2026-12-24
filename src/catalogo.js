@@ -154,7 +154,7 @@ export async function garantirCatalogoPopulado(env) {
         p.foto_url || `/catalogo/prod/${p.codigo}.jpg`, p.esgotado ? 1 : 0, p.obs || null,
       )
     );
-    await executarEmLotes(db, ops, 50);
+    await executarEmLotes(db, ops, 100);
     await db.prepare(`UPDATE catalogo_produtos SET marca = 'Play Balão' WHERE lower(marca) LIKE '%butterfly%'`).run();
   }
 
@@ -172,7 +172,7 @@ export async function garantirCatalogoPopulado(env) {
         m.foto_real || null, m.pagina_caderno || null,
       )
     );
-    await executarEmLotes(db, ops, 40);
+    await executarEmLotes(db, ops, 80);
   }
 
   _populadoPorDb.add(db);
