@@ -1,0 +1,22 @@
+PASTA DE FOTOS REAIS DO CATÁLOGO — PLAY BALÃO
+=============================================
+
+Coloque aqui as fotos reais da loja (.jpg, .jpeg, .png ou .webp):
+
+1. Para DECORAÇÕES (DEC-001 até DEC-178):
+   Coloque na pasta  decoracoes\  com o código no nome do arquivo.
+   Exemplos:
+     decoracoes\DEC-005.jpg
+     decoracoes\DEC-018.png
+
+2. Para PRODUTOS / BALÕES INDIVIDUAIS (código SKU):
+   Coloque na pasta  produtos\  com o código SKU no nome do arquivo.
+   Exemplos:
+     produtos\197127.jpg
+     produtos\924041.png
+
+Dica: se preferir, pode jogar as fotos soltas direto nesta pasta principal
+que o importador identifica automaticamente pelo código (DEC-XXX ou números do SKU).
+
+Quando terminar de colocar as fotos, é só avisar aqui no chat para eu
+organizar, padronizar e atualizar o catálogo automaticamente!

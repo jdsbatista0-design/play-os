@@ -7164,7 +7164,7 @@ function telaCatalogo() {
     ? 'Digite a frase do cliente para testar ao vivo em qualquer uma das 88 fontes'
     : isMont
       ? 'Composição e instruções de montagem das 178 decorações oficiais'
-      : 'Escolha os balões na vitrine → monte o orçamento na hora (com foto IA se o cliente pedir) → gere o código ORC e envie no WhatsApp';
+      : 'Escolha os balões na vitrine → monte o orçamento na hora → gere o código ORC (ou efetive direto para a Produção)';
 
   return `
     <div class="between" style="margin-bottom:12px;gap:10px;flex-wrap:wrap">
@@ -7680,8 +7680,7 @@ async function abrirDetalheModelo(codigo) {
           <button class="btn sm" onclick="copiar('${esc(m.codigo)}','Código ${esc(m.codigo)} copiado p/ o Gestor!')">Copiar ${esc(m.codigo)}</button>
         </div>
         <div class="row" style="gap:6px;flex-wrap:wrap">
-          ${!m.esgotado ? `<button class="btn sm" onclick="carregarModeloNoConfigurador('${esc(m.codigo)}')">✨ Personalizar no Montador IA</button>
-          <button class="btn sm pri" onclick='addCarrinhoCat(${JSON.stringify({ tipo: 'modelo', codigo: m.codigo, nome: m.nome, foto_url: m.foto_real || m.foto_sku_destaque || '', modo: m.usa_gas ? 'gas' : 'ar', preco_unit: m.preco_venda }).replace(/'/g, '&#39;')});fecharModal()'>+ Adicionar à Montagem</button>` : ''}
+          ${!m.esgotado ? `<button class="btn sm pri" onclick="carregarModeloNoConfigurador('${esc(m.codigo)}')">🎨 Personalizar e Montar Orçamento →</button>` : ''}
         </div>
       </div>`, { wide: true });
   } catch (e) { toast(e.message, 'err'); }
@@ -8223,80 +8222,69 @@ function renderCatConfigurador() {
         </div>
       </div>
 
-      <!-- COLUNA DIREITA: PRÉVIA VISUAL + SIMULAÇÃO IA SOB DEMANDA ("COMO VAI FICAR?") -->
+      <!-- COLUNA DIREITA: PRÉVIA VISUAL PADRÃO PLAY BALÃO + FOTO DE REFERÊNCIA OPCIONAL -->
       <div class="cfg-stage">
-        <div class="cfg-canvas">
-          ${c.gerando ? `<div style="text-align:center;padding:30px"><b>✨ Gerando foto realista da decoração...</b><div class="small" style="margin-top:6px">A OpenAI está montando a foto usando apenas os ${c.itens.length} item(ns) reais do estoque</div></div>`
-            : c.imagem_ia ? `<img class="ia-hero" src="${esc(c.imagem_ia)}" alt="Simulação realista da decoração" style="cursor:zoom-in" onclick="verImagemAmpliada('${esc(c.imagem_ia)}','Simulação IA · Play Balão')">`
-            : c.itens.length ? `
-              <div class="small" style="font-weight:700;color:var(--brand);margin-bottom:10px">Prévia dos itens selecionados (${qtdTotal})</div>
-              <div class="cfg-mini-stage">
-                ${c.itens.map((it) => `<div class="cfg-mini-tile">
-                  ${it.foto_url ? `<img src="${esc(it.foto_url)}" alt="${esc(it.nome)}">` : ''}
-                  <div style="font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${it.qtd}× ${esc(it.nome)}</div>
-                  <div class="small" style="font-size:10px">${it.modo === 'gas' ? 'Gás' : it.modo === 'vazio' ? 'Vazio' : 'Ar'}</div>
-                </div>`).join('')}
-              </div>
-              ${c.personalizacao ? `<div class="cfg-pers-badge" style="${c.cor_hex === '#ffffff' ? 'background:#1e293b;color:#fff' : ''}">
-                <div class="small" style="${c.cor_hex === '#ffffff' ? 'color:#93c5fd' : ''}">Fonte #${fonteObj.numero} (${esc(fonteObj.nome)}) · Vinil ${esc(c.cor_vinil)}</div>
-                <div class="cfg-fprev" style="font-family:${fonteObj.web_font};font-size:30px;color:${c.cor_hex};margin-top:2px">${esc(c.texto || 'Parabéns Ana!')}</div>
-              </div>` : ''}
-            ` : `<div style="text-align:center;color:var(--muted);padding:34px 20px">
-              <div style="font-size:30px;margin-bottom:6px">🎈</div>
-              <b>Prévia visual do orçamento</b>
-              <div class="small" style="margin-top:5px">Conforme você adiciona balões à esquerda, eles aparecem aqui ao vivo. Se o cliente pedir para ver montado, clique em <b>Gerar Foto com IA</b> abaixo.</div>
-            </div>`}
+        <div class="pb-studio-stage" style="border-radius:14px 14px 0 0;min-height:330px;justify-content:center;padding:54px 16px 20px">
+          <div class="pb-studio-logo"><img src="/logo.png" alt="Play Balão"></div>
+          ${c.imagem_ia ? `
+            <img class="ia-hero" src="${esc(c.imagem_ia)}" alt="Foto de referência da decoração" style="max-height:290px;border-radius:12px;cursor:zoom-in;box-shadow:0 10px 28px rgba(0,0,0,.35)" onclick="verImagemAmpliada('${esc(c.imagem_ia)}','Foto de referência · Play Balão')">
+          ` : c.itens.length ? `
+            <div style="font-size:11.5px;font-weight:700;color:#f3d9a4;margin-bottom:10px;text-transform:uppercase;letter-spacing:.4px">${esc(c.formato)} · ${qtdTotal} item(ns)</div>
+            <div class="cfg-mini-stage" style="width:100%">
+              ${c.itens.map((it) => `<div class="cfg-mini-tile" style="background:rgba(255,255,255,.96);color:var(--ink)">
+                ${it.foto_url ? `<img src="${esc(it.foto_url)}" alt="${esc(it.nome)}">` : ''}
+                <div style="font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${it.qtd}× ${esc(it.nome)}</div>
+                <div class="small" style="font-size:10px">${it.modo === 'vazio' ? 'Vazio' : it.modo === 'gas' ? 'Com Gás' : 'Com Ar'}</div>
+              </div>`).join('')}
+            </div>
+            ${c.personalizacao ? `<div class="cfg-pers-badge" style="margin-top:10px;background:${c.cor_hex === '#ffffff' ? 'rgba(15,23,42,.85)' : 'rgba(255,255,255,.96)'};color:${c.cor_hex === '#ffffff' ? '#fff' : '#0f172a'};width:100%">
+              <div class="small" style="${c.cor_hex === '#ffffff' ? 'color:#93c5fd' : 'color:#475569'}">Fonte #${fonteObj.numero} (${esc(fonteObj.nome)}) · Vinil ${esc(c.cor_vinil)}</div>
+              <div class="cfg-fprev" style="font-family:${fonteObj.web_font};font-size:30px;color:${c.cor_hex};margin-top:2px">${esc(c.texto || 'Parabéns Ana!')}</div>
+            </div>` : ''}
+          ` : `<div style="text-align:center;color:#cbd5e1;padding:26px 14px">
+            <div style="font-size:30px;margin-bottom:6px">🎈</div>
+            <b style="color:#fff">Prévia Oficial · Play Balão</b>
+            <div class="small" style="margin-top:5px;color:#cbd5e1">Adicione balões à esquerda ou escolha uma decoração pronta na aba <b>2. Decorações &amp; Arranjos</b> para montar o orçamento.</div>
+          </div>`}
         </div>
 
         <div style="padding:14px;background:#fafbfd">
-          <div class="between" style="margin-bottom:8px">
-            <b style="font-size:13.5px;color:var(--brand)">✨ Cliente pediu foto de como vai ficar? (IA)</b>
-            ${c.imagem_ia ? `<a class="btn xs" href="${esc(c.imagem_ia)}" download="simulacao-play-balao.png">Baixar foto</a>` : ''}
+          <div class="between" style="margin-bottom:8px;gap:6px;flex-wrap:wrap">
+            <b style="font-size:13.5px;color:var(--brand)">Formato & Foto de Referência</b>
+            ${c.imagem_ia ? `<div class="row" style="gap:5px"><a class="btn xs" href="${esc(c.imagem_ia)}" download="referencia-play-balao.jpg">Baixar foto</a><button type="button" class="btn xs ghost" style="color:var(--err)" onclick="S.cfgStudio.imagem_ia='';render()">Remover foto</button></div>` : ''}
           </div>
-          <div class="small" style="margin-bottom:6px">Formato do arranjo na foto:</div>
           <div class="row" style="gap:5px;flex-wrap:wrap;margin-bottom:10px">
             ${FORMATOS_CFG.slice(0, 6).map((fm) => `<button type="button" class="btn xs ${c.formato === fm.nome ? 'pri' : ''}" onclick="S.cfgStudio.formato='${esc(fm.nome)}';render()">${esc(fm.nome.replace(' Flutuante de Loja', '').replace(' Desconstruído', '').replace(' 24" Personalizado', '').replace(' c/ Confete', '').replace(' com Balões', ''))}</button>`).join('')}
           </div>
-          <div class="row" style="gap:6px">
-            <input class="input" style="flex:1;font-size:13px" value="${esc(c.ajuste_cliente)}" placeholder="Detalhe opcional (ex.: degradê rosa e ouro, laço branco)..." oninput="S.cfgStudio.ajuste_cliente=this.value">
-            <button type="button" class="btn sm pri" ${c.gerando || !c.itens.length ? 'disabled' : ''} onclick="simularCfgStudioIA()">${c.gerando ? 'Gerando...' : (c.imagem_ia ? '↻ Refazer Foto IA' : '✨ Gerar Foto IA')}</button>
+          <div class="field" style="margin:0">
+            <label style="font-size:12px">📷 Anexar foto real de referência para este orçamento (opcional)</label>
+            <input class="input" type="file" accept="image/*" style="font-size:12.5px;padding:6px" onchange="anexarFotoRefCfg(this)">
           </div>
-          <div class="small" style="margin-top:6px">A IA usa <b>exclusivamente</b> os balões disponíveis selecionados à esquerda (jamais inventa item fora de estoque).</div>
         </div>
       </div>
     </div>`;
 }
 
-async function simularCfgStudioIA() {
-  const c = S.cfgStudio;
-  const prods = c.itens.filter((x) => (x.tipo || 'produto') === 'produto');
-  if (!prods.length) return toast('Adicione pelo menos 1 balão individual da aba Produtos (ou Passos 2 e 3) para simular a foto com IA.', 'err');
-  c.gerando = true;
-  render();
-  try {
-    const quantidades = {};
-    for (const it of prods) quantidades[it.codigo] = { qtd: it.qtd, modo: it.modo };
-    const r = await api('/api/catalogo/gerar-exemplo-ia', {
-      method: 'POST',
-      body: {
-        codigos: prods.map((x) => x.codigo),
-        quantidades,
-        estilo_arranjo: c.formato,
-        acabamento: c.acabamento,
-        fonte_numero: c.personalizacao ? Number(c.fonte_numero) : null,
-        texto_personalizacao: c.personalizacao ? c.texto : null,
-        cor_personalizacao: c.personalizacao ? c.cor_vinil : null,
-        ajuste_cliente: c.ajuste_cliente || null,
-      },
-    });
-    c.imagem_ia = r.imagem;
-    toast('Simulação realista atualizada!', 'ok');
-  } catch (e) {
-    toast(e.message, 'err');
-  } finally {
-    c.gerando = false;
-    render();
-  }
+function anexarFotoRefCfg(inp) {
+  const f = inp?.files?.[0];
+  if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const cv = document.createElement('canvas');
+      const max = 960;
+      const sc = Math.min(1, max / Math.max(img.width || 1, img.height || 1));
+      cv.width = Math.max(1, Math.round(img.width * sc));
+      cv.height = Math.max(1, Math.round(img.height * sc));
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      S.cfgStudio.imagem_ia = cv.toDataURL('image/jpeg', 0.84);
+      toast('Foto de referência anexada ao orçamento!', 'ok');
+      render();
+    };
+    img.src = rd.result;
+  };
+  rd.readAsDataURL(f);
 }
 
 async function salvarConfiguradorParaCliente(irDiretoProducao = false) {
@@ -8553,75 +8541,6 @@ async function salvarSelecaoCliente(f) {
     if (S.aba === 'catalogo' && S.catSub === 'selecoes') carregarCatalogo('selecoes');
     else render();
   } catch (e) { toast(e.message, 'err'); }
-}
-
-// ---------- ETAPA 4: ESTÚDIO IA REALISTA (OPENAI gpt-image-1 · SOMENTE ESTOQUE REAL) ----------
-let _iaImgAtual = '';
-function abrirEstudioIA() {
-  const prods = S.catCarrinho.filter((x) => x.tipo === 'produto');
-  _iaImgAtual = '';
-  abrirModal(`
-    <div class="dh">
-      <div><h3>✨ Estúdio de Arte Realista (OpenAI)</h3><div class="small">Gera prévia fotográfica usando EXCLUSIVAMENTE os itens disponíveis selecionados do catálogo</div></div>
-      <button class="btn xs ghost" onclick="fecharModal()">Fechar</button>
-    </div>
-    <div class="db">
-      ${prods.length ? `<div class="card" style="padding:10px;margin-bottom:10px;background:#f8fafc">
-        <div class="small" style="font-weight:700;margin-bottom:6px">Itens reais do estoque incluídos nesta arte (${prods.length}):</div>
-        <div class="row" style="gap:6px;flex-wrap:wrap">${prods.map((p) => `<span class="badge brand">${esc(p.codigo)} · ${esc(p.nome)}</span>`).join('')}</div>
-      </div>` : `<div class="card" style="padding:10px;margin-bottom:10px;background:var(--warn-bg);color:var(--warn)"><b>Dica:</b> Selecione produtos disponíveis na aba <b>Produtos</b> clicando em "+ Gás" ou "+ Ar", ou digite abaixo os códigos reais separados por vírgula.</div>`}
-      <form id="form-ia-est" onsubmit="event.preventDefault();executarEstudioIA(this)">
-        <div class="grid g2" style="gap:8px">
-          <div class="field"><label>Códigos reais do catálogo *</label><input class="input mono" name="codigos" value="${esc(prods.map((p) => p.codigo).join(', '))}" placeholder="Ex.: 925086, 251430" required></div>
-          <div class="field"><label>Estilo do arranjo</label><input class="input" name="estilo_arranjo" value="Buquê de balões profissional de loja com fitilhos e pesinho" placeholder="Ex.: Buquê, Arco orgânico, Centro de mesa"></div>
-          <div class="field"><label>Fonte Nº (1–88, opcional)</label><input class="input mono" name="fonte_numero" type="number" min="1" max="88" placeholder="Ex.: 31"></div>
-          <div class="field"><label>Texto no balão (opcional)</label><input class="input" name="texto_personalizacao" placeholder="Ex.: Parabéns Ana!"></div>
-          <div class="field"><label>Cor do vinil (opcional)</label><input class="input" name="cor_personalizacao" placeholder="Ex.: Dourado"></div>
-          <div class="field"><label>Detalhes de montagem</label><input class="input" name="observacoes" placeholder="Ex.: Base com 8 balões 5&quot; na cor branca"></div>
-        </div>
-        <div class="row" style="justify-content:flex-end;gap:8px;margin-top:8px">
-          <button type="submit" id="btn-ia-gerar" class="btn sm pri">✨ Gerar prévia realista (OpenAI)</button>
-        </div>
-      </form>
-      <div id="ia-preview-box" style="margin-top:12px"></div>
-    </div>`, { wide: true });
-}
-
-async function executarEstudioIA(f) {
-  const b = Object.fromEntries(new FormData(f).entries());
-  const codigos = String(b.codigos || '').split(/[,\s;]+/).map((x) => x.trim()).filter(Boolean);
-  const btn = document.getElementById('btn-ia-gerar');
-  const box = document.getElementById('ia-preview-box');
-  if (btn) { btn.disabled = true; btn.textContent = 'Gerando foto realista... (aguarde ~15s)'; }
-  if (box) box.innerHTML = `<div class="card" style="text-align:center;padding:24px"><div class="sub">Criando prévia fotográfica realista com OpenAI usando somente os itens selecionados...</div></div>`;
-  try {
-    const r = await api('/api/catalogo/gerar-exemplo-ia', {
-      method: 'POST',
-      body: {
-        codigos,
-        estilo_arranjo: b.estilo_arranjo,
-        fonte_numero: b.fonte_numero ? Number(b.fonte_numero) : null,
-        texto_personalizacao: b.texto_personalizacao,
-        cor_personalizacao: b.cor_personalizacao,
-        observacoes: b.observacoes,
-      },
-    });
-    _iaImgAtual = r.imagem;
-    if (box) box.innerHTML = `
-      <div class="card" style="text-align:center;padding:12px">
-        <img src="${esc(r.imagem)}" style="max-width:100%;max-height:420px;border-radius:12px;border:1px solid var(--line)">
-        <div class="row" style="justify-content:center;gap:8px;margin-top:10px;flex-wrap:wrap">
-          <a class="btn sm" href="${esc(r.imagem)}" download="previa-play-balao.png">Baixar foto</a>
-          ${S.catCarrinho.length ? `<button type="button" class="btn sm pri" onclick="abrirModalSelecaoCliente(_iaImgAtual)">Salvar no Link p/ Cliente (ORC)</button>` : ''}
-        </div>
-      </div>`;
-    toast('Prévia realista gerada!', 'ok');
-  } catch (e) {
-    if (box) box.innerHTML = `<div class="card" style="background:var(--err-bg);color:var(--err)">${esc(e.message)}</div>`;
-    toast(e.message, 'err');
-  } finally {
-    if (btn) { btn.disabled = false; btn.textContent = '✨ Gerar prévia realista (OpenAI)'; }
-  }
 }
 
 // ---------- ETAPA 3: PRODUÇÃO EM KANBAN ESTEIRA (4 COLUNAS REAIS) ----------

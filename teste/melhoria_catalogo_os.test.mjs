@@ -234,51 +234,13 @@ test('Etapa 3: OS Unificada (Gás + Balão Cheio no mesmo Pedido do Gestor) e Fi
   assert.equal(osList.itens[0].status_montagem, 'concluido');
 });
 
-test('Etapa 4: Estúdio IA Realista (OpenAI gpt-image-1) bloqueia esgotados e gera foto realista com estoque real', async () => {
-  const { env, uGestao, uVendas } = await prepararBase({ OPENAI_API_KEY: 'sk-test-fake' });
-
-  const prods = await Cat.listarProdutos(env, uVendas, new URLSearchParams('limit=5'));
-  const pOk = prods.itens[0];
-  const esg = await Cat.listarProdutos(env, uGestao, new URLSearchParams('disponibilidade=esgotados&limit=5'));
-  const pEsg = esg.itens[0];
-
-  // Bloqueia item esgotado
-  await assert.rejects(
-    () => Cat.gerarExemploIA(env, uVendas, { codigos: [pEsg.codigo] }),
-    /ESGOTADO/i
-  );
-
-  // Bloqueia sem OPENAI_API_KEY
-  const envSemChave = { DB: env.DB };
-  await assert.rejects(
-    () => Cat.gerarExemploIA(envSemChave, uVendas, { codigos: [pOk.codigo] }),
-    /OPENAI_API_KEY/
-  );
-
-  // Chamada mockada à OpenAI verifica modelo gpt-image-1 e prompt estritamente restrito ao estoque real
-  let bodyEnviado = null;
-  const fakeFetch = async (url, init) => {
-    assert.equal(url, 'https://api.openai.com/v1/images/generations');
-    bodyEnviado = JSON.parse(init.body);
-    return {
-      ok: true,
-      status: 200,
-      json: async () => ({ data: [{ b64_json: 'iVBORw0KGgoAAAANSUhEUg==' }] }),
-    };
-  };
-
-  const iaRes = await Cat.gerarExemploIA(env, uVendas, {
-    codigos: [pOk.codigo],
-    estilo_arranjo: 'Buquê de mesa elegante',
-    fonte_numero: 31,
-    texto_personalizacao: 'Parabéns!',
-  }, fakeFetch);
-
-  assert.equal(iaRes.ok, true);
-  assert.equal(iaRes.modelo_ia, 'gpt-image-1');
-  assert.ok(iaRes.imagem.startsWith('data:image/png;base64,'));
-  assert.equal(bodyEnviado.model, 'gpt-image-1');
-  assert.ok(bodyEnviado.prompt.includes(pOk.nome) && bodyEnviado.prompt.includes('Great vibes') && bodyEnviado.prompt.includes('PROIBIDO estilo desenho animado'));
+test('Etapa 4: Catálogo sem dependência de GPT/OpenAI e decorações no Padrão Play Balão', async () => {
+  const { env, uGestao } = await prepararBase();
+  const mods = await Cat.listarModelos(env, uGestao);
+  const comFotoStudio = mods.itens.filter((m) => String(m.foto_real || '').includes('/catalogo/decoracoes/DEC-'));
+  assert.ok(comFotoStudio.length >= 11, `Esperava ao menos 11 decorações com foto padrão Play Balão, achou ${comFotoStudio.length}`);
+  const html = fs.readFileSync(new URL('../src/pagina.html', import.meta.url), 'utf8');
+  assert.ok(!html.includes('OPENAI_API_KEY') && !html.includes('gpt-image-1') && !html.includes('OpenAI'), 'Sistema não deve conter dependências de OpenAI/GPT');
 });
 
 test('Frontend: renderização completa de Catálogo, Pricing, 88 Fontes, Estúdio IA, OS Mista e Produção por perfil', async () => {
@@ -366,9 +328,6 @@ test('Frontend: renderização completa de Catálogo, Pricing, 88 Fontes, Estúd
   `, ctx);
   const modalMista = els.get('modal-root').innerHTML;
   assert.ok(modalMista.includes('Buscar no catálogo') && modalMista.includes('Também leva pacotes/balões vazios do Gestor'));
-
-  vm.runInContext(`abrirEstudioIA();`, ctx);
-  assert.ok(els.get('modal-root').innerHTML.includes('Estúdio de Arte Realista (OpenAI)'));
 
   // Valida seleção unificada (1 único carrinho) + barra nunca vaza para Produção + botão claro "Ver itens e montar"
   vm.runInContext(`

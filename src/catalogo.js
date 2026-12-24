@@ -1,5 +1,5 @@
 // Módulo unificado: Central de Pricing, Catálogo Digital (1.323 SKUs + 178 receitas reais + 88 fontes),
-// OS Unificada (Gás + Balão Cheio/Decoração), Filas de Produção por Setor e Estúdio IA Realista (OpenAI).
+// OS Unificada (Gás + Balão Cheio/Decoração) e Filas de Produção por Setor (Kanban).
 
 import { Erro } from './util.js';
 import { pode, registrar, tokenAleatorio } from './acesso.js';
@@ -400,8 +400,20 @@ async function carregarMapaPricing(env) {
   return new Map(rows.map((r) => [r.codigo, r]));
 }
 
-const FOTO_VER = '20261223e';
-const FOTOS_DECOR_STUDIO = new Set(['DEC-001', 'DEC-002', 'DEC-003', 'DEC-004']);
+const FOTO_VER = '20261223f';
+const FOTOS_DECOR_STUDIO = {
+  'DEC-001': '/catalogo/decoracoes/DEC-001.jpg',
+  'DEC-002': '/catalogo/decoracoes/DEC-002.jpg',
+  'DEC-003': '/catalogo/decoracoes/DEC-003.jpg',
+  'DEC-004': '/catalogo/decoracoes/DEC-004.jpg',
+  'DEC-005': '/catalogo/decoracoes/DEC-005.jpg',
+  'DEC-006': '/catalogo/decoracoes/DEC-006.jpg',
+  'DEC-008': '/catalogo/decoracoes/DEC-008.jpg',
+  'DEC-009': '/catalogo/decoracoes/DEC-009.jpg',
+  'DEC-010': '/catalogo/decoracoes/DEC-010.jpg',
+  'DEC-011': '/catalogo/decoracoes/DEC-011.jpg',
+  'DEC-012': '/catalogo/decoracoes/DEC-012.jpg',
+};
 function comVersaoFoto(url) {
   if (!url || typeof url !== 'string') return url || null;
   if (url.startsWith('data:') || url.includes('?v=')) return url;
@@ -885,7 +897,7 @@ function calcularModelo(row, pricingMap, prodMap, fotoIdx = null) {
     preco_composicao: precoComposicao,
     preco_tabela: precoTabela,
     preco_venda: precoVenda,
-    foto_real: row.foto_real || (FOTOS_DECOR_STUDIO.has(row.codigo) ? comVersaoFoto(`/catalogo/decoracoes/${row.codigo}.jpg`) : null),
+    foto_real: row.foto_real || (FOTOS_DECOR_STUDIO[row.codigo] ? comVersaoFoto(FOTOS_DECOR_STUDIO[row.codigo]) : null),
     foto_sku_destaque: fotoSkuFallback,
     fotos_preview: fotosPreview,
     esgotado: Number(row.esgotado) === 1,
@@ -1738,134 +1750,6 @@ export async function avancarEtapaProducao(env, u, id, b = {}) {
 
   await registrar(env, u.id, `producao_${etapa}`, `OS#${novo.os_id}`, `${novo.titulo} · ${etapa} -> ${status}`);
   return { ...novo, pronto_expedicao: tudoPronto };
-}
-
-// =====================================================================
-// ETAPA 4 — ESTÚDIO IA REALISTA (OPENAI gpt-image-1 · SOMENTE ESTOQUE REAL)
-// =====================================================================
-
-export async function gerarExemploIA(env, u, b = {}, fetchImpl = fetch) {
-  exigirCatalogo(u);
-  await garantirCatalogoPopulado(env);
-
-  const codigos = Array.isArray(b.codigos)
-    ? [...new Set(b.codigos.map((x) => String(x || '').trim()).filter(Boolean))].slice(0, 12)
-    : [];
-  const modeloCodigo = limpo(b.modelo_codigo)?.toUpperCase() || null;
-
-  if (!codigos.length && !modeloCodigo) {
-    throw new Erro(400, 'Selecione pelo menos 1 produto real do catálogo para gerar a prévia com IA.');
-  }
-
-  const itensUsados = [];
-  if (codigos.length) {
-    const ph = codigos.map(() => '?').join(',');
-    const rows = (await env.DB.prepare(`SELECT * FROM catalogo_produtos WHERE codigo IN (${ph}) AND ativo = 1`).bind(...codigos).all()).results || [];
-    const map = new Map(rows.map((r) => [r.codigo, r]));
-    for (const c of codigos) {
-      const r = map.get(c);
-      if (!r) throw new Erro(400, `Produto ${c} não existe no catálogo da Play Balão.`);
-      if (Number(r.esgotado) === 1) {
-        throw new Erro(400, `O produto ${r.codigo} (${r.nome}) está ESGOTADO e não pode entrar na arte de exemplo.`);
-      }
-      itensUsados.push(r);
-    }
-  }
-
-  let modeloInfo = null;
-  if (modeloCodigo) {
-    const m = await detalheModelo(env, u, modeloCodigo);
-    if (m.esgotado) throw new Erro(400, `O modelo ${m.codigo} está ESGOTADO e não pode gerar arte de exemplo.`);
-    modeloInfo = m;
-  }
-
-  const apiKey = env?.OPENAI_API_KEY;
-  if (!apiKey) {
-    throw new Erro(400, 'Chave da OpenAI (OPENAI_API_KEY) não configurada neste ambiente. Configure com "npx wrangler secret put OPENAI_API_KEY" (ou variável de ambiente local) para gerar fotos realistas.');
-  }
-
-  const fonteNumero = b.fonte_numero ? Number(b.fonte_numero) : null;
-  const fonte = fonteNumero
-    ? await env.DB.prepare(`SELECT numero, nome, estilo FROM catalogo_fontes WHERE numero = ?`).bind(fonteNumero).first()
-    : null;
-
-  const estiloArranjo = limpo(b.estilo_arranjo) || (modeloInfo ? modeloInfo.categoria_nome : 'buquê / arranjo de balões de estúdio');
-  const textoPers = limpo(b.texto_personalizacao);
-  const corPers = limpo(b.cor_personalizacao);
-  const acabamento = limpo(b.acabamento);
-  const ajusteCliente = limpo(b.ajuste_cliente);
-  const obsExtra = limpo(b.observacoes);
-  const qtdPorCod = (b.quantidades && typeof b.quantidades === 'object') ? b.quantidades : {};
-
-  const listaDesc = itensUsados.map((p) => {
-    const qInfo = qtdPorCod[p.codigo];
-    const qStr = qInfo?.qtd ? `${qInfo.qtd}x ` : '';
-    const modoStr = qInfo?.modo === 'gas' ? ' [cheio com Gás Hélio flutuando]' : qInfo?.modo === 'ar' ? ' [cheio com Ar na base/estrutura]' : '';
-    return `- ${qStr}${p.nome} (Marca ${p.marca}, acabamento ${p.linha_tipo}${p.tamanho ? ', tamanho ' + p.tamanho : ''}${p.cor ? ', cor ' + p.cor : ''})${modoStr}`;
-  });
-  if (modeloInfo) {
-    listaDesc.push(`- Estrutura base do modelo ${modeloInfo.codigo}: ${modeloInfo.nome}${modeloInfo.descricao ? ' (' + modeloInfo.descricao + ')' : ''}`);
-  }
-
-  const prompt = [
-    'Fotografia comercial hiper-realista de estúdio no PADRÃO VISUAL OFICIAL DA PLAY BALÃO:',
-    '- FUNDO & ILUMINAÇÃO: fundo azul-marinho escuro elegante de estúdio (#0E2238) com suaves luzes bokeh douradas desfocadas nas laterais e piso cinza-escuro levemente reflexivo.',
-    '- MARCA: pequeno semicírculo branco limpo no topo central contendo a marca "PLAY BALÃO" com 3 balõezinhos coloridos.',
-    '- COMPARATIVO HUMANO DE ESCALA: à direita da decoração, em pé no mesmo piso, uma mulher brasileira sorridente usando vestido midi creme/bege elegante (altura real 1,65 m) para o cliente ter referência exata de tamanho.',
-    '- REFERÊNCIA DE MEDIDAS: linhas técnicas finas bege/douradas com setas indicando a altura total real estimada da montagem em metros (ex.: "TOTAL 2,20 m") e altura do destaque principal.',
-    `- MONTAGEM REAL: no centro-esquerda, monte um(a) ${estiloArranjo} usando EXCLUSIVAMENTE os balões reais listados abaixo (não invente personagens, cores ou balões extras fora desta lista):`,
-    ...listaDesc,
-    acabamento ? `- BASE E ACABAMENTO: ${acabamento}.` : '',
-    textoPers
-      ? `- PERSONALIZAÇÃO EM VINIL: adesivo recortado aplicado no balão principal escrito exatamente "${textoPers}"${fonte ? `, em tipografia estilo ${fonte.estilo} semelhante à fonte "${fonte.nome}"` : ''}${corPers ? `, na cor ${corPers}` : ''}.`
-      : '- Sem texto extra nos balões, exceto a estampa original dos próprios balões selecionados.',
-    ajusteCliente ? `- AJUSTE DO CLIENTE: ${ajusteCliente}.` : '',
-    obsExtra ? `- DETALHES EXTRAS: ${obsExtra}.` : '',
-    'Textura hiper-realista de látex, brilho metálico real em foil, transparência cristalina em bubbles/bolhas, fitilhos finos e acabamento impecável de loja profissional. PROIBIDO estilo desenho animado, ilustração vetorial ou clipart; deve parecer fotografia DSLR real de catálogo premium.',
-  ].filter(Boolean).join('\n');
-
-  const resp = await fetchImpl('https://api.openai.com/v1/images/generations', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: 'gpt-image-1',
-      prompt,
-      size: '1024x1024',
-      quality: 'medium',
-    }),
-  });
-
-  if (!resp.ok) {
-    let errTxt = '';
-    try {
-      const ej = await resp.json();
-      errTxt = ej?.error?.message || JSON.stringify(ej);
-    } catch { errTxt = await resp.text().catch(() => ''); }
-    throw new Erro(502, `Falha na OpenAI ao gerar imagem (${resp.status}): ${errTxt.slice(0, 220)}`);
-  }
-
-  const data = await resp.json();
-  const imgObj = data?.data?.[0];
-  let imagem = null;
-  if (imgObj?.b64_json) {
-    imagem = `data:image/png;base64,${imgObj.b64_json}`;
-  } else if (imgObj?.url) {
-    imagem = imgObj.url;
-  }
-  if (!imagem) throw new Erro(502, 'A OpenAI não retornou imagem válida.');
-
-  await registrar(env, u.id, 'catalogo_ia_exemplo', codigos.join(',') || modeloCodigo, `gpt-image-1 · ${estiloArranjo}`);
-
-  return {
-    ok: true,
-    imagem,
-    modelo_ia: 'gpt-image-1',
-    itens_usados: itensUsados.map((p) => ({ codigo: p.codigo, nome: p.nome, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor })),
-    prompt_resumo: prompt,
-  };
 }
 
 // =====================================================================
