@@ -734,6 +734,7 @@ export async function garantirEsquema(env) {
     ['taxa_entrega', 'REAL DEFAULT 0'],
     ['entregador_app', 'TEXT'],
     ['hora_programada', 'TEXT'],
+    ['ordem_rota', 'INTEGER NOT NULL DEFAULT 0'],
   ]);
   try {
     await db.prepare(`

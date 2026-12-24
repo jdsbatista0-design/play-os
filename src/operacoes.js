@@ -1085,7 +1085,7 @@ export async function listarLogistica(env, u, q) {
     SELECT r.id, r.tipo, r.status, r.prioridade, r.data_programada, r.hora_programada, r.regiao, r.municipio, r.bairro, r.endereco,
       r.cliente_id, r.motorista_id, r.capacidade_solicitada, r.cilindro_entrega_id, r.cilindro_recolha_id,
       r.contrato_id, r.operacao_id, r.os_id, r.pedido_gestor, r.saiu_em, r.obs, r.ocorrencia, r.evidencia, r.criado_em, r.concluido_em,
-      COALESCE(r.modalidade, 'entrega_play') modalidade, COALESCE(r.taxa_entrega, 0) taxa_entrega, r.entregador_app,
+      COALESCE(r.modalidade, 'entrega_play') modalidade, COALESCE(r.taxa_entrega, 0) taxa_entrega, r.entregador_app, COALESCE(r.ordem_rota, 0) ordem_rota,
       o.numero os_numero, COALESCE(o.escopo, 'gas') os_escopo, o.decoracao_codigo, o.decoracao_resumo, o.leva_baloes_vazios,
       cl.nome cliente_nome, cl.telefone cliente_telefone, cl.whatsapp cliente_whatsapp,
       cl.endereco cliente_endereco, cl.bairro cliente_bairro, cl.cidade cliente_cidade,
@@ -1104,6 +1104,8 @@ export async function listarLogistica(env, u, q) {
     LEFT JOIN os_producao opd ON opd.os_id = r.os_id
     WHERE ${where.join(' AND ')}
     ORDER BY CASE r.status WHEN 'em_rota' THEN 0 WHEN 'programado' THEN 1 WHEN 'pendente' THEN 2 WHEN 'reagendado' THEN 3 ELSE 4 END,
+      CASE WHEN COALESCE(r.ordem_rota, 0) > 0 THEN 0 ELSE 1 END,
+      COALESCE(r.ordem_rota, 9999) ASC,
       CASE r.prioridade WHEN 'urgente' THEN 0 WHEN 'alta' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,
       COALESCE(r.data_programada, '9999'), COALESCE(r.hora_programada, '23:59'), r.id DESC
     LIMIT 200
@@ -1113,6 +1115,218 @@ export async function listarLogistica(env, u, q) {
     calcularAvisosRecolhimento(env),
   ]);
   return { paradas: rows, motoristas: motoristas.results, avisos_recolhimento: avisosRecolhimento };
+}
+
+// ---------- ROTEIRIZADOR INTELIGENTE CURITIBA & RMC (Play Balão · Hauer) ----------
+const PLAY_SEDE = {
+  nome: 'Play Balão (Hauer)',
+  endereco: 'Rua Tenente Francisco Ferreira de Souza, 1539-C, Hauer, Curitiba, PR, 81630-010',
+  lat: -25.4809,
+  lng: -49.2471,
+};
+
+const COORD_CURITIBA_RMC = {
+  // Região Sul / Hauer (entorno imediato da Play Balão)
+  'hauer': [-25.4809, -49.2471], 'vila hauer': [-25.4809, -49.2471], 'carmo': [-25.4955, -49.2422],
+  'boqueirao': [-25.5025, -49.2398], 'alto boqueirao': [-25.5356, -49.2478], 'xaxim': [-25.5082, -49.2665],
+  'capao raso': [-25.4945, -49.2935], 'novo mundo': [-25.4852, -49.2950], 'pinheirinho': [-25.5142, -49.2975],
+  'sitio cercado': [-25.5352, -49.2715], 'umbara': [-25.5685, -49.2735], 'gauchinho': [-25.5590, -49.2520],
+  'tatuquara': [-25.5692, -49.3350], 'caximba': [-25.6115, -49.3380], 'campo de santana': [-25.5880, -49.3270],
+  'fanny': [-25.4792, -49.2670], 'lindoia': [-25.4790, -49.2768], 'guaira': [-25.4682, -49.2695],
+  'parolin': [-25.4628, -49.2652], 'prado velho': [-25.4535, -49.2572], 'guabirotuba': [-25.4620, -49.2388],
+  'uberaba': [-25.4820, -49.2165], 'jardim das americas': [-25.4582, -49.2268], 'cajuru': [-25.4532, -49.2082],
+  // Região Central & Oeste
+  'portao': [-25.4748, -49.2882], 'agua verde': [-25.4565, -49.2835], 'vila izabel': [-25.4572, -49.2965],
+  'santa quiteria': [-25.4648, -49.3105], 'fazendinha': [-25.4785, -49.3210], 'cic': [-25.5030, -49.3355],
+  'cidade industrial': [-25.5030, -49.3355], 'campo comprido': [-25.4488, -49.3442], 'mossungue': [-25.4375, -49.3360],
+  'ecoville': [-25.4375, -49.3360], 'campina do siqueira': [-25.4378, -49.3082], 'seminario': [-25.4470, -49.3035],
+  'batel': [-25.4418, -49.2862], 'bigorrilho': [-25.4328, -49.2988], 'champagnat': [-25.4328, -49.2988],
+  'merces': [-25.4258, -49.2925], 'centro': [-25.4284, -49.2733], 'reboucas': [-25.4455, -49.2670],
+  'jardim botanico': [-25.4425, -49.2452], 'cristo rei': [-25.4352, -49.2465], 'alto da xv': [-25.4265, -49.2545],
+  'alto da gloria': [-25.4198, -49.2622], 'juveve': [-25.4142, -49.2610], 'cabral': [-25.4080, -49.2548],
+  'ahu': [-25.4052, -49.2670], 'centro civico': [-25.4152, -49.2698], 'sao francisco': [-25.4235, -49.2768],
+  'bom retiro': [-25.4095, -49.2798], 'vista alegre': [-25.4112, -49.3005], 'pilarzinho': [-25.3945, -49.2898],
+  'santa felicidade': [-25.4018, -49.3335], 'butiatuvinha': [-25.3878, -49.3452], 'cascatinha': [-25.4148, -49.3175],
+  'sao braz': [-25.4215, -49.3548], 'orleans': [-25.4345, -49.3595],
+  // Região Norte & Leste
+  'hugo lange': [-25.4148, -49.2478], 'jardim social': [-25.4142, -49.2368], 'taruma': [-25.4265, -49.2220],
+  'capao da imbuia': [-25.4368, -49.2185], 'bacacheri': [-25.3955, -49.2320], 'boa vista': [-25.3880, -49.2480],
+  'tingui': [-25.3875, -49.2202], 'atuba': [-25.3775, -49.2088], 'santa candida': [-25.3675, -49.2315],
+  'barreirinha': [-25.3728, -49.2622], 'cachoeira': [-25.3658, -49.2745], 'abranches': [-25.3792, -49.2765],
+  'sao lourenco': [-25.3895, -49.2682], 'bairro alto': [-25.4120, -49.2065],
+  // Região Metropolitana de Curitiba (RMC)
+  'sao jose dos pinhais': [-25.5348, -49.2064], 'sjp': [-25.5348, -49.2064], 'afonso pena': [-25.5240, -49.1885],
+  'pinhais': [-25.4429, -49.1927], 'weissopolis': [-25.4480, -49.1740], 'emiliano perneta': [-25.4310, -49.1790],
+  'colombo': [-25.2925, -49.2262], 'guaraituba': [-25.3490, -49.1820], 'maracana': [-25.3620, -49.1930],
+  'araucaria': [-25.5858, -49.4047], 'fazenda rio grande': [-25.6619, -49.3075],
+  'piraquara': [-25.4419, -49.0625], 'quatro barras': [-25.3669, -49.0764], 'campina grande do sul': [-25.3042, -49.0550],
+  'almirante tamandare': [-25.3189, -49.3042], 'campo magro': [-25.3700, -49.4500], 'campo largo': [-25.4595, -49.5278],
+  'balsa nova': [-25.5838, -49.6275], 'mandirituba': [-25.7780, -49.3270], 'itaperucu': [-25.2219, -49.3464],
+  'rio branco do sul': [-25.1889, -49.3136], 'bocaiuva do sul': [-25.2064, -49.1142],
+  'curitiba': [-25.4284, -49.2733],
+};
+
+function normGeoRota(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function coordParada(p) {
+  const candidatos = [p.bairro, p.cliente_bairro, p.municipio, p.cliente_cidade, p.endereco, p.cliente_endereco];
+  for (const raw of candidatos) {
+    const n = normGeoRota(raw);
+    if (!n) continue;
+    if (COORD_CURITIBA_RMC[n]) return { lat: COORD_CURITIBA_RMC[n][0], lng: COORD_CURITIBA_RMC[n][1], ref: raw };
+    for (const [k, v] of Object.entries(COORD_CURITIBA_RMC)) {
+      if (k.length >= 4 && n.includes(k)) return { lat: v[0], lng: v[1], ref: k };
+    }
+  }
+  return { lat: -25.445, lng: -49.265, ref: p.bairro || p.cliente_bairro || p.municipio || 'Curitiba' };
+}
+function distKmHaversine(a, b) {
+  const R = 6371;
+  const dLat = ((b.lat - a.lat) * Math.PI) / 180;
+  const dLng = ((b.lng - a.lng) * Math.PI) / 180;
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos((a.lat * Math.PI) / 180) * Math.cos((b.lat * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+  // Fator viário urbano 1.32× para aproximar distância real de rua
+  return Math.max(0.4, 2 * R * Math.asin(Math.sqrt(s)) * 1.32);
+}
+function enderecoCompletoParada(p) {
+  const ruaNum = p.cliente_rua ? [p.cliente_rua, p.cliente_numero].filter(Boolean).join(', ') : '';
+  const log = p.endereco || ruaNum || p.cliente_endereco || '';
+  const bairro = p.bairro || p.cliente_bairro || '';
+  const cidade = p.municipio || p.cliente_cidade || 'Curitiba';
+  const estado = p.cliente_estado || 'PR';
+  return [log, bairro, `${cidade} - ${estado}`].filter(Boolean).join(', ');
+}
+function horaMinutos(h) {
+  const m = String(h || '').match(/^(\d{1,2}):(\d{2})/);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+
+export function otimizarRotaParadas(paradas = [], { respeitarHorarios = true } = {}) {
+  const lista = (paradas || []).map((p) => ({
+    ...p,
+    _geo: coordParada(p),
+    _end: enderecoCompletoParada(p),
+    _hMin: horaMinutos(p.hora_programada),
+  }));
+  if (!lista.length) return { sequencia: [], distancia_total_km: 0, tempo_estimado_min: 0, maps_url: '' };
+
+  // Agrupa por faixa de horário se houver compromissos marcados (ex.: manhã vs tarde), ou otimiza tudo junto
+  const ordenadas = [];
+  const restantes = [...lista];
+  let atual = PLAY_SEDE;
+
+  while (restantes.length) {
+    let bestIdx = 0;
+    let bestScore = Infinity;
+    for (let i = 0; i < restantes.length; i++) {
+      const cand = restantes[i];
+      const d = distKmHaversine(atual, cand._geo);
+      // Penalidade leve se pular uma entrega com horário marcado muito antes das outras
+      let pen = 0;
+      if (respeitarHorarios && cand._hMin != null) {
+        const maisCedo = Math.min(...restantes.filter((x) => x._hMin != null).map((x) => x._hMin));
+        if (cand._hMin - maisCedo >= 90) pen = 45;
+      }
+      if (cand.prioridade === 'urgente') pen -= 8;
+      const score = d + pen;
+      if (score < bestScore) { bestScore = score; bestIdx = i; }
+    }
+    const escolhido = restantes.splice(bestIdx, 1)[0];
+    ordenadas.push(escolhido);
+    atual = escolhido._geo;
+  }
+
+  // Melhoria local 2-Opt (só troca pares sem horário conflitante para encurtar ainda mais o caminho)
+  const custoSeq = (arr) => {
+    let tot = 0, prev = PLAY_SEDE;
+    for (const x of arr) { tot += distKmHaversine(prev, x._geo); prev = x._geo; }
+    return tot + distKmHaversine(prev, PLAY_SEDE);
+  };
+  if (ordenadas.length >= 4 && !respeitarHorarios) {
+    let melhorou = true;
+    let guard = 0;
+    while (melhorou && guard++ < 20) {
+      melhorou = false;
+      for (let i = 0; i < ordenadas.length - 1; i++) {
+        for (let j = i + 1; j < ordenadas.length; j++) {
+          const cand = [...ordenadas.slice(0, i), ...ordenadas.slice(i, j + 1).reverse(), ...ordenadas.slice(j + 1)];
+          if (custoSeq(cand) + 0.2 < custoSeq(ordenadas)) {
+            ordenadas.splice(0, ordenadas.length, ...cand);
+            melhorou = true;
+          }
+        }
+      }
+    }
+  }
+
+  let distTot = 0;
+  let tempoTot = 0;
+  let prev = PLAY_SEDE;
+  const sequencia = ordenadas.map((p, idx) => {
+    const dk = Math.round(distKmHaversine(prev, p._geo) * 10) / 10;
+    const tMin = Math.max(5, Math.round((dk / 28) * 60)); // ~28 km/h média urbana Curitiba
+    distTot += dk;
+    tempoTot += tMin + 8; // +8 min parada p/ entrega/conferência
+    prev = p._geo;
+    const { _geo, _end, _hMin, ...limpoPar } = p;
+    return {
+      ...limpoPar,
+      ordem_rota: idx + 1,
+      endereco_maps: _end,
+      bairro_ref: _geo.ref,
+      dist_anterior_km: dk,
+      tempo_trecho_min: tMin,
+    };
+  });
+  const distVolta = Math.round(distKmHaversine(prev, PLAY_SEDE) * 10) / 10;
+  distTot = Math.round((distTot + distVolta) * 10) / 10;
+  tempoTot += Math.max(5, Math.round((distVolta / 28) * 60));
+
+  // Google Maps Directions Multi-Paradas (até 9 waypoints oficiais no link gratuito, com trânsito ao vivo!)
+  const wps = sequencia.slice(0, 9).map((s) => encodeURIComponent(s.endereco_maps)).join('%7C');
+  const mapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(PLAY_SEDE.endereco)}&destination=${encodeURIComponent(PLAY_SEDE.endereco)}&waypoints=${wps}&travelmode=driving`;
+
+  return { sequencia, distancia_total_km: distTot, distancia_volta_km: distVolta, tempo_estimado_min: tempoTot, maps_url: mapsUrl, sede: PLAY_SEDE.nome };
+}
+
+export async function roteirizarParadas(env, u, b = {}) {
+  if (!pode(u, 'logistica') && !pode(u, 'operacoes_externas') && !u.gestao) {
+    throw new Erro(403, 'Sem permissão para organizar rotas.');
+  }
+  const modo = String(b.modo || 'otimizar');
+  if (modo === 'manual' && Array.isArray(b.ordem_ids) && b.ordem_ids.length) {
+    const ids = b.ordem_ids.map((x) => Number(x)).filter((x) => Number.isFinite(x) && x > 0);
+    const stmts = ids.map((id, i) => env.DB.prepare(`UPDATE rotas_paradas SET ordem_rota = ? WHERE id = ?`).bind(i + 1, id));
+    if (stmts.length) await env.DB.batch(stmts);
+    await registrar(env, u.id, 'rota_roteirizada', 'manual', `Sequência manual salva (${ids.length} parada(s))`);
+    return { ok: true, modo: 'manual', total: ids.length };
+  }
+
+  const idsFiltro = Array.isArray(b.ids) && b.ids.length ? b.ids.map(Number).filter(Boolean) : null;
+  const rows = (await env.DB.prepare(`
+    SELECT r.*, o.numero os_numero, cl.nome cliente_nome, cl.telefone cliente_telefone, cl.whatsapp cliente_whatsapp,
+      cl.endereco cliente_endereco, cl.rua cliente_rua, cl.numero cliente_numero, cl.bairro cliente_bairro,
+      cl.cidade cliente_cidade, cl.estado cliente_estado, cl.cep cliente_cep,
+      ce.codigo cil_entrega_codigo, cr.codigo cil_recolha_codigo
+    FROM rotas_paradas r
+    JOIN clientes cl ON cl.id = r.cliente_id
+    LEFT JOIN ordens_servico o ON o.id = r.os_id
+    LEFT JOIN cilindros ce ON ce.id = r.cilindro_entrega_id
+    LEFT JOIN cilindros cr ON cr.id = r.cilindro_recolha_id
+    WHERE r.status IN ('pendente','programado','em_rota','reagendado','frustrado')
+      AND COALESCE(r.modalidade, 'entrega_play') = 'entrega_play'
+    ORDER BY r.id ASC
+  `).all()).results;
+  const alvo = idsFiltro ? rows.filter((r) => idsFiltro.includes(Number(r.id))) : rows;
+  const plano = otimizarRotaParadas(alvo, { respeitarHorarios: b.respeitar_horarios !== false });
+  if (plano.sequencia.length) {
+    await env.DB.batch(
+      plano.sequencia.map((s) => env.DB.prepare(`UPDATE rotas_paradas SET ordem_rota = ? WHERE id = ?`).bind(s.ordem_rota, s.id)),
+    );
+    await registrar(env, u.id, 'rota_roteirizada', 'otimizar', `${plano.sequencia.length} parada(s) otimizadas (~${plano.distancia_total_km} km)`);
+  }
+  return { ok: true, modo: 'otimizar', ...plano };
 }
 
 export async function criarParada(env, u, b) {

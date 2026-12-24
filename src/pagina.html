@@ -505,7 +505,12 @@ details.more[open] > summary{margin-bottom:10px;padding-bottom:8px;border-bottom
 /* Palco Oficial Padrão Play Balão (fundo azul-marinho bokeh, logo topo, cota de tamanho e comparativo de escala) */
 .pb-studio-stage{position:relative;border-radius:16px;overflow:hidden;min-height:310px;background:radial-gradient(circle at 8% 42%,rgba(245,180,80,.26) 0%,transparent 22%),radial-gradient(circle at 92% 52%,rgba(245,180,80,.24) 0%,transparent 24%),linear-gradient(180deg,#0E2238 0%,#132D49 77%,#1C2836 77%,#2C3A48 100%);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:52px 16px 18px;box-shadow:inset 0 0 40px rgba(0,0,0,.28)}
 .pb-studio-stage.white-bg{background:#fff;color:var(--ink);border:1px solid var(--line);box-shadow:none}
-.pb-studio-logo{position:absolute;top:0;left:50%;transform:translateX(-50%);background:#fff;border-radius:0 0 42px 42px;padding:4px 16px 6px;box-shadow:0 4px 14px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;z-index:2}
+.pb-studio-logo{position:absolute;top:0;left:50%;transform:translateX(-50%);background:#fff;border-radius:0 0 28px 28px;padding:4px 14px 6px;box-shadow:0 4px 14px rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;z-index:2}
+.pb-studio-logo img{height:30px;width:auto;max-width:110px;object-fit:contain;display:block}
+.rot-stop{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start;margin-bottom:10px;box-shadow:0 2px 6px rgba(15,23,42,.04)}
+.rot-num{width:34px;height:34px;border-radius:50%;background:var(--brand);color:#fff;font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.rot-num.rota{background:var(--acc)}
+.prod-kanban.cols5{grid-template-columns:repeat(5,minmax(250px,1fr))}
 /* Visualizador limpo da Ficha do Produto + Comparativo Físico Real (Gás Flutuando c/ fitilho vs Ar na mesa) */
 .prod-hero-box{position:relative;background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
 .prod-hero-img{width:100%;max-width:270px;height:245px;display:flex;align-items:center;justify-content:center;cursor:zoom-in;position:relative}
@@ -750,7 +755,8 @@ const S = {
   },
   get catCarrinho() { return this.cfgStudio.itens; },
   set catCarrinho(v) { this.cfgStudio.itens = Array.isArray(v) ? v : []; },
-  prodData: null, prodSetor: '', prodBusca: '', prodModo: 'kanban',
+  prodData: null, prodSetor: '', prodBusca: '', prodModo: 'kanban', prodSub: 'esteira',
+  rotaPlano: null, rotaRespHor: true,
 };
 
 const IC = {
@@ -1012,6 +1018,10 @@ function ir(aba, sub = '') {
     if (S.eu?.gestao) { aba = 'gestao'; sub = 'pricing'; }
     else sub = 'produtos';
   }
+  if (aba === 'catalogo' && (sub === 'configurador' || sub === 'selecoes')) {
+    aba = 'producao';
+    sub = sub === 'configurador' ? 'orcamento' : 'orcamentos';
+  }
   S.aba = aba;
   S.sbAbertos[aba] = true;
   S.sbMob = false;
@@ -1019,10 +1029,13 @@ function ir(aba, sub = '') {
     if (sub === 'inventario' || sub === 'historico') { S.cilSub = 'controle'; S.cilCtrlTab = sub; sub = 'controle'; }
     else if (['frota', 'caca', 'controle'].includes(sub)) S.cilSub = sub;
   }
-  if (aba === 'rotas' && ['dia', 'os'].includes(sub)) S.rotasSub = sub;
+  if (aba === 'rotas' && ['dia', 'roteirizador', 'os'].includes(sub)) S.rotasSub = sub;
   if (aba === 'clientes' && ['clientes', 'contratos'].includes(sub)) S.cliSub = sub;
-  if (aba === 'catalogo' && ['produtos', 'modelos', 'configurador', 'fontes', 'selecoes'].includes(sub)) S.catSub = sub;
-  if (aba === 'producao' && ['separacao', 'personalizacao', 'montagem', 'prontos', 'todos'].includes(sub)) S.prodSetor = sub;
+  if (aba === 'catalogo' && ['produtos', 'modelos', 'fontes'].includes(sub)) S.catSub = sub;
+  if (aba === 'producao') {
+    if (['esteira', 'orcamento', 'orcamentos'].includes(sub)) S.prodSub = sub;
+    else if (['separacao', 'personalizacao', 'montagem', 'prontos', 'todos'].includes(sub)) { S.prodSub = 'esteira'; S.prodSetor = sub; }
+  }
   if (aba === 'decoracao' && ['cotacoes', 'insumos'].includes(sub)) S.decorSub = sub;
   if (aba === 'gestao') {
     if (sub === 'indicadores') S.cfgSub = 'indicadores';
@@ -1059,7 +1072,7 @@ async function aplicarHash() {
   const isVendas = !S.eu.gestao && ['vendas', 'comercial'].includes(S.eu.funcao);
   const podeBalanco = S.eu.gestao || ['estoque', 'operacao', 'coordenacao'].includes(S.eu.funcao);
   const podeCatalogo = S.eu.gestao || !isMot;
-  const podeProducao = S.eu.gestao || ['estoque', 'operacao', 'coordenacao', 'montagem', 'personalizacao'].includes(S.eu.funcao) || (S.eu.permissoes || []).includes('producao');
+  const podeProducao = S.eu.gestao || ['estoque', 'operacao', 'coordenacao', 'montagem', 'personalizacao', 'vendas', 'comercial'].includes(S.eu.funcao) || (S.eu.permissoes || []).includes('producao');
   const podeDecor = S.eu.gestao || ['vendas', 'comercial', 'coordenacao'].includes(S.eu.funcao) || (S.eu.permissoes || []).includes('cotacoes');
   let aba = r0;
   if (['visao', 'inicio', 'hoje'].includes(r0)) {
@@ -1265,7 +1278,7 @@ function render() {
   const isVendas = !S.eu.gestao && ['vendas', 'comercial'].includes(S.eu.funcao);
   const podeBalanco = S.eu.gestao || ['estoque', 'operacao', 'coordenacao'].includes(S.eu.funcao);
   const podeCatalogo = S.eu.gestao || !isMot;
-  const podeProducao = S.eu.gestao || ['estoque', 'operacao', 'coordenacao', 'montagem', 'personalizacao'].includes(S.eu.funcao) || (S.eu.permissoes || []).includes('producao');
+  const podeProducao = S.eu.gestao || ['estoque', 'operacao', 'coordenacao', 'montagem', 'personalizacao', 'vendas', 'comercial'].includes(S.eu.funcao) || (S.eu.permissoes || []).includes('producao');
   const usaCilindroHeader = !isVendas && !isSetorProd;
   const prodPend = S.prodData?.contadores ? (
     isPers ? S.prodData.contadores.personalizacao
@@ -3962,32 +3975,145 @@ function calcularTaxaPlayFront({ escopo = 'decoracao', tipo = 'entrega', cidade 
 function telaRotasUnificada() {
   const isMot = !S.eu?.gestao && ['motorista', 'entrega'].includes(S.eu?.funcao);
   const paradasAtivas = (S.gvData?.paradas || []).filter((p) => p.status !== 'concluido' && p.status !== 'cancelado').length;
+  const entregasAtivas = (S.gvData?.paradas || []).filter((p) => p.status !== 'concluido' && p.status !== 'cancelado' && (p.modalidade || 'entrega_play') === 'entrega_play').length;
   const osAbertas = S.osData?.contadores?.abertas || 0;
   if (isMot) {
-    S.rotasSub = 'dia';
+    const subMot = S.rotasSub === 'roteirizador' ? 'roteirizador' : 'dia';
     S.modoMotorista = true;
     return `
       <div class="between" style="margin-bottom:12px;gap:8px;flex-wrap:wrap">
         <div>
-          <h1 class="h1" style="margin:0">Minhas Rotas · ${paradasAtivas} parada(s)</h1>
-          <div class="sub">Abra o endereço no Maps ou Waze, tire a foto e confirme a entrega/retirada</div>
+          <h1 class="h1" style="margin:0">Minhas Rotas · ${entregasAtivas} parada(s)</h1>
+          <div class="sub">Organize a ordem mais rápida, abra no Google Maps com trânsito ou navegue parada a parada</div>
         </div>
-        <button class="btn sm" onclick="carregar('rotas')">↻ Atualizar</button>
+        <div class="row" style="gap:6px;flex-wrap:wrap">
+          <div class="rota-seg">
+            <button class="${subMot === 'dia' ? 'on' : ''}" onclick="S.rotasSub='dia';render()">🚚 Entregas (${entregasAtivas})</button>
+            <button class="${subMot === 'roteirizador' ? 'on' : ''}" onclick="S.rotasSub='roteirizador';render()">🗺 Roteirizador</button>
+          </div>
+          <button class="btn sm" onclick="carregar('rotas')">↻</button>
+        </div>
       </div>
-      ${telaRotasDia()}`;
+      ${subMot === 'roteirizador' ? telaRoteirizador() : telaRotasDia()}`;
   }
   return `
     <div class="between" style="margin-bottom:14px;gap:10px;flex-wrap:wrap">
       <div class="rota-seg">
-        <button class="${S.rotasSub !== 'os' && !S.modoMotorista ? 'on' : ''}" onclick="S.rotasSub='dia';S.modoMotorista=false;render()">📦 Painel de Expedição${paradasAtivas ? ` (${paradasAtivas})` : ''}</button>
-        <button class="${S.rotasSub !== 'os' && S.modoMotorista ? 'on' : ''}" onclick="S.rotasSub='dia';S.modoMotorista=true;render()">🚚 Modo Motorista</button>
+        <button class="${S.rotasSub === 'dia' && !S.modoMotorista ? 'on' : ''}" onclick="S.rotasSub='dia';S.modoMotorista=false;render()">📦 Painel de Expedição${paradasAtivas ? ` (${paradasAtivas})` : ''}</button>
+        <button class="${S.rotasSub === 'roteirizador' ? 'on' : ''}" onclick="S.rotasSub='roteirizador';S.modoMotorista=false;render()">🗺 Roteirizador${entregasAtivas ? ` (${entregasAtivas})` : ''}</button>
+        <button class="${S.rotasSub === 'dia' && S.modoMotorista ? 'on' : ''}" onclick="S.rotasSub='dia';S.modoMotorista=true;render()">🚚 Modo Motorista</button>
         <button class="${S.rotasSub === 'os' ? 'on' : ''}" onclick="S.rotasSub='os';S.modoMotorista=false;render()">Histórico de OS${osAbertas ? ` (${osAbertas})` : ''}</button>
       </div>
       <div class="row" style="gap:8px">
         <button class="btn sm" onclick="carregar('rotas')">↻ Atualizar</button>
       </div>
     </div>
-    ${S.rotasSub === 'os' ? telaOrdensServico() : telaRotasDia()}`;
+    ${S.rotasSub === 'os' ? telaOrdensServico() : S.rotasSub === 'roteirizador' ? telaRoteirizador() : telaRotasDia()}`;
+}
+
+function montarUrlMapsRotaCompleta(paradas) {
+  const sede = 'Rua Tenente Francisco Ferreira de Souza, 1539-C, Hauer, Curitiba, PR, 81630-010';
+  const ends = (paradas || []).map((p) => montarEnderecoRota(p)).filter(Boolean).slice(0, 9);
+  if (!ends.length) return '';
+  return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(sede)}&destination=${encodeURIComponent(sede)}&waypoints=${ends.map((e) => encodeURIComponent(e)).join('%7C')}&travelmode=driving`;
+}
+
+async function otimizarRotaDia() {
+  try {
+    const r = await api('/api/logistica/roteirizar', {
+      method: 'POST',
+      body: { modo: 'otimizar', respeitar_horarios: Boolean(S.rotaRespHor) },
+    });
+    S.rotaPlano = r;
+    await carregar('rotas');
+    toast(r.sequencia?.length ? `Rota otimizada: ${r.sequencia.length} parada(s) · ~${r.distancia_total_km} km (${r.tempo_estimado_min} min)!` : 'Nenhuma entrega própria pendente para roteirizar.', 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function moverOrdemRota(id, delta) {
+  const ativas = (S.gvData?.paradas || []).filter((p) => !['concluido', 'cancelado'].includes(p.status) && (p.modalidade || 'entrega_play') === 'entrega_play');
+  const idx = ativas.findIndex((p) => Number(p.id) === Number(id));
+  const novo = idx + delta;
+  if (idx < 0 || novo < 0 || novo >= ativas.length) return;
+  const ids = ativas.map((p) => p.id);
+  const [item] = ids.splice(idx, 1);
+  ids.splice(novo, 0, item);
+  try {
+    await api('/api/logistica/roteirizar', { method: 'POST', body: { modo: 'manual', ordem_ids: ids } });
+    S.rotaPlano = null;
+    await carregar('rotas');
+    toast('Ordem das paradas atualizada!', 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+function telaRoteirizador() {
+  const todas = (S.gvData?.paradas || []).filter((p) => !['concluido', 'cancelado'].includes(p.status) && (p.modalidade || 'entrega_play') === 'entrega_play');
+  const podeExecutarRota = S.eu?.gestao || ['motorista', 'entrega', 'estoque', 'operacao'].includes(S.eu?.funcao);
+  const planoMap = new Map((S.rotaPlano?.sequencia || []).map((s) => [Number(s.id), s]));
+  const mapsMulti = S.rotaPlano?.maps_url || montarUrlMapsRotaCompleta(todas);
+
+  return `
+    <div class="card" style="background:linear-gradient(135deg,#0B3D52 0%,#155570 100%);color:#fff;margin-bottom:14px">
+      <div class="between" style="gap:12px;flex-wrap:wrap;align-items:center">
+        <div>
+          <div style="font-size:11.5px;text-transform:uppercase;letter-spacing:.5px;opacity:.85;font-weight:700">Saída & Retorno · Play Balão (Hauer · Curitiba/PR)</div>
+          <h2 style="margin:3px 0 4px;font-size:19px">Roteirizador Inteligente · ${todas.length} entrega(s)/coleta(s) na fila</h2>
+          <div style="font-size:13px;opacity:.9">
+            ${S.rotaPlano?.distancia_total_km
+              ? `Percurso otimizado: <b>~${numBR(S.rotaPlano.distancia_total_km, 1)} km</b> · Tempo estimado (c/ paradas): <b>~${S.rotaPlano.tempo_estimado_min} min</b>`
+              : 'Clique em <b>Otimizar Ordem</b> para ordenar Cliente 1 → Cliente 2 → Cliente 3 pelo caminho mais curto e abrir no Google Maps com trânsito ao vivo.'}
+          </div>
+        </div>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <button class="btn sm" style="background:#f58220;color:#fff;border:0;font-weight:800" ${!todas.length ? 'disabled' : ''} onclick="otimizarRotaDia()">⚡ Otimizar Ordem (Mais Rápida)</button>
+          ${mapsMulti ? `<a class="btn sm" style="background:#fff;color:var(--brand);border:0;font-weight:800" href="${esc(mapsMulti)}" target="_blank" rel="noopener">🗺 Abrir Rota Completa no Maps (Trânsito)</a>` : ''}
+        </div>
+      </div>
+      <div style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.18);display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:12.5px">
+        <label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" ${S.rotaRespHor ? 'checked' : ''} onchange="S.rotaRespHor=this.checked"> Respeitar horários agendados críticos primeiro</label>
+        <span style="opacity:.8">• Até 9 paradas por trajeto no Google Maps com trânsito em tempo real</span>
+      </div>
+    </div>
+
+    ${!todas.length ? `<div class="card empty"><b>Nenhuma entrega própria pendente na Expedição</b>Pedidos de <b>Retirada na Loja</b> e <b>Uber / App</b> ficam no Painel de Expedição.</div>` : `
+      <div>
+        ${todas.map((p, i) => {
+          const ti = rotaTipoInfo(p.tipo);
+          const emRota = p.status === 'em_rota';
+          const infoPl = planoMap.get(Number(p.id));
+          const endTxt = montarEnderecoRota(p) || 'Sem endereço cadastrado';
+          const tel = p.cliente_whatsapp || p.cliente_telefone || '';
+          const msgCaminho = `Olá ${p.cliente_nome || ''}! Aqui é da Play Balão 🎈 Estamos a caminho para a ${p.tipo === 'retirada' ? 'retirada' : 'entrega'} do seu pedido ${p.pedido_gestor || p.os_numero || ''}.`;
+          return `<div class="rot-stop" style="border-left:4px solid ${emRota ? 'var(--acc)' : 'var(--brand)'}">
+            <div class="rot-num ${emRota ? 'rota' : ''}">${i + 1}</div>
+            <div style="flex:1;min-width:0">
+              <div class="between" style="gap:6px;flex-wrap:wrap">
+                <div class="row" style="gap:5px;flex-wrap:wrap">
+                  <b style="font-size:15px">${esc(p.cliente_nome)}</b>
+                  <span class="badge ${emRota ? 'acc' : ti.cor}">${esc(emRota ? ti.emRota : ti.nome)}</span>
+                  ${p.os_numero ? `<span class="badge mono">${esc(p.os_numero)}</span>` : ''}
+                  ${p.hora_programada ? `<span class="badge warn">⏰ ${esc(p.hora_programada)}</span>` : ''}
+                  ${infoPl ? `<span class="badge ok">~${numBR(infoPl.dist_anterior_km, 1)} km · ${infoPl.tempo_trecho_min} min do ponto anterior</span>` : ''}
+                </div>
+                <div class="row" style="gap:4px">
+                  <button class="btn xs ghost" title="Subir na ordem" ${i === 0 ? 'disabled' : ''} onclick="moverOrdemRota(${p.id},-1)">↑</button>
+                  <button class="btn xs ghost" title="Descer na ordem" ${i === todas.length - 1 ? 'disabled' : ''} onclick="moverOrdemRota(${p.id},1)">↓</button>
+                </div>
+              </div>
+              <div class="small" style="margin-top:4px;color:var(--ink-2)">📍 ${esc(endTxt)}</div>
+              ${p.decoracao_resumo ? `<div class="small" style="color:var(--brand);font-weight:600;margin-top:2px">🎈 ${esc(p.decoracao_resumo)}</div>` : ''}
+              ${(p.cil_entrega_codigo || p.cil_recolha_codigo) ? `<div class="small mono" style="margin-top:2px">${p.cil_entrega_codigo ? `Levar: <b>${esc(p.cil_entrega_codigo)}</b> ` : ''}${p.cil_recolha_codigo ? `Recolher: <b>${esc(p.cil_recolha_codigo)}</b>` : ''}</div>` : ''}
+              <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap">
+                ${linksNavegacaoRota(p, true)}
+                ${tel ? `<button class="btn xs ok" onclick="abrirWhatsApp('${escJs(tel)}','${escJs(msgCaminho)}','${escJs(p.cliente_nome || '')}')">💬 Avisar "A caminho"</button>` : ''}
+                ${podeExecutarRota ? (!emRota
+                  ? `<button class="btn xs acc" onclick="mudarStatusParada(${p.id},'em_rota')">🚚 Iniciar →</button>`
+                  : `<button class="btn xs ok" onclick="abrirConcluirParada(${p.id})">${esc(ti.confirmar)}</button>`) : ''}
+              </div>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>`}`;
 }
 
 function rotaTipoInfo(tipo) {
@@ -4016,13 +4142,17 @@ function linksNavegacaoRota(p, compacto = false) {
   return `<a class="${cls}" href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Abrir rota no Google Maps">Maps</a>
     <a class="${cls}" href="https://waze.com/ul?q=${q}&navigate=yes" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Abrir rota no Waze">Waze</a>`;
 }
-function telaRotasModoMotoristaCard(p, ti, emRota, podeExecutarRota) {
+function telaRotasModoMotoristaCard(p, ti, emRota, podeExecutarRota, seqNum = null) {
   const endExibir = montarEnderecoRota(p) || 'Sem endereço cadastrado';
   const navHtml = linksNavegacaoRota(p, false);
+  const tel = p.cliente_whatsapp || p.cliente_telefone || '';
+  const msgCam = `Olá ${p.cliente_nome || ''}! Aqui é da Play Balão 🎈 Estamos a caminho para a ${p.tipo === 'retirada' ? 'retirada' : 'entrega'} do seu pedido ${p.pedido_gestor || p.os_numero || ''}.`;
   return `<div class="card" style="border-left:4px solid ${emRota ? 'var(--acc)' : 'var(--brand)'}">
     <div class="between" style="gap:6px;flex-wrap:wrap">
       <div class="row" style="gap:5px;flex-wrap:wrap">
+        ${seqNum ? `<span class="badge brand" style="font-weight:800">#${seqNum}</span>` : ''}
         <span class="badge ${emRota ? 'acc' : ti.cor}">${esc(emRota ? `A caminho · ${ti.emRota}` : `Aguardando saída · ${ti.nome}`)}</span>
+        ${p.hora_programada ? `<span class="badge warn">⏰ ${esc(p.hora_programada)}</span>` : ''}
         ${p.os_numero ? `<span class="badge mono">${esc(p.os_numero)}</span>` : ''}
         ${p.pedido_gestor ? `<span class="badge mono">Ped. ${esc(p.pedido_gestor)}</span>` : ''}
       </div>
@@ -4030,7 +4160,10 @@ function telaRotasModoMotoristaCard(p, ti, emRota, podeExecutarRota) {
     </div>
     <h3 style="margin:6px 0 2px">${esc(p.cliente_nome)}</h3>
     <div class="sub">${esc(endExibir)}</div>
-    ${navHtml ? `<div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap">${navHtml}</div>` : ''}
+    <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap">
+      ${navHtml}
+      ${tel ? `<button class="btn sm ok" onclick="abrirWhatsApp('${escJs(tel)}','${escJs(msgCam)}','${escJs(p.cliente_nome || '')}')">💬 Avisar "A caminho"</button>` : ''}
+    </div>
     <div class="small mono" style="margin-top:6px">
       ${p.cil_entrega_codigo ? `<span>Levar cheio: <b>${esc(p.cil_entrega_codigo)}</b></span> ` : ''}
       ${p.cil_recolha_codigo ? `<span>Recolher do cliente: <b>${esc(p.cil_recolha_codigo)}</b></span>` : ''}
@@ -4060,7 +4193,18 @@ function telaRotasDia() {
 
   if (S.modoMotorista) {
     const lista = [...c2, ...c1].filter((p) => (p.modalidade || 'entrega_play') === 'entrega_play');
-    return lista.map((p) => telaRotasModoMotoristaCard(p, rotaTipoInfo(p.tipo), p.status === 'em_rota', podeExecutarRota)).join('') || `<div class="card empty"><b>Nenhuma entrega na rota própria ativa</b></div>`;
+    const mapsMulti = S.rotaPlano?.maps_url || montarUrlMapsRotaCompleta(lista);
+    return `
+      ${lista.length > 1 ? `<div class="card" style="padding:10px 12px;margin-bottom:12px;background:#f0f9ff;border-color:#bae6fd">
+        <div class="between" style="gap:8px;flex-wrap:wrap">
+          <span class="small" style="color:#0369a1;font-weight:700">🗺 ${lista.length} paradas na sequência — otimize ou abra todas juntas no Maps com trânsito</span>
+          <div class="row" style="gap:6px;flex-wrap:wrap">
+            <button class="btn xs pri" onclick="otimizarRotaDia()">⚡ Otimizar Ordem</button>
+            ${mapsMulti ? `<a class="btn xs ok" href="${esc(mapsMulti)}" target="_blank" rel="noopener">🗺 Rota Completa (Maps)</a>` : ''}
+          </div>
+        </div>
+      </div>` : ''}
+      ${lista.map((p, idx) => telaRotasModoMotoristaCard(p, rotaTipoInfo(p.tipo), p.status === 'em_rota', podeExecutarRota, idx + 1)).join('') || `<div class="card empty"><b>Nenhuma entrega na rota própria ativa</b></div>`}`;
   }
 
   const ativas = todasParadas.filter((p) => !['concluido', 'cancelado'].includes(p.status));
@@ -7282,23 +7426,23 @@ function limparMontagemCat() {
 }
 function abrirMinhaMontagem() {
   if (S.cfgStudio.itens.length && S.cfgStudio.passo === 1) S.cfgStudio.passo = 4;
-  ir('catalogo', 'configurador');
+  ir('producao', 'orcamento');
 }
 
 function renderBarraCarrinhoCat() {
-  // Só aparece dentro do Catálogo (nunca vaza para Produção, Rotas, Hoje, etc.)
-  if (S.aba !== 'catalogo' || S.catSub === 'configurador' || !S.cfgStudio.itens.length) return '';
+  // Só aparece dentro do Catálogo (nunca vaza para outras telas)
+  if (S.aba !== 'catalogo' || !S.cfgStudio.itens.length) return '';
   const itens = S.cfgStudio.itens;
   const qtdTot = itens.reduce((s, x) => s + (Number(x.qtd) || 1), 0);
   const tot = calcularTotalCfgStudio().total;
   const resumoNomes = itens.slice(0, 2).map((x) => `${x.qtd}× ${x.nome}`).join(', ') + (itens.length > 2 ? ` +${itens.length - 2}` : '');
   return `<div class="cat-cart-bar">
-    <div style="min-width:0;cursor:pointer" onclick="abrirMinhaMontagem()" title="Clique para ver e editar os itens selecionados">
-      <div><b>${qtdTot} item(ns) na montagem</b> <span style="opacity:.88;font-size:12.5px">· Est. ${brl(tot)}</span></div>
+    <div style="min-width:0;cursor:pointer" onclick="abrirMinhaMontagem()" title="Ir para Produção → Montar Orçamento">
+      <div><b>${qtdTot} item(ns) no orçamento</b> <span style="opacity:.88;font-size:12.5px">· Est. ${brl(tot)}</span></div>
       <div style="font-size:11.5px;opacity:.82;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(resumoNomes)}</div>
     </div>
     <div class="row" style="gap:6px;flex-wrap:wrap">
-      <button class="btn xs" style="background:#f58220;color:#fff;border:0;font-weight:700" onclick="abrirMinhaMontagem()">Ver itens e montar (${qtdTot}) →</button>
+      <button class="btn xs" style="background:#f58220;color:#fff;border:0;font-weight:700" onclick="abrirMinhaMontagem()">Montar Orçamento na Produção (${qtdTot}) →</button>
       <button class="btn xs ghost" style="color:#fff" onclick="limparMontagemCat()">Limpar</button>
     </div>
   </div>`;
@@ -7311,37 +7455,33 @@ function levarSelecaoParaConfigurador() {
 function telaCatalogo() {
   const isPers = !S.eu?.gestao && S.eu?.funcao === 'personalizacao';
   const isMont = !S.eu?.gestao && S.eu?.funcao === 'montagem';
-  const sub = isPers ? 'fontes' : isMont ? 'modelos' : (S.catSub || 'produtos');
+  const sub = isPers ? 'fontes' : isMont ? 'modelos' : (['produtos', 'modelos', 'fontes'].includes(S.catSub) ? S.catSub : 'produtos');
   const qtdMont = S.cfgStudio.itens.reduce((s, x) => s + (Number(x.qtd) || 1), 0);
   const totMont = calcularTotalCfgStudio().total;
 
-  // Trilho único sem duplicidade: Pricing agora fica exclusivamente em Gestão!
+  // Catálogo limpo: só Vitrine, Decorações & Arranjos e Fontes! (Orçamentos e Comodatos vivem na Produção!)
   const tabs = isPers
     ? [['fontes', 'Fontes (88)']]
     : isMont
       ? [['modelos', 'Decorações & Arranjos']]
       : [
-          ['produtos', `1. Vitrine (${S.catProdData?.total_disponiveis ? S.catProdData.total_disponiveis.toLocaleString('pt-BR') : '1.434'})`],
-          ['modelos', `2. Decorações & Arranjos (${S.catModData?.total || '310'})`],
-          ['configurador', qtdMont ? `3. Montar Orçamento (${qtdMont})` : '3. Montar Orçamento'],
-          ['selecoes', '4. Orçamentos (ORC)'],
-          ['fontes', 'Fontes (88)'],
+          ['produtos', `1. Vitrine (${S.catProdData?.total_disponiveis ? S.catProdData.total_disponiveis.toLocaleString('pt-BR') : '1.435'})`],
+          ['modelos', `2. Decorações & Arranjos (${S.catModData?.total || '260'})`],
+          ['fontes', '3. Fontes (88)'],
         ];
 
   let conteudo = '';
   if (sub === 'produtos') conteudo = renderCatProdutos();
   else if (sub === 'modelos') conteudo = renderCatModelos();
-  else if (sub === 'configurador') conteudo = renderCatConfigurador();
   else if (sub === 'fontes') conteudo = renderCatFontes();
-  else if (sub === 'selecoes') conteudo = renderCatSelecoes();
   else conteudo = renderCatProdutos();
 
   const tit = isPers ? 'Catálogo de Fontes (88)' : isMont ? 'Decorações & Arranjos · Referências' : 'Catálogo Digital · Play Balão';
   const subTit = isPers
     ? 'Digite a frase do cliente para testar ao vivo em qualquer uma das 88 fontes'
     : isMont
-      ? 'Composição e instruções de montagem das 310 decorações oficiais'
-      : 'Escolha os balões na vitrine → monte o orçamento na hora → gere o código ORC (ou efetive direto para a Produção)';
+      ? 'Referências reais das 260 decorações oficiais da Play Balão'
+      : 'Vitrine limpa para atendimento: consulte preços (Vazio / Ar / Gás), fotos reais e fontes — ao montar, abre direto na Produção';
 
   return `
     <div class="between" style="margin-bottom:12px;gap:10px;flex-wrap:wrap">
@@ -7352,13 +7492,13 @@ function telaCatalogo() {
       <div class="row" style="gap:6px;flex-wrap:wrap">
         ${!isPers && !isMont ? `<button class="btn sm" onclick="abrirExportarCatalogoCliente()">📤 Exportar Catálogo Cliente</button>` : ''}
         ${S.eu?.gestao && sub === 'modelos' ? `<button class="btn sm pri" onclick="abrirEditarModelo(null)">+ Nova decoração</button>` : ''}
-        ${!isPers && !isMont && sub !== 'configurador' && qtdMont > 0
-          ? `<button class="btn sm" style="background:#f58220;color:#fff;border:0;font-weight:700" onclick="abrirMinhaMontagem()">Ver orçamento (${qtdMont} · ${brl(totMont)}) →</button>`
+        ${!isPers && !isMont && qtdMont > 0
+          ? `<button class="btn sm" style="background:#f58220;color:#fff;border:0;font-weight:700" onclick="abrirMinhaMontagem()">Orçamento na Produção (${qtdMont} · ${brl(totMont)}) →</button>`
           : ''}
       </div>
     </div>
     ${tabs.length > 1 ? `<div class="pills" style="margin-bottom:12px">
-      ${tabs.map(([k, l]) => `<button class="${sub === k ? 'on' : ''}" style="${k === 'configurador' && qtdMont && sub !== 'configurador' ? 'border-color:#f58220;color:#c2410c;background:#fff7ed;font-weight:700' : ''}" onclick="ir('catalogo','${k}')">${l}</button>`).join('')}
+      ${tabs.map(([k, l]) => `<button class="${sub === k ? 'on' : ''}" onclick="ir('catalogo','${k}')">${l}</button>`).join('')}
     </div>` : ''}
     ${conteudo}`;
 }
@@ -7885,8 +8025,8 @@ async function carregarModeloNoConfigurador(codigo) {
     }
     S.cfgStudio.passo = S.cfgStudio.itens.length ? 4 : 1;
     fecharModal();
-    toast(S.cfgStudio.itens.length ? `${m.codigo} carregado na sua montagem!` : `${m.codigo} selecionado como referência! Escolha os balões e cores do estoque.`, 'ok');
-    ir('catalogo', 'configurador');
+    toast(S.cfgStudio.itens.length ? `${m.codigo} carregado no Orçamento da Produção!` : `${m.codigo} carregado como referência na Produção! Escolha os balões do estoque.`, 'ok');
+    ir('producao', 'orcamento');
   } catch (e) { toast(e.message, 'err'); }
 }
 
@@ -8485,50 +8625,60 @@ function renderCatConfigurador() {
               <div class="mono" style="font-size:24px;font-weight:800">${brl(tot.total)}</div>
             </div>
             <div class="row" style="gap:8px;flex-wrap:wrap">
-              <button type="button" class="btn sm" style="background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.35);font-weight:700" ${!c.itens.length ? 'disabled' : ''} onclick="salvarConfiguradorParaCliente(false)">📋 Salvar Orçamento (ORC)</button>
-              <button type="button" class="btn sm" style="background:#f58220;color:#fff;border:0;font-weight:800" ${!c.itens.length ? 'disabled' : ''} onclick="salvarConfiguradorParaCliente(true)">🚀 Efetivar Pedido → Produção</button>
+              <button type="button" class="btn sm" style="background:#f58220;color:#fff;border:0;font-weight:800" ${!c.itens.length ? 'disabled' : ''} onclick="salvarConfiguradorParaCliente(false)">📋 Salvar Orçamento (ORC)</button>
+              ${(S.eu?.gestao || ['estoque', 'operacao', 'coordenacao'].includes(S.eu?.funcao)) ? `<button type="button" class="btn sm" style="background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.35);font-weight:700" ${!c.itens.length ? 'disabled' : ''} onclick="salvarConfiguradorParaCliente(true)">🚀 Efetivar Pedido → Separação</button>` : ''}
             </div>
           </div>
         </div>
       </div>
 
-      <!-- COLUNA DIREITA: PRÉVIA VISUAL PADRÃO PLAY BALÃO + FOTO DE REFERÊNCIA OPCIONAL -->
+      <!-- COLUNA DIREITA: RESUMO LIMPO DO ORÇAMENTO (SEM LOGO ESTOURADA / SEM CANTO DA IA FEIO) -->
       <div class="cfg-stage">
-        <div class="pb-studio-stage" style="border-radius:14px 14px 0 0;min-height:330px;justify-content:center;padding:54px 16px 20px">
-          <div class="pb-studio-logo"><img src="/logo.png" alt="Play Balão"></div>
+        <div style="background:#0B3D52;color:#fff;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <div class="row" style="gap:8px;align-items:center">
+            <img src="/logo.png" alt="Play Balão" style="height:26px;width:auto;background:#fff;border-radius:6px;padding:2px 5px">
+            <b style="font-size:13.5px">Resumo do Orçamento</b>
+          </div>
+          <span class="badge" style="background:rgba(255,255,255,.18);color:#fff">${esc(c.formato)}</span>
+        </div>
+
+        <div style="padding:14px;background:#fff;border-bottom:1px solid var(--line)">
           ${c.imagem_ia ? `
-            <img class="ia-hero" src="${esc(c.imagem_ia)}" alt="Foto de referência da decoração" style="max-height:290px;border-radius:12px;cursor:zoom-in;box-shadow:0 10px 28px rgba(0,0,0,.35)" onclick="verImagemAmpliada('${escJs(c.imagem_ia)}','Foto de referência · Play Balão')">
-          ` : c.itens.length ? `
-            <div style="font-size:11.5px;font-weight:700;color:#f3d9a4;margin-bottom:10px;text-transform:uppercase;letter-spacing:.4px">${esc(c.formato)} · ${qtdTotal} item(ns)</div>
-            <div class="cfg-mini-stage" style="width:100%">
-              ${c.itens.map((it) => `<div class="cfg-mini-tile" style="background:rgba(255,255,255,.96);color:var(--ink)">
-                ${it.foto_url ? `<img src="${esc(it.foto_url)}" alt="${esc(it.nome)}">` : ''}
-                <div style="font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${it.qtd}× ${esc(it.nome)}</div>
+            <div style="text-align:center;margin-bottom:10px">
+              <img src="${esc(c.imagem_ia)}" alt="Foto de referência" style="max-height:240px;max-width:100%;object-fit:contain;border-radius:10px;border:1px solid var(--line);cursor:zoom-in" onclick="verImagemAmpliada('${escJs(c.imagem_ia)}','Foto de referência · Play Balão')">
+              <div class="row" style="justify-content:center;gap:6px;margin-top:6px">
+                <a class="btn xs" href="${esc(c.imagem_ia)}" download="referencia-play-balao.jpg">Baixar foto</a>
+                <button type="button" class="btn xs ghost" style="color:var(--err)" onclick="S.cfgStudio.imagem_ia='';render()">Remover foto</button>
+              </div>
+            </div>
+          ` : ''}
+
+          ${c.itens.length ? `
+            <div class="cfg-mini-stage" style="justify-content:flex-start;gap:8px;margin-bottom:10px">
+              ${c.itens.map((it) => `<div class="cfg-mini-tile" style="width:94px;padding:6px">
+                ${it.foto_url ? `<img src="${esc(it.foto_url)}" alt="${esc(it.nome)}" style="width:62px;height:62px">` : ''}
+                <div style="font-size:10.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${it.qtd}× ${esc(it.nome)}</div>
                 <div class="small" style="font-size:10px">${it.modo === 'vazio' ? 'Vazio' : it.modo === 'gas' ? 'Com Gás' : 'Com Ar'}</div>
               </div>`).join('')}
             </div>
-            ${c.personalizacao ? `<div class="cfg-pers-badge" style="margin-top:10px;background:${c.cor_hex === '#ffffff' ? 'rgba(15,23,42,.85)' : 'rgba(255,255,255,.96)'};color:${c.cor_hex === '#ffffff' ? '#fff' : '#0f172a'};width:100%">
-              <div class="small" style="${c.cor_hex === '#ffffff' ? 'color:#93c5fd' : 'color:#475569'}">Fonte #${fonteObj.numero} (${esc(fonteObj.nome)}) · Vinil ${esc(c.cor_vinil)}</div>
-              <div class="cfg-fprev" style="font-family:${fonteObj.web_font};font-size:30px;color:${c.cor_hex};margin-top:2px">${esc(c.texto || 'Parabéns Ana!')}</div>
+            ${c.personalizacao ? `<div class="cfg-pers-badge" style="margin-top:6px;background:${c.cor_hex === '#ffffff' ? '#0f172a' : '#fffbeb'};color:${c.cor_hex === '#ffffff' ? '#fff' : '#0f172a'};width:100%;max-width:100%">
+              <div class="small" style="${c.cor_hex === '#ffffff' ? 'color:#93c5fd' : 'color:#92400e'}">✍ Fonte #${fonteObj.numero} (${esc(fonteObj.nome)}) · Vinil ${esc(c.cor_vinil)}</div>
+              <div class="cfg-fprev" style="font-family:${fonteObj.web_font};font-size:28px;color:${c.cor_hex};margin-top:2px">${esc(c.texto || 'Parabéns Ana!')}</div>
             </div>` : ''}
-          ` : `<div style="text-align:center;color:#cbd5e1;padding:26px 14px">
-            <div style="font-size:30px;margin-bottom:6px">🎈</div>
-            <b style="color:#fff">Prévia Oficial · Play Balão</b>
-            <div class="small" style="margin-top:5px;color:#cbd5e1">Adicione balões à esquerda ou escolha uma decoração pronta na aba <b>2. Decorações &amp; Arranjos</b> para montar o orçamento.</div>
+          ` : `<div style="text-align:center;color:var(--muted);padding:24px 12px;background:#f8fafc;border-radius:10px;border:1px dashed var(--line-2)">
+            <b style="color:var(--ink)">Nenhum balão adicionado ainda</b>
+            <div class="small" style="margin-top:4px">Busque os balões à esquerda ou escolha na aba <b>Catálogo → Vitrine / Decorações</b>.</div>
           </div>`}
         </div>
 
-        <div style="padding:14px;background:#fafbfd">
-          <div class="between" style="margin-bottom:8px;gap:6px;flex-wrap:wrap">
-            <b style="font-size:13.5px;color:var(--brand)">Formato & Foto de Referência</b>
-            ${c.imagem_ia ? `<div class="row" style="gap:5px"><a class="btn xs" href="${esc(c.imagem_ia)}" download="referencia-play-balao.jpg">Baixar foto</a><button type="button" class="btn xs ghost" style="color:var(--err)" onclick="S.cfgStudio.imagem_ia='';render()">Remover foto</button></div>` : ''}
-          </div>
+        <div style="padding:12px 14px;background:#fafbfd">
+          <div class="small" style="font-weight:700;color:var(--brand);margin-bottom:6px">Tipo de montagem</div>
           <div class="row" style="gap:5px;flex-wrap:wrap;margin-bottom:10px">
             ${FORMATOS_CFG.slice(0, 6).map((fm) => `<button type="button" class="btn xs ${c.formato === fm.nome ? 'pri' : ''}" onclick="S.cfgStudio.formato='${escJs(fm.nome)}';render()">${esc(fm.nome.replace(' Flutuante de Loja', '').replace(' Desconstruído', '').replace(' 24" Personalizado', '').replace(' c/ Confete', '').replace(' com Balões', ''))}</button>`).join('')}
           </div>
           <div class="field" style="margin:0">
-            <label style="font-size:12px">📷 Anexar foto real de referência para este orçamento (opcional)</label>
-            <input class="input" type="file" accept="image/*" style="font-size:12.5px;padding:6px" onchange="anexarFotoRefCfg(this)">
+            <label style="font-size:12px">📷 Anexar foto de referência (opcional)</label>
+            <input class="input" type="file" accept="image/*" style="font-size:12px;padding:6px" onchange="anexarFotoRefCfg(this)">
           </div>
         </div>
       </div>
@@ -8603,7 +8753,7 @@ async function salvarConfiguradorParaCliente(irDiretoProducao = false) {
 
     const podeProd = S.eu?.gestao || ['estoque', 'operacao', 'coordenacao'].includes(S.eu?.funcao);
     abrirModal(`
-      <div class="dh"><h3>Orçamento ${esc(r.codigo)} pronto!</h3><button class="btn xs ghost" onclick="fecharModal();ir('catalogo','selecoes')">Fechar</button></div>
+      <div class="dh"><h3>Orçamento ${esc(r.codigo)} pronto!</h3><button class="btn xs ghost" onclick="fecharModal();ir('producao','orcamentos')">Fechar</button></div>
       <div class="db">
         ${snapImg ? `<div style="text-align:center;margin-bottom:10px"><img src="${esc(snapImg)}" style="max-height:220px;border-radius:12px;border:1px solid var(--line)"></div>` : ''}
         <div class="card" style="background:var(--ok-bg);border-color:#9ad7b3;margin-bottom:10px">
@@ -8618,7 +8768,7 @@ async function salvarConfiguradorParaCliente(irDiretoProducao = false) {
           <button class="btn sm" onclick="copiar('${escJs(r.url)}','Link copiado!')">Copiar link</button>
           <button class="btn sm ok" onclick="abrirWhatsApp('${escJs(snapTel)}','Olá! Segue a simulação e os detalhes da sua decoração (${escJs(r.codigo)}): ${escJs(r.url)}','${escJs(snapNome)}')">${IC.send} WhatsApp</button>
         </div>
-        ${podeProd ? `<button class="btn sm pri" onclick='fecharModal();abrirModalEfetivarProducao(${escJsonAttr({ codigo: r.codigo, titulo: r.titulo, valor_total: r.valor_total, cliente_nome: snapNome, fonte_numero: snapFonte, texto_personalizacao: snapTexto, cor_personalizacao: snapCor })})'>🚀 Efetivar Pedido → Produção</button>` : `<button class="btn sm pri" onclick="fecharModal();ir('catalogo','selecoes')">Ver Orçamentos →</button>`}
+        ${podeProd ? `<button class="btn sm pri" onclick='fecharModal();abrirModalEfetivarProducao(${escJsonAttr({ codigo: r.codigo, titulo: r.titulo, valor_total: r.valor_total, cliente_nome: snapNome, fonte_numero: snapFonte, texto_personalizacao: snapTexto, cor_personalizacao: snapCor })})'>🚀 Efetivar Pedido → Produção</button>` : `<button class="btn sm pri" onclick="fecharModal();ir('producao','orcamentos')">Ver na Produção →</button>`}
       </div>`);
     render();
   } catch (e) { toast(e.message, 'err'); }
@@ -8820,31 +8970,41 @@ async function carregarProducao() {
   try {
     const isPers = !S.eu?.gestao && S.eu?.funcao === 'personalizacao';
     const isMont = !S.eu?.gestao && S.eu?.funcao === 'montagem';
-    // No modo Kanban, busca todas as ordens para popular as 4 colunas da esteira!
     const setor = (S.prodModo !== 'lista' && !isPers && !isMont) ? 'todos'
       : (S.prodSetor || (isPers ? 'personalizacao' : isMont ? 'montagem' : 'todos'));
     S.prodSetor = setor;
     const p = new URLSearchParams({ setor });
     if (S.prodBusca) p.set('q', S.prodBusca);
-    S.prodData = await api('/api/producao?' + p.toString());
+    const reqs = [
+      api('/api/producao?' + p.toString()),
+      (!isPers && !isMont) ? api('/api/catalogo/selecoes') : Promise.resolve(null),
+      (!isPers && !isMont && !S.catFontesData) ? api('/api/catalogo/fontes') : Promise.resolve(null),
+    ];
+    const [pr, se, fo] = await Promise.allSettled(reqs);
+    if (pr.status === 'fulfilled') S.prodData = pr.value;
+    if (se.status === 'fulfilled' && se.value) S.catSelecoesData = se.value;
+    if (fo.status === 'fulfilled' && fo.value) S.catFontesData = fo.value;
     render();
   } catch (e) { toast(e.message, 'err'); }
 }
 
 function cardKanbanProd(p, colTipo, isPers, isMont) {
-  const podeArrastar = !isPers && !isMont;
+  const isVendas = !S.eu?.gestao && ['vendas', 'comercial'].includes(S.eu?.funcao);
+  const podeArrastar = !isPers && !isMont && !isVendas;
   const mi = modalidadeInfo(p.modalidade_expedicao || (p.os_canal === 'rota' ? 'entrega_play' : 'retirada_loja'));
   const envolveGas = p.os_escopo === 'mista' || p.os_escopo === 'gas';
   const ordemCols = p.precisa_personalizacao ? ['separacao', 'personalizacao', 'montagem', 'prontos'] : ['separacao', 'montagem', 'prontos'];
   const idxCol = ordemCols.indexOf(colTipo);
   const prevCol = idxCol > 0 ? ordemCols[idxCol - 1] : null;
-  const acaoBtn = colTipo === 'separacao'
-    ? `<button class="btn sm pri" style="flex:1" onclick="event.stopPropagation();avancarProd(${p.id},'separacao','concluido')">Separação pronta →</button>`
-    : colTipo === 'personalizacao'
-      ? `<button class="btn sm ok" style="flex:1" onclick="event.stopPropagation();avancarProd(${p.id},'personalizacao','concluido')">Personalização pronta →</button>`
-      : colTipo === 'montagem'
-        ? `<button class="btn sm ok" style="flex:1" onclick="event.stopPropagation();avancarProd(${p.id},'montagem','concluido')">✓ Pronto → Expedição</button>`
-        : `<button class="btn sm ok" style="flex:1" onclick="event.stopPropagation();ir('rotas','dia')">📦 Ver na Expedição →</button>`;
+  const acaoBtn = isVendas
+    ? ''
+    : colTipo === 'separacao'
+      ? `<button class="btn sm pri" style="flex:1" onclick="event.stopPropagation();avancarProd(${p.id},'separacao','concluido')">Separação pronta →</button>`
+      : colTipo === 'personalizacao'
+        ? `<button class="btn sm ok" style="flex:1" onclick="event.stopPropagation();avancarProd(${p.id},'personalizacao','concluido')">Personalização pronta →</button>`
+        : colTipo === 'montagem'
+          ? `<button class="btn sm ok" style="flex:1" onclick="event.stopPropagation();avancarProd(${p.id},'montagem','concluido')">✓ Pronto → Expedição</button>`
+          : `<button class="btn sm ok" style="flex:1" onclick="event.stopPropagation();ir('rotas','dia')">📦 Ver na Expedição →</button>`;
 
   return `<div class="pk-card" ${podeArrastar ? `draggable="true" ondragstart="pkDragStart(event,${p.id})" ondragend="this.classList.remove('dragging')"` : ''} onclick="abrirDetalheProducao(${p.id})" title="Clique para ver a ficha completa ou arraste para outra coluna">
     <div class="between" style="gap:4px">
@@ -9093,24 +9253,18 @@ async function confirmarVincularCilProd(paradaId, f) {
 
 function telaProducao() {
   const d = S.prodData;
-  const c = d?.contadores || { separacao: 0, personalizacao: 0, montagem: 0, prontos: 0, total: 0 };
   const isPers = !S.eu?.gestao && S.eu?.funcao === 'personalizacao';
   const isMont = !S.eu?.gestao && S.eu?.funcao === 'montagem';
   const isEst = !S.eu?.gestao && S.eu?.funcao === 'estoque';
+  const isVendas = !S.eu?.gestao && ['vendas', 'comercial'].includes(S.eu?.funcao);
   const podeAbrirOS = S.eu?.gestao || ['estoque', 'operacao', 'coordenacao'].includes(S.eu?.funcao);
   const podeEstoque = S.eu?.gestao || ['estoque', 'operacao'].includes(S.eu?.funcao);
+  const podeComodato = S.eu?.gestao || ['estoque', 'operacao', 'coordenacao', 'vendas', 'comercial'].includes(S.eu?.funcao);
   const cheiosProntos = S.centralData?.sinais?.cheios_prontos ?? S.visao?.patrimonial?.cheios_prontos ?? 0;
   const vaziosQtd = (S.cilData?.cilindros || []).filter((x) => x.localizacao === 'na_play' && ['vazio', 'aguardando_envase', 'parcial'].includes(x.condicao_op) && !x.bloqueado).length;
   const todos = d?.itens || [];
-
-  const titProd = isPers ? 'Minha Fila · Personalização'
-    : isMont ? 'Minha Fila · Montagem'
-    : 'Esteira de Produção · Balão Cheio & Personalização';
-  const subProd = isPers
-    ? 'Confira a frase na fonte real e a cor do vinil — terminou, clique no botão verde'
-    : isMont
-      ? 'Confira a foto, os balões separados e o prazo — terminou, clique no botão verde'
-      : 'Kanban por etapa: Separação (Estoque) → Personalização (Vinil) → Montagem → Prontos para expedição';
+  const orcs = S.catSelecoesData?.itens || [];
+  const qtdMont = S.cfgStudio.itens.reduce((s, x) => s + (Number(x.qtd) || 1), 0);
 
   // Classifica cada OS na coluna exata da esteira Kanban
   const colSep = todos.filter((x) => x.status_separacao !== 'concluido');
@@ -9118,15 +9272,19 @@ function telaProducao() {
   const colMont = todos.filter((x) => x.status_montagem !== 'concluido' && (isMont || (x.status_separacao === 'concluido' && (!x.precisa_personalizacao || x.status_personalizacao === 'concluido'))));
   const colPront = todos.filter((x) => x.pronto_expedicao);
 
-  // Para Personalização e Montagem (trilho reto), mostra só a coluna ativa + concluídos
+  // Trilho reto para Personalização e Montagem (só a etapa deles + prontos)
   if (isPers || isMont) {
     const listaAtiva = isPers ? colPers : colMont;
     const colKey = isPers ? 'personalizacao' : 'montagem';
+    const titSetor = isPers ? 'Minha Fila · Personalização' : 'Minha Fila · Montagem';
+    const subSetor = isPers
+      ? 'Confira a frase na fonte real e a cor do vinil — terminou, clique no botão verde'
+      : 'Confira a foto, os balões separados e o prazo — terminou, clique no botão verde';
     return `
       <div class="between" style="margin-bottom:12px;gap:10px;flex-wrap:wrap">
         <div>
-          <h1 class="h1" style="margin:0">${titProd}</h1>
-          <div class="sub">${subProd}</div>
+          <h1 class="h1" style="margin:0">${titSetor}</h1>
+          <div class="sub">${subSetor}</div>
         </div>
         <button class="btn sm" onclick="carregarProducao()">↻ Atualizar</button>
       </div>
@@ -9142,45 +9300,88 @@ function telaProducao() {
       </div>`;
   }
 
-  return `
-    ${podeAbrirOS ? `<div class="hero-actions" style="margin-bottom:14px">
-      <button class="act-big pri" onclick="iniciarFluxo('entrega',{tem_gas:true,tem_decoracao:true})"><span class="act-ic">${IC.out}</span><div><b>Nova OS (Entrega / Troca)</b><span>Abrir atendimento (${cheiosProntos} prontos)</span></div></button>
+  const pSub = ['esteira', 'orcamento', 'orcamentos'].includes(S.prodSub) ? S.prodSub : (isVendas ? 'orcamento' : 'esteira');
+
+  const acoesTopo = isVendas ? `
+    <div class="hero-actions" style="margin-bottom:14px">
+      <button class="act-big pri" onclick="ir('producao','orcamento')"><span class="act-ic">${IC.cat}</span><div><b>Montar Orçamento (Balão Cheio)</b><span>Escolher balões, personalização e gerar ORC</span></div></button>
+      <button class="act-big ok" onclick="abrirNovoContrato()"><span class="act-ic">${IC.tag}</span><div><b>Novo Contrato Comodato (Gás)</b><span>Gerar e enviar link p/ assinatura do cliente</span></div></button>
+    </div>` : (podeAbrirOS ? `
+    <div class="hero-actions" style="margin-bottom:14px">
+      <button class="act-big pri" onclick="iniciarFluxo('entrega',{tem_gas:true,tem_decoracao:true})"><span class="act-ic">${IC.out}</span><div><b>Nova OS (Entrega / Troca)</b><span>Balão cheio e/ou gás (${cheiosProntos} prontos)</span></div></button>
       <button class="act-big ok" onclick="iniciarFluxo('retirada')"><span class="act-ic">${IC.in}</span><div><b>Nova OS (Retirada)</b><span>Recolher ou receber devolução</span></div></button>
       ${podeEstoque ? `<button class="act-big acc" onclick="abrirModalCargaFornecedor()"><span class="act-ic">${IC.dl}</span><div><b>Carga White Martins</b><span>Entrada de fornecedor com NF</span></div></button>
       <button class="act-big purp" onclick="abrirModalEncherPequenos()"><span class="act-ic">${IC.swap}</span><div><b>Encher cilindro</b><span>Transferir gás (${vaziosQtd} vazio(s))</span></div></button>` : ''}
-    </div>` : ''}
+    </div>` : '');
 
+  const tabsProd = `
     <div class="between" style="margin-bottom:12px;gap:10px;flex-wrap:wrap">
-      <div>
-        <h1 class="h1" style="margin:0">${titProd}</h1>
-        <div class="sub">${subProd}</div>
+      <div class="rota-seg">
+        <button class="${pSub === 'esteira' ? 'on' : ''}" onclick="S.prodSub='esteira';render()">📋 Esteira de Produção (${todos.length})</button>
+        <button class="${pSub === 'orcamento' ? 'on' : ''}" onclick="S.prodSub='orcamento';render()">🧮 Montar Orçamento${qtdMont ? ` (${qtdMont})` : ''}</button>
+        <button class="${pSub === 'orcamentos' ? 'on' : ''}" onclick="S.prodSub='orcamentos';render()">📄 Orçamentos ORC (${orcs.length})</button>
       </div>
       <div class="row" style="gap:6px;flex-wrap:wrap">
-        <input class="input" style="max-width:220px" placeholder="Buscar OS, pedido, cliente..." value="${esc(S.prodBusca)}" oninput="S.prodBusca=this.value;clearTimeout(_catBuscaTimer);_catBuscaTimer=setTimeout(()=>carregarProducao(),220)">
+        ${podeComodato && !isVendas ? `<button class="btn sm" onclick="abrirNovoContrato()">📄 Novo Comodato</button>` : ''}
+        ${pSub === 'esteira' ? `<input class="input" style="max-width:210px" placeholder="Buscar OS, pedido, cliente..." value="${esc(S.prodBusca)}" oninput="S.prodBusca=this.value;clearTimeout(_catBuscaTimer);_catBuscaTimer=setTimeout(()=>carregarProducao(),220)">` : ''}
         <button class="btn sm" onclick="carregarProducao()">↻ Atualizar</button>
       </div>
-    </div>
+    </div>`;
 
-    ${!d ? `<div class="card"><div class="sub">Carregando esteira de produção...</div></div>` : `
-    <div class="small" style="margin-bottom:8px;color:var(--muted)">💡 <b>Kanban interativo:</b> arraste qualquer cartão entre as colunas ou clique no botão do cartão para avançar a etapa.</div>
-    <div class="prod-kanban">
-      <div class="pk-col ${isEst ? 'focus' : ''}" ondragover="pkDragOver(event,this)" ondragleave="pkDragLeave(event,this)" ondrop="pkDrop(event,'separacao')">
-        <div class="pk-hd" style="border-color:#0284c7"><b>1. Separação · Estoque</b><span class="badge brand">${colSep.length}</span></div>
-        ${colSep.map((p) => cardKanbanProd(p, 'separacao', false, false)).join('') || `<div class="small" style="text-align:center;padding:24px">Sem pendências ✓</div>`}
+  let corpoProd = '';
+  if (pSub === 'orcamento') {
+    corpoProd = renderCatConfigurador();
+  } else if (pSub === 'orcamentos') {
+    corpoProd = renderCatSelecoes();
+  } else {
+    corpoProd = !d ? `<div class="card"><div class="sub">Carregando esteira de produção...</div></div>` : `
+      <div class="small" style="margin-bottom:8px;color:var(--muted)">
+        ${isVendas
+          ? '👀 <b>Acompanhamento Comercial:</b> monte orçamentos de balão cheio e gere comodatos de gás na coluna 0 — após faturar no Gestor, o Estoque e a Produção assumem as próximas etapas.'
+          : '💡 <b>Esteira completa:</b> Orçamentos/Comodatos (Vendas) → Separação & Cilindros (Estoque) → Personalização → Montagem → Expedição automática. Arraste os cartões ou clique para abrir a ficha completa.'}
       </div>
-      <div class="pk-col" ondragover="pkDragOver(event,this)" ondragleave="pkDragLeave(event,this)" ondrop="pkDrop(event,'personalizacao')">
-        <div class="pk-hd" style="border-color:#d97706"><b>2. Personalização · Vinil</b><span class="badge warn">${colPers.length}</span></div>
-        ${colPers.map((p) => cardKanbanProd(p, 'personalizacao', false, false)).join('') || `<div class="small" style="text-align:center;padding:24px">Sem pendências ✓</div>`}
-      </div>
-      <div class="pk-col" ondragover="pkDragOver(event,this)" ondragleave="pkDragLeave(event,this)" ondrop="pkDrop(event,'montagem')">
-        <div class="pk-hd" style="border-color:#7c3aed"><b>3. Montagem · Balão</b><span class="badge acc">${colMont.length}</span></div>
-        ${colMont.map((p) => cardKanbanProd(p, 'montagem', false, false)).join('') || `<div class="small" style="text-align:center;padding:24px">Sem pendências ✓</div>`}
-      </div>
-      <div class="pk-col" ondragover="pkDragOver(event,this)" ondragleave="pkDragLeave(event,this)" ondrop="pkDrop(event,'prontos')">
-        <div class="pk-hd" style="border-color:#047857"><b>4. Prontos / Expedição</b><span class="badge ok">${colPront.length}</span></div>
-        ${colPront.map((p) => cardKanbanProd(p, 'prontos', false, false)).join('') || `<div class="small" style="text-align:center;padding:24px">Nenhum pronto ainda</div>`}
-      </div>
-    </div>`}`;
+      <div class="prod-kanban cols5">
+        <div class="pk-col ${isVendas ? 'focus' : ''}">
+          <div class="pk-hd" style="border-color:#f58220"><b>0. Orçamentos · Vendas</b><span class="badge acc">${orcs.length}</span></div>
+          <div class="row" style="gap:5px;margin-bottom:8px">
+            <button class="btn xs pri" style="flex:1" onclick="S.prodSub='orcamento';render()">+ Orçamento</button>
+            ${podeComodato ? `<button class="btn xs" style="flex:1" onclick="abrirNovoContrato()">+ Comodato</button>` : ''}
+          </div>
+          ${orcs.slice(0, 15).map((s) => `<div class="pk-card" style="border-left:3px solid #f58220">
+            <div class="between" style="gap:4px">
+              <b class="mono" style="font-size:12px;color:var(--brand)">${esc(s.codigo)}</b>
+              <span class="badge ok" style="font-size:10.5px">${brl(s.valor_total)}</span>
+            </div>
+            ${s.imagem_preview ? `<img class="pk-thumb" draggable="false" src="${esc(s.imagem_preview)}" alt="${esc(s.titulo)}" onclick="verImagemAmpliada('${escJs(s.imagem_preview)}','${escJs(s.codigo + ' · ' + s.titulo)}')">` : ''}
+            <div style="font-weight:700;font-size:13px;line-height:1.25">${esc(s.titulo)}</div>
+            <div class="small">${s.cliente_nome ? `<b>${esc(s.cliente_nome)}</b> · ` : ''}${(s.itens || []).length} item(ns)</div>
+            <div class="row" style="gap:4px;flex-wrap:wrap;margin-top:4px">
+              <button class="btn xs" onclick="copiar('${escJs(s.codigo)}','Código ${escJs(s.codigo)} copiado p/ o Gestor!')">Copiar</button>
+              <button class="btn xs" onclick="window.open('/vitrine/${escJs(s.token)}','_blank')">Vitrine</button>
+              ${podeAbrirOS ? `<button class="btn xs pri" style="flex:1" onclick='abrirModalEfetivarProducao(${escJsonAttr({ codigo: s.codigo, titulo: s.titulo, valor_total: s.valor_total, cliente_nome: s.cliente_nome || '', fonte_numero: s.fonte_numero || null, texto_personalizacao: s.texto_personalizacao || '', cor_personalizacao: s.cor_personalizacao || '' })})'>🚀 Efetivar →</button>` : ''}
+            </div>
+          </div>`).join('') || `<div class="small" style="text-align:center;padding:18px">Nenhum orçamento aberto.<br>Clique em <b>+ Orçamento</b> acima.</div>`}
+        </div>
+        <div class="pk-col ${isEst ? 'focus' : ''}" ${!isVendas ? `ondragover="pkDragOver(event,this)" ondragleave="pkDragLeave(event,this)" ondrop="pkDrop(event,'separacao')"` : ''}>
+          <div class="pk-hd" style="border-color:#0284c7"><b>1. Separação & Cilindros</b><span class="badge brand">${colSep.length}</span></div>
+          ${colSep.map((p) => cardKanbanProd(p, 'separacao', isVendas, isVendas)).join('') || `<div class="small" style="text-align:center;padding:24px">Sem pendências ✓</div>`}
+        </div>
+        <div class="pk-col" ${!isVendas ? `ondragover="pkDragOver(event,this)" ondragleave="pkDragLeave(event,this)" ondrop="pkDrop(event,'personalizacao')"` : ''}>
+          <div class="pk-hd" style="border-color:#d97706"><b>2. Personalização · Vinil</b><span class="badge warn">${colPers.length}</span></div>
+          ${colPers.map((p) => cardKanbanProd(p, 'personalizacao', isVendas, isVendas)).join('') || `<div class="small" style="text-align:center;padding:24px">Sem pendências ✓</div>`}
+        </div>
+        <div class="pk-col" ${!isVendas ? `ondragover="pkDragOver(event,this)" ondragleave="pkDragLeave(event,this)" ondrop="pkDrop(event,'montagem')"` : ''}>
+          <div class="pk-hd" style="border-color:#7c3aed"><b>3. Montagem · Balão</b><span class="badge acc">${colMont.length}</span></div>
+          ${colMont.map((p) => cardKanbanProd(p, 'montagem', isVendas, isVendas)).join('') || `<div class="small" style="text-align:center;padding:24px">Sem pendências ✓</div>`}
+        </div>
+        <div class="pk-col" ${!isVendas ? `ondragover="pkDragOver(event,this)" ondragleave="pkDragLeave(event,this)" ondrop="pkDrop(event,'prontos')"` : ''}>
+          <div class="pk-hd" style="border-color:#047857"><b>4. Prontos → Expedição</b><span class="badge ok">${colPront.length}</span></div>
+          ${colPront.map((p) => cardKanbanProd(p, 'prontos', isVendas, isVendas)).join('') || `<div class="small" style="text-align:center;padding:24px">Nenhum pronto ainda</div>`}
+        </div>
+      </div>`;
+  }
+
+  return acoesTopo + tabsProd + corpoProd;
 }
 
 let _pkDragId = null;

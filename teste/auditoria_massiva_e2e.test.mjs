@@ -625,3 +625,42 @@ test('Auditoria 5: Renderização de UI nos 7 perfis + empilhamento de modais (z
     }
   }
 });
+
+test('Auditoria 6: Roteirizador Inteligente Curitiba/RMC (otimização de ordem + reordenação manual + link Maps multi-paradas + Vendas na Produção)', async () => {
+  // 1) Teste da função pura otimizarRotaParadas saindo do Hauer:
+  // Boqueirão (perto do Hauer) DEVE vir antes de Colombo (norte distante) quando sem horário conflitante!
+  const plano = Ops.otimizarRotaParadas([
+    { id: 101, cliente_nome: 'Cliente Colombo', bairro: 'Maracanã', municipio: 'Colombo', endereco: 'Av. Estrada da Ribeira, 100' },
+    { id: 102, cliente_nome: 'Cliente Boqueirão', bairro: 'Boqueirão', municipio: 'Curitiba', endereco: 'Av. Marechal Floriano, 8000' },
+    { id: 103, cliente_nome: 'Cliente Água Verde', bairro: 'Água Verde', municipio: 'Curitiba', endereco: 'Av. República Argentina, 1500' },
+  ], { respeitarHorarios: false });
+  assert.equal(plano.sequencia.length, 3);
+  assert.equal(plano.sequencia[0].id, 102, 'Parada mais próxima da sede Hauer (Boqueirão) deve ser a #1');
+  assert.equal(plano.sequencia[2].id, 101, 'Parada mais distante ao norte (Colombo) deve ser a #3');
+  assert.ok(plano.distancia_total_km > 10 && plano.tempo_estimado_min > 20);
+  assert.ok(plano.maps_url.startsWith('https://www.google.com/maps/dir/?api=1&origin=') && plano.maps_url.includes('waypoints='));
+
+  // 2) Teste HTTP de POST /api/logistica/roteirizar (otimizar + manual) e leitura de Produção por Vendas
+  const { DB } = criarEnvMemoria();
+  const env = { DB, ASSETS: { fetch: async () => new Response('ok') } };
+  await garantirEsquema(env);
+  const { hash: sHash, sal: sSal } = await hashSenha('rot12345');
+  await DB.prepare(`INSERT INTO usuarios (nome, email, senha_hash, sal, funcao, perfil, ativo) VALUES (?,?,?,?,?,?,1)`).bind('Mot', 'mot@rot.local', sHash, sSal, 'motorista', 'operacao').run();
+  await DB.prepare(`INSERT INTO usuarios (nome, email, senha_hash, sal, funcao, perfil, ativo) VALUES (?,?,?,?,?,?,1)`).bind('Ven', 'ven@rot.local', sHash, sSal, 'vendas', 'operacao').run();
+  const ckMot = cookieSessao((await entrar(env, 'mot@rot.local', 'rot12345', '127.0.0.1')).token, new Request('https://play-os.test/')).split(';')[0];
+  const ckVen = cookieSessao((await entrar(env, 'ven@rot.local', 'rot12345', '127.0.0.1')).token, new Request('https://play-os.test/')).split(';')[0];
+
+  // Vendas consegue ler a esteira de Produção (acompanhamento), mas NÃO consegue avançar etapas!
+  const rVenProd = await worker.fetch(new Request('https://play-os.test/api/producao', { headers: { cookie: ckVen } }), env, {});
+  assert.equal(rVenProd.status, 200, 'Vendas deve conseguir acompanhar a aba Produção');
+  const rVenAv = await worker.fetch(new Request('https://play-os.test/api/producao/1/etapa', {
+    method: 'POST', headers: { 'content-type': 'application/json', 'X-PB': '1', cookie: ckVen }, body: JSON.stringify({ coluna_destino: 'montagem' }),
+  }), env, {});
+  assert.equal(rVenAv.status, 403, 'Vendas NÃO pode alterar etapas da execução');
+
+  // Motorista consegue chamar POST /api/logistica/roteirizar
+  const rRot = await worker.fetch(new Request('https://play-os.test/api/logistica/roteirizar', {
+    method: 'POST', headers: { 'content-type': 'application/json', 'X-PB': '1', cookie: ckMot }, body: JSON.stringify({ modo: 'otimizar' }),
+  }), env, {});
+  assert.equal(rRot.status, 200, 'Motorista deve conseguir otimizar suas rotas');
+});

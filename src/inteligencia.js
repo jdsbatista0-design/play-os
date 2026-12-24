@@ -155,7 +155,8 @@ export async function gestaoVista(env, u, q) {
   const [mat, parRes] = await Promise.all([
     matrizCilindros(env, u, q),
     env.DB.prepare(`
-      SELECT p.*, o.numero os_numero, cl.nome cliente_nome, cl.telefone cliente_telefone, cl.whatsapp cliente_whatsapp,
+      SELECT p.*, o.numero os_numero, COALESCE(o.escopo, 'gas') os_escopo, o.decoracao_codigo, o.decoracao_resumo, o.leva_baloes_vazios,
+        cl.nome cliente_nome, cl.telefone cliente_telefone, cl.whatsapp cliente_whatsapp,
         cl.endereco cliente_endereco, cl.rua cliente_rua, cl.numero cliente_numero, cl.bairro cliente_bairro,
         cl.cidade cliente_cidade, cl.estado cliente_estado, cl.cep cliente_cep,
         CASE WHEN p.foto_comprovante IS NOT NULL AND p.foto_comprovante != '' THEN 1 ELSE 0 END tem_foto_comprovante,
@@ -168,7 +169,13 @@ export async function gestaoVista(env, u, q) {
       LEFT JOIN cilindros ce ON ce.id = p.cilindro_entrega_id
       LEFT JOIN cilindros cr ON cr.id = p.cilindro_recolha_id
       LEFT JOIN usuarios mot ON mot.id = p.motorista_id
-      ORDER BY CASE p.status WHEN 'em_rota' THEN 0 WHEN 'programado' THEN 1 WHEN 'pendente' THEN 2 WHEN 'frustrado' THEN 3 WHEN 'reagendado' THEN 4 ELSE 5 END, p.data_programada ASC, p.id DESC
+      WHERE p.status != 'aguardando_producao'
+      ORDER BY CASE p.status WHEN 'em_rota' THEN 0 WHEN 'programado' THEN 1 WHEN 'pendente' THEN 2 WHEN 'frustrado' THEN 3 WHEN 'reagendado' THEN 4 ELSE 5 END,
+        CASE WHEN COALESCE(p.ordem_rota, 0) > 0 THEN 0 ELSE 1 END,
+        COALESCE(p.ordem_rota, 9999) ASC,
+        COALESCE(p.data_programada, '9999') ASC,
+        COALESCE(p.hora_programada, '23:59') ASC,
+        p.id DESC
       LIMIT 150
     `).all().catch(() => ({ results: [] })),
   ]);

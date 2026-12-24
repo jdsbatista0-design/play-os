@@ -357,18 +357,19 @@ test('Frontend: renderização completa de Catálogo, Pricing, 88 Fontes, Estúd
     S.aba = 'catalogo'; S.catSub = 'produtos'; render();
   `, ctx);
   const htmlCatSel = els.get('root').innerHTML;
-  assert.ok(htmlCatSel.includes('Ver itens e montar (2)'), 'Barra no Catálogo deve ter botão claro para ver os 2 itens');
-  assert.ok(htmlCatSel.includes('3. Montar Orçamento (2)'), 'Aba de montagem deve mostrar contagem clara');
+  assert.ok(htmlCatSel.includes('Montar Orçamento na Produção (2)'), 'Barra no Catálogo deve levar direto ao Orçamento na Produção com os 2 itens');
+  assert.ok(htmlCatSel.includes('1. Vitrine') && htmlCatSel.includes('2. Decorações') && htmlCatSel.includes('3. Fontes (88)'), 'Catálogo limpo deve exibir apenas Vitrine, Decorações e Fontes');
 
   vm.runInContext(`S.aba = 'producao'; render();`, ctx);
   const htmlProdSel = els.get('root').innerHTML;
   assert.ok(!htmlProdSel.includes('cat-cart-bar'), 'Barra de seleção do Catálogo NUNCA pode vazar para a tela de Produção');
+  assert.ok(htmlProdSel.includes('Montar Orçamento (2)'), 'Aba de orçamento dentro da Produção deve mostrar a contagem dos 2 itens');
 
   // Trilhos únicos por função (Vendas, Montagem, Personalização, Motorista)
   vm.runInContext(`S.eu = __d.uVendas; S.aba = 'catalogo'; S.catSub = 'produtos'; render();`, ctx);
   const htmlVendas = els.get('root').innerHTML;
-  assert.ok(htmlVendas.includes('Catálogo') && htmlVendas.includes('Clientes'));
-  assert.ok(!htmlVendas.includes('>Hoje<') && !htmlVendas.includes('>Cilindros<') && !htmlVendas.includes('>Produção<'), 'Vendas não deve ver abas operacionais fora do seu trilho');
+  assert.ok(htmlVendas.includes('Catálogo') && htmlVendas.includes('Produção') && htmlVendas.includes('Clientes'));
+  assert.ok(!htmlVendas.includes('>Hoje<') && !htmlVendas.includes('>Cilindros<') && !htmlVendas.includes('>Expedição<'), 'Vendas não deve ver abas operacionais fora do seu trilho');
 
   vm.runInContext(`S.eu = __d.uMontagem; S.aba = 'producao'; S.prodSetor = 'montagem'; render();`, ctx);
   const htmlMont = els.get('root').innerHTML;

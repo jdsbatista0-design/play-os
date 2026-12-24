@@ -1649,7 +1649,9 @@ export async function abrirOSUnificada(env, u, b = {}, ctx = {}) {
 }
 
 export async function listarFilaProducao(env, u, q = null) {
-  exigirProducao(u);
+  if (!u?.gestao && !pode(u, 'producao') && !pode(u, 'operacoes') && !pode(u, 'logistica') && !pode(u, 'catalogo')) {
+    throw new Erro(403, 'Sem permissão para visualizar a fila de produção.');
+  }
   await garantirCatalogoPopulado(env);
 
   const setor = String(q?.get('setor') || (

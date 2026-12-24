@@ -215,6 +215,7 @@ async function rotear(req, env) {
     ['POST', /^\/api\/provisorios\/(\d+)\/regularizar$/, (id) => Ops.regularizarProvisorio(env, u, id, b)],
     ['GET', /^\/api\/logistica$/, () => Ops.listarLogistica(env, u, q)],
     ['POST', /^\/api\/logistica$/, () => Ops.criarParada(env, u, b)],
+    ['POST', /^\/api\/logistica\/roteirizar$/, () => Ops.roteirizarParadas(env, u, b)],
     ['POST', /^\/api\/logistica\/(\d+)$/, (id) => Ops.atualizarParada(env, u, id, b)],
     ['POST', /^\/api\/logistica\/(\d+)\/concluir$/, (id) => Ops.concluirParada(env, u, id, b, { origin: url.origin })],
     ['GET', /^\/api\/logistica\/(\d+)\/foto$/, (id) => Ops.obterFotoParada(env, id)],
