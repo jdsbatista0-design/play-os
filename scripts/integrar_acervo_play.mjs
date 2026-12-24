@@ -266,19 +266,19 @@ for (const it of itensProdFoto) {
   });
 }
 
-// 11 modelos studio Play Balão (foto real padrão estúdio, sem composições quebradas — orçamento sob medida ou preço tabela!)
+// 11 modelos studio Play Balão (auditados visualmente 1 a 1 — foto, nome, categoria e descrição 100% alinhados!)
 const STUDIO_OFICIAIS = [
-  { codigo: 'DEC-001', nome: 'Painel Unicórnio Happy Birthday', categoria: 'arco', tema: 'Contos de Fadas / Fantasia', minutos: 60, desc: 'Painel com arco orgânico lilás/roxo, unicórnio metalizado e letreiro Happy Birthday. Cores e frase personalizáveis.' },
-  { codigo: 'DEC-002', nome: 'Arranjo de Mesa Doces · Happy Birthday', categoria: 'centro_mesa', tema: 'Aniversário / Geral', minutos: 25, desc: 'Arranjo de mesa com base de balões e balão redondo Happy Birthday na vareta. Personalizável nas cores da festa.' },
-  { codigo: 'DEC-003', nome: 'Arco Desconstruído 3m com Número', categoria: 'arco', tema: 'Aniversário / Geral', minutos: 120, desc: 'Arco orgânico desconstruído de 3 metros com número metalizado. Cores e número sob escolha do cliente.' },
-  { codigo: 'DEC-004', nome: 'Arranjo Dia das Mães · Bubble e Corações', categoria: 'arranjo', tema: 'Dia das Mães', minutos: 30, desc: 'Arranjo com base de balões, Deco Bubble personalizado Feliz Dia das Mães e corações metalizados flutuantes.' },
-  { codigo: 'DEC-005', nome: 'Painel Ripado Duplo com Guirlanda Orgânica', categoria: 'painel', tema: 'Aniversário / Geral', minutos: 90, desc: 'Painel ripado duplo decorado com guirlanda orgânica de balões em tons sob escolha.' },
-  { codigo: 'DEC-006', nome: 'Arranjo Coração Dia das Mães · Escala', categoria: 'arranjo', tema: 'Dia das Mães', minutos: 30, desc: 'Arranjo vertical com coração metalizado e base estruturada de balões em tons vermelho e rosa.' },
-  { codigo: 'DEC-008', nome: 'Bolha Personalizada Feliz Dia das Mães', categoria: 'buque', tema: 'Dia das Mães', minutos: 25, desc: 'Balão Bolha transparente personalizado com vinil e confetes, acabamento em fitilho e base.' },
-  { codigo: 'DEC-009', nome: 'Bubble Love You Mom · Arranjo Especial', categoria: 'arranjo', tema: 'Dia das Mães', minutos: 25, desc: 'Bubble Love You Mom com laço e base decorativa de balões coordenados.' },
-  { codigo: 'DEC-010', nome: 'Arranjo Coração Happy Mothers Day', categoria: 'arranjo', tema: 'Dia das Mães', minutos: 25, desc: 'Arranjo com coração Happy Mothers Day e composição de balões combinando.' },
-  { codigo: 'DEC-011', nome: 'Kit Decoração de Páscoa · Coelhinho', categoria: 'arranjo', tema: 'Páscoa', minutos: 40, desc: 'Kit temático de Páscoa com balões metalizados e base estruturada em tons pastel.' },
-  { codigo: 'DEC-012', nome: 'Buquê 7 Corações Rosa e Ouro', categoria: 'buque', tema: 'Romântico / Love', minutos: 25, desc: 'Buquê flutuante com 7 corações metalizados rosa e dourado cheios com gás hélio e peso decorativo.' },
+  { codigo: 'DEC-001', nome: 'Painel Unicórnio Happy Birthday', categoria: 'painel', tema: 'Contos de Fadas / Fantasia', minutos: 60, desc: 'Painel com arco orgânico lilás/roxo (2,3 m), unicórnio metalizado (1,35 m) e letreiro Happy Birthday. Cores e frase personalizáveis.' },
+  { codigo: 'DEC-002', nome: 'Arranjo de Mesa Doces · Happy Birthday', categoria: 'centro_mesa', tema: 'Aniversário / Geral', minutos: 25, desc: 'Arranjo de mesa (0,75 m) com base de balões e balão redondo Happy Birthday na vareta. Personalizável nas cores da festa.' },
+  { codigo: 'DEC-003', nome: 'Arco Desconstruído com Número', categoria: 'arco', tema: 'Aniversário / Geral', minutos: 120, desc: 'Arco orgânico desconstruído (2,6 m) em tons verde sálvia, rosa e marsala com número metalizado (1,20 m). Cores e número sob escolha.' },
+  { codigo: 'DEC-004', nome: 'Arranjo Dia das Mães · Bubble e Corações', categoria: 'arranjo', tema: 'Dia das Mães', minutos: 30, desc: 'Arranjo estruturado (1,90 m) com base de balões, Bubble personalizado "Feliz Dia das Mães" e 2 corações metalizados flutuantes.' },
+  { codigo: 'DEC-005', nome: 'Buquê Flutuante 7 Corações Rose Gold', categoria: 'buque', tema: 'Romântico / Love', minutos: 20, desc: 'Buquê flutuante (1,30 m) com 7 corações metalizados rose gold cheios com gás hélio, laço de cetim e peso decorativo.' },
+  { codigo: 'DEC-006', nome: 'Arranjo de Mesa Coração Floral · Happy Mothers Day', categoria: 'centro_mesa', tema: 'Dia das Mães', minutos: 25, desc: 'Arranjo de mesa (0,70 m) com coração metalizado rosa floral "Happy Mothers Day" sobre base de balões pêssego e branco.' },
+  { codigo: 'DEC-008', nome: 'Arranjo Coração Rosa · Happy Mothers com Laço', categoria: 'arranjo', tema: 'Dia das Mães', minutos: 25, desc: 'Arranjo estruturado (0,80 m) com coração metalizado pink "Happy Mothers", laço rosa e base de balões vermelho, rosa e branco.' },
+  { codigo: 'DEC-009', nome: 'Arranjo de Mesa Bolha · Feliz Dia das Mães', categoria: 'centro_mesa', tema: 'Dia das Mães', minutos: 25, desc: 'Arranjo de mesa (0,85 m) com bolha transparente recheada de balões rosa e frase "Feliz dia das Mães" sobre base rosa, branco e rose gold.' },
+  { codigo: 'DEC-010', nome: 'Arranjo de Mesa Bubble · Love You Mom com Corações', categoria: 'centro_mesa', tema: 'Dia das Mães', minutos: 25, desc: 'Arranjo de mesa (0,90 m) com Bubble transparente "Love You MOM", laço, 2 corações metalizados (rosa e dourado) e base de balões.' },
+  { codigo: 'DEC-011', nome: 'Painel Ripado Duplo com Guirlanda Orgânica', categoria: 'painel', tema: 'Aniversário / Geral', minutos: 90, desc: 'Painel ripado duplo em madeira (2,30 m) decorado com guirlanda orgânica de balões em verde sálvia, rosa antigo e creme.' },
+  { codigo: 'DEC-012', nome: 'Kit Decoração de Páscoa · Coelhinho com 3 Cubos', categoria: 'arranjo', tema: 'Páscoa', minutos: 40, desc: 'Kit temático de Páscoa (1,45 m) com 3 cubos transparentes recheados de balões pastel e coelhinho metalizado com cenoura no topo.' },
 ].map((s) => ({
   codigo: s.codigo,
   nome: s.nome,
