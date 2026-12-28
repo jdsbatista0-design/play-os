@@ -217,6 +217,9 @@ test('5.3 e 5.4 Caça-cilindros + Central Hoje: níveis, donos, validação de t
     cliente_id: cli.id, comodato_id: eVenc.comodato_id, canal: 'whatsapp', resultado: 'sem_resposta', obs: 'Mandei msg 10h',
   });
 
+  // 28/12/2026: quem foi contatado hoje sai da fila e volta no próximo dia útil; aqui o contato foi há 5 dias
+  await env.DB.prepare(`UPDATE caca_tentativas SET em = datetime('now','-5 days')`).run();
+
   const caca = await OS.cacaCilindros(env, alzira, new URLSearchParams());
   assert.equal(caca.vencidos.length, 1);
   assert.equal(caca.vencidos[0].codigo, cVenc);

@@ -1,13 +1,28 @@
 // Notas assinadas (28/12/2026): a "pastinha" do Álvaro dentro do sistema.
 // O motorista colhe a assinatura na entrega e a nota se arquiva sozinha. Só a entrega que voltou sem prova
 // vai para a coordenação. O estoque vê o que venceu e decide: renovar (pedido para a gestão) ou retirar (OS).
-import { Erro, params } from './util.js';
+import { Erro, params, limparCacheParams } from './util.js';
 import { registrar, pode } from './acesso.js';
 import { hojeBR, num, diasEntre, somarDias, prazoComodato, contaCorrenteDiaria } from './regras.js';
 
 const limpo = (v) => { const s = String(v ?? '').trim(); return s || null; };
 const ehMotorista = (u) => !u?.gestao && ['motorista', 'entrega'].includes(u?.funcao);
 const podeVer = (u) => !!(u?.gestao || pode(u, 'contratos') || pode(u, 'cobranca_diarias') || pode(u, 'operacoes'));
+
+// Depois de falar com o cliente, o caso sai da lista e volta sozinho no dia certo.
+function proximoUtil(data, n = 1) {
+  let d = data;
+  for (let i = 0; i < n; i++) {
+    do { d = somarDias(d, 1); } while ([0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay()));
+  }
+  return d;
+}
+export function voltaEm(tentativa) {
+  if (!tentativa?.em) return null;
+  const n = { sem_resposta: 1, vai_devolver: 2 }[tentativa.resultado];
+  return n ? proximoUtil(hojeBR(Date.parse(`${String(tentativa.em).replace(' ', 'T')}Z`)), n) : null;
+}
+export const estoqueLancaAntiga = (p) => String(p.notas_antigas_estoque ?? '1') === '1';
 
 export function validarImagem(v, nome, maximo) {
   const s = limpo(v);
@@ -48,7 +63,8 @@ export async function arquivarNota(env, u, { parada, os, comodatoId, prova, foto
 export async function listarNotas(env, u, opc = {}) {
   if (!podeVer(u)) throw new Erro(403, 'Sem acesso às notas e prazos.');
   const hoje = opc.hoje || hojeBR();
-  const [comRes, notaRes, opRes, retRes, renRes, penRes] = await env.DB.batch([
+  const p = await params(env);
+  const [comRes, notaRes, opRes, retRes, renRes, penRes, tenRes] = await env.DB.batch([
     env.DB.prepare(`
       SELECT k.*, c.codigo, c.tipo, t.nome tipo_nome, t.m3, cl.nome cliente_nome, cl.bairro cliente_bairro,
         cl.whatsapp cliente_whatsapp, cl.telefone cliente_telefone
@@ -79,12 +95,14 @@ export async function listarNotas(env, u, opc = {}) {
       LEFT JOIN cilindros ce ON ce.id = r.cilindro_entrega_id LEFT JOIN cilindros cr ON cr.id = r.cilindro_recolha_id
       WHERE n.status = 'pendente' ORDER BY n.id
     `),
+    env.DB.prepare(`SELECT comodato_id, resultado, em, obs FROM caca_tentativas WHERE comodato_id IN (SELECT id FROM comodatos WHERE status = 'aberto') ORDER BY id`),
   ]);
   const por = (rows, campo) => new Map((rows.results || []).filter((x) => x[campo]).map((x) => [Number(x[campo]), x]));
   const notas = por(notaRes, 'comodato_id');
   const oss = por(opRes, 'comodato_id');
   const retiradas = por(retRes, 'cilindro_recolha_id');
   const renovacoes = por(renRes, 'comodato_id');
+  const contatos = por(tenRes, 'comodato_id');
   const itens = (comRes.results || []).map((k) => {
     const livre = k.regime === 'troca_livre';
     const limite = livre ? null : prazoComodato(k);
@@ -93,7 +111,10 @@ export async function listarNotas(env, u, opc = {}) {
     const ren = renovacoes.get(Number(k.id)) || null;
     const nota = notas.get(Number(k.id)) || null;
     const os = oss.get(Number(k.id)) || null;
-    const situacao = ret || ren ? 'encaminhado' : dias == null ? 'no_prazo' : dias <= 0 ? 'resolver' : dias <= 3 ? 'vencendo' : 'no_prazo';
+    const contato = contatos.get(Number(k.id)) || null;
+    const volta = voltaEm(contato);
+    const esperando = volta && volta > hoje ? { resultado: contato.resultado, volta } : null;
+    const situacao = ret || ren || esperando ? 'encaminhado' : dias == null ? 'no_prazo' : dias <= 0 ? 'resolver' : dias <= 3 ? 'vencendo' : 'no_prazo';
     return {
       comodato_id: k.id, cilindro_id: k.cilindro_id, codigo: k.codigo, tipo_nome: k.tipo_nome, m3: num(k.m3),
       cliente_id: k.cliente_id, cliente_nome: k.cliente_nome, cliente_bairro: k.cliente_bairro || '', whatsapp: k.cliente_whatsapp || k.cliente_telefone || '',
@@ -101,13 +122,13 @@ export async function listarNotas(env, u, opc = {}) {
       nota_id: nota?.id || null, nota_status: nota?.status || null, recebedor: nota?.recebedor || null,
       os_numero: nota?.os_numero || os?.os_numero || null, pedido_gestor: nota?.pedido_gestor || os?.pedido_gestor || null,
       retirada: ret ? { os_numero: ret.os_numero, status: ret.status, data: ret.data_programada, tipo: ret.tipo } : null,
-      renovacao: ren ? { id: ren.id, dias: ren.dias } : null,
+      renovacao: ren ? { id: ren.id, dias: ren.dias } : null, esperando,
     };
   }).sort((a, b) => (a.dias ?? 99999) - (b.dias ?? 99999) || a.cliente_nome.localeCompare(b.cliente_nome));
   const qtd = (s) => itens.filter((i) => i.situacao === s).length;
   const pendentes = penRes.results || [];
   return {
-    hoje, itens, pendentes,
+    hoje, itens, pendentes, estoque_lanca_antiga: estoqueLancaAntiga(p),
     resumo: { resolver: qtd('resolver'), vencendo: qtd('vencendo'), encaminhado: qtd('encaminhado'), no_prazo: qtd('no_prazo'), total: itens.length, sem_assinatura: pendentes.length },
   };
 }
@@ -156,11 +177,13 @@ export async function anexarNota(env, u, comodatoId, b = {}) {
 }
 
 // Passa a pasta de papel para o sistema: cilindro sem localização + cliente + data da nota.
-// Data passada é só da gestão (REGRAS.md, seção 5). Entra SEM diária: cobrar o passado é decisão da gestão.
+// Data passada é da gestão; o estoque lança enquanto a gestão deixar liberado (Jow, 28/12/2026).
+// Entra SEM diária: cobrar o passado é decisão da gestão.
 export async function lancarNotaAntiga(env, u, b = {}) {
-  if (!u?.gestao) {
-    await registrar(env, u?.id, 'acesso_negado', 'nota_antiga', 'Tentativa de lançar nota antiga sem ser gestão');
-    throw new Erro(403, 'Só a gestão lança nota com data passada.');
+  const p = await params(env);
+  if (!u?.gestao && !(['estoque', 'operacao'].includes(u?.funcao) && estoqueLancaAntiga(p))) {
+    await registrar(env, u?.id, 'acesso_negado', 'nota_antiga', 'Tentativa de lançar nota antiga sem liberação');
+    throw new Erro(403, 'O lançamento de notas antigas não está liberado para você.');
   }
   const hoje = hojeBR();
   const data = String(b.data || '').slice(0, 10);
@@ -175,7 +198,7 @@ export async function lancarNotaAntiga(env, u, b = {}) {
   if (cil.propriedade !== 'play') throw new Erro(400, `O cilindro ${cil.codigo} não é da Play.`);
   if (cil.localizacao !== 'desconhecida' || cil.condicao_op === 'baixado') throw new Erro(409, `O cilindro ${cil.codigo} já tem lugar no sistema. Nota antiga é só para cilindro sem localização.`);
   const foto = validarImagem(b.foto, 'Foto da nota', 450000);
-  const dias = num((await params(env)).dias_livres) || 5;
+  const dias = num(p.dias_livres) || 5;
   const token = [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, '0')).join('');
   const [upd, ins] = await env.DB.batch([
     env.DB.prepare(`UPDATE cilindros SET local = 'cliente', gas = 'cheio', localizacao = 'no_cliente', condicao_op = 'cheio', situacao_com = 'em_comodato', cliente_id = ?, ultima_mov_em = datetime('now') WHERE id = ? AND localizacao = 'desconhecida'`).bind(cl.id, cil.id),
@@ -193,4 +216,12 @@ export async function lancarNotaAntiga(env, u, b = {}) {
   ]);
   await registrar(env, u.id, 'nota_antiga_lancada', cil.codigo, `${cl.nome} · nota de ${data} · sem diária`);
   return { ok: true, comodato_id: comodatoId, codigo: cil.codigo };
+}
+
+export async function liberarNotaAntiga(env, u, b = {}) {
+  if (!u?.gestao) throw new Erro(403, 'Só a gestão libera.');
+  await env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES ('notas_antigas_estoque', ?)`).bind(b.liberado ? '1' : '0').run();
+  limparCacheParams(env);
+  await registrar(env, u.id, 'nota_antiga_liberacao', 'estoque', b.liberado ? 'Liberado' : 'Bloqueado');
+  return { ok: true, liberado: !!b.liberado };
 }

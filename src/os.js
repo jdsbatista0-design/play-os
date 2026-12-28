@@ -1,6 +1,7 @@
 // Ordens de Serviço (OS-00001), TMA & SLA em horas úteis, Caça-cilindros e Central "Hoje" (06/12/2026).
 import { Erro, params } from './util.js';
 import { registrar, pode } from './acesso.js';
+import { voltaEm } from './notas.js';
 import {
   hojeBR, somarDias, diasEntre, num, round2,
   prazoComodato, contaCorrenteDiaria, horasUteisEntre, parseTsUtc, situacaoTeste,
@@ -496,6 +497,7 @@ export async function cacaCilindros(env, u, q = null, opc = {}) {
     vencidos,
     perdidos,
     parados_caminhao: paradosCaminhao,
+    retiradas_marcadas: [...retAgendadaPorCil.keys()],
     resumo: {
       vencidos_qtd: vencidos.length,
       perdidos_qtd: perdidos.length,
@@ -549,7 +551,7 @@ const ROTULO_PAPEL = {
   gestao: 'Gestão',
   estoque: 'Estoque',
   motorista: 'Motorista',
-  coordenacao: 'Gestão',
+  coordenacao: 'Coordenação',
   vendas: 'Vendas',
   montagem: 'Montagem',
   personalizacao: 'Personalização',
@@ -610,6 +612,44 @@ export async function centralHoje(env, u, q = null, opc = {}) {
       `).bind(ha7d),
       env.DB.prepare(`SELECT codigo, nome, m3 FROM cilindro_tipos WHERE COALESCE(ativo, 1) = 1 ORDER BY ordem`),
       env.DB.prepare(`SELECT count(*) n FROM notas_assinadas WHERE status = 'pendente'`),
+      env.DB.prepare(`
+        SELECT r.id, r.tipo, r.data_programada, r.hora_programada, r.capacidade_solicitada, o.numero os_numero, cl.nome cliente_nome, t.nome tipo_nome, t.m3
+        FROM rotas_paradas r JOIN ordens_servico o ON o.id = r.os_id JOIN clientes cl ON cl.id = r.cliente_id LEFT JOIN cilindro_tipos t ON t.codigo = r.capacidade_solicitada
+        WHERE r.tipo IN ('entrega','troca') AND r.cilindro_entrega_id IS NULL AND COALESCE(o.escopo,'gas') != 'decoracao'
+          AND r.status IN ('aguardando_producao','pendente','programado','reagendado','frustrado') AND COALESCE(r.data_programada, ?) <= ?
+        ORDER BY r.data_programada, r.hora_programada, r.id LIMIT 40
+      `).bind(hoje, proxUtil),
+      env.DB.prepare(`
+        SELECT p.id, p.data_entrega, p.titulo, p.status_separacao, p.pendencia_motivo, o.numero os_numero, cl.nome cliente_nome
+        FROM os_producao p JOIN ordens_servico o ON o.id = p.os_id LEFT JOIN clientes cl ON cl.id = o.cliente_id
+        WHERE o.status NOT IN ('concluida','cancelada') AND COALESCE(o.escopo,'gas') != 'gas' AND (p.pendencia_motivo IS NOT NULL OR (p.status_separacao != 'concluido' AND COALESCE(p.data_entrega, ?) <= ?))
+        ORDER BY p.data_entrega, p.id LIMIT 60
+      `).bind(hoje, proxUtil),
+      env.DB.prepare(`
+        SELECT s.id, s.codigo, s.titulo, s.valor_total, s.cliente_id, s.cliente_nome, COALESCE(s.cliente_telefone, cl.whatsapp, cl.telefone) telefone, substr(datetime(s.criado_em, '-3 hours'),1,10) dia
+        FROM catalogo_selecoes s LEFT JOIN clientes cl ON cl.id = s.cliente_id
+        WHERE s.valor_total > 0 AND COALESCE(s.cliente_nome,'') != '' AND substr(datetime(s.criado_em, '-3 hours'),1,10) BETWEEN ? AND ?
+          AND NOT EXISTS (SELECT 1 FROM os_producao p JOIN ordens_servico o ON o.id = p.os_id WHERE p.selecao_codigo = s.codigo AND o.status != 'cancelada')
+        ORDER BY s.valor_total DESC LIMIT 10
+      `).bind(somarDias(hoje, -15), somarDias(hoje, -1)),
+      env.DB.prepare(`
+        SELECT x.*, cl.nome cliente_nome, COALESCE(cl.whatsapp, cl.telefone) telefone FROM (
+          SELECT op.cliente_id, count(DISTINCT substr(datetime(op.em, '-3 hours'),1,10)) compras, min(substr(datetime(op.em, '-3 hours'),1,10)) primeira, max(substr(datetime(op.em, '-3 hours'),1,10)) ultima, sum(t.m3) m3
+          FROM cilindro_operacoes op JOIN cilindros c ON c.id = op.cilindro_saida_id JOIN cilindro_tipos t ON t.codigo = c.tipo
+          WHERE op.tipo IN ('entrega','troca') AND op.status != 'cancelado' AND op.cliente_id IS NOT NULL GROUP BY op.cliente_id
+        ) x JOIN clientes cl ON cl.id = x.cliente_id
+        WHERE x.ultima >= ? AND x.ultima <= ?
+          AND NOT EXISTS (SELECT 1 FROM comodatos k WHERE k.cliente_id = x.cliente_id AND k.status = 'aberto' AND k.recolhido_em IS NULL)
+          AND NOT EXISTS (SELECT 1 FROM ordens_servico o WHERE o.cliente_id = x.cliente_id AND o.status IN ('aberta','em_rota'))
+        ORDER BY x.m3 DESC LIMIT 60
+      `).bind(somarDias(hoje, -180), somarDias(hoje, -7)),
+      env.DB.prepare(`
+        SELECT ct.id, ct.codigo, ct.cliente_id, ct.cliente_nome, substr(datetime(ct.criado_em, '-3 hours'),1,10) dia FROM contratos ct
+        WHERE ct.status = 'aguardando_assinatura' AND ct.assinado_em IS NULL AND substr(datetime(ct.criado_em, '-3 hours'),1,10) >= ?
+          AND NOT EXISTS (SELECT 1 FROM contratos c2 WHERE c2.cliente_id = ct.cliente_id AND c2.assinado_em IS NOT NULL AND c2.status NOT IN ('arquivado','cancelado'))
+        ORDER BY ct.id LIMIT 20
+      `).bind(ha30d),
+      env.DB.prepare(`SELECT cliente_id, max(substr(datetime(em, '-3 hours'),1,10)) dia FROM caca_tentativas WHERE comodato_id IS NULL AND cilindro_id IS NULL AND cliente_id IS NOT NULL GROUP BY cliente_id`),
     ]),
   ]);
 
@@ -742,35 +782,102 @@ export async function centralHoje(env, u, q = null, opc = {}) {
     }
   }
 
-  // Vencidos >= 15d sem retirada agendada vão para AGORA; demais vencidos agrupados por cliente vão para HOJE
-  const vencCriticos = caca.vencidos.filter((v) => v.dias_atraso >= 15 && !v.os_retirada_agendada);
-  const vencDemais = caca.vencidos.filter((v) => !(v.dias_atraso >= 15 && !v.os_retirada_agendada));
-
-  for (const v of vencCriticos) {
+  // Prazo vencido: um dono só (coordenação) e uma ação só (resolver com o cliente: vender carga, retirar ou renovar).
+  // Quem já foi encaminhado, ou foi contatado e ainda está no prazo de resposta, sai da lista e volta sozinho.
+  const esperandoGestao = new Set(prorrPeds.map((p) => Number(p.comodato_id)).filter(Boolean));
+  const emEspera = (v) => { const d = voltaEm(v.ultima_tentativa); return !!d && d > hoje; };
+  const vencAbertos = caca.vencidos.filter((v) => !esperandoGestao.has(Number(v.comodato_id)) && (v.os_retirada_agendada || !emEspera(v)));
+  const gruposVenc = new Map();
+  for (const v of vencAbertos) {
+    const semResposta = !v.os_retirada_agendada && v.tentativas_qtd >= 3 && v.ultima_tentativa?.resultado === 'sem_resposta';
+    const papel = v.os_retirada_agendada ? 'motorista' : semResposta ? 'gestao' : 'coordenacao';
+    const chave = `${papel}:${v.cliente_id}`;
+    const g = gruposVenc.get(chave) || { papel, cliente_id: v.cliente_id, cliente_nome: v.cliente_nome, whatsapp: v.whatsapp, itens: [], maxDias: 0, saldo: 0, contatos: 0 };
+    g.itens.push(v);
+    g.maxDias = Math.max(g.maxDias, v.dias_atraso);
+    g.contatos = Math.max(g.contatos, v.tentativas_qtd);
+    g.saldo = round2(g.saldo + v.saldo_diarias);
+    gruposVenc.set(chave, g);
+  }
+  for (const g of gruposVenc.values()) {
+    const cods = g.itens.map((x) => x.codigo).join(', ');
+    const mot = g.papel === 'motorista';
     addItem({
-      id: `venc-crit-${v.comodato_id}`,
-      nivel: 'agora',
-      tipo: 'vencido_critico',
-      dono_papel: 'coordenacao',
-      titulo: `${v.codigo} vencido há ${v.dias_atraso}d com ${v.cliente_nome}`,
-      detalhe: `Sem retirada agendada · saldo R$ ${v.saldo_diarias.toFixed(2).replace('.', ',')}`,
-      dias: v.dias_atraso,
-      valor_reais: v.saldo_diarias,
-      cilindro_codigo: v.codigo,
-      acao: 'agendar_retirada',
-      acao_label: 'Agendar retirada',
-      ref: { comodato_id: v.comodato_id, cliente_id: v.cliente_id, cliente_nome: v.cliente_nome, codigo: v.codigo, whatsapp: v.whatsapp },
+      id: `venc-grp-${g.papel}-${g.cliente_id}`,
+      nivel: !mot && (g.papel === 'gestao' || g.maxDias >= 5) ? 'agora' : 'hoje',
+      tipo: mot ? 'retirada_agendada' : g.papel === 'gestao' ? 'cliente_nao_responde' : g.maxDias >= 15 ? 'vencido_critico' : 'vencido_cliente',
+      dono_papel: g.papel,
+      titulo: mot ? `Retirar ${cods} de ${g.cliente_nome}`
+        : g.papel === 'gestao' ? `${g.cliente_nome} não responde: ${g.contatos} contatos sem retorno`
+          : `${g.cliente_nome}: ${g.itens.length === 1 ? 'cilindro vencido' : `${g.itens.length} cilindros vencidos`}`,
+      detalhe: `${cods} · até ${g.maxDias} dia(s) de atraso · diárias R$ ${g.saldo.toFixed(2).replace('.', ',')}`,
+      dias: g.maxDias,
+      valor_reais: g.saldo,
+      acao: mot ? 'abrir_rota' : 'resolver_cliente',
+      acao_label: mot ? 'Abrir rota' : 'Resolver',
+      ref: { cliente_id: g.cliente_id, cliente_nome: g.cliente_nome, whatsapp: mot ? '' : g.whatsapp, codigo: g.itens[0].codigo, codigos: cods, comodato_id: g.itens[0].comodato_id, aba_caca: 'vencidos' },
     });
   }
 
-  // Vencido sem retirada: o estoque decide entre renovar e retirar (um aviso só; a gestão já vê caso a caso acima)
-  const vencSemRetirada = caca.vencidos.filter((v) => !v.os_retirada_agendada);
-  if (vencSemRetirada.length && !u?.gestao) {
+  // Estoque: o que precisa sair separado
+  for (const r of (lote[8]?.results || [])) {
+    const ehHoje = !r.data_programada || r.data_programada <= hoje;
     addItem({
-      id: 'notas-vencidas', nivel: 'agora', tipo: 'notas_vencidas', dono_papel: 'estoque',
-      titulo: `${vencSemRetirada.length} ${vencSemRetirada.length === 1 ? 'nota vencida' : 'notas vencidas'} para renovar ou retirar`,
-      detalhe: `A mais antiga venceu há ${vencSemRetirada[0].dias_atraso} dia(s)`,
-      dias: vencSemRetirada[0].dias_atraso, valor_reais: 0, acao: 'abrir_notas', acao_label: 'Abrir notas', ref: { filtro: 'resolver' },
+      id: `sep-${r.id}`, nivel: ehHoje ? 'agora' : 'hoje', tipo: 'separar_cilindro', dono_papel: 'estoque',
+      titulo: `Separar ${r.tipo_nome ? `${String(num(r.m3)).replace('.', ',')} m³ (${r.tipo_nome})` : 'cilindro'} para ${r.cliente_nome}`,
+      detalhe: `${r.os_numero} · sai ${ehHoje ? 'hoje' : r.data_programada.split('-').reverse().join('/')}${r.hora_programada ? ` às ${r.hora_programada}` : ''}`,
+      dias: ehHoje ? 6 : 1, valor_reais: 0, acao: 'separar_cilindro', acao_label: 'Separar',
+      ref: { parada_id: r.id, os_numero: r.os_numero, tamanho: r.capacidade_solicitada },
+    });
+  }
+  const prodRows = lote[9]?.results || [];
+  const paraSeparar = prodRows.filter((p) => !p.pendencia_motivo);
+  if (paraSeparar.length) {
+    const temHoje = paraSeparar.some((p) => !p.data_entrega || p.data_entrega <= hoje);
+    addItem({
+      id: 'sep-decor', nivel: temHoje ? 'agora' : 'hoje', tipo: 'separar_decoracao', dono_papel: 'estoque',
+      titulo: `${paraSeparar.length} ${paraSeparar.length === 1 ? 'pedido de balão' : 'pedidos de balão'} para separar`,
+      detalhe: paraSeparar.slice(0, 3).map((p) => `${p.os_numero} ${p.cliente_nome || ''}`.trim()).join(' · '),
+      dias: temHoje ? 5 : 1, valor_reais: 0, acao: 'abrir_producao', acao_label: 'Separar', ref: { setor: 'separacao' },
+    });
+  }
+
+  // Vendas: pedido parado, contrato sem assinar, orçamento esfriando e cliente na hora de recomprar
+  for (const p of prodRows.filter((x) => x.pendencia_motivo)) {
+    addItem({
+      id: `pend-${p.id}`, nivel: 'agora', tipo: 'pedido_devolvido', dono_papel: 'vendas',
+      titulo: `${p.os_numero} de ${p.cliente_nome || 'cliente'} está parada`, detalhe: p.pendencia_motivo,
+      dias: 5, valor_reais: 0, acao: 'abrir_producao', acao_label: 'Corrigir', ref: { setor: 'todos' },
+    });
+  }
+  for (const c of (lote[12]?.results || [])) {
+    addItem({
+      id: `ctr-ass-${c.id}`, nivel: 'hoje', tipo: 'contrato_sem_assinar', dono_papel: 'vendas',
+      titulo: `${c.cliente_nome} ainda não assinou o contrato`, detalhe: `${c.codigo} · criado em ${c.dia.split('-').reverse().join('/')} · sem assinatura o cilindro não sai`,
+      dias: Math.max(1, diasEntre(c.dia, hoje)), valor_reais: 0, acao: 'cobrar_assinatura', acao_label: 'Mandar de novo', ref: { contrato_id: c.id, cliente_id: c.cliente_id },
+    });
+  }
+  const falado = new Map((lote[13]?.results || []).map((x) => [Number(x.cliente_id), x.dia]));
+  const faladoHa = (id, n) => { const d = falado.get(Number(id)); return !!d && diasEntre(d, hoje) < n; };
+  for (const s of (lote[10]?.results || []).filter((x) => !x.cliente_id || !faladoHa(x.cliente_id, 3))) {
+    addItem({
+      id: `orc-${s.id}`, nivel: 'hoje', tipo: 'orcamento_aberto', dono_papel: 'vendas',
+      titulo: `Orçamento de ${s.cliente_nome} sem resposta`, detalhe: `${s.codigo} · R$ ${num(s.valor_total).toFixed(2).replace('.', ',')} · enviado em ${s.dia.split('-').reverse().join('/')}`,
+      dias: Math.max(1, diasEntre(s.dia, hoje)), valor_reais: num(s.valor_total), acao: 'contato_venda', acao_label: 'WhatsApp',
+      ref: { cliente_id: s.cliente_id, cliente_nome: s.cliente_nome, whatsapp: s.telefone || '', assunto: 'orcamento', codigo: s.codigo },
+    });
+  }
+  const recompra = (lote[11]?.results || []).map((x) => {
+    const ritmo = x.compras >= 2 ? Math.max(7, Math.round(diasEntre(x.primeira, x.ultima) / (x.compras - 1))) : 30;
+    return { ...x, ritmo, sem_comprar: diasEntre(x.ultima, hoje) };
+  }).filter((x) => x.sem_comprar >= x.ritmo && !faladoHa(x.cliente_id, 14)).slice(0, 5);
+  for (const x of recompra) {
+    addItem({
+      id: `recompra-${x.cliente_id}`, nivel: 'prevenir', tipo: 'recompra', dono_papel: 'vendas',
+      titulo: `${x.cliente_nome} está na hora de comprar gás`,
+      detalhe: `Última compra há ${x.sem_comprar} dias${x.compras >= 2 ? ` · costuma comprar a cada ${x.ritmo}` : ''} · já levou ${String(round2(num(x.m3))).replace('.', ',')} m³`,
+      dias: 1, valor_reais: num(x.m3) * 10, acao: 'contato_venda', acao_label: 'WhatsApp',
+      ref: { cliente_id: x.cliente_id, cliente_nome: x.cliente_nome, whatsapp: x.telefone || '', assunto: 'recompra' },
     });
   }
   const notasSemAssinatura = Number(lote[7]?.results?.[0]?.n || 0);
@@ -784,36 +891,6 @@ export async function centralHoje(env, u, q = null, opc = {}) {
   }
 
   // ===== NÍVEL 2: HOJE =====
-  // Vencidos restantes agrupados por cliente + dono (com retirada agendada -> motorista; sem -> coordenação)
-  const gruposVenc = new Map();
-  for (const v of vencDemais) {
-    const papel = v.os_retirada_agendada ? 'motorista' : 'coordenacao';
-    const chave = `${papel}:${v.cliente_id}`;
-    const g = gruposVenc.get(chave) || { papel, cliente_id: v.cliente_id, cliente_nome: v.cliente_nome, whatsapp: v.whatsapp, itens: [], maxDias: 0, saldo: 0 };
-    g.itens.push(v);
-    g.maxDias = Math.max(g.maxDias, v.dias_atraso);
-    g.saldo = round2(g.saldo + v.saldo_diarias);
-    gruposVenc.set(chave, g);
-  }
-  for (const g of gruposVenc.values()) {
-    const cods = g.itens.map((x) => x.codigo).join(', ');
-    addItem({
-      id: `venc-grp-${g.papel}-${g.cliente_id}`,
-      nivel: 'hoje',
-      tipo: g.papel === 'motorista' ? 'retirada_agendada' : 'vencido_cliente',
-      dono_papel: g.papel,
-      titulo: g.papel === 'motorista'
-        ? `Retirar ${cods} de ${g.cliente_nome}`
-        : `${g.itens.length} cilindro(s) vencido(s) com ${g.cliente_nome}`,
-      detalhe: `${cods} · até ${g.maxDias}d de atraso · saldo R$ ${g.saldo.toFixed(2).replace('.', ',')}`,
-      dias: g.maxDias,
-      valor_reais: g.saldo,
-      acao: g.papel === 'motorista' ? 'abrir_rota' : 'abrir_caca',
-      acao_label: g.papel === 'motorista' ? 'Abrir rota' : 'Abrir no Caça',
-      ref: { cliente_id: g.cliente_id, cliente_nome: g.cliente_nome, whatsapp: g.whatsapp, codigo: g.itens[0].codigo, codigos: cods, comodato_id: g.itens[0].comodato_id, aba_caca: 'vencidos' },
-    });
-  }
-
   // Diárias a cobrar de quem já devolveu (exclui extraviados!)
   for (const d of devolvidosComDiaria) {
     addItem({
@@ -925,7 +1002,9 @@ export async function centralHoje(env, u, q = null, opc = {}) {
   }
 
   // ===== NÍVEL 3: PREVENIR =====
+  const cacaPorCom = new Map((caca.retiradas_marcadas || []).map((id) => [Number(id), true]));
   for (const v of vencendoEmBreve) {
+    if (cacaPorCom.has(Number(v.cilindro_id)) || esperandoGestao.has(Number(v.id))) continue;
     const temWpp = Boolean(v.cliente_whatsapp || v.cliente_telefone);
     addItem({
       id: `prev-${v.id}`,
@@ -937,8 +1016,8 @@ export async function centralHoje(env, u, q = null, opc = {}) {
       dias: 1,
       valor_reais: 0,
       cilindro_codigo: v.cilindro_codigo,
-      acao: temWpp ? 'whatsapp' : 'abrir_cliente',
-      acao_label: temWpp ? 'WhatsApp' : 'Abrir cliente',
+      acao: temWpp ? 'resolver_cliente' : 'abrir_cliente',
+      acao_label: temWpp ? 'Oferecer carga' : 'Abrir cliente',
       ref: { cliente_id: v.cliente_id, cliente_nome: v.cliente_nome, codigo: v.cilindro_codigo, whatsapp: v.cliente_whatsapp || v.cliente_telefone || '' },
     });
   }

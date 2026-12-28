@@ -1522,6 +1522,9 @@ export async function atualizarParada(env, u, id, b) {
   const ctrNovo = b.contrato_id !== undefined ? (b.contrato_id ? Number(b.contrato_id) : null) : p.contrato_id;
 
   const os = await garantirOSParada(env, p, u);
+  if (st === 'em_rota' && p.status !== 'em_rota' && ['entrega', 'troca'].includes(p.tipo) && (os.escopo || 'gas') !== 'decoracao' && !cilEnt) {
+    throw new Erro(409, `${os.numero} ainda não tem cilindro separado. O estoque precisa separar antes de sair.`);
+  }
   const ops = [
     env.DB.prepare(`UPDATE rotas_paradas SET status = ?, motorista_id = ?, data_programada = ?, hora_programada = COALESCE(?, hora_programada), prioridade = ?, cilindro_entrega_id = ?, cilindro_recolha_id = ?, contrato_id = ?, modalidade = ?, taxa_entrega = ?, entregador_app = COALESCE(?, entregador_app), saiu_em = CASE WHEN ? = 'em_rota' THEN COALESCE(saiu_em, datetime('now')) ELSE saiu_em END, ocorrencia = COALESCE(?, ocorrencia), obs = COALESCE(?, obs) WHERE id = ?`)
       .bind(st, b.motorista_id !== undefined ? (b.motorista_id ? Number(b.motorista_id) : null) : p.motorista_id,

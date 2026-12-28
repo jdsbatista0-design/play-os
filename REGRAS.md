@@ -105,8 +105,20 @@ Pedido do Jow: melhorar o fluxo da abertura da OS até a pasta de notas (Wagner 
 - **Pedido com vários cilindros** abre uma OS por cilindro no mesmo lançamento. Digitar o mesmo pedido de novo continua barrado.
 - **Notas e prazos (Expedição):** vencidas, vencem em 3 dias, encaminhadas, todas com cliente e sem assinatura. Em cada uma: renovar ou retirar. Prorrogar continua só com a gestão; os outros pedem. Um pedido de renovação por cilindro de cada vez.
 - **Entrega de gás sem cilindro separado não sai** pela tela.
-- **Nota antiga da pasta:** só a gestão lança, só para cilindro sem localização. Entra **sem diária**.
-- **A CONFIRMAR pelo Jow:** se o Álvaro pode lançar as notas antigas e se o atraso antigo é cobrado.
+- **Nota antiga da pasta (Jow, 28/12/2026: "sim"):** o estoque lança enquanto a gestão deixar liberado (chave em Notas e prazos). Só cilindro sem localização. Entra **sem diária**.
+
+## 15. Fila do dia por função (28/12/2026) — **AGUARDANDO O JOW APROVAR A PUBLICAÇÃO**
+
+Pedido do Jow: "pensa no negócio e como melhorar os fluxos, fluido, seguro e fácil de gerir, para todos da equipe".
+
+- **Vencimento é hora de vender.** Antes de vencer, a vendedora oferece a próxima carga. Depois de vencer, a coordenação resolve. O estoque não liga para cliente: separa, enche, recebe e mede.
+- **Uma tela para a conversa (Resolver):** quer gás cheio (troca), pode buscar, vai trazer na loja, quer mais prazo, não respondeu. Cada resposta já faz o próximo passo.
+- **O caso some e volta sozinho:** não respondeu volta no próximo dia útil; vai trazer, em 2 dias úteis. Com 3 contatos sem resposta, sobe para a gestão.
+- **Vendas:** começa em Hoje e abre OS de gás por tamanho. Recebe contrato sem assinar, orçamento sem resposta (1 a 15 dias), pedido devolvido e cliente que passou do ritmo de compra (5 por dia, os de maior volume).
+- **Estoque:** recebe na fila o cilindro a separar e o balão a separar.
+- **Motorista:** sai com todas as prontas em um toque. O servidor barra entrega de gás sem cilindro separado.
+- **Gestão:** Hoje abre em "Só eu decido"; a equipe fica nos filtros.
+- **Diária: R$ 100 (Jow, 28/12/2026).** Diária e dias livres se mudam só na Central de Pricing. Valor novo vale para entrega nova; a que está na rua mantém a combinada. A mudança fica na auditoria com antes e depois.
 
 ---
 

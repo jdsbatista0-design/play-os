@@ -309,6 +309,7 @@ async function rotear(req, env) {
     ['GET', /^\/api\/os\/indicadores$/, () => OS.indicadoresOS(env, u, q)],
     ['GET', /^\/api\/notas$/, () => Notas.listarNotas(env, u)],
     ['POST', /^\/api\/notas\/antiga$/, () => Notas.lancarNotaAntiga(env, u, b)],
+    ['POST', /^\/api\/notas\/liberar-antiga$/, () => Notas.liberarNotaAntiga(env, u, b)],
     ['GET', /^\/api\/notas\/(\d+)$/, (id) => Notas.verNota(env, u, id)],
     ['POST', /^\/api\/notas\/(\d+)\/resolver$/, (id) => Notas.resolverNota(env, u, id, b)],
     ['POST', /^\/api\/notas\/comodato\/(\d+)$/, (id) => Notas.anexarNota(env, u, id, b)],

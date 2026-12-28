@@ -369,7 +369,8 @@ test('Frontend: renderização completa de Catálogo, Pricing, 88 Fontes, Estúd
   vm.runInContext(`S.eu = __d.uVendas; S.aba = 'catalogo'; S.catSub = 'produtos'; render();`, ctx);
   const htmlVendas = els.get('root').innerHTML;
   assert.ok(htmlVendas.includes('Catálogo') && htmlVendas.includes('Produção') && htmlVendas.includes('Clientes'));
-  assert.ok(!htmlVendas.includes('>Hoje<') && !htmlVendas.includes('>Cilindros<') && !htmlVendas.includes('>Expedição<'), 'Vendas não deve ver abas operacionais fora do seu trilho');
+  assert.ok(htmlVendas.includes('>Hoje<'), 'Vendas começa pela fila do dia (28/12/2026)');
+  assert.ok(!htmlVendas.includes('>Cilindros<') && !htmlVendas.includes('>Expedição<'), 'Vendas não deve ver abas operacionais fora do seu trilho');
 
   vm.runInContext(`S.eu = __d.uMontagem; S.aba = 'producao'; S.prodSetor = 'montagem'; render();`, ctx);
   const htmlMont = els.get('root').innerHTML;

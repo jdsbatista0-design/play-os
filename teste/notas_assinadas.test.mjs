@@ -7,7 +7,9 @@ import * as Cli from '../src/clientes_custodia.js';
 import * as Ctr from '../src/contratos.js';
 import * as Ops from '../src/operacoes.js';
 import * as Notas from '../src/notas.js';
-import { centralHoje } from '../src/os.js';
+import { centralHoje, registrarTentativaCaca } from '../src/os.js';
+import * as Cat from '../src/catalogo.js';
+import { params } from '../src/util.js';
 import { hojeBR, somarDias } from '../src/regras.js';
 
 const PNG = 'data:image/png;base64,iVBORw0KGgo=';
@@ -85,13 +87,14 @@ test('Assinatura inválida é barrada antes de mexer no cilindro', async () => {
   assert.equal(await c.env.DB.prepare(`SELECT count(*) n FROM comodatos`).first('n'), 0);
 });
 
-test('Venceu: aparece para o estoque; renovar só com a gestão; retirar tira da lista', async () => {
+test('Venceu: aparece para a coordenação; renovar só com a gestão; retirar tira da lista', async () => {
   const c = await cenario();
   for (const i of [0, 1]) await Ops.concluirParada(c.env, c.us.entrega, (await abrir(c, i, { pedido_gestor: `6${i}` })).id, { recebedor: 'Maria', assinatura: PNG });
   await c.env.DB.prepare(`UPDATE comodatos SET entregue_em = ?`).bind(somarDias(hojeBR(), -20)).run();
   let l = await Notas.listarNotas(c.env, c.us.estoque);
   assert.equal(l.resumo.resolver, 2);
-  assert.ok((await centralHoje(c.env, c.us.estoque)).itens.some((i) => i.id === 'notas-vencidas'));
+  assert.ok((await centralHoje(c.env, c.us.coordenacao)).itens.some((i) => i.acao === 'resolver_cliente'));
+  assert.ok(!(await centralHoje(c.env, c.us.estoque)).itens.some((i) => i.acao === 'resolver_cliente'));
   const [a, b] = l.itens;
   await assert.rejects(() => Cil.prorrogar(c.env, c.us.estoque, a.comodato_id, { dias: 30, motivo: 'Pediu mais prazo' }), /gestão/);
   const ped = await Ctr.pedirProrrogacao(c.env, c.us.estoque, { comodato_id: a.comodato_id, dias: 30, motivo: 'Pediu mais prazo' });
@@ -109,14 +112,18 @@ test('Venceu: aparece para o estoque; renovar só com a gestão; retirar tira da
   assert.equal((await Notas.listarNotas(c.env, c.us.estoque)).itens.length, 1);
 });
 
-test('Nota antiga da pasta: só gestão, só cilindro sem localização, sem diária e já aparece vencida', async () => {
+test('Nota antiga da pasta: estoque só com liberação, só cilindro sem localização, sem diária e já aparece vencida', async () => {
   const c = await cenario();
   const b = { cliente_id: c.cli.id, codigo: c.cods[0], data: somarDias(hojeBR(), -60) };
-  await assert.rejects(() => Notas.lancarNotaAntiga(c.env, c.us.estoque, b), /Só a gestão/);
+  await assert.rejects(() => Notas.lancarNotaAntiga(c.env, c.us.entrega, b), /não está liberado/);
+  await assert.rejects(() => Notas.liberarNotaAntiga(c.env, c.us.estoque, { liberado: true }), /Só a gestão/);
+  await Notas.liberarNotaAntiga(c.env, c.us.gestao, { liberado: false });
+  await assert.rejects(() => Notas.lancarNotaAntiga(c.env, c.us.estoque, b), /não está liberado/);
+  await Notas.liberarNotaAntiga(c.env, c.us.gestao, { liberado: true });
   await assert.rejects(() => Notas.lancarNotaAntiga(c.env, c.us.gestao, b), /já tem lugar/);
   await c.env.DB.prepare(`UPDATE cilindros SET localizacao = 'desconhecida', local = 'conferir' WHERE codigo = ?`).bind(c.cods[0]).run();
   await assert.rejects(() => Notas.lancarNotaAntiga(c.env, c.us.gestao, { ...b, data: '2026-02-31' }), /data/);
-  await Notas.lancarNotaAntiga(c.env, c.us.gestao, b);
+  await Notas.lancarNotaAntiga(c.env, c.us.estoque, b);
   const l = await Notas.listarNotas(c.env, c.us.estoque);
   assert.equal(l.itens[0].situacao, 'resolver');
   assert.equal(l.itens[0].saldo_diarias, 0);
@@ -125,4 +132,64 @@ test('Nota antiga da pasta: só gestão, só cilindro sem localização, sem di�
   const p = await Ops.criarParada(c.env, c.us.estoque, { tipo: 'retirada', cliente_id: c.cli.id, cilindro_recolha: c.cods[0] });
   await Ops.concluirParada(c.env, c.us.entrega, p.id, { recebedor: 'Ana', assinatura: PNG });
   assert.equal((await Notas.listarNotas(c.env, c.us.estoque)).itens.length, 0);
+});
+
+async function vencido(c, dias = 20) {
+  const p = await abrir(c, 0);
+  await Ops.concluirParada(c.env, c.us.entrega, p.id, { recebedor: 'Maria', assinatura: PNG });
+  await c.env.DB.prepare(`UPDATE comodatos SET entregue_em = ?`).bind(somarDias(hojeBR(), -dias)).run();
+  return (await Notas.listarNotas(c.env, c.us.gestao)).itens[0];
+}
+const resolver = async (c, u) => (await centralHoje(c.env, u)).itens.filter((i) => i.acao === 'resolver_cliente');
+
+test('Falou com o cliente: sai da fila, volta sozinho no dia útil e no 3º sem resposta sobe para a gestão', async () => {
+  const c = await cenario();
+  const x = await vencido(c);
+  const falar = (resultado) => registrarTentativaCaca(c.env, c.us.coordenacao, { canal: 'whatsapp', resultado, comodato_id: x.comodato_id, cliente_id: x.cliente_id });
+  const ontem = (n) => c.env.DB.prepare(`UPDATE caca_tentativas SET em = datetime('now', ?)`).bind(`-${n} days`).run();
+  assert.equal((await resolver(c, c.us.coordenacao)).length, 1);
+  await falar('sem_resposta');
+  assert.equal((await resolver(c, c.us.coordenacao)).length, 0);
+  assert.equal((await Notas.listarNotas(c.env, c.us.coordenacao)).itens[0].situacao, 'encaminhado');
+  await ontem(5);
+  assert.equal((await resolver(c, c.us.coordenacao)).length, 1);
+  await falar('sem_resposta'); await falar('sem_resposta'); await ontem(5);
+  assert.equal((await resolver(c, c.us.coordenacao)).length, 0);
+  assert.ok((await resolver(c, c.us.gestao)).some((i) => i.dono_papel === 'gestao'));
+});
+
+test('Pedido por tamanho cai na fila do estoque e não sai para a rua sem cilindro', async () => {
+  const c = await cenario();
+  const p = await Ops.criarParada(c.env, c.us.coordenacao, { tipo: 'entrega', cliente_id: c.cli.id, capacidade_solicitada: 'T', pedido_gestor: '900', data_programada: hojeBR() });
+  assert.ok((await centralHoje(c.env, c.us.estoque)).itens.some((i) => i.id === `sep-${p.id}`));
+  await assert.rejects(() => Ops.atualizarParada(c.env, c.us.entrega, p.id, { status: 'em_rota' }), /não tem cilindro separado/);
+  await Ops.atualizarParada(c.env, c.us.estoque, p.id, { cilindro_entrega: c.cods[0] });
+  assert.ok(!(await centralHoje(c.env, c.us.estoque)).itens.some((i) => i.id === `sep-${p.id}`));
+  await Ops.atualizarParada(c.env, c.us.entrega, p.id, { status: 'em_rota' });
+});
+
+test('Recompra: cliente que passou do ritmo aparece para vendas e some depois do contato', async () => {
+  const c = await cenario();
+  await vencido(c, 40);
+  const k = await c.env.DB.prepare(`SELECT c.codigo FROM comodatos k JOIN cilindros c ON c.id = k.cilindro_id`).first('codigo');
+  const p = await Ops.criarParada(c.env, c.us.estoque, { tipo: 'retirada', cliente_id: c.cli.id, cilindro_recolha: k });
+  await Ops.concluirParada(c.env, c.us.entrega, p.id, { recebedor: 'Ana', assinatura: PNG });
+  await c.env.DB.prepare(`UPDATE cilindro_operacoes SET em = datetime('now','-40 days')`).run();
+  const vendas = { id: 1, funcao: 'vendas', perfil: 'vendas' };
+  const tem = async () => (await centralHoje(c.env, vendas)).itens.some((i) => i.tipo === 'recompra');
+  assert.ok(await tem());
+  await registrarTentativaCaca(c.env, vendas, { canal: 'whatsapp', resultado: 'outro', cliente_id: c.cli.id, obs: 'Contato de venda' });
+  assert.ok(!(await tem()));
+});
+
+test('Diária no pricing: só gestão, vale para entrega nova e não muda a que já está na rua', async () => {
+  const c = await cenario();
+  await Cat.salvarParametrosPricing(c.env, c.us.gestao, { diaria: 100, dias_livres: 5 });
+  await Ops.concluirParada(c.env, c.us.entrega, (await abrir(c, 0)).id, { recebedor: 'M', assinatura: PNG });
+  await assert.rejects(() => Cat.salvarParametrosPricing(c.env, c.us.estoque, { diaria: 1 }), /gestão/);
+  for (const d of ['', null, -1]) await assert.rejects(() => Cat.salvarParametrosPricing(c.env, c.us.gestao, { diaria: d }), /diária válida/);
+  await Cat.salvarParametrosPricing(c.env, c.us.gestao, { diaria: 80 });
+  assert.equal((await params(c.env)).diaria, '80');
+  await Ops.concluirParada(c.env, c.us.entrega, (await abrir(c, 1, { pedido_gestor: '501' })).id, { recebedor: 'M', assinatura: PNG });
+  assert.deepEqual((await c.env.DB.prepare(`SELECT diaria FROM comodatos ORDER BY id`).all()).results.map((x) => x.diaria), [100, 80]);
 });

@@ -1,7 +1,7 @@
 // Módulo unificado: Central de Pricing, Catálogo Digital (1.323 SKUs + 178 receitas reais + 88 fontes),
 // OS Unificada (Gás + Balão Cheio/Decoração) e Filas de Produção por Setor (Kanban).
 
-import { Erro } from './util.js';
+import { Erro, params, limparCacheParams } from './util.js';
 import { pode, registrar, tokenAleatorio } from './acesso.js';
 import { num, round2 } from './regras.js';
 import {
@@ -568,9 +568,22 @@ export async function salvarParametrosPricing(env, u, b = {}) {
     if (!(v >= 0 && v < 500)) throw new Erro(400, 'Informe um custo de insumo padrão válido (R$/un).');
     ops.push(env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES ('custo_insumo_balao', ?)`).bind(String(round2(v))));
   }
+  const antes = await params(env, { forcar: true });
+  if (b.diaria !== undefined) {
+    const v = num(b.diaria);
+    if (b.diaria === '' || b.diaria === null || !(v >= 0 && v <= 10000)) throw new Erro(400, 'Informe uma diária válida (R$).');
+    ops.push(env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES ('diaria', ?)`).bind(String(round2(v))));
+  }
+  if (b.dias_livres !== undefined) {
+    const v = Number(b.dias_livres);
+    if (b.dias_livres === '' || b.dias_livres === null || !Number.isInteger(v) || v < 0 || v > 60) throw new Erro(400, 'Informe os dias livres (0 a 60).');
+    ops.push(env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES ('dias_livres', ?)`).bind(String(v)));
+  }
   if (!ops.length) throw new Erro(400, 'Nenhum parâmetro informado.');
   await env.DB.batch(ops);
-  await registrar(env, u.id, 'pricing_parametros', 'motor', JSON.stringify(b));
+  limparCacheParams(env);
+  const mudou = Object.keys(b).filter((k) => ['custo_m3', 'custo_insumo_balao', 'diaria', 'dias_livres'].includes(k) && String(antes[k] ?? '') !== String(b[k])).map((k) => `${k}: ${antes[k] ?? '—'} → ${b[k]}`);
+  await registrar(env, u.id, 'pricing_parametros', 'motor', mudou.join(' · ') || 'sem mudança');
   return { ok: true };
 }
 
