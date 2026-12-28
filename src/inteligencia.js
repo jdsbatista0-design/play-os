@@ -162,7 +162,9 @@ export async function gestaoVista(env, u, q) {
         CASE WHEN p.foto_comprovante IS NOT NULL AND p.foto_comprovante != '' THEN 1 ELSE 0 END tem_foto_comprovante,
         ce.codigo cil_entrega_codigo, ce.tipo cil_entrega_tipo,
         cr.codigo cil_recolha_codigo, cr.tipo cil_recolha_tipo,
-        mot.nome motorista_nome
+        mot.nome motorista_nome,
+        (SELECT n.id FROM notas_assinadas n WHERE n.parada_id = p.id) nota_id,
+        (SELECT n.status FROM notas_assinadas n WHERE n.parada_id = p.id) nota_status
       FROM rotas_paradas p
       JOIN clientes cl ON cl.id = p.cliente_id
       LEFT JOIN ordens_servico o ON o.id = p.os_id

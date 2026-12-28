@@ -1,7 +1,7 @@
 // Esquema do banco D1 do Play OS — v20 (Gestão à Vista, Controle Real de Gás e Blindagem de Custódia).
 // 100% independente de ERP/Olist · Migrações estritamente aditivas (nunca apaga tabelas ou dados existentes).
 
-const VERSAO = '37';
+const VERSAO = '38';
 
 const SQL = `
 CREATE TABLE IF NOT EXISTS meta (chave TEXT PRIMARY KEY, valor TEXT);
@@ -793,6 +793,28 @@ export async function garantirEsquema(env) {
     await db.prepare(`CREATE INDEX IF NOT EXISTS caca_tent_cli ON caca_tentativas(cliente_id, id)`).run();
     await db.prepare(`CREATE INDEX IF NOT EXISTS caca_tent_com ON caca_tentativas(comodato_id, id)`).run();
   } catch {}
+  // Notas assinadas (28/12/2026): a pasta do estoque dentro do sistema. Só acrescenta tabela.
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS notas_assinadas (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      parada_id INTEGER UNIQUE REFERENCES rotas_paradas(id),
+      os_id INTEGER REFERENCES ordens_servico(id),
+      comodato_id INTEGER REFERENCES comodatos(id),
+      cliente_id INTEGER REFERENCES clientes(id),
+      recebedor TEXT,
+      assinatura TEXT,
+      foto TEXT,
+      status TEXT NOT NULL DEFAULT 'arquivada' CHECK (status IN ('arquivada','pendente')),
+      pendencia TEXT,
+      resolucao TEXT,
+      registrado_por INTEGER REFERENCES usuarios(id),
+      registrado_em TEXT NOT NULL DEFAULT (datetime('now')),
+      resolvido_por INTEGER REFERENCES usuarios(id),
+      resolvido_em TEXT
+    )
+  `).run();
+  await db.prepare(`CREATE INDEX IF NOT EXISTS notas_comodato ON notas_assinadas(comodato_id)`).run();
+  await db.prepare(`CREATE INDEX IF NOT EXISTS notas_status ON notas_assinadas(status)`).run();
   // Histórico imutável de movimentos (impede UPDATE e DELETE no banco)
   try {
     await db.prepare(`CREATE TRIGGER IF NOT EXISTS movimentos_imutavel_upd BEFORE UPDATE ON movimentos BEGIN SELECT RAISE(ABORT, 'Historico de movimentos e imutavel'); END`).run();

@@ -15,6 +15,7 @@ import * as Usr from './usuarios.js';
 import * as OS from './os.js';
 import * as Decor from './decoracao.js';
 import * as Cat from './catalogo.js';
+import * as Notas from './notas.js';
 import { Erro, json, params, paramsPublicos, limparCacheParams } from './util.js';
 import { escolherAmbiente } from './ambiente.js';
 import { num } from './regras.js';
@@ -306,6 +307,11 @@ async function rotear(req, env) {
     // 7. Indicadores de utilização dos ativos, OS/SLA, Caça-cilindros, Central Hoje, equipe e auditoria
     ['GET', /^\/api\/os$/, () => OS.listarOS(env, u, q)],
     ['GET', /^\/api\/os\/indicadores$/, () => OS.indicadoresOS(env, u, q)],
+    ['GET', /^\/api\/notas$/, () => Notas.listarNotas(env, u)],
+    ['POST', /^\/api\/notas\/antiga$/, () => Notas.lancarNotaAntiga(env, u, b)],
+    ['GET', /^\/api\/notas\/(\d+)$/, (id) => Notas.verNota(env, u, id)],
+    ['POST', /^\/api\/notas\/(\d+)\/resolver$/, (id) => Notas.resolverNota(env, u, id, b)],
+    ['POST', /^\/api\/notas\/comodato\/(\d+)$/, (id) => Notas.anexarNota(env, u, id, b)],
     ['GET', /^\/api\/caca$/, () => OS.cacaCilindros(env, u, q)],
     ['POST', /^\/api\/caca\/tentativa$/, () => OS.registrarTentativaCaca(env, u, b)],
     ['GET', /^\/api\/central$/, () => OS.centralHoje(env, u, q)],

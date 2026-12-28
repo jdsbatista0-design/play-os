@@ -609,6 +609,7 @@ export async function centralHoje(env, u, q = null, opc = {}) {
         ORDER BY a.id DESC LIMIT 20
       `).bind(ha7d),
       env.DB.prepare(`SELECT codigo, nome, m3 FROM cilindro_tipos WHERE COALESCE(ativo, 1) = 1 ORDER BY ordem`),
+      env.DB.prepare(`SELECT count(*) n FROM notas_assinadas WHERE status = 'pendente'`),
     ]),
   ]);
 
@@ -759,6 +760,26 @@ export async function centralHoje(env, u, q = null, opc = {}) {
       acao: 'agendar_retirada',
       acao_label: 'Agendar retirada',
       ref: { comodato_id: v.comodato_id, cliente_id: v.cliente_id, cliente_nome: v.cliente_nome, codigo: v.codigo, whatsapp: v.whatsapp },
+    });
+  }
+
+  // Vencido sem retirada: o estoque decide entre renovar e retirar (um aviso só; a gestão já vê caso a caso acima)
+  const vencSemRetirada = caca.vencidos.filter((v) => !v.os_retirada_agendada);
+  if (vencSemRetirada.length && !u?.gestao) {
+    addItem({
+      id: 'notas-vencidas', nivel: 'agora', tipo: 'notas_vencidas', dono_papel: 'estoque',
+      titulo: `${vencSemRetirada.length} ${vencSemRetirada.length === 1 ? 'nota vencida' : 'notas vencidas'} para renovar ou retirar`,
+      detalhe: `A mais antiga venceu há ${vencSemRetirada[0].dias_atraso} dia(s)`,
+      dias: vencSemRetirada[0].dias_atraso, valor_reais: 0, acao: 'abrir_notas', acao_label: 'Abrir notas', ref: { filtro: 'resolver' },
+    });
+  }
+  const notasSemAssinatura = Number(lote[7]?.results?.[0]?.n || 0);
+  if (notasSemAssinatura) {
+    addItem({
+      id: 'notas-sem-assinatura', nivel: 'hoje', tipo: 'nota_sem_assinatura', dono_papel: 'coordenacao',
+      titulo: `${notasSemAssinatura} ${notasSemAssinatura === 1 ? 'entrega voltou' : 'entregas voltaram'} sem assinatura`,
+      detalhe: 'Anexe a foto da nota assinada ou registre o motivo',
+      dias: 1, valor_reais: 0, acao: 'abrir_notas', acao_label: 'Resolver', ref: { filtro: 'sem_assinatura' },
     });
   }
 

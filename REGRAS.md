@@ -95,6 +95,19 @@ Este arquivo é a fonte de verdade do sistema. Toda mudança no Play OS precisa 
 - **Caça-cilindros:** lista operacional de vencidos (ordenado por dias e m³), perdidos (desconhecidos/extraviados com último cliente) e parados no caminhão (> 24h úteis em transporte), com registro validado de tentativas de cobrança/contato (`canal` + `resultado`).
 - **Tela inicial "Hoje" (`GET /api/central`):** frase orientadora, 4 sinais clicáveis e uma lista única em 3 níveis (**Agora · Hoje · Prevenir**), filtrada por dono (cada pessoa vê só o seu; gestão vê tudo + contagem e filtro por dono).
 
+## 14. Notas assinadas e prazos (28/12/2026) — **AGUARDANDO O JOW APROVAR A PUBLICAÇÃO**
+
+Pedido do Jow: melhorar o fluxo da abertura da OS até a pasta de notas (Wagner → cliente assina → Alzira → Álvaro arquiva → vencidos para renovar ou retirar).
+
+- **A nota se arquiva sozinha.** O motorista só confirma com o nome de quem recebeu e a assinatura na tela (ou a foto da nota de papel assinada).
+- **Sem assinatura não trava a rua.** O motorista escreve o que aconteceu, a entrega fecha e a pendência vai para a coordenação, que arquiva com foto ou motivo.
+- **Um pedido, uma assinatura.** Itens do mesmo pedido na rua fecham juntos.
+- **Pedido com vários cilindros** abre uma OS por cilindro no mesmo lançamento. Digitar o mesmo pedido de novo continua barrado.
+- **Notas e prazos (Expedição):** vencidas, vencem em 3 dias, encaminhadas, todas com cliente e sem assinatura. Em cada uma: renovar ou retirar. Prorrogar continua só com a gestão; os outros pedem. Um pedido de renovação por cilindro de cada vez.
+- **Entrega de gás sem cilindro separado não sai** pela tela.
+- **Nota antiga da pasta:** só a gestão lança, só para cilindro sem localização. Entra **sem diária**.
+- **A CONFIRMAR pelo Jow:** se o Álvaro pode lançar as notas antigas e se o atraso antigo é cobrado.
+
 ---
 
 ### Histórico de decisões

@@ -12,6 +12,7 @@ import {
 import * as Ctr from './contratos.js';
 import { calcularAvisosRecolhimento } from './inteligencia.js';
 import { criarOS, garantirOSParada } from './os.js';
+import { lerProva, arquivarNota } from './notas.js';
 
 export const TIPOS_OPERACAO = [
   'entrega', 'troca', 'retirada', 'devolucao', 'recebimento', 'preparacao',
@@ -1418,7 +1419,11 @@ export async function criarParada(env, u, b) {
       throw new Erro(409, `O cilindro ${cilEnt.codigo} já está vinculado à ${dupEnt.numero || 'OS ativa'} aberta na Expedição.`);
     }
   }
-  if (pedidoGestor && !b._permitir_mesmo_pedido_lote) {
+  // Pedido com vários cilindros: a tela manda a 1ª OS em lote_os_id e as outras entram no mesmo pedido.
+  const mesmoLote = Number(b.lote_os_id) > 0 && !!(await env.DB.prepare(`
+    SELECT id FROM ordens_servico WHERE id = ? AND cliente_id = ? AND upper(COALESCE(pedido_gestor,'')) = upper(?) AND aberta_por = ? AND aberta_em >= datetime('now','-10 minutes')
+  `).bind(Number(b.lote_os_id), cl.id, pedidoGestor || '', u.id).first());
+  if (pedidoGestor && !b._permitir_mesmo_pedido_lote && !mesmoLote) {
     const dupPed = await env.DB.prepare(`
       SELECT id, numero FROM ordens_servico
       WHERE cliente_id = ? AND upper(COALESCE(pedido_gestor,'')) = upper(?) AND status NOT IN ('concluida','cancelada') LIMIT 1
@@ -1620,6 +1625,9 @@ export async function concluirParada(env, u, id, b, opc = {}) {
     fotoComp = rawFoto;
   }
 
+  const prova = lerProva(b);
+  if (prova.recebedor && !limpo(b.evidencia)) b = { ...b, evidencia: `Recebido por ${prova.recebedor}` };
+
   const cilSai = b.cilindro_entrega || p.cilindro_entrega_id;
   const cilRet = b.cilindro_recolha || p.cilindro_recolha_id;
   const temCilindroNaParada = Boolean(cilSai || cilRet || (os.escopo || 'gas') !== 'decoracao');
@@ -1656,7 +1664,8 @@ export async function concluirParada(env, u, id, b, opc = {}) {
     env.DB.prepare(`UPDATE ordens_servico SET status = 'concluida', concluida_em = datetime('now'), concluida_por = ? WHERE id = ?`)
       .bind(u.id, os.id),
   ]);
-  return { ok: true, operacao_id: opRes?.operacao?.id || null, contrato_id: opRes?.contrato_id || null, os_id: os.id, os_numero: os.numero, tem_foto_comprovante: Boolean(fotoComp) };
+  const notaStatus = await arquivarNota(env, u, { parada: p, os, comodatoId: opRes?.comodato_id || opRes?.operacao?.comodato_id || null, prova, foto: fotoComp });
+  return { ok: true, operacao_id: opRes?.operacao?.id || null, contrato_id: opRes?.contrato_id || null, os_id: os.id, os_numero: os.numero, tem_foto_comprovante: Boolean(fotoComp), nota_status: notaStatus };
 }
 
 export async function obterFotoParada(env, id) {

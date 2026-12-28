@@ -1155,6 +1155,10 @@ export async function pedirProrrogacao(env, u, b = {}) {
     throw new Erro(400, 'Informe o contrato ou comodato para pedir prorrogação.');
   }
 
+  const jaPedido = await env.DB.prepare(`SELECT id FROM prorrogacao_pedidos WHERE status = 'pendente' AND ((? IS NOT NULL AND comodato_id = ?) OR (? IS NULL AND contrato_id = ?)) LIMIT 1`)
+    .bind(comodatoId, comodatoId, comodatoId, contratoId).first();
+  if (jaPedido) throw new Erro(409, 'Já existe um pedido de renovação esperando a gestão.');
+
   const r = await env.DB.prepare(`
     INSERT INTO prorrogacao_pedidos (contrato_id, comodato_id, cliente_id, dias, motivo, status, solicitado_por)
     VALUES (?,?,?,?,?,'pendente',?)
