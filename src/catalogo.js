@@ -14,6 +14,15 @@ import {
 import * as OS from './os.js';
 import * as Ops from './operacoes.js';
 
+export const FAMILIAS_PRICING = {
+  latex: { nome: '🎈 Látex', grupos: ['latex_unitario', 'latex_duplo'] },
+  bubbles: { nome: '🫧 Bubbles & Bolhas', grupos: ['bubble_deco', 'bolha_chinesa'] },
+  foils: { nome: '✨ Foils & Enchimento', grupos: ['foil_enchimento'] },
+  personalizacao: { nome: '✍ Personalização', grupos: ['personalizacao'] },
+  montagem: { nome: '🎀 Bases, Topos, Arcos & Especiais', grupos: ['bases', 'topo_bolo', 'arcos', 'especiais'] },
+  gas_entregas: { nome: '🔵 Gás, Locação & Entregas', grupos: ['gas_cilindros', 'locacao_equip', 'taxas_entrega'] },
+};
+
 export const GRUPOS_PRICING = {
   latex_unitario: 'Látex Unitário (Vazio / Com Ar / Com Gás)',
   latex_duplo: 'Látex Duplo',
@@ -32,6 +41,7 @@ export const GRUPOS_PRICING = {
 
 export const CATEGORIAS_PRODUTO = {
   metalizado: 'Metalizado / Foil',
+  numero_letra: 'Números & Letras',
   latex_liso: 'Látex (Cartela de Marcas)',
   latex_estampado: 'Látex Estampado',
   bubble: 'Bubble / Deco Bubble',
@@ -61,6 +71,33 @@ function numOuNulo(v) {
   const n = num(v);
   return Number.isFinite(n) && n >= 0 ? round2(n) : null;
 }
+
+function medidaOuNula(v, nomeCampo = 'Medida') {
+  if (v === null || v === undefined) return null;
+  const s = String(v).trim().replace(/\s*m$/i, '').replace(',', '.');
+  if (!s) return null;
+  const n = Number(s);
+  if (!Number.isFinite(n) || n <= 0 || n > 50) {
+    throw new Erro(400, `${nomeCampo} inválida: informe um valor em metros maior que 0 e até 50 (ex.: 1,90).`);
+  }
+  return round2(n);
+}
+
+function formatarDimensoes(alt, larg) {
+  const f = (v) => Number(v).toFixed(2).replace('.', ',') + ' m';
+  const temA = alt != null && Number(alt) > 0;
+  const temL = larg != null && Number(larg) > 0;
+  if (temA && temL) return `${f(alt)} alt × ${f(larg)} larg`;
+  if (temA) return `${f(alt)} alt`;
+  if (temL) return `${f(larg)} larg`;
+  return null;
+}
+
+const ALTURAS_INICIAIS_DEC = {
+  'DEC-001': 2.3, 'DEC-002': 0.75, 'DEC-003': 2.6, 'DEC-004': 1.9,
+  'DEC-005': 1.3, 'DEC-006': 0.7, 'DEC-008': 0.8, 'DEC-009': 0.85,
+  'DEC-010': 0.9, 'DEC-011': 2.3, 'DEC-012': 1.45,
+};
 
 function parseJson(raw, fallback) {
   if (raw == null) return fallback;
@@ -156,24 +193,29 @@ export async function garantirCatalogoPopulado(env) {
     );
     await executarEmLotes(db, ops, 100);
     await db.prepare(`UPDATE catalogo_produtos SET marca = 'Play Balão' WHERE lower(marca) LIKE '%butterfly%'`).run();
+    await db.prepare(`UPDATE catalogo_produtos SET preco_ar_override = NULL, preco_gas_override = NULL WHERE categoria = 'acessorio'`).run();
   }
 
   if ((cMod.results?.[0]?.n || 0) < MODELOS_INICIAL.length) {
     const ops = MODELOS_INICIAL.map((m) =>
       db.prepare(`
         INSERT OR IGNORE INTO catalogo_modelos
-          (codigo, nome, categoria, tema, descricao, itens_json, personalizacao_valor, minutos_montagem, preco_modo, preco_tabela, foto_real, pagina_caderno)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+          (codigo, nome, categoria, tema, descricao, itens_json, personalizacao_valor, minutos_montagem, preco_modo, preco_tabela, foto_real, altura_m, largura_m, pagina_caderno)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
       `).bind(
         m.codigo, m.nome, m.categoria || 'arranjo', m.tema || 'Aniversário / Geral',
         m.descricao || null, JSON.stringify(Array.isArray(m.receita) ? m.receita : (Array.isArray(m.itens) ? m.itens : [])),
         m.personalizacao_valor || 0, m.tempo_min || m.minutos_montagem || 15,
         m.preco_modo === 'tabela' ? 'tabela' : 'composicao', m.preco_tabela ?? null,
-        m.foto_real || null, m.pagina_caderno || null,
+        m.foto_real || null, ALTURAS_INICIAIS_DEC[m.codigo] ?? null, null, m.pagina_caderno || null,
       )
     );
     await executarEmLotes(db, ops, 80);
   }
+  const opsAlt = Object.entries(ALTURAS_INICIAIS_DEC).map(([cod, alt]) =>
+    db.prepare(`UPDATE catalogo_modelos SET altura_m = ? WHERE codigo = ? AND altura_m IS NULL`).bind(alt, cod)
+  );
+  await executarEmLotes(db, opsAlt, 40);
 
   _populadoPorDb.add(db);
 }
@@ -195,50 +237,123 @@ function inferirQtdPacotePricing(it) {
   return 1;
 }
 
+function arredondarComercial(valor, regra = '0.50', paraCima = false) {
+  const v = Number(valor);
+  if (!Number.isFinite(v) || v <= 0) return 0;
+  if (regra === '0.01') return round2(v);
+  // Abaixo de R$ 2,00 (ex.: látex 5" vazio) arredonda em degraus de R$ 0,10 para não distorcer preço unitário baixo
+  if (v < 2 && regra !== '0.01') {
+    return round2((paraCima ? Math.ceil(v * 10) : Math.round(v * 10)) / 10);
+  }
+  if (regra === '1.00') return round2(paraCima ? Math.ceil(v) : Math.round(v));
+  if (regra === '0.90') {
+    const base = Math.floor(v) + 0.9;
+    if (paraCima) return round2(base + 1e-6 >= v ? base : base + 1);
+    const baixo = Math.max(0.9, base - 1);
+    return round2(Math.abs(v - base) <= Math.abs(v - baixo) ? base : baixo);
+  }
+  // Padrão Play Balão: múltiplo de R$ 0,50
+  return round2((paraCima ? Math.ceil(v * 2 - 1e-9) : Math.round(v * 2)) / 2);
+}
+
 export async function listarPricing(env, u, q = null) {
   exigirCatalogo(u);
   await garantirCatalogoPopulado(env);
   const grupo = limpo(q?.get('grupo'));
+  const familia = limpo(q?.get('familia'));
+  const soAlerta = q?.get('alerta') === '1';
   const busca = String(q?.get('q') || '').trim().toLowerCase();
   const incluirInativos = u?.gestao && q?.get('inativos') === '1';
 
   const where = [incluirInativos ? '1=1' : 'ativo = 1'];
   const bind = [];
-  if (grupo) { where.push('grupo = ?'); bind.push(grupo); }
+  if (grupo) {
+    where.push('grupo = ?');
+    bind.push(grupo);
+  } else if (familia && FAMILIAS_PRICING[familia]) {
+    const gs = FAMILIAS_PRICING[familia].grupos;
+    where.push(`grupo IN (${gs.map(() => '?').join(',')})`);
+    bind.push(...gs);
+  }
 
-  const [rowsRes, paramGas] = await Promise.all([
+  const [rowsRes, allCountRes, paramRows, vincRes, totProdRes, totDecRes] = await Promise.all([
     env.DB.prepare(`SELECT * FROM pricing_itens WHERE ${where.join(' AND ')} ORDER BY id ASC`).bind(...bind).all(),
-    env.DB.prepare(`SELECT valor FROM parametros WHERE chave = 'custo_m3'`).first().catch(() => null),
+    env.DB.prepare(`SELECT grupo, count(*) n FROM pricing_itens WHERE ativo = 1 GROUP BY grupo`).all(),
+    env.DB.prepare(`SELECT chave, valor FROM parametros WHERE chave IN ('custo_m3', 'custo_insumo_balao')`).all().catch(() => ({ results: [] })),
+    env.DB.prepare(`
+      SELECT upper(pricing_codigo) cod, count(*) total,
+        sum(CASE WHEN preco_ar_override IS NOT NULL OR preco_gas_override IS NOT NULL OR preco_vazio_override IS NOT NULL THEN 1 ELSE 0 END) overrides
+      FROM catalogo_produtos WHERE ativo = 1 AND pricing_codigo IS NOT NULL
+      GROUP BY upper(pricing_codigo)
+    `).all().catch(() => ({ results: [] })),
+    env.DB.prepare(`SELECT count(*) n FROM catalogo_produtos WHERE ativo = 1`).first().catch(() => ({ n: 0 })),
+    env.DB.prepare(`SELECT count(*) n FROM catalogo_modelos WHERE ativo = 1`).first().catch(() => ({ n: 0 })),
   ]);
   const rows = rowsRes.results || [];
-  const custoM3 = num(paramGas?.valor) > 0 ? num(paramGas.valor) : 165;
+  const paramsMap = new Map((paramRows.results || []).map((r) => [r.chave, r.valor]));
+  const custoM3 = num(paramsMap.get('custo_m3')) > 0 ? num(paramsMap.get('custo_m3')) : 165;
+  const custoInsumo = num(paramsMap.get('custo_insumo_balao')) >= 0 ? round2(num(paramsMap.get('custo_insumo_balao') || 0)) : 0;
+  const vincMap = new Map((vincRes.results || []).map((r) => [String(r.cod || '').toUpperCase(), { total: Number(r.total || 0), overrides: Number(r.overrides || 0) }]));
+
+  const contagemGrupos = {};
+  for (const c of (allCountRes.results || [])) contagemGrupos[c.grupo] = Number(c.n || 0);
+  const contagemFamilias = {};
+  for (const [fk, fv] of Object.entries(FAMILIAS_PRICING)) {
+    contagemFamilias[fk] = fv.grupos.reduce((s, g) => s + (contagemGrupos[g] || 0), 0);
+  }
+
+  let alertasMargem = 0;
+  let margensNegativas = 0;
 
   let itens = rows.map((r) => {
     const qtdPct = inferirQtdPacotePricing(r);
     const custoUn = r.custo_unit != null ? round2(num(r.custo_unit)) : null;
     const custoPct = r.custo_pacote != null ? round2(num(r.custo_pacote)) : (custoUn != null ? round2(custoUn * qtdPct) : null);
     const custoGasUn = r.gas_litros_un > 0 ? round2((num(r.gas_litros_un) / 1000) * custoM3) : 0;
-    const margemAr = (custoUn != null && r.preco_ar > 0) ? round2(((r.preco_ar - custoUn) / r.preco_ar) * 100) : null;
-    const margemGas = (custoUn != null && r.preco_gas > 0) ? round2(((r.preco_gas - (custoUn + custoGasUn)) / r.preco_gas) * 100) : null;
+    const custoTotalGas = custoUn != null ? round2(custoUn + custoGasUn + custoInsumo) : null;
+    const custoTotalAr = custoUn != null ? round2(custoUn + (r.grupo === 'latex_unitario' || r.grupo === 'latex_duplo' ? custoInsumo * 0.35 : 0)) : null;
+    const margemVazio = (custoUn != null && r.preco_vazio > 0) ? round2(((r.preco_vazio - custoUn) / r.preco_vazio) * 100) : null;
+    const margemAr = (custoTotalAr != null && r.preco_ar > 0) ? round2(((r.preco_ar - custoTotalAr) / r.preco_ar) * 100) : null;
+    const margemGas = (custoTotalGas != null && r.preco_gas > 0) ? round2(((r.preco_gas - custoTotalGas) / r.preco_gas) * 100) : null;
+    const mList = [margemVazio, margemAr, margemGas].filter((m) => m != null);
+    const menorMargem = mList.length ? Math.min(...mList) : null;
+    const alerta = menorMargem != null && menorMargem < 35;
+    if (alerta) alertasMargem++;
+    if (menorMargem != null && menorMargem < 0) margensNegativas++;
+    const vinc = vincMap.get(String(r.codigo || '').toUpperCase()) || { total: 0, overrides: 0 };
+
     const out = {
       ...r,
       qtd_pacote: qtdPct,
       custo_pacote: custoPct,
       custo_unit: custoUn,
       custo_gas_un: custoGasUn,
+      custo_total_gas: custoTotalGas,
+      margem_vazio_pct: margemVazio,
       margem_ar_pct: margemAr,
       margem_gas_pct: margemGas,
+      menor_margem_pct: menorMargem,
+      alerta_margem: alerta,
+      qtd_produtos: vinc.total,
+      qtd_override: vinc.overrides,
     };
     if (!u?.gestao) {
       delete out.custo_unit;
       delete out.custo_pacote;
       delete out.custo_gas_un;
+      delete out.custo_total_gas;
+      delete out.margem_vazio_pct;
       delete out.margem_ar_pct;
       delete out.margem_gas_pct;
+      delete out.menor_margem_pct;
+      delete out.alerta_margem;
     }
     return out;
   });
 
+  if (soAlerta && u?.gestao) {
+    itens = itens.filter((x) => x.alerta_margem);
+  }
   if (busca) {
     itens = itens.filter((x) =>
       `${x.codigo} ${x.nome} ${x.grupo} ${x.subgrupo || ''} ${x.marca || ''} ${x.linha_tipo || ''} ${x.tamanho || ''}`
@@ -249,9 +364,258 @@ export async function listarPricing(env, u, q = null) {
   return {
     itens,
     grupos: GRUPOS_PRICING,
+    familias: FAMILIAS_PRICING,
+    contagem_grupos: contagemGrupos,
+    contagem_familias: contagemFamilias,
     custo_m3: u?.gestao ? custoM3 : undefined,
+    custo_insumo_balao: u?.gestao ? custoInsumo : undefined,
+    resumo: {
+      total_itens: Object.values(contagemGrupos).reduce((s, n) => s + n, 0),
+      total_produtos: Number(totProdRes?.n || 0),
+      total_decoracoes: Number(totDecRes?.n || 0),
+      alertas_margem: u?.gestao ? alertasMargem : undefined,
+      margens_negativas: u?.gestao ? margensNegativas : undefined,
+    },
     pode_editar: Boolean(u?.gestao),
   };
+}
+
+export async function salvarPricingLote(env, u, b = {}) {
+  if (!u?.gestao) {
+    await registrar(env, u?.id, 'acesso_negado', 'pricing', 'Tentativa de editar Pricing em lote sem perfil de gestão');
+    throw new Erro(403, 'Somente a gestão pode alterar a Central de Pricing.');
+  }
+  await garantirCatalogoPopulado(env);
+  const lista = Array.isArray(b.itens) ? b.itens : [];
+  if (!lista.length) throw new Erro(400, 'Nenhuma alteração enviada para salvar.');
+
+  const atuaisRes = await env.DB.prepare(`SELECT * FROM pricing_itens`).all();
+  const byId = new Map((atuaisRes.results || []).map((r) => [Number(r.id), r]));
+  const stmts = [];
+  const codigos = [];
+
+  for (const item of lista) {
+    const atual = byId.get(Number(item.id));
+    if (!atual) continue;
+    const qtdPacote = item.qtd_pacote !== undefined ? Math.max(1, Math.round(num(item.qtd_pacote) || 1)) : inferirQtdPacotePricing(atual);
+    let custoPacote = item.custo_pacote !== undefined ? numOuNulo(item.custo_pacote) : atual.custo_pacote;
+    let custoUnit = item.custo_unit !== undefined ? numOuNulo(item.custo_unit) : atual.custo_unit;
+    if (item.custo_pacote !== undefined && custoPacote != null && (item.custo_unit === undefined || item.priorizar_pacote)) {
+      custoUnit = round2(custoPacote / qtdPacote);
+    } else if (item.custo_unit !== undefined && custoUnit != null && item.custo_pacote === undefined) {
+      custoPacote = round2(custoUnit * qtdPacote);
+    } else if (custoPacote != null && custoUnit == null) {
+      custoUnit = round2(custoPacote / qtdPacote);
+    }
+    const gasLitros = item.gas_litros_un !== undefined ? Math.max(0, num(item.gas_litros_un)) : atual.gas_litros_un;
+    const precoVazio = item.preco_vazio !== undefined ? numOuNulo(item.preco_vazio) : atual.preco_vazio;
+    const precoAr = item.preco_ar !== undefined ? numOuNulo(item.preco_ar) : atual.preco_ar;
+    const precoGas = item.preco_gas !== undefined ? numOuNulo(item.preco_gas) : atual.preco_gas;
+
+    stmts.push(
+      env.DB.prepare(`
+        UPDATE pricing_itens
+        SET qtd_pacote=?, custo_pacote=?, custo_unit=?, gas_litros_un=?, preco_vazio=?, preco_ar=?, preco_gas=?, atualizado_em=datetime('now')
+        WHERE id=?
+      `).bind(qtdPacote, custoPacote, custoUnit, gasLitros, precoVazio, precoAr, precoGas, atual.id)
+    );
+    codigos.push(atual.codigo);
+  }
+  if (!stmts.length) throw new Erro(400, 'Nenhum item válido para atualizar.');
+  await executarEmLotes(env.DB, stmts, 50);
+  await registrar(env, u.id, 'pricing_editar_lote', `${stmts.length} itens`, `Atualizados: ${codigos.slice(0, 10).join(', ')}${codigos.length > 10 ? '...' : ''}`);
+  return { ok: true, atualizados: stmts.length };
+}
+
+export async function reajustarPricingLote(env, u, b = {}) {
+  if (!u?.gestao) {
+    await registrar(env, u?.id, 'acesso_negado', 'pricing', 'Tentativa de reajustar Pricing em lote sem perfil de gestão');
+    throw new Erro(403, 'Somente a gestão pode reajustar a Central de Pricing.');
+  }
+  await garantirCatalogoPopulado(env);
+
+  const modo = b.modo === 'por_margem' ? 'por_margem' : 'por_percentual';
+  const familia = limpo(b.familia);
+  const grupo = limpo(b.grupo);
+  const camposIn = Array.isArray(b.campos) && b.campos.length ? b.campos : ['preco_vazio', 'preco_ar', 'preco_gas'];
+  const campos = camposIn.filter((c) => ['preco_vazio', 'preco_ar', 'preco_gas'].includes(c));
+  if (!campos.length) throw new Erro(400, 'Escolha pelo menos uma coluna de preço (Vazio, Com Ar ou Com Gás).');
+
+  const arred = ['0.50', '0.90', '1.00', '0.01'].includes(String(b.arredondamento || '0.50'))
+    ? String(b.arredondamento || '0.50')
+    : '0.50';
+  const simular = Boolean(b.simular);
+  const apenasAbaixo = b.apenas_abaixo !== undefined ? Boolean(b.apenas_abaixo) : (modo === 'por_margem');
+
+  const margemAlvo = num(b.margem_alvo);
+  const percentual = num(b.percentual);
+  if (modo === 'por_margem' && !(margemAlvo >= 5 && margemAlvo <= 95)) {
+    throw new Erro(400, 'Informe uma margem alvo entre 5% e 95%.');
+  }
+  if (modo === 'por_percentual' && !(percentual >= -80 && percentual <= 300 && percentual !== 0)) {
+    throw new Erro(400, 'Informe um reajuste percentual diferente de 0% (entre -80% e +300%).');
+  }
+
+  const where = ['ativo = 1'];
+  const bind = [];
+  if (grupo) {
+    where.push('grupo = ?');
+    bind.push(grupo);
+  } else if (familia && FAMILIAS_PRICING[familia]) {
+    const gs = FAMILIAS_PRICING[familia].grupos;
+    where.push(`grupo IN (${gs.map(() => '?').join(',')})`);
+    bind.push(...gs);
+  }
+
+  const [rowsRes, paramRows] = await Promise.all([
+    env.DB.prepare(`SELECT * FROM pricing_itens WHERE ${where.join(' AND ')} ORDER BY id ASC`).bind(...bind).all(),
+    env.DB.prepare(`SELECT chave, valor FROM parametros WHERE chave IN ('custo_m3', 'custo_insumo_balao')`).all().catch(() => ({ results: [] })),
+  ]);
+  const paramsMap = new Map((paramRows.results || []).map((r) => [r.chave, r.valor]));
+  const custoM3 = num(paramsMap.get('custo_m3')) > 0 ? num(paramsMap.get('custo_m3')) : 165;
+  const custoInsumo = num(paramsMap.get('custo_insumo_balao')) >= 0 ? round2(num(paramsMap.get('custo_insumo_balao') || 0)) : 0;
+
+  const alteracoes = [];
+  const stmts = [];
+
+  for (const r of (rowsRes.results || [])) {
+    const custoUn = r.custo_unit != null ? num(r.custo_unit) : null;
+    const custoGasUn = r.gas_litros_un > 0 ? (num(r.gas_litros_un) / 1000) * custoM3 : 0;
+    const novo = { preco_vazio: r.preco_vazio, preco_ar: r.preco_ar, preco_gas: r.preco_gas };
+    let mudou = false;
+
+    for (const c of campos) {
+      const atualVal = r[c] != null ? num(r[c]) : null;
+      if (atualVal == null || atualVal <= 0) continue; // Não cria preço onde a modalidade não se aplica (ex.: 5" com gás)
+
+      let calc = atualVal;
+      if (modo === 'por_percentual') {
+        calc = arredondarComercial(atualVal * (1 + percentual / 100), arred, false);
+      } else {
+        if (custoUn == null) continue;
+        const custoBase = c === 'preco_gas'
+          ? custoUn + custoGasUn + custoInsumo
+          : c === 'preco_ar'
+            ? custoUn + (r.grupo === 'latex_unitario' || r.grupo === 'latex_duplo' ? custoInsumo * 0.35 : 0)
+            : custoUn;
+        if (custoBase <= 0) continue;
+        const ideal = custoBase / (1 - margemAlvo / 100);
+        calc = arredondarComercial(ideal, arred, true);
+        if (apenasAbaixo && calc <= atualVal) continue;
+      }
+
+      if (Math.abs(calc - atualVal) >= 0.01) {
+        novo[c] = calc;
+        mudou = true;
+      }
+    }
+
+    if (mudou) {
+      const custoGasTot = custoUn != null ? round2(custoUn + custoGasUn + custoInsumo) : null;
+      const novaMarGas = (custoGasTot != null && novo.preco_gas > 0) ? round2(((novo.preco_gas - custoGasTot) / novo.preco_gas) * 100) : null;
+      const novaMarAr = (custoUn != null && novo.preco_ar > 0) ? round2(((novo.preco_ar - custoUn) / novo.preco_ar) * 100) : null;
+      alteracoes.push({
+        id: r.id,
+        codigo: r.codigo,
+        nome: r.nome,
+        grupo: r.grupo,
+        antes: { preco_vazio: r.preco_vazio, preco_ar: r.preco_ar, preco_gas: r.preco_gas },
+        depois: novo,
+        nova_margem_ar_pct: novaMarAr,
+        nova_margem_gas_pct: novaMarGas,
+      });
+      if (!simular) {
+        stmts.push(
+          env.DB.prepare(`
+            UPDATE pricing_itens SET preco_vazio=?, preco_ar=?, preco_gas=?, atualizado_em=datetime('now') WHERE id=?
+          `).bind(novo.preco_vazio, novo.preco_ar, novo.preco_gas, r.id)
+        );
+      }
+    }
+  }
+
+  if (!simular && stmts.length) {
+    await executarEmLotes(env.DB, stmts, 50);
+    const desc = modo === 'por_margem'
+      ? `Margem alvo ${margemAlvo}% (${apenasAbaixo ? 'só abaixo' : 'todos'}) · arred. R$ ${arred} · ${stmts.length} item(ns)`
+      : `Reajuste ${percentual > 0 ? '+' : ''}${percentual}% · arred. R$ ${arred} · ${stmts.length} item(ns)`;
+    await registrar(env, u.id, 'pricing_reajuste_lote', grupo || familia || 'todos', desc);
+  }
+
+  return {
+    ok: true,
+    simular,
+    modo,
+    arredondamento: arred,
+    total_alterados: alteracoes.length,
+    alteracoes,
+  };
+}
+
+export async function salvarParametrosPricing(env, u, b = {}) {
+  if (!u?.gestao) {
+    await registrar(env, u?.id, 'acesso_negado', 'pricing', 'Tentativa de editar parâmetros de Pricing sem gestão');
+    throw new Erro(403, 'Somente a gestão pode alterar os parâmetros do motor de Pricing.');
+  }
+  const ops = [];
+  if (b.custo_m3 !== undefined) {
+    const v = num(b.custo_m3);
+    if (!(v > 0 && v < 10000)) throw new Erro(400, 'Informe um custo do gás hélio válido (R$/m³).');
+    ops.push(env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES ('custo_m3', ?)`).bind(String(round2(v))));
+  }
+  if (b.custo_insumo_balao !== undefined) {
+    const v = num(b.custo_insumo_balao);
+    if (!(v >= 0 && v < 500)) throw new Erro(400, 'Informe um custo de insumo padrão válido (R$/un).');
+    ops.push(env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES ('custo_insumo_balao', ?)`).bind(String(round2(v))));
+  }
+  if (!ops.length) throw new Erro(400, 'Nenhum parâmetro informado.');
+  await env.DB.batch(ops);
+  await registrar(env, u.id, 'pricing_parametros', 'motor', JSON.stringify(b));
+  return { ok: true };
+}
+
+export async function listarProdutosDoPricing(env, u, codigo) {
+  exigirCatalogo(u);
+  await garantirCatalogoPopulado(env);
+  const cod = String(codigo || '').trim().toUpperCase();
+  const [regra, rowsRes] = await Promise.all([
+    env.DB.prepare(`SELECT * FROM pricing_itens WHERE upper(codigo) = ?`).bind(cod).first(),
+    env.DB.prepare(`
+      SELECT id, codigo, nome, marca, linha_tipo, tamanho, cor, foto_url, esgotado,
+        preco_vazio_override, preco_ar_override, preco_gas_override
+      FROM catalogo_produtos
+      WHERE ativo = 1 AND upper(pricing_codigo) = ?
+      ORDER BY marca ASC, nome ASC
+    `).bind(cod).all(),
+  ]);
+  if (!regra) throw new Erro(404, 'Regra de pricing não encontrada.');
+  const itens = (rowsRes.results || []).map((r) => ({
+    ...r,
+    foto_url: comVersaoFoto(r.foto_url || `/catalogo/prod/${r.codigo}.jpg`),
+    esgotado: Number(r.esgotado) === 1,
+    tem_override: r.preco_vazio_override != null || r.preco_ar_override != null || r.preco_gas_override != null,
+    preco_vazio_final: r.preco_vazio_override ?? regra.preco_vazio,
+    preco_ar_final: r.preco_ar_override ?? regra.preco_ar,
+    preco_gas_final: r.preco_gas_override ?? regra.preco_gas,
+  }));
+  return { regra, total: itens.length, total_override: itens.filter((x) => x.tem_override).length, itens };
+}
+
+export async function sincronizarProdutosDoPricing(env, u, codigo, b = {}) {
+  if (!u?.gestao) throw new Erro(403, 'Somente a gestão pode sincronizar preços do Catálogo com o Pricing.');
+  await garantirCatalogoPopulado(env);
+  const cod = String(codigo || '').trim().toUpperCase();
+  const limparVazio = Boolean(b.limpar_vazio);
+  const limparAr = b.limpar_ar !== undefined ? Boolean(b.limpar_ar) : true;
+  const limparGas = b.limpar_gas !== undefined ? Boolean(b.limpar_gas) : true;
+  const sets = [];
+  if (limparVazio) sets.push('preco_vazio_override = NULL');
+  if (limparAr) sets.push('preco_ar_override = NULL');
+  if (limparGas) sets.push('preco_gas_override = NULL');
+  if (!sets.length) throw new Erro(400, 'Selecione ao menos um campo para voltar ao automático.');
+  const r = await env.DB.prepare(`UPDATE catalogo_produtos SET ${sets.join(', ')}, atualizado_em = datetime('now') WHERE ativo = 1 AND upper(pricing_codigo) = ?`).bind(cod).run();
+  await registrar(env, u.id, 'pricing_sincronizar_catalogo', cod, `Overrides removidos (${sets.join(', ')})`);
+  return { ok: true, alterados: Number(r.meta?.changes || 0) };
 }
 
 export async function salvarPricingItem(env, u, idOuCodigo, b = {}) {
@@ -405,7 +769,7 @@ async function carregarMapaPricing(env) {
   return new Map(rows.map((r) => [r.codigo, r]));
 }
 
-const FOTO_VER = '20261224d';
+const FOTO_VER = '20261227a';
 const FOTOS_DECOR_STUDIO = {"DEC-001":"/catalogo/decoracoes/DEC-001.jpg","DEC-002":"/catalogo/decoracoes/DEC-002.jpg","DEC-003":"/catalogo/decoracoes/DEC-003.jpg","DEC-004":"/catalogo/decoracoes/DEC-004.jpg","DEC-005":"/catalogo/decoracoes/DEC-005.jpg","DEC-006":"/catalogo/decoracoes/DEC-006.jpg","DEC-008":"/catalogo/decoracoes/DEC-008.jpg","DEC-009":"/catalogo/decoracoes/DEC-009.jpg","DEC-010":"/catalogo/decoracoes/DEC-010.jpg","DEC-011":"/catalogo/decoracoes/DEC-011.jpg","DEC-012":"/catalogo/decoracoes/DEC-012.jpg","DEC-013":"/catalogo/decoracoes/REALD-001.jpg","DEC-014":"/catalogo/decoracoes/REALD-002.jpg","DEC-015":"/catalogo/decoracoes/REALD-003.jpg","DEC-016":"/catalogo/decoracoes/REALD-004.jpg","DEC-017":"/catalogo/decoracoes/REALD-005.jpg","DEC-018":"/catalogo/decoracoes/REALD-006.jpg","DEC-019":"/catalogo/decoracoes/REALD-007.jpg","DEC-020":"/catalogo/decoracoes/REALD-008.jpg","DEC-021":"/catalogo/decoracoes/REALD-009.jpg","DEC-022":"/catalogo/decoracoes/REALD-010.jpg","DEC-023":"/catalogo/decoracoes/REALD-011.jpg","DEC-024":"/catalogo/decoracoes/REALD-012.jpg","DEC-025":"/catalogo/decoracoes/REALD-013.jpg","DEC-026":"/catalogo/decoracoes/REALD-014.jpg","DEC-027":"/catalogo/decoracoes/REALD-016.jpg","DEC-028":"/catalogo/decoracoes/REALD-017.jpg","DEC-029":"/catalogo/decoracoes/REALD-018.jpg","DEC-030":"/catalogo/decoracoes/REALD-019.jpg","DEC-031":"/catalogo/decoracoes/REALD-020.jpg","DEC-032":"/catalogo/decoracoes/REALD-021.jpg","DEC-033":"/catalogo/decoracoes/REALD-022.jpg","DEC-034":"/catalogo/decoracoes/REALD-024.jpg","DEC-035":"/catalogo/decoracoes/REALD-025.jpg","DEC-036":"/catalogo/decoracoes/REALD-026.jpg","DEC-037":"/catalogo/decoracoes/REALD-027.jpg","DEC-038":"/catalogo/decoracoes/REALD-028.jpg","DEC-039":"/catalogo/decoracoes/REALD-029.jpg","DEC-040":"/catalogo/decoracoes/REALD-030.jpg","DEC-041":"/catalogo/decoracoes/REALD-031.jpg","DEC-042":"/catalogo/decoracoes/REALD-033.jpg","DEC-043":"/catalogo/decoracoes/REALD-034.jpg","DEC-044":"/catalogo/decoracoes/REALD-035.jpg","DEC-045":"/catalogo/decoracoes/REALD-036.jpg","DEC-046":"/catalogo/decoracoes/REALD-037.jpg","DEC-047":"/catalogo/decoracoes/REALD-038.jpg","DEC-048":"/catalogo/decoracoes/REALD-039.jpg","DEC-049":"/catalogo/decoracoes/REALD-040.jpg","DEC-050":"/catalogo/decoracoes/REALD-041.jpg","DEC-051":"/catalogo/decoracoes/REALD-042.jpg","DEC-052":"/catalogo/decoracoes/REALD-043.jpg","DEC-053":"/catalogo/decoracoes/REALD-044.jpg","DEC-054":"/catalogo/decoracoes/REALD-045.jpg","DEC-055":"/catalogo/decoracoes/REALD-048.jpg","DEC-056":"/catalogo/decoracoes/REALD-049.jpg","DEC-057":"/catalogo/decoracoes/REALD-050.jpg","DEC-058":"/catalogo/decoracoes/REALD-051.jpg","DEC-059":"/catalogo/decoracoes/REALD-052.jpg","DEC-060":"/catalogo/decoracoes/REALD-053.jpg","DEC-061":"/catalogo/decoracoes/REALD-054.jpg","DEC-062":"/catalogo/decoracoes/REALD-055.jpg","DEC-063":"/catalogo/decoracoes/REALD-057.jpg","DEC-064":"/catalogo/decoracoes/REALD-058.jpg","DEC-065":"/catalogo/decoracoes/REALD-059.jpg","DEC-066":"/catalogo/decoracoes/REALD-060.jpg","DEC-067":"/catalogo/decoracoes/REALD-061.jpg","DEC-068":"/catalogo/decoracoes/REALD-062.jpg","DEC-069":"/catalogo/decoracoes/REALD-063.jpg","DEC-070":"/catalogo/decoracoes/REALD-064.jpg","DEC-071":"/catalogo/decoracoes/REALD-065.jpg","DEC-072":"/catalogo/decoracoes/REALD-066.jpg","DEC-073":"/catalogo/decoracoes/REALD-067.jpg","DEC-074":"/catalogo/decoracoes/REALD-068.jpg","DEC-075":"/catalogo/decoracoes/REALD-069.jpg","DEC-076":"/catalogo/decoracoes/REALD-071.jpg","DEC-077":"/catalogo/decoracoes/REALD-072.jpg","DEC-078":"/catalogo/decoracoes/REALD-073.jpg","DEC-079":"/catalogo/decoracoes/REALD-074.jpg","DEC-080":"/catalogo/decoracoes/REALD-075.jpg","DEC-081":"/catalogo/decoracoes/REALD-076.jpg","DEC-082":"/catalogo/decoracoes/REALD-077.jpg","DEC-083":"/catalogo/decoracoes/REALD-078.jpg","DEC-084":"/catalogo/decoracoes/REALD-079.jpg","DEC-085":"/catalogo/decoracoes/REALD-080.jpg","DEC-086":"/catalogo/decoracoes/REALD-081.jpg","DEC-087":"/catalogo/decoracoes/REALD-082.jpg","DEC-088":"/catalogo/decoracoes/REALD-083.jpg","DEC-089":"/catalogo/decoracoes/REALD-085.jpg","DEC-090":"/catalogo/decoracoes/REALD-086.jpg","DEC-091":"/catalogo/decoracoes/REALD-088.jpg","DEC-092":"/catalogo/decoracoes/REALD-089.jpg","DEC-093":"/catalogo/decoracoes/REALD-090.jpg","DEC-094":"/catalogo/decoracoes/REALD-091.jpg","DEC-095":"/catalogo/decoracoes/REALD-092.jpg","DEC-096":"/catalogo/decoracoes/REALD-093.jpg","DEC-097":"/catalogo/decoracoes/REALD-094.jpg","DEC-098":"/catalogo/decoracoes/REALD-095.jpg","DEC-099":"/catalogo/decoracoes/REALD-097.jpg","DEC-100":"/catalogo/decoracoes/REALD-098.jpg","DEC-101":"/catalogo/decoracoes/REALD-099.jpg","DEC-102":"/catalogo/decoracoes/REALD-100.jpg","DEC-103":"/catalogo/decoracoes/REALD-101.jpg","DEC-104":"/catalogo/decoracoes/REALD-102.jpg","DEC-105":"/catalogo/decoracoes/REALD-103.jpg","DEC-106":"/catalogo/decoracoes/REALD-104.jpg","DEC-107":"/catalogo/decoracoes/REALD-105.jpg","DEC-108":"/catalogo/decoracoes/REALD-107.jpg","DEC-109":"/catalogo/decoracoes/REALD-108.jpg","DEC-110":"/catalogo/decoracoes/REALD-109.jpg","DEC-111":"/catalogo/decoracoes/REALD-110.jpg","DEC-112":"/catalogo/decoracoes/REALD-111.jpg","DEC-113":"/catalogo/decoracoes/REALD-113.jpg","DEC-114":"/catalogo/decoracoes/REALD-116.jpg","DEC-115":"/catalogo/decoracoes/REALD-117.jpg","DEC-116":"/catalogo/decoracoes/REALD-118.jpg","DEC-117":"/catalogo/decoracoes/REALD-119.jpg","DEC-118":"/catalogo/decoracoes/REALD-120.jpg","DEC-119":"/catalogo/decoracoes/REALD-121.jpg","DEC-120":"/catalogo/decoracoes/REALD-123.jpg","DEC-121":"/catalogo/decoracoes/REALD-130.jpg","DEC-122":"/catalogo/decoracoes/REALD-131.jpg","DEC-123":"/catalogo/decoracoes/REALD-132.jpg","DEC-124":"/catalogo/decoracoes/REALD-133.jpg","DEC-125":"/catalogo/decoracoes/REALD-135.jpg","DEC-126":"/catalogo/decoracoes/REALD-136.jpg","DEC-127":"/catalogo/decoracoes/REALD-137.jpg","DEC-128":"/catalogo/decoracoes/REALD-138.jpg","DEC-129":"/catalogo/decoracoes/REALD-140.jpg","DEC-130":"/catalogo/decoracoes/REALD-141.jpg","DEC-131":"/catalogo/decoracoes/REALD-142.jpg","DEC-132":"/catalogo/decoracoes/REALD-143.jpg","DEC-133":"/catalogo/decoracoes/REALD-144.jpg","DEC-134":"/catalogo/decoracoes/REALD-145.jpg","DEC-135":"/catalogo/decoracoes/REALD-146.jpg","DEC-136":"/catalogo/decoracoes/REALD-147.jpg","DEC-137":"/catalogo/decoracoes/REALD-148.jpg","DEC-138":"/catalogo/decoracoes/REALD-149.jpg","DEC-139":"/catalogo/decoracoes/REALD-151.jpg","DEC-140":"/catalogo/decoracoes/REALD-152.jpg","DEC-141":"/catalogo/decoracoes/REALD-154.jpg","DEC-142":"/catalogo/decoracoes/REALD-156.jpg","DEC-143":"/catalogo/decoracoes/REALD-157.jpg","DEC-144":"/catalogo/decoracoes/REALD-158.jpg","DEC-145":"/catalogo/decoracoes/REALD-159.jpg","DEC-146":"/catalogo/decoracoes/REALD-160.jpg","DEC-147":"/catalogo/decoracoes/REALD-162.jpg","DEC-148":"/catalogo/decoracoes/REALD-163.jpg","DEC-149":"/catalogo/decoracoes/REALD-164.jpg","DEC-150":"/catalogo/decoracoes/REALD-166.jpg","DEC-151":"/catalogo/decoracoes/REALD-167.jpg","DEC-152":"/catalogo/decoracoes/REALD-169.jpg","DEC-153":"/catalogo/decoracoes/REALD-170.jpg","DEC-154":"/catalogo/decoracoes/REALD-171.jpg","DEC-155":"/catalogo/decoracoes/REALD-172.jpg","DEC-156":"/catalogo/decoracoes/REALD-173.jpg","DEC-157":"/catalogo/decoracoes/REALD-174.jpg","DEC-158":"/catalogo/decoracoes/REALD-175.jpg","DEC-159":"/catalogo/decoracoes/REALD-176.jpg","DEC-160":"/catalogo/decoracoes/REALD-177.jpg","DEC-161":"/catalogo/decoracoes/REALD-178.jpg","DEC-162":"/catalogo/decoracoes/REALD-179.jpg","DEC-163":"/catalogo/decoracoes/REALD-180.jpg","DEC-164":"/catalogo/decoracoes/REALD-181.jpg","DEC-165":"/catalogo/decoracoes/REALD-182.jpg","DEC-166":"/catalogo/decoracoes/REALD-183.jpg","DEC-167":"/catalogo/decoracoes/REALD-185.jpg","DEC-168":"/catalogo/decoracoes/REALD-186.jpg","DEC-169":"/catalogo/decoracoes/REALD-187.jpg","DEC-170":"/catalogo/decoracoes/REALD-188.jpg","DEC-171":"/catalogo/decoracoes/REALD-189.jpg","DEC-172":"/catalogo/decoracoes/REALD-190.jpg","DEC-173":"/catalogo/decoracoes/REALD-191.jpg","DEC-174":"/catalogo/decoracoes/REALD-192.jpg","DEC-175":"/catalogo/decoracoes/REALD-193.jpg","DEC-176":"/catalogo/decoracoes/REALD-194.jpg","DEC-177":"/catalogo/decoracoes/REALD-195.jpg","DEC-178":"/catalogo/decoracoes/REALD-196.jpg","DEC-179":"/catalogo/decoracoes/REALD-198.jpg","DEC-180":"/catalogo/decoracoes/REALD-199.jpg","DEC-181":"/catalogo/decoracoes/REALD-200.jpg","DEC-182":"/catalogo/decoracoes/REALD-201.jpg","DEC-183":"/catalogo/decoracoes/REALD-202.jpg","DEC-184":"/catalogo/decoracoes/REALD-203.jpg","DEC-185":"/catalogo/decoracoes/REALD-204.jpg","DEC-186":"/catalogo/decoracoes/REALD-205.jpg","DEC-187":"/catalogo/decoracoes/REALD-206.jpg","DEC-188":"/catalogo/decoracoes/REALD-207.jpg","DEC-189":"/catalogo/decoracoes/REALD-208.jpg","DEC-190":"/catalogo/decoracoes/REALD-209.jpg","DEC-191":"/catalogo/decoracoes/REALD-212.jpg","DEC-192":"/catalogo/decoracoes/REALD-213.jpg","DEC-193":"/catalogo/decoracoes/REALD-214.jpg","DEC-194":"/catalogo/decoracoes/REALD-215.jpg","DEC-195":"/catalogo/decoracoes/REALD-216.jpg","DEC-196":"/catalogo/decoracoes/REALD-217.jpg","DEC-197":"/catalogo/decoracoes/REALD-218.jpg","DEC-198":"/catalogo/decoracoes/REALD-219.jpg","DEC-199":"/catalogo/decoracoes/REALD-220.jpg","DEC-200":"/catalogo/decoracoes/REALD-221.jpg","DEC-201":"/catalogo/decoracoes/REALD-222.jpg","DEC-202":"/catalogo/decoracoes/REALD-223.jpg","DEC-203":"/catalogo/decoracoes/REALD-224.jpg","DEC-204":"/catalogo/decoracoes/REALD-225.jpg","DEC-205":"/catalogo/decoracoes/REALD-226.jpg","DEC-206":"/catalogo/decoracoes/REALD-228.jpg","DEC-207":"/catalogo/decoracoes/REALD-229.jpg","DEC-208":"/catalogo/decoracoes/REALD-232.jpg","DEC-209":"/catalogo/decoracoes/REALD-233.jpg","DEC-210":"/catalogo/decoracoes/REALD-234.jpg","DEC-211":"/catalogo/decoracoes/REALD-235.jpg","DEC-212":"/catalogo/decoracoes/REALD-236.jpg","DEC-213":"/catalogo/decoracoes/REALD-237.jpg","DEC-214":"/catalogo/decoracoes/REALD-238.jpg","DEC-215":"/catalogo/decoracoes/REALD-239.jpg","DEC-216":"/catalogo/decoracoes/REALD-240.jpg","DEC-217":"/catalogo/decoracoes/REALD-241.jpg","DEC-218":"/catalogo/decoracoes/REALD-242.jpg","DEC-219":"/catalogo/decoracoes/REALD-243.jpg","DEC-220":"/catalogo/decoracoes/REALD-244.jpg","DEC-221":"/catalogo/decoracoes/REALD-245.jpg","DEC-222":"/catalogo/decoracoes/REALD-246.jpg","DEC-223":"/catalogo/decoracoes/REALD-247.jpg","DEC-224":"/catalogo/decoracoes/REALD-248.jpg","DEC-225":"/catalogo/decoracoes/REALD-249.jpg","DEC-226":"/catalogo/decoracoes/REALD-250.jpg","DEC-227":"/catalogo/decoracoes/REALD-251.jpg","DEC-228":"/catalogo/decoracoes/REALD-252.jpg","DEC-229":"/catalogo/decoracoes/REALD-253.jpg","DEC-230":"/catalogo/decoracoes/REALD-256.jpg","DEC-231":"/catalogo/decoracoes/REALD-257.jpg","DEC-232":"/catalogo/decoracoes/REALD-258.jpg","DEC-233":"/catalogo/decoracoes/REALD-260.jpg","DEC-234":"/catalogo/decoracoes/REALD-261.jpg","DEC-235":"/catalogo/decoracoes/REALD-262.jpg","DEC-236":"/catalogo/decoracoes/REALD-263.jpg","DEC-237":"/catalogo/decoracoes/REALD-264.jpg","DEC-238":"/catalogo/decoracoes/REALD-265.jpg","DEC-239":"/catalogo/decoracoes/REALD-267.jpg","DEC-240":"/catalogo/decoracoes/REALD-268.jpg","DEC-241":"/catalogo/decoracoes/REALD-269.jpg","DEC-242":"/catalogo/decoracoes/REALD-270.jpg","DEC-243":"/catalogo/decoracoes/REALD-271.jpg","DEC-244":"/catalogo/decoracoes/REALD-272.jpg","DEC-245":"/catalogo/decoracoes/REALD-273.jpg","DEC-246":"/catalogo/decoracoes/REALD-274.jpg","DEC-247":"/catalogo/decoracoes/REALD-275.jpg","DEC-248":"/catalogo/decoracoes/REALD-276.jpg","DEC-249":"/catalogo/decoracoes/REALD-277.jpg","DEC-250":"/catalogo/decoracoes/REALD-278.jpg","DEC-251":"/catalogo/decoracoes/REALD-279.jpg","DEC-252":"/catalogo/decoracoes/REALD-280.jpg","DEC-253":"/catalogo/decoracoes/REALD-281.jpg","DEC-254":"/catalogo/decoracoes/REALD-282.jpg","DEC-255":"/catalogo/decoracoes/REALD-283.jpg","DEC-256":"/catalogo/decoracoes/REALD-284.jpg","DEC-257":"/catalogo/decoracoes/REALD-286.jpg","DEC-258":"/catalogo/decoracoes/REALD-287.jpg","DEC-259":"/catalogo/decoracoes/REALD-289.jpg","DEC-260":"/catalogo/decoracoes/REALD-290.jpg","DEC-261":"/catalogo/decoracoes/REALD-291.jpg"};
 function comVersaoFoto(url) {
   if (!url || typeof url !== 'string') return url || null;
@@ -430,12 +794,15 @@ function enriquecerProduto(row, pricingMap) {
     pacote_qtd: row.pacote_qtd,
     pricing_codigo: row.pricing_codigo,
     pricing_nome: p?.nome || null,
-    preco_ar: row.preco_ar_override ?? p?.preco_ar ?? null,
-    preco_gas: row.preco_gas_override ?? p?.preco_gas ?? null,
+    pricing_grupo: p?.grupo || null,
+    gas_litros_un: Number(p?.gas_litros_un || 0),
+    preco_ar: row.categoria === 'acessorio' ? null : (row.preco_ar_override ?? p?.preco_ar ?? null),
+    preco_gas: row.categoria === 'acessorio' ? null : (row.preco_gas_override ?? p?.preco_gas ?? null),
     preco_vazio: row.preco_vazio_override ?? p?.preco_vazio ?? null,
     preco_ar_override: row.preco_ar_override,
     preco_gas_override: row.preco_gas_override,
     preco_vazio_override: row.preco_vazio_override,
+    tem_override: row.preco_ar_override != null || row.preco_gas_override != null || row.preco_vazio_override != null,
     tempo_sustentacao: row.tempo_sustentacao || p?.tempo_sustentacao || null,
     foto_url: comVersaoFoto(row.foto_url || `/catalogo/prod/${row.codigo}.jpg`),
     esgotado: Number(row.esgotado) === 1,
@@ -901,7 +1268,10 @@ function calcularModelo(row, pricingMap, prodMap, fotoIdx = null) {
     preco_composicao: precoComposicao,
     preco_tabela: precoTabela,
     preco_venda: precoVenda,
-    foto_real: row.foto_real || (FOTOS_DECOR_STUDIO[row.codigo] ? comVersaoFoto(FOTOS_DECOR_STUDIO[row.codigo]) : null),
+    foto_real: row.foto_real ? comVersaoFoto(row.foto_real) : (FOTOS_DECOR_STUDIO[row.codigo] ? comVersaoFoto(FOTOS_DECOR_STUDIO[row.codigo]) : null),
+    altura_m: row.altura_m != null ? round2(Number(row.altura_m)) : null,
+    largura_m: row.largura_m != null ? round2(Number(row.largura_m)) : null,
+    dimensoes_label: formatarDimensoes(row.altura_m, row.largura_m),
     foto_sku_destaque: fotoSkuFallback,
     fotos_preview: fotosPreview,
     esgotado: Number(row.esgotado) === 1,
@@ -1015,10 +1385,12 @@ export async function salvarModelo(env, u, id, b = {}) {
     if (precoModo === 'tabela' && precoTabela == null) {
       throw new Erro(400, 'Informe o preço de tabela quando o modo for "Preço de tabela".');
     }
+    const alturaM = b.altura_m !== undefined ? medidaOuNula(b.altura_m, 'Altura') : atual.altura_m;
+    const larguraM = b.largura_m !== undefined ? medidaOuNula(b.largura_m, 'Largura') : atual.largura_m;
     await env.DB.prepare(`
       UPDATE catalogo_modelos
       SET nome=?, categoria=?, tema=?, descricao=?, itens_json=?, personalizacao_valor=?, minutos_montagem=?,
-          preco_modo=?, preco_tabela=?, foto_real=?, esgotado=?, obs=?, atualizado_em=datetime('now')
+          preco_modo=?, preco_tabela=?, foto_real=?, altura_m=?, largura_m=?, esgotado=?, obs=?, atualizado_em=datetime('now')
       WHERE id=?
     `).bind(
       nome,
@@ -1031,6 +1403,8 @@ export async function salvarModelo(env, u, id, b = {}) {
       precoModo,
       precoTabela,
       b.foto_real !== undefined ? limpo(b.foto_real) : atual.foto_real,
+      alturaM,
+      larguraM,
       b.esgotado !== undefined ? (b.esgotado ? 1 : 0) : atual.esgotado,
       b.obs !== undefined ? limpo(b.obs) : atual.obs,
       atual.id,
@@ -1052,17 +1426,38 @@ export async function salvarModelo(env, u, id, b = {}) {
   const ja = await env.DB.prepare(`SELECT id FROM catalogo_modelos WHERE codigo = ?`).bind(codigo).first();
   if (ja) throw new Erro(409, `Já existe um modelo com código ${codigo}.`);
 
+  const alturaM = b.altura_m !== undefined ? medidaOuNula(b.altura_m, 'Altura') : null;
+  const larguraM = b.largura_m !== undefined ? medidaOuNula(b.largura_m, 'Largura') : null;
   const r = await env.DB.prepare(`
     INSERT INTO catalogo_modelos
-      (codigo, nome, categoria, tema, descricao, itens_json, personalizacao_valor, minutos_montagem, preco_modo, preco_tabela, foto_real, esgotado, obs)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+      (codigo, nome, categoria, tema, descricao, itens_json, personalizacao_valor, minutos_montagem, preco_modo, preco_tabela, foto_real, altura_m, largura_m, esgotado, obs)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
   `).bind(
     codigo, nome, limpo(b.categoria) || 'arranjo', limpo(b.tema) || 'Aniversário / Geral', limpo(b.descricao),
     itensJson || '[]', round2(num(b.personalizacao_valor || 0)), Math.max(0, Math.round(num(b.minutos_montagem || 15))),
-    precoModo, precoTabela, limpo(b.foto_real), b.esgotado ? 1 : 0, limpo(b.obs),
+    precoModo, precoTabela, limpo(b.foto_real), alturaM, larguraM, b.esgotado ? 1 : 0, limpo(b.obs),
   ).run();
   await registrar(env, u.id, 'catalogo_modelo_criar', codigo, nome);
   return await detalheModelo(env, u, r.meta.last_row_id);
+}
+
+export async function salvarDimensoesModelo(env, u, idOuCodigo, b = {}) {
+  exigirCatalogo(u);
+  await garantirCatalogoPopulado(env);
+  const row = /^\d+$/.test(String(idOuCodigo))
+    ? await env.DB.prepare(`SELECT * FROM catalogo_modelos WHERE id = ?`).bind(Number(idOuCodigo)).first()
+    : await env.DB.prepare(`SELECT * FROM catalogo_modelos WHERE upper(codigo) = upper(?)`).bind(String(idOuCodigo).trim()).first();
+  if (!row) throw new Erro(404, 'Modelo não encontrado.');
+
+  const alturaM = b.altura_m !== undefined ? medidaOuNula(b.altura_m, 'Altura') : row.altura_m;
+  const larguraM = b.largura_m !== undefined ? medidaOuNula(b.largura_m, 'Largura') : row.largura_m;
+
+  await env.DB.prepare(`UPDATE catalogo_modelos SET altura_m = ?, largura_m = ?, atualizado_em = datetime('now') WHERE id = ?`)
+    .bind(alturaM, larguraM, row.id)
+    .run();
+  const resumo = formatarDimensoes(alturaM, larguraM) || 'Medidas removidas';
+  await registrar(env, u.id, 'catalogo_modelo_dimensoes', row.codigo, `${row.nome} -> ${resumo}`);
+  return await detalheModelo(env, u, row.id);
 }
 
 export async function alternarEsgotadoModelo(env, u, idOuCodigo, b = {}) {
@@ -1099,12 +1494,36 @@ export async function criarSelecao(env, u, b = {}, origin = '') {
   let valorTotal = 0;
 
   for (const raw of itensIn) {
-    const tipo = raw.tipo === 'modelo' ? 'modelo' : 'produto';
+    const tipo = raw.tipo === 'modelo' ? 'modelo' : raw.tipo === 'pricing' ? 'pricing' : 'produto';
     const cod = String(raw.codigo || '').trim();
-    const qtd = Math.max(1, num(raw.qtd || 1));
+    const qtd = Math.max(0.5, num(raw.qtd || 1));
     const modo = raw.modo === 'gas' ? 'gas' : raw.modo === 'vazio' ? 'vazio' : 'ar';
 
-    if (tipo === 'modelo') {
+    if (tipo === 'pricing') {
+      const pr = pricingMap.get(cod.toUpperCase());
+      if (!pr) throw new Erro(400, `Serviço/item ${cod} não encontrado na Central de Pricing.`);
+      const unit = modo === 'gas' ? (pr.preco_gas ?? pr.preco_ar ?? pr.preco_vazio ?? 0)
+        : modo === 'vazio' ? (pr.preco_vazio ?? pr.preco_ar ?? pr.preco_gas ?? 0)
+        : (pr.preco_ar ?? pr.preco_gas ?? pr.preco_vazio ?? 0);
+      const sub = round2(unit * qtd);
+      valorTotal = round2(valorTotal + sub);
+      itensResolvidos.push({
+        tipo: 'pricing',
+        codigo: pr.codigo,
+        nome: raw.nome_custom || pr.nome,
+        grupo: pr.grupo,
+        tamanho: pr.tamanho || null,
+        qtd,
+        modo,
+        preco_unit: round2(unit),
+        preco_vazio: pr.preco_vazio ?? null,
+        preco_ar: pr.preco_ar ?? null,
+        preco_gas: pr.preco_gas ?? null,
+        subtotal: sub,
+        gas_litros_un: Number(pr.gas_litros_un || 0),
+        foto_url: null,
+      });
+    } else if (tipo === 'modelo') {
       const mRow = modMap.get(cod.toUpperCase());
       if (!mRow) throw new Erro(400, `Modelo ${cod} não encontrado no catálogo.`);
       if (Number(mRow.esgotado) === 1) throw new Erro(400, `O modelo ${mRow.codigo} está esgotado e não pode ir para o cliente.`);
@@ -1128,13 +1547,15 @@ export async function criarSelecao(env, u, b = {}, origin = '') {
       if (!pRow) throw new Erro(400, `Produto ${cod} não encontrado no catálogo.`);
       if (Number(pRow.esgotado) === 1) throw new Erro(400, `O produto ${pRow.codigo} (${pRow.nome}) está esgotado e não pode ir para o cliente.`);
       const p = enriquecerProduto(pRow, pricingMap);
-      const unit = modo === 'gas' ? (p.preco_gas ?? p.preco_ar ?? 0)
-        : modo === 'vazio' ? (p.preco_vazio ?? p.preco_ar ?? 0)
-        : (p.preco_ar ?? p.preco_gas ?? 0);
+      const modoFinal = p.categoria === 'acessorio' ? 'vazio' : modo;
+      const unit = modoFinal === 'gas' ? (p.preco_gas ?? p.preco_ar ?? p.preco_vazio ?? 0)
+        : modoFinal === 'vazio' ? (p.preco_vazio ?? p.preco_ar ?? 0)
+        : (p.preco_ar ?? p.preco_gas ?? p.preco_vazio ?? 0);
       const sub = round2(unit * qtd);
       valorTotal = round2(valorTotal + sub);
       itensResolvidos.push({
         tipo: 'produto',
+        categoria: p.categoria,
         codigo: p.codigo,
         nome: p.nome,
         marca: p.marca,
@@ -1142,9 +1563,13 @@ export async function criarSelecao(env, u, b = {}, origin = '') {
         cor: p.cor,
         tamanho: p.tamanho,
         tempo_sustentacao: p.tempo_sustentacao,
+        pricing_codigo: p.pricing_codigo || null,
         qtd,
-        modo,
+        modo: modoFinal,
         preco_unit: round2(unit),
+        preco_vazio: p.preco_vazio ?? null,
+        preco_ar: p.categoria === 'acessorio' ? null : (p.preco_ar ?? null),
+        preco_gas: p.categoria === 'acessorio' ? null : (p.preco_gas ?? null),
         subtotal: sub,
         foto_url: p.foto_url,
       });
@@ -1187,6 +1612,90 @@ export async function criarSelecao(env, u, b = {}, origin = '') {
     url: `${origin}/vitrine/${token}`,
     itens: itensResolvidos,
   };
+}
+
+export async function atualizarSelecao(env, u, id, b = {}, origin = '') {
+  exigirCatalogo(u);
+  await garantirCatalogoPopulado(env);
+  const sel = await env.DB.prepare(`SELECT * FROM catalogo_selecoes WHERE id = ?`).bind(Number(id)).first();
+  if (!sel) throw new Erro(404, 'Orçamento não encontrado.');
+  const jaEf = await env.DB.prepare(`
+    SELECT o.numero FROM os_producao op JOIN ordens_servico o ON o.id = op.os_id
+    WHERE upper(op.selecao_codigo) = upper(?) AND o.status != 'cancelada' LIMIT 1
+  `).bind(sel.codigo).first();
+  if (jaEf) throw new Erro(409, `O orçamento ${sel.codigo} já foi efetivado na ${jaEf.numero} e não pode mais ser editado.`);
+
+  const itensIn = Array.isArray(b.itens) ? b.itens : [];
+  if (!itensIn.length) throw new Erro(400, 'Selecione pelo menos 1 item ou serviço para o orçamento.');
+
+  const [pricingMap, prodRows, modRows] = await Promise.all([
+    carregarMapaPricing(env),
+    env.DB.prepare(`SELECT * FROM catalogo_produtos WHERE ativo = 1`).all(),
+    env.DB.prepare(`SELECT * FROM catalogo_modelos WHERE ativo = 1`).all(),
+  ]);
+  const prodMap = new Map((prodRows.results || []).map((r) => [r.codigo, r]));
+  const modMap = new Map((modRows.results || []).map((r) => [r.codigo.toUpperCase(), r]));
+
+  const itensResolvidos = [];
+  let valorTotal = 0;
+  for (const raw of itensIn) {
+    const tipo = raw.tipo === 'modelo' ? 'modelo' : raw.tipo === 'pricing' ? 'pricing' : 'produto';
+    const cod = String(raw.codigo || '').trim();
+    const qtd = Math.max(0.5, num(raw.qtd || 1));
+    const modo = raw.modo === 'gas' ? 'gas' : raw.modo === 'vazio' ? 'vazio' : 'ar';
+
+    if (tipo === 'pricing') {
+      const pr = pricingMap.get(cod.toUpperCase());
+      if (!pr) throw new Erro(400, `Serviço/item ${cod} não encontrado na Central de Pricing.`);
+      const unit = modo === 'gas' ? (pr.preco_gas ?? pr.preco_ar ?? pr.preco_vazio ?? 0)
+        : modo === 'vazio' ? (pr.preco_vazio ?? pr.preco_ar ?? pr.preco_gas ?? 0)
+        : (pr.preco_ar ?? pr.preco_gas ?? pr.preco_vazio ?? 0);
+      const sub = round2(unit * qtd);
+      valorTotal = round2(valorTotal + sub);
+      itensResolvidos.push({ tipo: 'pricing', codigo: pr.codigo, nome: raw.nome_custom || pr.nome, grupo: pr.grupo, tamanho: pr.tamanho || null, qtd, modo, preco_unit: round2(unit), preco_vazio: pr.preco_vazio ?? null, preco_ar: pr.preco_ar ?? null, preco_gas: pr.preco_gas ?? null, subtotal: sub, gas_litros_un: Number(pr.gas_litros_un || 0), foto_url: null });
+    } else if (tipo === 'modelo') {
+      const mRow = modMap.get(cod.toUpperCase());
+      if (!mRow) throw new Erro(400, `Modelo ${cod} não encontrado no catálogo.`);
+      if (Number(mRow.esgotado) === 1) throw new Erro(400, `O modelo ${mRow.codigo} está esgotado.`);
+      const m = calcularModelo(mRow, pricingMap, prodMap);
+      const sub = round2(m.preco_venda * qtd);
+      valorTotal = round2(valorTotal + sub);
+      itensResolvidos.push({ tipo: 'modelo', codigo: m.codigo, nome: m.nome, qtd, modo: m.usa_gas ? 'gas' : 'ar', preco_unit: m.preco_venda, subtotal: sub, foto_url: m.foto_real || m.foto_sku_destaque || null, descricao: m.descricao, itens_receita: m.itens });
+    } else {
+      const pRow = prodMap.get(cod);
+      if (!pRow) throw new Erro(400, `Produto ${cod} não encontrado no catálogo.`);
+      if (Number(pRow.esgotado) === 1) throw new Erro(400, `O produto ${pRow.codigo} (${pRow.nome}) está esgotado.`);
+      const p = enriquecerProduto(pRow, pricingMap);
+      const modoFinal = p.categoria === 'acessorio' ? 'vazio' : modo;
+      const unit = modoFinal === 'gas' ? (p.preco_gas ?? p.preco_ar ?? p.preco_vazio ?? 0)
+        : modoFinal === 'vazio' ? (p.preco_vazio ?? p.preco_ar ?? 0)
+        : (p.preco_ar ?? p.preco_gas ?? p.preco_vazio ?? 0);
+      const sub = round2(unit * qtd);
+      valorTotal = round2(valorTotal + sub);
+      itensResolvidos.push({ tipo: 'produto', categoria: p.categoria, codigo: p.codigo, nome: p.nome, marca: p.marca, linha_tipo: p.linha_tipo, cor: p.cor, tamanho: p.tamanho, tempo_sustentacao: p.tempo_sustentacao, pricing_codigo: p.pricing_codigo || null, qtd, modo: modoFinal, preco_unit: round2(unit), preco_vazio: p.preco_vazio ?? null, preco_ar: p.categoria === 'acessorio' ? null : (p.preco_ar ?? null), preco_gas: p.categoria === 'acessorio' ? null : (p.preco_gas ?? null), subtotal: sub, foto_url: p.foto_url });
+    }
+  }
+  const extraPers = round2(Math.max(0, num(b.valor_personalizacao || 0)));
+  valorTotal = round2(valorTotal + extraPers);
+  if (b.imagem_ia && String(b.imagem_ia).length > 3_500_000) throw new Erro(400, 'Imagem excede o tamanho permitido.');
+
+  const titulo = limpo(b.titulo) || sel.titulo;
+  const imgFinal = b.imagem_ia !== undefined ? limpo(b.imagem_ia) : sel.imagem_ia;
+  await env.DB.prepare(`
+    UPDATE catalogo_selecoes
+    SET titulo=?, cliente_id=?, cliente_nome=?, cliente_telefone=?, itens_json=?, fonte_numero=?,
+        texto_personalizacao=?, cor_personalizacao=?, imagem_ia=?, valor_total=?, obs=?
+    WHERE id=?
+  `).bind(
+    titulo, b.cliente_id ? Number(b.cliente_id) : sel.cliente_id,
+    limpo(b.cliente_nome), limpo(b.cliente_telefone),
+    JSON.stringify(itensResolvidos), b.fonte_numero ? Number(b.fonte_numero) : null,
+    limpo(b.texto_personalizacao), limpo(b.cor_personalizacao), imgFinal,
+    valorTotal, limpo(b.obs), sel.id,
+  ).run();
+
+  await registrar(env, u.id, 'catalogo_selecao_editar', sel.codigo, `${titulo} · ${fmtBRL(valorTotal)}`);
+  return { id: sel.id, codigo: sel.codigo, token: sel.token, titulo, valor_total: valorTotal, url: `${origin}/vitrine/${sel.token}`, itens: itensResolvidos };
 }
 
 export async function listarSelecoes(env, u, q = null) {
@@ -1372,15 +1881,24 @@ export async function paginaVitrinePublica(env, token) {
   const esgSet = new Set([...esgRows.map((x) => x.codigo), ...esgModRows.map((x) => x.codigo)]);
 
   const itens = parseJson(sel.itens_json, []).filter((x) => !esgSet.has(x.codigo));
-  const fonte = sel.fonte_numero
-    ? await env.DB.prepare(`SELECT * FROM catalogo_fontes WHERE numero = ?`).bind(sel.fonte_numero).first()
-    : null;
+  const [fonte, paramWa] = await Promise.all([
+    sel.fonte_numero
+      ? env.DB.prepare(`SELECT * FROM catalogo_fontes WHERE numero = ?`).bind(sel.fonte_numero).first()
+      : Promise.resolve(null),
+    env.DB.prepare(`SELECT valor FROM parametros WHERE chave = 'empresa_whatsapp'`).first().catch(() => null),
+  ]);
+  const waLoja = String(paramWa?.valor || '').replace(/\D/g, '');
+  const webFont = fonte ? (WEB_FONTS_MAP[Number(fonte.numero)] || "'Great Vibes', cursive") : "'Great Vibes', cursive";
 
   const cardsHtml = itens.map((it) => {
-    const modoLbl = it.modo === 'gas' ? 'Cheio c/ Gás Hélio' : it.modo === 'vazio' ? 'Vazio / Pacote' : 'Cheio c/ Ar';
+    const modoLbl = it.tipo === 'pricing'
+      ? 'Serviço / Montagem'
+      : it.categoria === 'acessorio'
+        ? 'Unitário / Pacote'
+        : it.modo === 'gas' ? 'Cheio c/ Gás Hélio' : it.modo === 'vazio' ? 'Vazio / Pacote' : 'Cheio c/ Ar';
     const imgHtml = it.foto_url
       ? `<img class="prod-img" src="${esc(it.foto_url)}" alt="${esc(it.nome)}">`
-      : `<div class="prod-img vazio">Modelo sob medida</div>`;
+      : `<div class="prod-img vazio">${it.tipo === 'pricing' ? '🎀 Serviço / Montagem Play Balão' : '🎈 Modelo sob medida'}</div>`;
     return `<div class="card">
       ${imgHtml}
       <div class="info">
@@ -1394,20 +1912,27 @@ export async function paginaVitrinePublica(env, token) {
   }).join('');
 
   const iaHtml = sel.imagem_ia
-    ? `<section class="ia-box"><h2>Prévia ilustrativa do arranjo (com itens reais da loja)</h2><img src="${esc(sel.imagem_ia)}" alt="Prévia do arranjo"></section>`
+    ? `<section class="ia-box"><h2>Prévia visual do arranjo (com itens reais Play Balão)</h2><img src="${esc(sel.imagem_ia)}" alt="Prévia do arranjo"></section>`
     : '';
 
   const persHtml = (sel.texto_personalizacao || fonte)
     ? `<section class="pers-box">
-        <h2>Personalização escolhida</h2>
-        ${sel.texto_personalizacao ? `<div><b>Texto:</b> ${esc(sel.texto_personalizacao)}</div>` : ''}
-        ${fonte ? `<div><b>Fonte:</b> #${esc(fonte.numero)} — ${esc(fonte.nome)} (${esc(fonte.estilo)})</div>` : ''}
-        ${sel.cor_personalizacao ? `<div><b>Cor do vinil:</b> ${esc(sel.cor_personalizacao)}</div>` : ''}
+        <h2>✍ Personalização em Vinil</h2>
+        ${sel.texto_personalizacao ? `<div class="pers-prev" style="font-family:${webFont}">"${esc(sel.texto_personalizacao)}"</div>` : ''}
+        <div class="meta" style="margin-top:6px">
+          ${fonte ? `<b>Fonte:</b> #${esc(fonte.numero)} — ${esc(fonte.nome)} (${esc(fonte.estilo)})` : ''}
+          ${sel.cor_personalizacao ? ` · <b>Cor do vinil:</b> ${esc(sel.cor_personalizacao)}` : ''}
+        </div>
       </section>`
     : '';
 
+  const msgAprov = encodeURIComponent(`Olá Play Balão! 🎈 Aprovo o orçamento ${sel.codigo} (${sel.titulo}) no valor estimado de ${fmtBRL(sel.valor_total)}. Podemos fechar o pedido!`);
+  const linkWaAprov = waLoja ? `https://wa.me/${waLoja.startsWith('55') ? waLoja : '55' + waLoja}?text=${msgAprov}` : `https://wa.me/?text=${msgAprov}`;
+
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>${esc(sel.titulo)} — Play Balão</title><link rel="icon" href="/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Amatic+SC:wght@700&family=Anton&family=Bangers&family=Bebas+Neue&family=Caveat:wght@700&family=Cookie&family=Courgette&family=Dancing+Script:wght@700&family=Fredoka:wght@600&family=Great+Vibes&family=Kaushan+Script&family=Lobster&family=Lobster+Two:wght@700&family=Luckiest+Guy&family=Oswald:wght@700&family=Pacifico&family=Parisienne&family=Patrick+Hand&family=Permanent+Marker&family=Sacramento&family=Satisfy&family=Tangerine:wght@700&family=Yellowtail&display=swap" rel="stylesheet">
   <style>
     *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f7fb;color:#14212b}
     main{max-width:820px;margin:0 auto;padding:18px}
@@ -1417,29 +1942,39 @@ export async function paginaVitrinePublica(env, token) {
     .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
     .card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
     .prod-img{width:100%;height:200px;object-fit:contain;background:#fff;border-bottom:1px solid #f1f5f9;padding:8px}
-    .prod-img.vazio{display:flex;align-items:center;justify-content:center;color:#64748b;font-size:13px;background:#f8fafc}
+    .prod-img.vazio{display:flex;align-items:center;justify-content:center;color:#0B3D52;font-weight:700;font-size:13.5px;background:#f8fafc;padding:14px;text-align:center}
     .info{padding:12px;display:flex;flex-direction:column;gap:5px}
     .cod{font-size:11px;font-weight:700;color:#0B3D52;text-transform:uppercase;letter-spacing:.3px}
     .info h3{margin:0;font-size:15px;line-height:1.3}
     .meta{font-size:12px;color:#64748b}.sust{font-size:12px;color:#0369a1;font-weight:600}
     .preco{margin-top:4px;font-size:14px;color:#0f172a}
-    .ia-box,.pers-box,.total-box{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px;margin-top:14px}
+    .ia-box,.pers-box,.total-box,.brief-box{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px;margin-top:14px}
+    .brief-box{background:#fffdf7;border-color:#fde68a;color:#92400e;font-size:14px;margin-top:0;margin-bottom:14px}
+    .pers-prev{font-size:38px;line-height:1.25;color:#0B3D52;text-align:center;padding:14px 10px;background:#fafbfd;border:1px dashed #cbd5e1;border-radius:12px;margin-top:8px}
     .ia-box img{width:100%;max-height:520px;object-fit:contain;border-radius:12px;margin-top:8px}
     h2{margin:0 0 8px;font-size:16px;color:#0B3D52}
-    .total-box{display:flex;justify-content:space-between;align-items:center;border:2px solid #0B3D52}
-    .total-box .val{font-size:22px;font-weight:800;color:#0B3D52}
+    .total-box{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border:2px solid #0B3D52}
+    .total-box .val{font-size:24px;font-weight:800;color:#0B3D52}
+    .btn-wa{display:inline-flex;align-items:center;gap:8px;background:#16a34a;color:#fff;text-decoration:none;font-weight:800;padding:12px 20px;border-radius:12px;font-size:15px}
+    .btn-wa:hover{background:#15803d}
     footer{text-align:center;color:#64748b;font-size:12px;margin-top:18px}
   </style></head><body><main>
   <header><img src="/logo.png" alt="Play Balão"><div>
     <h1>${esc(sel.titulo)}</h1>
-    <div class="sub">Play Balão · Seleção ${esc(sel.codigo)}${sel.cliente_nome ? ` · ${esc(sel.cliente_nome)}` : ''}</div>
+    <div class="sub">Play Balão · Orçamento ${esc(sel.codigo)}${sel.cliente_nome ? ` · ${esc(sel.cliente_nome)}` : ''}</div>
   </div></header>
+  ${sel.obs ? `<div class="brief-box"><b>Detalhes do seu momento:</b> ${esc(sel.obs)}</div>` : ''}
   ${iaHtml}
   <div class="grid">${cardsHtml || '<p>Nenhum item disponível nesta seleção no momento.</p>'}</div>
   ${persHtml}
-  <div class="total-box"><div><b>Valor total estimado</b><div class="meta">Informe o código <b>${esc(sel.codigo)}</b> no atendimento</div></div><div class="val">${fmtBRL(sel.valor_total)}</div></div>
-  ${sel.obs ? `<div class="pers-box"><b>Observações:</b> ${esc(sel.obs)}</div>` : ''}
-  <footer>Fly Balão Gás Hélio Ltda. — Play Balão · Curitiba/PR</footer>
+  <div class="total-box">
+    <div><b>Valor total estimado</b><div class="meta">Informe o código <b>${esc(sel.codigo)}</b> no atendimento</div></div>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+      <div class="val">${fmtBRL(sel.valor_total)}</div>
+      <a class="btn-wa" href="${linkWaAprov}" target="_blank" rel="noopener">💬 Aprovar no WhatsApp</a>
+    </div>
+  </div>
+  <footer>Play Balão — Gás Hélio &amp; Balões · Curitiba/PR</footer>
   </main></body></html>`;
 }
 
@@ -1448,7 +1983,13 @@ export async function paginaVitrinePublica(env, token) {
 // =====================================================================
 
 export async function abrirOSUnificada(env, u, b = {}, ctx = {}) {
-  exigirProducao(u);
+  if (!u?.gestao && ['motorista', 'entrega'].includes(u?.funcao)) {
+    throw new Erro(403, 'Motorista não abre nova OS; apenas executa as entregas e coletas enviadas pela Produção.');
+  }
+  const podeAbrirComercial = Boolean(u?.gestao || pode(u, 'producao') || pode(u, 'operacoes') || pode(u, 'logistica') || pode(u, 'catalogo') || pode(u, 'cotacoes'));
+  if (!podeAbrirComercial) {
+    throw new Erro(403, 'Sem permissão para abrir OS na esteira.');
+  }
   await garantirCatalogoPopulado(env);
 
   const temGas = Boolean(b.tem_gas);
@@ -1461,6 +2002,38 @@ export async function abrirOSUnificada(env, u, b = {}, ctx = {}) {
   if (!clienteId) throw new Erro(400, 'Selecione o cliente.');
   const pedidoGestor = limpo(b.pedido_gestor);
   if (!pedidoGestor) throw new Erro(400, 'Informe o nº do pedido no Gestor.');
+
+  // Checklist obrigatório na passagem Vendedor -> Álvaro (evita pedido incompleto travando o estoque)
+  const exigirChecklist = Boolean(b.checklist_vendedor || (!u?.gestao && ['vendas', 'comercial'].includes(u?.funcao)));
+  if (exigirChecklist) {
+    const dtChk = limpo(b.data_entrega_prevista) || limpo(b.data_programada);
+    const hrChk = limpo(b.hora_entrega_prevista) || limpo(b.hora_programada);
+    if (!dtChk || !hrChk) {
+      throw new Erro(400, 'Checklist do vendedor: informe a data e o horário previstos para entrega ou retirada antes de enviar ao Álvaro.');
+    }
+    if (temGas && !b.cilindro_entrega && !b.cilindro_entrega_codigo && !b.cilindro_entrega_id && !limpo(b.capacidade_solicitada) && !(Array.isArray(b.cilindros_codigos) && b.cilindros_codigos.length)) {
+      throw new Erro(400, 'Checklist do vendedor: informe o tamanho do cilindro (ex.: G, PC, PP, Q, R, T) para o Álvaro separar.');
+    }
+  }
+
+  // Trava anti-duplicidade: 1 pedido do Gestor = 1 única OS ativa (nunca duplica por clique duplo ou reenvio)
+  const osDupPed = await env.DB.prepare(`
+    SELECT id, numero FROM ordens_servico
+    WHERE cliente_id = ? AND upper(COALESCE(pedido_gestor,'')) = upper(?) AND status NOT IN ('concluida','cancelada') LIMIT 1
+  `).bind(clienteId, pedidoGestor).first();
+  if (osDupPed) {
+    throw new Erro(409, `O pedido do Gestor "${pedidoGestor}" já gerou a ${osDupPed.numero} (em andamento). Acompanhe a OS existente em vez de duplicar.`);
+  }
+  const decCodCheck = limpo(b.decoracao_codigo);
+  if (decCodCheck && decCodCheck.toUpperCase().startsWith('ORC-')) {
+    const osDupOrc = await env.DB.prepare(`
+      SELECT o.numero FROM os_producao op JOIN ordens_servico o ON o.id = op.os_id
+      WHERE upper(op.selecao_codigo) = upper(?) AND o.status != 'cancelada' LIMIT 1
+    `).bind(decCodCheck).first();
+    if (osDupOrc) {
+      throw new Erro(409, `O orçamento ${decCodCheck.toUpperCase()} já foi efetivado na ${osDupOrc.numero}.`);
+    }
+  }
 
   const modalidade = ['entrega_play', 'retirada_loja', 'uber_app'].includes(b.modalidade_expedicao || b.modalidade)
     ? (b.modalidade_expedicao || b.modalidade)
@@ -1508,6 +2081,9 @@ export async function abrirOSUnificada(env, u, b = {}, ctx = {}) {
   const precisaPers = b.precisa_personalizacao !== undefined
     ? Boolean(b.precisa_personalizacao)
     : Boolean(textoPers || fonteNumero || refDec?.precisa_personalizacao);
+  if (exigirChecklist && temDecoracao && precisaPers && !textoPers) {
+    throw new Erro(400, 'Checklist do vendedor: informe o texto da personalização (e fonte/cor do vinil) para o Matheus.');
+  }
   const instrucoes = limpo(b.instrucoes_montagem) || refDec?.instrucoes_montagem || limpo(b.obs) || null;
 
   let osId = null;
@@ -1668,18 +2244,21 @@ export async function listarFilaProducao(env, u, q = null) {
   )).trim();
   const busca = String(q?.get('q') || '').trim().toLowerCase();
 
+  const incluirConcluidas = q?.get('incluir_concluidas') === '1';
+  const filtroStatusOs = incluirConcluidas ? `o.status != 'cancelada'` : `o.status NOT IN ('cancelada', 'concluida')`;
   const rows = (await env.DB.prepare(`
     SELECT p.*, o.numero os_numero, o.escopo os_escopo, o.canal os_canal, o.status os_status,
       o.cliente_id, o.pedido_gestor, o.parada_id, o.obs os_obs, o.decoracao_codigo, o.decoracao_resumo,
       COALESCE(rp.modalidade, o.modalidade_expedicao, CASE WHEN o.canal = 'rota' THEN 'entrega_play' ELSE 'retirada_loja' END) modalidade_expedicao,
       COALESCE(rp.taxa_entrega, o.taxa_entrega, 0) taxa_entrega,
       cl.nome cliente_nome, cl.whatsapp cliente_whatsapp, cl.telefone cliente_telefone,
-      cl.endereco cliente_endereco, cl.cidade cliente_cidade, cl.bairro cliente_bairro,
-      rp.status parada_status, rp.data_programada, rp.hora_programada, rp.contrato_id, rp.cilindro_entrega_id,
+      cl.endereco cliente_endereco, cl.cidade cliente_cidade, cl.bairro cliente_bairro, cl.regime_cilindros cliente_regime,
+      rp.status parada_status, rp.tipo parada_tipo, rp.data_programada, rp.hora_programada, rp.contrato_id, rp.cilindro_entrega_id, rp.capacidade_solicitada,
       rp.endereco parada_endereco, rp.bairro parada_bairro, rp.municipio parada_municipio, rp.entregador_app,
       ce.codigo cilindro_codigo, ce.tipo cilindro_tipo, ce.numero_gravado cilindro_serie,
       ctip.nome cilindro_tipo_nome, ctip.m3 cilindro_m3,
-      ct.codigo contrato_codigo, ct.status contrato_status, ct.assinado_em contrato_assinado_em
+      ct.codigo contrato_codigo, ct.status contrato_status, ct.assinado_em contrato_assinado_em,
+      cm.altura_m modelo_altura_m, cm.largura_m modelo_largura_m
     FROM os_producao p
     JOIN ordens_servico o ON o.id = p.os_id
     LEFT JOIN clientes cl ON cl.id = o.cliente_id
@@ -1687,7 +2266,8 @@ export async function listarFilaProducao(env, u, q = null) {
     LEFT JOIN cilindros ce ON ce.id = rp.cilindro_entrega_id
     LEFT JOIN cilindro_tipos ctip ON ctip.codigo = ce.tipo
     LEFT JOIN contratos ct ON ct.id = rp.contrato_id
-    WHERE o.status != 'cancelada'
+    LEFT JOIN catalogo_modelos cm ON cm.codigo = p.modelo_codigo
+    WHERE ${filtroStatusOs}
     ORDER BY COALESCE(p.data_entrega, '9999-12-31') ASC, COALESCE(p.hora_entrega, '23:59') ASC, p.id DESC
     LIMIT 200
   `).all()).results || [];
@@ -1708,9 +2288,24 @@ export async function listarFilaProducao(env, u, q = null) {
   }
 
   const todos = rows.map((r, idx) => {
+    const precisaPers = Number(r.precisa_personalizacao) === 1;
     const pronto = r.status_separacao === 'concluido'
       && r.status_montagem === 'concluido'
       && (r.status_personalizacao === 'nao_aplica' || r.status_personalizacao === 'concluido');
+    const liberadoPers = r.status_separacao === 'concluido' && !r.pendencia_motivo;
+    const liberadoMont = r.status_separacao === 'concluido'
+      && (!precisaPers || r.status_personalizacao === 'concluido')
+      && !r.pendencia_motivo;
+    const envolveGas = r.os_escopo === 'mista' || r.os_escopo === 'gas';
+    const exigeTravaGas = envolveGas && r.parada_tipo !== 'retirada' && r.cliente_regime !== 'casco_cliente';
+    const motivosBloq = [];
+    if (exigeTravaGas && !r.cilindro_entrega_id) motivosBloq.push('Falta vincular cilindro cheio (Álvaro)');
+    if (exigeTravaGas && !r.contrato_assinado_em) motivosBloq.push('Falta contrato assinado pelo cliente');
+    const bloqueioWagner = pronto && (r.parada_status === 'aguardando_producao' || motivosBloq.length > 0)
+      ? (r.bloqueio_expedicao || motivosBloq.join(' · ') || null)
+      : null;
+    const liberadoWagner = Boolean(pronto && !bloqueioWagner && r.parada_status !== 'aguardando_producao');
+
     const itensSep = itensPorRow[idx].map((it) => {
       const sk = it?.codigo_sku ? skuInfoMap.get(String(it.codigo_sku)) : null;
       return {
@@ -1725,18 +2320,28 @@ export async function listarFilaProducao(env, u, q = null) {
       ...r,
       foto_referencia: r.foto_referencia ? comVersaoFoto(r.foto_referencia) : null,
       fonte_web_font: r.fonte_numero ? (WEB_FONTS_MAP[Number(r.fonte_numero)] || "'Great Vibes', cursive") : null,
+      modelo_dimensoes_label: formatarDimensoes(r.modelo_altura_m, r.modelo_largura_m),
       itens_separacao: itensSep,
-      precisa_personalizacao: Number(r.precisa_personalizacao) === 1,
+      precisa_personalizacao: precisaPers,
       leva_baloes_vazios: Number(r.leva_baloes_vazios) === 1,
       pronto_expedicao: pronto,
+      liberado_personalizacao: liberadoPers,
+      liberado_montagem: liberadoMont,
+      bloqueio_wagner: bloqueioWagner,
+      liberado_wagner: liberadoWagner,
     };
   });
 
   const cont = {
+    pendencias_vendedor: todos.filter((x) => Boolean(x.pendencia_motivo)).length,
     separacao: todos.filter((x) => x.status_separacao !== 'concluido').length,
     personalizacao: todos.filter((x) => x.precisa_personalizacao && x.status_personalizacao !== 'concluido').length,
+    personalizacao_prontos: todos.filter((x) => x.precisa_personalizacao && x.status_personalizacao !== 'concluido' && x.liberado_personalizacao).length,
     montagem: todos.filter((x) => x.status_montagem !== 'concluido').length,
+    montagem_liberados: todos.filter((x) => x.status_montagem !== 'concluido' && x.liberado_montagem).length,
+    montagem_aguardando: todos.filter((x) => x.status_montagem !== 'concluido' && !x.liberado_montagem).length,
     prontos: todos.filter((x) => x.pronto_expedicao).length,
+    travados_wagner: todos.filter((x) => Boolean(x.bloqueio_wagner)).length,
     total: todos.length,
   };
 
@@ -1756,9 +2361,46 @@ export async function listarFilaProducao(env, u, q = null) {
   return { itens, contadores: cont, setor };
 }
 
+async function verificarTravaWagner(env, os, parada) {
+  const envolveGas = os.escopo === 'mista' || os.escopo === 'gas';
+  if (!envolveGas || parada?.tipo === 'retirada') {
+    return { liberado: true, motivos: [], contrato_id: parada?.contrato_id || null };
+  }
+  const cliReg = os.cliente_id
+    ? await env.DB.prepare(`SELECT regime_cilindros FROM clientes WHERE id = ?`).bind(os.cliente_id).first('regime_cilindros')
+    : null;
+  if (cliReg === 'casco_cliente') {
+    return { liberado: true, motivos: [], contrato_id: parada?.contrato_id || null };
+  }
+
+  const motivos = [];
+  if (!parada?.cilindro_entrega_id) {
+    motivos.push('Falta vincular cilindro cheio (Álvaro)');
+  }
+
+  let contratoAssinadoId = null;
+  if (parada?.contrato_id) {
+    const cEsp = await env.DB.prepare(`SELECT id FROM contratos WHERE id = ? AND status NOT IN ('arquivado','cancelado') AND assinado_em IS NOT NULL`).bind(parada.contrato_id).first();
+    if (cEsp) contratoAssinadoId = cEsp.id;
+  }
+  if (!contratoAssinadoId && os.cliente_id) {
+    const cCli = await env.DB.prepare(`
+      SELECT id FROM contratos
+      WHERE cliente_id = ? AND status NOT IN ('arquivado','cancelado') AND assinado_em IS NOT NULL
+      ORDER BY contrato_mae DESC, id DESC LIMIT 1
+    `).bind(os.cliente_id).first();
+    if (cCli) contratoAssinadoId = cCli.id;
+  }
+  if (!contratoAssinadoId) {
+    motivos.push('Falta contrato assinado pelo cliente');
+  }
+
+  return { liberado: motivos.length === 0, motivos, contrato_id: contratoAssinadoId };
+}
+
 async function liberarParaExpedicaoAutomatico(env, u, prodRow) {
   const os = await env.DB.prepare(`SELECT * FROM ordens_servico WHERE id = ?`).bind(prodRow.os_id).first();
-  if (!os || os.status === 'cancelada' || os.status === 'concluida') return { parada_id: os?.parada_id || null, enviado: false };
+  if (!os || os.status === 'cancelada' || os.status === 'concluida') return { parada_id: os?.parada_id || null, enviado: false, bloqueio_wagner: null };
   const modalidade = ['entrega_play', 'retirada_loja', 'uber_app'].includes(os.modalidade_expedicao)
     ? os.modalidade_expedicao
     : (os.canal === 'rota' ? 'entrega_play' : 'retirada_loja');
@@ -1766,15 +2408,28 @@ async function liberarParaExpedicaoAutomatico(env, u, prodRow) {
   if (os.parada_id) {
     const p = await env.DB.prepare(`SELECT * FROM rotas_paradas WHERE id = ?`).bind(os.parada_id).first();
     if (p && p.status === 'aguardando_producao') {
+      const trava = await verificarTravaWagner(env, os, p);
+      if (!trava.liberado) {
+        const motivoTxt = trava.motivos.join(' · ');
+        await env.DB.prepare(`UPDATE os_producao SET bloqueio_expedicao = ?, atualizado_em = datetime('now') WHERE id = ?`)
+          .bind(motivoTxt, prodRow.id).run();
+        await registrar(env, u.id, 'producao_travada_wagner', os.numero, `Montagem pronta, mas travada p/ Wagner: ${motivoTxt}`);
+        return { parada_id: p.id, enviado: false, bloqueio_wagner: motivoTxt, modalidade };
+      }
       const novoSt = (p.motorista_id || p.cilindro_entrega_id) ? 'programado' : 'pendente';
-      await env.DB.prepare(`UPDATE rotas_paradas SET status = ? WHERE id = ?`).bind(novoSt, p.id).run();
+      await env.DB.batch([
+        env.DB.prepare(`UPDATE rotas_paradas SET status = ?, contrato_id = COALESCE(?, contrato_id) WHERE id = ?`).bind(novoSt, trava.contrato_id, p.id),
+        env.DB.prepare(`UPDATE os_producao SET bloqueio_expedicao = NULL, atualizado_em = datetime('now') WHERE id = ?`).bind(prodRow.id),
+      ]);
       await registrar(env, u.id, 'producao_para_expedicao', os.numero, `Liberado automaticamente para Expedição (${modalidade})`);
-      return { parada_id: p.id, enviado: true, modalidade };
+      return { parada_id: p.id, enviado: true, bloqueio_wagner: null, modalidade };
     }
-    return { parada_id: os.parada_id, enviado: Boolean(p && p.status !== 'cancelado'), modalidade };
+    await env.DB.prepare(`UPDATE os_producao SET bloqueio_expedicao = NULL WHERE id = ?`).bind(prodRow.id).run();
+    return { parada_id: os.parada_id, enviado: Boolean(p && p.status !== 'cancelado'), bloqueio_wagner: null, modalidade };
   }
 
   // Se a OS ainda não tinha parada (ex.: pedido de balcão / loja / uber criado antes), cria automaticamente na Expedição!
+  const travaSemParada = await verificarTravaWagner(env, os, null);
   const cli = os.cliente_id ? await env.DB.prepare(`SELECT endereco, bairro, cidade, regiao FROM clientes WHERE id = ?`).bind(os.cliente_id).first() : null;
   const taxa = os.taxa_entrega != null ? Number(os.taxa_entrega) : Ops.calcularTaxaEntregaPlay({
     escopo: os.escopo || 'decoracao',
@@ -1783,28 +2438,39 @@ async function liberarParaExpedicaoAutomatico(env, u, prodRow) {
     bairro: cli?.bairro || '',
     modalidade,
   }).valor;
+  const statusParada = travaSemParada.liberado ? 'pendente' : 'aguardando_producao';
   const r = await env.DB.prepare(`
     INSERT INTO rotas_paradas
-      (tipo, status, data_programada, hora_programada, regiao, municipio, bairro, endereco, cliente_id, os_id, pedido_gestor, modalidade, taxa_entrega, obs, criado_por)
-    VALUES (?, 'pendente', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (tipo, status, data_programada, hora_programada, regiao, municipio, bairro, endereco, cliente_id, os_id, contrato_id, pedido_gestor, modalidade, taxa_entrega, obs, criado_por)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).bind(
     os.tipo || 'entrega',
+    statusParada,
     prodRow.data_entrega || os.data_entrega_prevista || null,
     prodRow.hora_entrega || os.hora_entrega_prevista || null,
     cli?.regiao || null, cli?.cidade || 'Curitiba', cli?.bairro || null, cli?.endereco || null,
-    os.cliente_id, os.id, os.pedido_gestor || null, modalidade, taxa,
+    os.cliente_id, os.id, travaSemParada.contrato_id || null, os.pedido_gestor || null, modalidade, taxa,
     `${prodRow.titulo}${prodRow.leva_baloes_vazios ? ' + pacotes vazios' : ''}`, u.id,
   ).run();
   const novaParadaId = r.meta.last_row_id;
   await env.DB.prepare(`UPDATE ordens_servico SET parada_id = ? WHERE id = ?`).bind(novaParadaId, os.id).run();
+  if (!travaSemParada.liberado) {
+    const motivoTxt = travaSemParada.motivos.join(' · ');
+    await env.DB.prepare(`UPDATE os_producao SET bloqueio_expedicao = ?, atualizado_em = datetime('now') WHERE id = ?`).bind(motivoTxt, prodRow.id).run();
+    return { parada_id: novaParadaId, enviado: false, bloqueio_wagner: motivoTxt, modalidade };
+  }
+  await env.DB.prepare(`UPDATE os_producao SET bloqueio_expedicao = NULL WHERE id = ?`).bind(prodRow.id).run();
   await registrar(env, u.id, 'producao_para_expedicao', os.numero, `Criado automaticamente na Expedição #${novaParadaId} (${modalidade})`);
-  return { parada_id: novaParadaId, enviado: true, modalidade };
+  return { parada_id: novaParadaId, enviado: true, bloqueio_wagner: null, modalidade };
 }
 
 export async function avancarEtapaProducao(env, u, id, b = {}) {
   exigirProducao(u);
   const row = await env.DB.prepare(`SELECT * FROM os_producao WHERE id = ?`).bind(Number(id)).first();
   if (!row) throw new Erro(404, 'Ordem de produção não encontrada.');
+  if (row.pendencia_motivo && !u?.gestao) {
+    throw new Erro(409, `Esta OS está devolvida ao Vendedor por pendência: "${row.pendencia_motivo}". Resolva a pendência antes de avançar.`);
+  }
 
   const colDest = String(b.coluna_destino || '').trim();
   if (colDest) {
@@ -1828,12 +2494,14 @@ export async function avancarEtapaProducao(env, u, id, b = {}) {
           personalizado_em=CASE WHEN ?='concluido' THEN COALESCE(personalizado_em, datetime('now')) ELSE NULL END,
           status_montagem=?, montado_por=CASE WHEN ?='concluido' THEN COALESCE(montado_por, ?) ELSE NULL END,
           montado_em=CASE WHEN ?='concluido' THEN COALESCE(montado_em, datetime('now')) ELSE NULL END,
+          bloqueio_expedicao=CASE WHEN ?='prontos' THEN bloqueio_expedicao ELSE NULL END,
           atualizado_em=datetime('now')
       WHERE id=?
     `).bind(
       stSep, stSep, u.id, stSep,
       stPers, stPers, u.id, stPers,
       stMont, stMont, u.id, stMont,
+      colDest,
       row.id,
     ).run();
 
@@ -1841,16 +2509,25 @@ export async function avancarEtapaProducao(env, u, id, b = {}) {
     const tudoPronto = novo.status_separacao === 'concluido'
       && novo.status_montagem === 'concluido'
       && (novo.status_personalizacao === 'nao_aplica' || novo.status_personalizacao === 'concluido');
-    let expRes = { parada_id: null, enviado: false };
+    let expRes = { parada_id: null, enviado: false, bloqueio_wagner: null };
     if (tudoPronto) expRes = await liberarParaExpedicaoAutomatico(env, u, novo);
     await registrar(env, u.id, 'producao_kanban_mover', `OS#${novo.os_id}`, `${novo.titulo} -> coluna ${colDest}`);
-    return { ...novo, pronto_expedicao: tudoPronto, enviado_expedicao: expRes.enviado, expedicao_parada_id: expRes.parada_id };
+    return { ...novo, pronto_expedicao: tudoPronto, enviado_expedicao: expRes.enviado, bloqueio_wagner: expRes.bloqueio_wagner || null, expedicao_parada_id: expRes.parada_id };
   }
 
   const etapa = String(b.etapa || '').trim();
   const status = ['pendente', 'em_andamento', 'concluido'].includes(b.status) ? b.status : 'concluido';
   if (!['separacao', 'personalizacao', 'montagem'].includes(etapa)) {
     throw new Erro(400, 'Etapa inválida. Escolha: separacao, personalizacao ou montagem.');
+  }
+
+  if (etapa === 'montagem' && status === 'concluido' && !u?.gestao && u?.funcao === 'montagem') {
+    const faltaSep = row.status_separacao !== 'concluido';
+    const faltaPers = Number(row.precisa_personalizacao) === 1 && row.status_personalizacao !== 'concluido';
+    if (faltaSep || faltaPers) {
+      const pend = [faltaSep ? 'Separação (Álvaro)' : null, faltaPers ? 'Personalização (Matheus)' : null].filter(Boolean).join(' e ');
+      throw new Erro(409, `Aguarde ${pend} concluir antes de finalizar a Montagem.`);
+    }
   }
 
   if (etapa === 'separacao') {
@@ -1881,7 +2558,7 @@ export async function avancarEtapaProducao(env, u, id, b = {}) {
     && novo.status_montagem === 'concluido'
     && (novo.status_personalizacao === 'nao_aplica' || novo.status_personalizacao === 'concluido');
 
-  let expRes = { parada_id: null, enviado: false };
+  let expRes = { parada_id: null, enviado: false, bloqueio_wagner: null };
   if (tudoPronto) {
     if (b.concluir_os) {
       const os = await env.DB.prepare(`SELECT * FROM ordens_servico WHERE id = ?`).bind(novo.os_id).first();
@@ -1894,7 +2571,56 @@ export async function avancarEtapaProducao(env, u, id, b = {}) {
   }
 
   await registrar(env, u.id, `producao_${etapa}`, `OS#${novo.os_id}`, `${novo.titulo} · ${etapa} -> ${status}`);
-  return { ...novo, pronto_expedicao: tudoPronto, enviado_expedicao: expRes.enviado, expedicao_parada_id: expRes.parada_id };
+  return { ...novo, pronto_expedicao: tudoPronto, enviado_expedicao: expRes.enviado, bloqueio_wagner: expRes.bloqueio_wagner || null, expedicao_parada_id: expRes.parada_id };
+}
+
+export async function sinalizarPendenciaProducao(env, u, id, b = {}) {
+  exigirProducao(u);
+  const row = await env.DB.prepare(`SELECT * FROM os_producao WHERE id = ?`).bind(Number(id)).first();
+  if (!row) throw new Erro(404, 'Ordem de produção não encontrada.');
+  const motivo = limpo(b.motivo);
+  if (!motivo || motivo.length < 4) {
+    throw new Erro(400, 'Informe o motivo da pendência para o vendedor (mínimo 4 caracteres).');
+  }
+  await env.DB.prepare(`
+    UPDATE os_producao
+    SET pendencia_motivo = ?, pendencia_por = ?, pendencia_em = datetime('now'),
+        status_separacao = CASE WHEN status_separacao = 'em_andamento' THEN 'pendente' ELSE status_separacao END,
+        atualizado_em = datetime('now')
+    WHERE id = ?
+  `).bind(motivo, u.id, row.id).run();
+  await registrar(env, u.id, 'producao_pendencia_vendedor', `OS#${row.os_id}`, `${row.titulo} · Pendência: ${motivo}`);
+  return await env.DB.prepare(`SELECT * FROM os_producao WHERE id = ?`).bind(row.id).first();
+}
+
+export async function resolverPendenciaProducao(env, u, id, b = {}) {
+  exigirCatalogo(u);
+  const row = await env.DB.prepare(`SELECT * FROM os_producao WHERE id = ?`).bind(Number(id)).first();
+  if (!row) throw new Erro(404, 'Ordem de produção não encontrada.');
+
+  const novoTexto = b.texto_personalizacao !== undefined ? limpo(b.texto_personalizacao) : row.texto_personalizacao;
+  const novaCor = b.cor_personalizacao !== undefined ? limpo(b.cor_personalizacao) : row.cor_personalizacao;
+  const novaFonte = b.fonte_numero !== undefined ? (b.fonte_numero ? Number(b.fonte_numero) : null) : row.fonte_numero;
+  const novaInstr = b.instrucoes_montagem !== undefined ? limpo(b.instrucoes_montagem) : row.instrucoes_montagem;
+  const novaData = b.data_entrega !== undefined ? (limpo(b.data_entrega) || row.data_entrega) : row.data_entrega;
+  const novaHora = b.hora_entrega !== undefined ? (limpo(b.hora_entrega) || row.hora_entrega) : row.hora_entrega;
+  const obsResolucao = limpo(b.observacao);
+
+  await env.DB.prepare(`
+    UPDATE os_producao
+    SET pendencia_motivo = NULL, pendencia_por = NULL, pendencia_em = NULL,
+        texto_personalizacao = ?, cor_personalizacao = ?, fonte_numero = ?,
+        instrucoes_montagem = ?, data_entrega = ?, hora_entrega = ?,
+        atualizado_em = datetime('now')
+    WHERE id = ?
+  `).bind(
+    novoTexto, novaCor, novaFonte,
+    obsResolucao ? [novaInstr, `[Vendedor resolveu]: ${obsResolucao}`].filter(Boolean).join('\n') : novaInstr,
+    novaData, novaHora,
+    row.id,
+  ).run();
+  await registrar(env, u.id, 'producao_pendencia_resolvida', `OS#${row.os_id}`, `${row.titulo}${obsResolucao ? ' · ' + obsResolucao : ''}`);
+  return await env.DB.prepare(`SELECT * FROM os_producao WHERE id = ?`).bind(row.id).first();
 }
 
 // =====================================================================
@@ -2118,9 +2844,9 @@ function desenhar() {
     + (p.sust ? '<div class="st">⏱ ' + p.sust + '</div>' : '')
     + '<div class="prs">'
     + (p.dec != null ? '<span class="pc g">' + brl(p.dec) + '</span>' : (p.cat === 'decoracao' ? '<span class="pc">Sob medida</span>' : ''))
-    + (p.vaz != null ? '<span class="pc">Vazio ' + brl(p.vaz) + '</span>' : '')
-    + (p.ar != null ? '<span class="pc a">Com Ar ' + brl(p.ar) + '</span>' : '')
-    + (p.gas != null ? '<span class="pc g">Com Gás ' + brl(p.gas) + '</span>' : '')
+    + (p.vaz != null ? '<span class="pc">' + (p.cat === 'acessorio' ? '' : 'Vazio ') + brl(p.vaz) + '</span>' : '')
+    + (p.ar != null && p.cat !== 'acessorio' ? '<span class="pc a">Com Ar ' + brl(p.ar) + '</span>' : '')
+    + (p.gas != null && p.cat !== 'acessorio' ? '<span class="pc g">Com Gás ' + brl(p.gas) + '</span>' : '')
     + '</div></div></div>').join('') || '<div style="grid-column:1/-1;text-align:center;padding:30px;color:#64748b">Nenhum produto encontrado.</div>';
   document.getElementById('more-wrap').innerHTML = filtradosAtual.length > lim
     ? '<button class="btn pdf" onclick="lim+=60;desenhar()">Carregar mais (' + (filtradosAtual.length - lim) + ' restantes)</button>'
@@ -2140,4 +2866,112 @@ desenhar();
 </script>
 </body>
 </html>`;
+}
+
+// ---------- VISÃO UNIFICADA DO NEGÓCIO (GESTÃO: BALÃO CHEIO + ORÇAMENTOS + EXPEDIÇÃO + PRICING) ----------
+export async function resumoNegocioGestao(env, u) {
+  if (!u?.gestao && !pode(u, 'balanco') && u?.funcao !== 'coordenacao') {
+    throw new Erro(403, 'Sem permissão para visualizar o resumo gerencial.');
+  }
+  await garantirCatalogoPopulado(env);
+  const hoje = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
+
+  const [orcsRes, prodRes, expRes, catRes, prRes, paramGas] = await Promise.all([
+    env.DB.prepare(`
+      SELECT s.id, s.codigo, s.valor_total, s.criado_em,
+        (SELECT count(*) FROM os_producao op JOIN ordens_servico o ON o.id = op.os_id WHERE op.selecao_codigo = s.codigo AND o.status != 'cancelada') ef
+      FROM catalogo_selecoes s
+      WHERE date(s.criado_em) >= date('now', '-30 days')
+    `).all().catch(() => ({ results: [] })),
+    env.DB.prepare(`
+      SELECT op.id, op.status_separacao, op.status_personalizacao, op.status_montagem, op.precisa_personalizacao,
+        op.data_entrega, op.hora_entrega, op.titulo, o.numero os_numero, o.status os_status,
+        cl.nome cliente_nome
+      FROM os_producao op
+      JOIN ordens_servico o ON o.id = op.os_id
+      LEFT JOIN clientes cl ON cl.id = o.cliente_id
+      WHERE o.status != 'cancelada'
+    `).all().catch(() => ({ results: [] })),
+    env.DB.prepare(`
+      SELECT COALESCE(modalidade, 'entrega_play') mod, status, count(*) qtd
+      FROM rotas_paradas
+      WHERE date(criado_em) >= date('now', '-30 days') AND status != 'cancelado'
+      GROUP BY COALESCE(modalidade, 'entrega_play'), status
+    `).all().catch(() => ({ results: [] })),
+    env.DB.prepare(`
+      SELECT count(*) total, sum(CASE WHEN esgotado = 1 THEN 1 ELSE 0 END) esgotados
+      FROM catalogo_produtos WHERE ativo = 1
+    `).first().catch(() => ({ total: 0, esgotados: 0 })),
+    env.DB.prepare(`SELECT custo_unit, gas_litros_un, preco_vazio, preco_ar, preco_gas FROM pricing_itens WHERE ativo = 1`).all().catch(() => ({ results: [] })),
+    env.DB.prepare(`SELECT valor FROM parametros WHERE chave = 'custo_m3'`).first().catch(() => null),
+  ]);
+
+  const orcs = orcsRes.results || [];
+  const orcsEfetivados = orcs.filter((x) => Number(x.ef) > 0);
+  const valorOrcado = round2(orcs.reduce((s, x) => s + num(x.valor_total), 0));
+  const valorEfetivado = round2(orcsEfetivados.reduce((s, x) => s + num(x.valor_total), 0));
+  const taxaConversao = orcs.length ? round2((orcsEfetivados.length / orcs.length) * 100) : 0;
+
+  const prods = prodRes.results || [];
+  const etapas = { separacao: 0, personalizacao: 0, montagem: 0, prontos: 0, concluidos: 0 };
+  const atrasadosProd = [];
+  for (const p of prods) {
+    if (p.os_status === 'concluida') { etapas.concluidos++; continue; }
+    let col = 'prontos';
+    if (p.status_separacao !== 'concluido') col = 'separacao';
+    else if (p.precisa_personalizacao && p.status_personalizacao !== 'concluido') col = 'personalizacao';
+    else if (p.status_montagem !== 'concluido') col = 'montagem';
+    etapas[col]++;
+    if (col !== 'prontos' && p.data_entrega && String(p.data_entrega).slice(0, 10) < hoje) {
+      atrasadosProd.push({ id: p.id, os_numero: p.os_numero, titulo: p.titulo, cliente_nome: p.cliente_nome, data_entrega: p.data_entrega, etapa: col });
+    }
+  }
+
+  const modalidades = { entrega_play: 0, retirada_loja: 0, uber_app: 0 };
+  for (const e of (expRes.results || [])) {
+    if (modalidades[e.mod] !== undefined) modalidades[e.mod] += Number(e.qtd || 0);
+    else modalidades.entrega_play += Number(e.qtd || 0);
+  }
+
+  const custoM3 = num(paramGas?.valor) > 0 ? num(paramGas.valor) : 165;
+  let alertasMargem = 0;
+  let margensNegativas = 0;
+  if (u?.gestao) {
+    for (const r of (prRes.results || [])) {
+      if (r.custo_unit == null) continue;
+      const cu = num(r.custo_unit);
+      const cg = r.gas_litros_un > 0 ? (num(r.gas_litros_un) / 1000) * custoM3 : 0;
+      const ms = [];
+      if (r.preco_vazio > 0) ms.push(((r.preco_vazio - cu) / r.preco_vazio) * 100);
+      if (r.preco_ar > 0) ms.push(((r.preco_ar - cu) / r.preco_ar) * 100);
+      if (r.preco_gas > 0) ms.push(((r.preco_gas - (cu + cg)) / r.preco_gas) * 100);
+      if (ms.length) {
+        const mn = Math.min(...ms);
+        if (mn < 35) alertasMargem++;
+        if (mn < 0) margensNegativas++;
+      }
+    }
+  }
+
+  return {
+    orcamentos_30d: {
+      total: orcs.length,
+      efetivados: orcsEfetivados.length,
+      abertos: orcs.length - orcsEfetivados.length,
+      taxa_conversao_pct: taxaConversao,
+      valor_orcado: valorOrcado,
+      valor_efetivado: valorEfetivado,
+    },
+    producao: {
+      em_andamento: etapas.separacao + etapas.personalizacao + etapas.montagem,
+      etapas,
+      atrasados: atrasadosProd,
+    },
+    expedicao_30d: modalidades,
+    catalogo: {
+      total: Number(catRes?.total || 0),
+      esgotados: Number(catRes?.esgotados || 0),
+    },
+    pricing: u?.gestao ? { alertas_margem: alertasMargem, margens_negativas: margensNegativas, custo_m3: custoM3 } : undefined,
+  };
 }

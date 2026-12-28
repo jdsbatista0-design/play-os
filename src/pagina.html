@@ -510,6 +510,8 @@ details.more[open] > summary{margin-bottom:10px;padding-bottom:8px;border-bottom
 .rot-stop{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start;margin-bottom:10px;box-shadow:0 2px 6px rgba(15,23,42,.04)}
 .rot-num{width:34px;height:34px;border-radius:50%;background:var(--brand);color:#fff;font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .rot-num.rota{background:var(--acc)}
+.prod-kanban.cols2{grid-template-columns:repeat(2,minmax(290px,1fr))}
+.prod-kanban.cols3{grid-template-columns:repeat(3,minmax(270px,1fr))}
 .prod-kanban.cols5{grid-template-columns:repeat(5,minmax(250px,1fr))}
 .prod-kanban.cols6{grid-template-columns:repeat(6,minmax(248px,1fr))}
 /* Visualizador limpo da Ficha do Produto + Comparativo Físico Real (Gás Flutuando c/ fitilho vs Ar na mesa) */
@@ -615,7 +617,12 @@ details.more[open] > summary{margin-bottom:10px;padding-bottom:8px;border-bottom
   .orc-card{grid-template-columns:64px 1fr;gap:10px}
   .orc-card > :last-child{grid-column:1 / -1;justify-content:flex-start}
   .prod-kanban{grid-template-columns:repeat(4,minmax(260px,84vw));scroll-snap-type:x proximity}
+  .prod-kanban.cols2{grid-template-columns:repeat(2,minmax(272px,85vw))}
+  .prod-kanban.cols3{grid-template-columns:repeat(3,minmax(272px,85vw))}
+  .prod-kanban.cols5{grid-template-columns:repeat(5,minmax(272px,85vw))}
+  .prod-kanban.cols6{grid-template-columns:repeat(6,minmax(272px,85vw))}
   .pk-col{scroll-snap-align:start}
+  .mont-item{flex-wrap:wrap}
   .rota-seg button{padding:8px 11px;font-size:12.5px}
   .modal .dh{flex-wrap:wrap;gap:8px}
 }
@@ -717,8 +724,10 @@ const S = {
   userMenuAberto: false,
   selCils: [], // seleção múltipla para ações em lote
   gBusca: '',
-  cfgSub: 'indicadores', // 'indicadores' | 'regras' | 'auditoria'
-  cfgTab: 'geral', // 'geral' | 'modelos'
+  cfgSub: 'indicadores', // 'pricing' | 'indicadores' | 'tma' | 'regras'
+  cfgTab: 'equipe', // 'equipe' | 'geral' | 'auditoria'
+  indTab: 'resumo', // 'resumo' | 'balanco' | 'giro'
+  negocioResumo: null,
   cfgParams: null, cfgUsers: null, cfgPermMeta: null, cfgExcecoes: null, auditLista: [],
   // Catálogo Digital, Central de Pricing, Produção e Estúdio IA
   catSub: 'produtos', // 'produtos' | 'modelos' | 'pricing' | 'tecnico' | 'selecoes'
@@ -726,7 +735,8 @@ const S = {
   catProdFiltros: { q: '', marca: '', linha_tipo: '', tema: '', cor: '', tamanho: '', categoria: '', disponibilidade: '', offset: 0 },
   catModData: null,
   catModFiltros: { q: '', categoria: '', tema: '', disponibilidade: '', tipo_foto: 'com_foto' },
-  catPricingData: null, catPricingGrupo: '', catPricingBusca: '',
+  catPricingData: null, catPricingGrupo: '', catPricingFamilia: '', catPricingAlerta: false, catPricingBusca: '', catPricingDirty: {},
+  catPricingAll: null,
   catFontesData: null, catFontesEstilo: '', catFontesBusca: '', catFontesPreview: 'Parabéns Ana!', catFontesCor: '#0f172a',
   catSustData: null,
   catSelecoesData: null,
@@ -736,12 +746,19 @@ const S = {
     formato: 'Buquê Flutuante de Loja',
     itens: [],
     personalizacao: false,
+    pers_codigo: 'PERS-BUB-24-L',
+    pers_lados: 1,
     texto: 'Parabéns Ana!',
     fonte_numero: 31,
     cor_vinil: 'Dourado',
     cor_hex: '#c59217',
     valor_pers: 31.10,
-    acabamento: 'Pesinho decorativo + fitilhos',
+    base_codigo: '',
+    extras: [],
+    acabamento: 'Pesinho decorativo + fitilhos (incluso)',
+    briefing_ocasiao: '',
+    briefing_ambiente: '',
+    briefing_data_hora: '',
     cliente_nome: '',
     cliente_telefone: '',
     ajuste_cliente: '',
@@ -1043,8 +1060,12 @@ function ir(aba, sub = '') {
     if (sub === 'indicadores') S.cfgSub = 'indicadores';
     else if (sub === 'pricing') S.cfgSub = 'pricing';
     else if (sub === 'tma') S.cfgSub = 'tma';
-    else if (sub === 'regras' || sub === 'geral' || sub === 'modelos') { S.cfgSub = 'regras'; if (sub === 'modelos') S.cfgTab = 'modelos'; else if (sub === 'geral') S.cfgTab = 'geral'; }
-    else if (sub === 'auditoria') S.cfgSub = 'auditoria';
+    else if (sub === 'regras' || sub === 'geral' || sub === 'modelos' || sub === 'equipe') {
+      S.cfgSub = 'regras';
+      if (sub === 'modelos' || sub === 'geral') S.cfgTab = 'geral';
+      else if (sub === 'equipe') S.cfgTab = 'equipe';
+    }
+    else if (sub === 'auditoria') { S.cfgSub = 'auditoria'; S.cfgTab = 'auditoria'; }
     else if (!['indicadores', 'pricing', 'tma', 'regras', 'auditoria'].includes(S.cfgSub)) S.cfgSub = 'indicadores';
   }
   const h = '#/' + aba + (sub ? '/' + sub : '');
@@ -1249,8 +1270,10 @@ async function carregar(aba) {
         S.eu?.gestao ? api('/api/gestao/excecoes?dias=30') : Promise.resolve(null),
         S.eu?.gestao ? api('/api/pricing' + (S.catPricingGrupo || S.catPricingBusca ? '?' + new URLSearchParams({ ...(S.catPricingGrupo ? { grupo: S.catPricingGrupo } : {}), ...(S.catPricingBusca ? { q: S.catPricingBusca } : {}) }).toString() : '')) : Promise.resolve(null),
         S.eu?.gestao && !S.catSustData ? api('/api/catalogo/sustentacao') : Promise.resolve(null),
+        api('/api/gestao/resumo-negocio'),
+        S.eu?.gestao ? api('/api/diarias?status=pendentes') : Promise.resolve(null),
       ];
-      const [v, c, bg, osi, ut, p, us, pm, mods, au, ex, pr, su] = await Promise.allSettled(reqs);
+      const [v, c, bg, osi, ut, p, us, pm, mods, au, ex, pr, su, neg, dia] = await Promise.allSettled(reqs);
       if (v.status === 'fulfilled') S.visao = v.value;
       if (c.status === 'fulfilled') { S.cilData = c.value; S.tipos = c.value.tipos || S.tipos; }
       if (bg.status === 'fulfilled' && bg.value) S.balancoData = bg.value;
@@ -1264,6 +1287,8 @@ async function carregar(aba) {
       if (ex.status === 'fulfilled' && ex.value) S.cfgExcecoes = ex.value;
       if (pr.status === 'fulfilled' && pr.value) S.catPricingData = pr.value;
       if (su.status === 'fulfilled' && su.value) S.catSustData = su.value;
+      if (neg.status === 'fulfilled' && neg.value) S.negocioResumo = neg.value;
+      if (dia.status === 'fulfilled' && dia.value) S.diariasDados = dia.value;
     }
     render();
   } catch (e) { toast(e.message, 'err'); }
@@ -1338,12 +1363,11 @@ function render() {
       id: 'gestao', label: 'Gestão', ic: S.eu.gestao ? IC.cog : IC.chart, show: !isMot && !isSetorProd && !isVendas && podeBalanco,
       subs: S.eu.gestao ? [
         { id: 'pricing', label: 'Central de Pricing', on: S.aba === 'gestao' && S.cfgSub === 'pricing', go: () => "ir('gestao','pricing')" },
-        { id: 'indicadores', label: 'Balanço & Giro', on: S.aba === 'gestao' && S.cfgSub === 'indicadores', go: () => "ir('gestao','indicadores')" },
-        { id: 'tma', label: 'TMA e prazos', on: S.aba === 'gestao' && S.cfgSub === 'tma', go: () => "ir('gestao','tma')" },
-        { id: 'regras', label: 'Equipe & Regras', on: S.aba === 'gestao' && S.cfgSub === 'regras', go: () => "ir('gestao','regras')" },
-        { id: 'auditoria', label: 'Auditoria', on: S.aba === 'gestao' && S.cfgSub === 'auditoria', go: () => "ir('gestao','auditoria')" },
+        { id: 'indicadores', label: 'Saúde & Balanço', on: S.aba === 'gestao' && S.cfgSub === 'indicadores', go: () => "ir('gestao','indicadores')" },
+        { id: 'tma', label: 'Operação & Prazos', on: S.aba === 'gestao' && S.cfgSub === 'tma', go: () => "ir('gestao','tma')" },
+        { id: 'regras', label: 'Equipe & Regras', on: S.aba === 'gestao' && (S.cfgSub === 'regras' || S.cfgSub === 'auditoria'), go: () => "ir('gestao','regras')" },
       ] : (S.eu.funcao === 'coordenacao' ? [
-        { id: 'tma', label: 'TMA e prazos', on: S.aba === 'gestao' && S.cfgSub === 'tma', go: () => "ir('gestao','tma')" },
+        { id: 'tma', label: 'Operação & Prazos', on: S.aba === 'gestao' && S.cfgSub === 'tma', go: () => "ir('gestao','tma')" },
       ] : [
         { id: 'indicadores', label: 'Balanço de Gás', on: S.aba === 'gestao' && S.cfgSub === 'indicadores', go: () => "ir('gestao','indicadores')" },
       ]),
@@ -1438,12 +1462,11 @@ function render() {
         </div>
         ${!isSetorProd ? `<div class="gsearch">
           <span class="gsearch-ic">${IC.search}</span>
-          <input id="g-search" placeholder="${isVendas ? 'Buscar cliente ou contrato...' : 'Buscar PB-..., cliente ou contrato...'}" value="${esc(S.gBusca)}" oninput="atualizarBuscaGlobal(this.value)" onfocus="atualizarBuscaGlobal(this.value)" autocomplete="off">
+          <input id="g-search" placeholder="${isVendas ? 'Buscar OS, pedido, orçamento, cliente...' : 'Buscar OS, pedido Gestor, cliente, orçamento ou PB-...'}" value="${esc(S.gBusca)}" oninput="atualizarBuscaGlobal(this.value)" onfocus="atualizarBuscaGlobal(this.value)" autocomplete="off">
           <div id="g-drop"></div>
         </div>` : `<div style="flex:1"></div>`}
         <div class="row" style="gap:6px">
           ${!isSetorProd ? `<button class="mob-menu-btn" aria-label="Buscar" title="Buscar" onclick="abrirBuscaMobile()">${IC.search}</button>` : ''}
-          ${usaCilindroHeader ? `<button class="btn sm" onclick="abrirLeitorQR()">${IC.qr} <span class="hide-sm">Identificar</span></button>` : ''}
         </div>
       </header>
       <main class="wrap">${corpo}</main>
@@ -1463,11 +1486,21 @@ function renderResultadosBusca(res, qTexto, modoModal = false) {
   const cils = res?.cilindros || [];
   const clis = res?.clientes || [];
   const ctrs = res?.contratos || [];
+  const ords = res?.ordens || [];
+  const orcs = res?.orcamentos || [];
   const limpar = modoModal ? `fecharModal();` : `S.gBusca='';const gd=document.getElementById('g-drop');if(gd)gd.innerHTML='';`;
-  if (!cils.length && !clis.length && !ctrs.length) {
+  if (!cils.length && !clis.length && !ctrs.length && !ords.length && !orcs.length) {
     return `<div class="small" style="padding:14px;text-align:center">Nenhum resultado para "${esc(qTexto)}"</div>`;
   }
   return `
+    ${ords.length ? `<div class="gsearch-grp">Pedidos &amp; Ordens de Serviço</div>${ords.map((o) => `<button class="gsearch-it" onclick="${limpar}${o.producao_id ? `S.prodBusca='${escJs(o.numero)}';ir('producao','esteira')` : `S.osBusca='${escJs(o.numero)}';ir('rotas','os')`}">
+      <span><b class="mono">${esc(o.numero)}</b>${o.pedido_gestor ? ` · Ped. <b class="mono">${esc(o.pedido_gestor)}</b>` : ''} · ${esc(o.cliente_nome || '')}${o.decoracao_resumo ? ` <span class="small">· 🎈 ${esc(o.decoracao_resumo)}</span>` : ''}</span>
+      <span class="badge ${o.status === 'concluida' ? 'ok' : o.status === 'cancelada' ? 'err' : o.status === 'em_rota' ? 'acc' : 'brand'}">${esc(o.status)}</span>
+    </button>`).join('')}` : ''}
+    ${orcs.length ? `<div class="gsearch-grp">Orçamentos</div>${orcs.map((s) => `<button class="gsearch-it" onclick="${limpar}ir('producao','orcamentos')">
+      <span><b class="mono">${esc(s.codigo)}</b> · ${esc(s.titulo)}${s.cliente_nome ? ` <span class="small">· ${esc(s.cliente_nome)}</span>` : ''}</span>
+      <span class="badge ok">${brl(s.valor_total)}</span>
+    </button>`).join('')}` : ''}
     ${cils.length ? `<div class="gsearch-grp">Cilindros</div>${cils.map((c) => `<button class="gsearch-it" onclick="${limpar}abrirCilindro('${escJs(c.codigo)}')">
       <span><b class="mono">${esc(c.codigo)}</b> · ${esc(tipoLabel(c))}${c.cliente_nome ? ` · <span class="small">${esc(c.cliente_nome)}</span>` : ''}</span>
       <span class="badge ${c.etapa ? badgeCorEtapa(c.etapa) : 'brand'}">${esc(c.estado_atual_label || lbl(c.condicao_op || c.localizacao || ''))}</span>
@@ -3600,15 +3633,19 @@ async function confirmarEncherPequenoSub(continuar) {
 }
 
 // ======================== 2. GESTÃO À VISTA (KANBAN + MATRIZ + ROTAS DO DIA — SUBSTITUI ESTEIRA) ========================
+let _recEnviando = false;
 async function mandarRecolhimentoParaEsteira(clienteId, codigoCilindro, tipo = 'retirada') {
   if (tipo === 'troca') {
     return iniciarFluxo('troca', { cliente_id: clienteId, cilindro_retorno: codigoCilindro });
   }
+  if (_recEnviando) return;
+  _recEnviando = true;
   try {
-    await api('/api/logistica', { method: 'POST', body: { tipo: 'retirada', cliente_id: clienteId, cilindro_recolha: codigoCilindro, prioridade: 'alta', data_programada: hojeIso() } });
-    toast(`${codigoCilindro} adicionado às Rotas do dia!`, 'ok');
+    const r = await api('/api/logistica', { method: 'POST', body: { tipo: 'retirada', cliente_id: clienteId, cilindro_recolha: codigoCilindro, prioridade: 'alta', data_programada: hojeIso() } });
+    toast(`${codigoCilindro} agendado para coleta (${r.os_numero || 'OS criada'})!`, 'ok');
     await carregar(S.aba);
   } catch (e) { toast(e.message, 'err'); }
+  finally { _recEnviando = false; }
 }
 
 function macroLocCil(c) {
@@ -3738,6 +3775,7 @@ function telaGestaoVista() {
   const nFiltros = contarFiltrosGV();
   const modo = S.gvModo === 'matriz' ? 'matriz' : (S.gvModo === 'board' ? 'board' : 'kanban');
 
+  const podeEstCil = S.eu?.gestao || ['estoque', 'operacao'].includes(S.eu?.funcao);
   const topo = `
     <div class="between" style="margin-bottom:10px;gap:8px;flex-wrap:wrap">
       <div class="row" style="flex:1;min-width:220px">
@@ -3747,7 +3785,7 @@ function telaGestaoVista() {
           ${tipos.map((t) => `<option value="${esc(t.codigo)}" ${S.gvF.cap === t.codigo ? 'selected' : ''}>${esc(tipoLabel(t))}</option>`).join('')}
         </select>
       </div>
-      <div class="row" style="gap:6px">
+      <div class="row" style="gap:6px;flex-wrap:wrap">
         <div class="pills">
           <button class="${modo === 'kanban' ? 'on' : ''}" onclick="S.gvModo='kanban';render()">Lista</button>
           <button class="${modo === 'board' ? 'on' : ''}" onclick="S.gvModo='board';render()">Kanban</button>
@@ -3755,6 +3793,9 @@ function telaGestaoVista() {
         </div>
         <button class="btn sm ${nFiltros ? 'pri' : ''}" onclick="S.gvFiltrosAbertos=!S.gvFiltrosAbertos;render()">Filtros${nFiltros ? ` (${nFiltros})` : ''}</button>
         ${nFiltros ? `<button class="btn sm ghost" onclick="limparFiltrosGV()">Limpar</button>` : ''}
+        <button class="btn sm" onclick="abrirLeitorQR()" title="Bipar ou localizar cilindro por QR / código">${IC.qr} Identificar</button>
+        ${podeEstCil ? `<button class="btn sm" onclick="abrirModalEncherPequenos()" title="Transferir gás para casco Play ou de cliente">${IC.swap} Encher</button>
+        <button class="btn sm" onclick="abrirModalCargaFornecedor()" title="Entrada de fornecedor White Martins com NF">${IC.dl} Carga WM</button>` : ''}
         <a class="btn sm" href="/api/exportar/cilindros">${IC.dl} CSV</a>
         <button class="btn sm pri" onclick="abrirModalNovoCilindro()">${IC.plus} Novo cilindro</button>
       </div>
@@ -4113,8 +4154,8 @@ function telaRotasUnificada() {
 }
 
 function montarUrlMapsRotaCompleta(paradas) {
-  const sede = 'Rua Tenente Francisco Ferreira de Souza, 1539-C, Hauer, Curitiba, PR, 81630-010';
-  const ends = (paradas || []).map((p) => montarEnderecoRota(p)).filter(Boolean).slice(0, 9);
+  const sede = 'Rua Tenente Francisco Ferreira de Souza, 1539, Hauer, Curitiba - PR, 81630-010';
+  const ends = (paradas || []).map((p) => montarEnderecoMapsLimpo(p)).filter((e) => e && e.length >= 8).slice(0, 9);
   if (!ends.length) return '';
   return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(sede)}&destination=${encodeURIComponent(sede)}&waypoints=${ends.map((e) => encodeURIComponent(e)).join('%7C')}&travelmode=driving`;
 }
@@ -4227,20 +4268,70 @@ function rotaTipoInfo(tipo) {
   return { nome: 'Entrega', emRota: 'Em entrega', iniciar: 'Iniciar entrega →', confirmar: 'Confirmar entrega ✓', concluido: 'Entregue ✓', cor: 'brand' };
 }
 
+function normTextoMaps(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function montarEnderecoMapsLimpo(p) {
+  const ruaNum = p.cliente_rua ? [p.cliente_rua, p.cliente_numero].filter(Boolean).join(', ') : '';
+  let log = String(p.endereco || ruaNum || p.cliente_endereco || '').trim();
+  const bairro = String(p.bairro || p.cliente_bairro || '').trim();
+  const cidade = String(p.municipio || p.cliente_cidade || '').trim();
+  const estado = String(p.cliente_estado || (cidade ? 'PR' : '')).trim();
+  const cep = String(p.cliente_cep || '').replace(/[^\d-]/g, '').trim();
+
+  // Remove nome fantasia na frente do logradouro (ex.: "Cetac, R. Padre Ildefonso" ou "Cetac - Av. Batel")
+  const mPrefix = log.match(/^[^,-]{2,45}[,-]\s*((?:(?:r|av|al|tv|rod|estr|p[cç])\.|(?:rua|avenida|alameda|travessa|rodovia|estrada|pra[cç]a)\b).*)$/i);
+  if (mPrefix) log = mPrefix[1].trim();
+
+  log = log
+    .replace(/\bR\.\s*/gi, 'Rua ')
+    .replace(/\bAv\.\s*/gi, 'Avenida ')
+    .replace(/\bAl\.\s*/gi, 'Alameda ')
+    .replace(/\bTv\.\s*/gi, 'Travessa ')
+    .replace(/\bDes\.\s*/gi, 'Desembargador ')
+    .replace(/(\d+)\s*[-/]\s*[A-Za-z]\b/g, '$1')
+    .replace(/\b(?:sala|sl\.?|apto\.?|ap\.?|apartamento|bloco|bl\.?|conj\.?|conjunto|loja|lj\.?|andar|fundos|casa\s*\d*)\s*[A-Za-z0-9-]*/gi, '')
+    .replace(/\s*[-,]\s*$/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+
+  const logNorm = normTextoMaps(log);
+  const partes = [];
+  if (log) partes.push(log);
+  if (bairro && (!logNorm || !logNorm.includes(normTextoMaps(bairro)))) partes.push(bairro);
+  const cidFinal = cidade || (partes.length ? 'Curitiba' : '');
+  const estFinal = estado || (cidFinal ? 'PR' : '');
+  if (cidFinal && (!logNorm || !logNorm.includes(normTextoMaps(cidFinal)))) {
+    partes.push(estFinal ? `${cidFinal} - ${estFinal}` : cidFinal);
+  } else if (estFinal && !/\b(PR|SC|SP|RJ|RS|MG)\b/i.test(log)) {
+    partes.push(estFinal);
+  }
+  if (/^\d{5}-?\d{3}$/.test(cep) && !log.includes(cep)) partes.push(cep);
+  return partes.filter(Boolean).join(', ');
+}
 function montarEnderecoRota(p) {
   const ruaNum = p.cliente_rua ? [p.cliente_rua, p.cliente_numero].filter(Boolean).join(', ') : '';
-  const log = p.endereco || ruaNum || p.cliente_endereco || '';
-  const bairro = p.bairro || p.cliente_bairro || '';
-  const cidadeUf = [p.municipio || p.cliente_cidade || '', p.cliente_estado || ''].filter(Boolean).join(' - ');
-  const cep = p.cliente_cep || '';
-  return [log, bairro, cidadeUf, cep].filter(Boolean).join(', ');
+  const log = String(p.endereco || ruaNum || p.cliente_endereco || '').trim();
+  const bairro = String(p.bairro || p.cliente_bairro || '').trim();
+  const cidade = String(p.municipio || p.cliente_cidade || '').trim();
+  const estado = String(p.cliente_estado || '').trim();
+  const cep = String(p.cliente_cep || '').trim();
+  const logNorm = normTextoMaps(log);
+  const partes = [];
+  if (log) partes.push(log);
+  if (bairro && (!logNorm || !logNorm.includes(normTextoMaps(bairro)))) partes.push(bairro);
+  if (cidade && (!logNorm || !logNorm.includes(normTextoMaps(cidade)))) {
+    partes.push([cidade, estado].filter(Boolean).join(' - '));
+  }
+  if (cep && !log.includes(cep)) partes.push(cep);
+  return partes.filter(Boolean).join(', ');
 }
 function linksNavegacaoRota(p, compacto = false) {
-  const end = montarEnderecoRota(p);
+  const end = montarEnderecoMapsLimpo(p);
   if (!end) return '';
   const q = encodeURIComponent(end);
   const cls = compacto ? 'btn xs ghost' : 'btn sm';
-  return `<a class="${cls}" href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Abrir rota no Google Maps">Maps</a>
+  return `<a class="${cls}" href="https://www.google.com/maps/dir/?api=1&destination=${q}&travelmode=driving" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Traçar rota no Google Maps">Maps</a>
     <a class="${cls}" href="https://waze.com/ul?q=${q}&navigate=yes" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Abrir rota no Waze">Waze</a>`;
 }
 function telaRotasModoMotoristaCard(p, ti, emRota, podeExecutarRota, seqNum = null) {
@@ -4269,6 +4360,7 @@ function telaRotasModoMotoristaCard(p, ti, emRota, podeExecutarRota, seqNum = nu
       ${p.cil_entrega_codigo ? `<span>Levar cheio: <b>${esc(p.cil_entrega_codigo)}</b></span> ` : ''}
       ${p.cil_recolha_codigo ? `<span>Recolher do cliente: <b>${esc(p.cil_recolha_codigo)}</b></span>` : ''}
     </div>
+    ${p.producao_briefing ? `<div class="small" style="margin-top:4px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:5px 8px;color:#92400e">🎯 <b>Experiência:</b> ${esc(p.producao_briefing)}</div>` : ''}
     ${p.obs ? `<div class="small" style="margin-top:4px;color:var(--ink-2)">Obs.: ${esc(p.obs)}</div>` : ''}
     ${p.ocorrencia ? `<div class="small" style="margin-top:4px;color:var(--err);font-weight:600">Tentativa anterior: ${esc(p.ocorrencia)}</div>` : ''}
     ${podeExecutarRota ? `<div class="row" style="margin-top:12px;flex-wrap:wrap">
@@ -4346,6 +4438,7 @@ function telaRotasDia() {
             <div style="font-weight:700;margin-top:5px">${esc(p.cliente_nome)}</div>
             <div class="small">${p.pedido_gestor ? `Ped. <b class="mono">${esc(p.pedido_gestor)}</b> · ` : ''}${ehLoja ? 'Balcão Play Balão · Hauer' : esc(p.bairro || p.cliente_bairro || p.endereco || p.cliente_endereco || 'Sem bairro')}${Number(p.taxa_entrega) > 0 ? ` · <b>Taxa ${brl(p.taxa_entrega)}</b>` : ''}</div>
             ${p.decoracao_resumo ? `<div class="small" style="color:var(--brand);font-weight:600;margin-top:2px">🎈 ${esc(p.decoracao_resumo)}${p.decoracao_codigo ? ` (${esc(p.decoracao_codigo)})` : ''}</div>` : ''}
+            ${p.producao_briefing ? `<div class="small" style="background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:3px 6px;color:#92400e;margin-top:3px">🎯 ${esc(p.producao_briefing)}</div>` : ''}
             ${ehRota && linksNavegacaoRota(p, true) ? `<div class="row" style="margin-top:5px;gap:4px">${linksNavegacaoRota(p, true)}</div>` : ''}
             ${(p.cil_entrega_codigo || p.cil_recolha_codigo) ? `<div class="small mono" style="margin-top:4px">${p.cil_entrega_codigo ? `Cilindro: <b>${esc(p.cil_entrega_codigo)}</b> ` : ''}${p.cil_recolha_codigo ? `Recolher: <b>${esc(p.cil_recolha_codigo)}</b>` : ''}</div>` : (p.os_escopo === 'mista' && podeCancelarRota ? `<div style="margin-top:4px"><button type="button" class="btn xs warn" onclick="abrirVincularCilindroProd(${p.id},'${escJs(p.os_numero || p.cliente_nome)}')">⚠ Vincular cilindro (Pedido Misto)</button></div>` : '')}
             ${p.ocorrencia ? `<div class="small" style="color:var(--err);margin-top:3px">Não atendida: ${esc(p.ocorrencia)}</div>` : ''}
@@ -4360,18 +4453,7 @@ function telaRotasDia() {
             </div>` : ''}
           </div>`;
         }).join('')}
-        ${!c1.length && !avisos.length ? `<div class="small" style="text-align:center;padding:18px">Nenhum pedido aguardando expedição</div>` : ''}
-        ${avisos.length && (!modF || modF === 'entrega_play') ? `
-          <div class="ecol-div"><span>Sugestões de coleta · sem OS ainda</span><span>${avisos.length}</span></div>
-          ${avisos.map((a) => `<div class="ecard" style="border-left:3px solid var(--acc);background:#fffdf9">
-            <div class="between"><span class="badge ${a.urgencia === 'atrasado' ? 'err' : 'acc'}">${a.urgencia === 'atrasado' ? `Vencido ${a.dias_atraso}d` : a.urgencia === 'hoje' ? 'Vence hoje' : `Parado ${a.dias_no_cliente}d`}</span><b class="mono small">${esc(a.codigo)}</b></div>
-            <div style="font-weight:700;margin-top:4px">${esc(a.cliente_nome)}</div>
-            <div class="small">${esc(tipoLabel(a))} · ${esc(a.bairro || 'Sem bairro')}</div>
-            <div class="row" style="margin-top:8px">
-              <button class="btn sm pri" style="flex:1" onclick="mandarRecolhimentoParaEsteira(${a.cliente_id},'${escJs(a.codigo)}','retirada')">+ Gerar OS coleta</button>
-              <button class="btn sm" style="flex:1" onclick="mandarRecolhimentoParaEsteira(${a.cliente_id},'${escJs(a.codigo)}','troca')">+ Gerar OS troca</button>
-            </div>
-          </div>`).join('')}` : ''}
+        ${!c1.length ? `<div class="small" style="text-align:center;padding:18px">Nenhum pedido aguardando expedição ✓</div>` : ''}
       </div>
       <div class="ecol" ondragover="expDragOver(event,this)" ondragleave="expDragLeave(event,this)" ondrop="expDrop(event,'em_rota')">
         <div class="ecol-h"><span>2. Em Rota · Na Rua</span><span class="badge acc">${c2.length}</span></div>
@@ -4529,7 +4611,8 @@ async function verFotoParada(paradaId) {
   } catch (e) { toast(e.message, 'err'); }
 }
 function abrirConcluirParada(id) {
-  const p = (S.gvData?.paradas || []).find((x) => x.id === id); if (!p) return;
+  const poolPar = [...(S.gvData?.paradas || []), ...(S.prodLogi?.paradas || [])];
+  const p = poolPar.find((x) => Number(x.id) === Number(id)); if (!p) return toast('Parada não encontrada.', 'err');
   window._fotoParadaTmp = '';
   const ti = rotaTipoInfo(p.tipo);
   const mi = modalidadeInfo(p.modalidade || 'entrega_play');
@@ -4537,7 +4620,7 @@ function abrirConcluirParada(id) {
   const ehUber = p.modalidade === 'uber_app';
   const ehLoja = p.modalidade === 'retirada_loja';
   const ehMotorista = !S.eu?.gestao && ['motorista', 'entrega'].includes(S.eu?.funcao);
-  const cils = S.cilData?.cilindros || [];
+  const cils = S.cilData?.cilindros || S.gvData?.cilindros || [];
   const prontos = cils.filter((c) => ['na_play', 'em_transporte'].includes(c.localizacao) && (c.propriedade && c.propriedade !== 'play' ? ['cheio', 'parcial'].includes(c.condicao_op) : c.condicao_op === 'cheio') && !c.bloqueado);
   const cilsCli = cils.filter((c) => c.localizacao === 'no_cliente' && (!p.cliente_id || Number(c.cliente_id) === Number(p.cliente_id)));
   const faltaPedido = ['entrega', 'troca'].includes(p.tipo) && !String(p.pedido_gestor || '').trim();
@@ -4545,12 +4628,13 @@ function abrirConcluirParada(id) {
   const titModal = ehLoja ? '🏪 Confirmar Retirada na Loja' : ehUber ? '🚗 Despachar p/ Uber / App' : ti.confirmar.replace(' ✓', '');
   abrirModal(`
     <div class="dh"><h3>${esc(titModal)}${p.os_numero ? ' · ' + esc(p.os_numero) : ''} · ${esc(p.cliente_nome)}</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
-    <form class="db" id="f-cpar" onsubmit="event.preventDefault();confirmarParadaSub(${id},this)">
+    <form class="db" id="f-cpar" onsubmit="event.preventDefault();confirmarParadaSub(${id},this,${ehSoDecoracao ? 'true' : 'false'})">
       <div class="row" style="gap:6px;margin-bottom:8px;flex-wrap:wrap">
         <span class="badge ${mi.cor}">${esc(mi.lbl)}</span>
         ${p.decoracao_resumo ? `<span class="badge">🎈 ${esc(p.decoracao_resumo)}</span>` : ''}
         ${Number(p.taxa_entrega) > 0 ? `<span class="badge brand">Taxa: ${brl(p.taxa_entrega)}</span>` : ''}
       </div>
+      ${p.producao_briefing ? `<div class="card" style="padding:8px 11px;margin-bottom:10px;background:#fffdf7;border-color:#fde68a;font-size:13px;color:#92400e">🎯 <b>Experiência do cliente:</b> ${esc(p.producao_briefing)}</div>` : ''}
       ${navLinks ? `<div class="between" style="margin-bottom:10px;padding:7px 10px;border-radius:9px;background:#f8fafc;border:1px solid var(--line)"><span class="small" style="min-width:0">${esc(montarEnderecoRota(p))}</span><div class="row" style="gap:4px;flex-shrink:0">${navLinks}</div></div>` : ''}
       ${faltaPedido ? `<div class="field"><label style="color:var(--err)">Nº do pedido no Gestor *</label><input class="input mono err-inp" name="pedido_gestor" maxlength="40" required placeholder="Informe o nº do pedido no Gestor"></div>` : (p.pedido_gestor ? `<div class="small" style="margin-bottom:8px">Pedido no Gestor: <b class="mono">${esc(p.pedido_gestor)}</b></div>` : '')}
       ${!ehSoDecoracao && ['entrega', 'troca'].includes(p.tipo) ? `<div class="field"><label>Cilindro entregue *</label><select class="input" name="cilindro_entrega" required>
@@ -4580,7 +4664,7 @@ function abrirConcluirParada(id) {
     </form>
     <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn ok" onclick="document.getElementById('f-cpar').requestSubmit()">${esc(ehLoja ? 'Confirmar Retirada ✓' : ehUber ? 'Confirmar Despacho Uber ✓' : ti.confirmar)}</button></div>`);
 }
-async function confirmarParadaSub(id, f) {
+async function confirmarParadaSub(id, f, ehSoDecoracao = false) {
   const b = Object.fromEntries(new FormData(f).entries());
   b.nao_aferido = !!f.nao_aferido?.checked;
   if (f.avaria?.checked) b.condicao_retorno = 'bloqueado_inspecao';
@@ -4590,7 +4674,9 @@ async function confirmarParadaSub(id, f) {
   try {
     await api(`/api/logistica/${id}/concluir`, { method: 'POST', body: b });
     window._fotoParadaTmp = '';
-    fecharModal(); await carregar('rotas'); toast('Atendimento confirmado e cilindro atualizado!', 'ok');
+    fecharModal();
+    await carregar(S.aba === 'producao' ? 'producao' : 'rotas');
+    toast(ehSoDecoracao ? 'Entrega / retirada confirmada com sucesso!' : 'Atendimento confirmado e cilindro atualizado!', 'ok');
   } catch (e) { toast(e.message, 'err'); }
 }
 
@@ -4856,8 +4942,11 @@ function telaCilindros() {
 function atualizarListaCil() {
   const lista = filtrarCils();
   const capObj = (S.tipos || []).find((t) => t.codigo === S.cilCap);
-  const sEl = document.getElementById('cil-sum'); if (sEl) sEl.innerHTML = renderFaixaSomatorio(lista, capObj ? `${capObj.nome} (${numBR(capObj.m3)} m³)` : '');
-  const lEl = document.getElementById('cil-list'); if (lEl) lEl.innerHTML = renderListaCils(lista);
+  const sEl = document.getElementById('cil-sum');
+  const lEl = document.getElementById('cil-list');
+  if (sEl) sEl.innerHTML = renderFaixaSomatorio(lista, capObj ? `${capObj.nome} (${numBR(capObj.m3)} m³)` : '');
+  if (lEl) lEl.innerHTML = renderListaCils(lista);
+  if (!sEl && !lEl) render();
 }
 
 function renderListaCils(listaArg = null) {
@@ -6468,10 +6557,101 @@ async function estornarOp(id) {
   try { await api(`/api/operacoes/${id}/estornar`, { method: 'POST', body: { motivo: m } }); await carregar('cilindros'); toast('Estornado!', 'ok'); } catch (e) { toast(e.message, 'err'); }
 }
 
-// ======================== 5. GESTÃO (BALANÇO & GIRO · TMA E PRAZOS · EQUIPE & REGRAS · AUDITORIA) ========================
+function telaResumoNegocio() {
+  const neg = S.negocioResumo || {};
+  const orc = neg.orcamentos_30d || { total: 0, efetivados: 0, abertos: 0, taxa_conversao_pct: 0, valor_orcado: 0, valor_efetivado: 0 };
+  const prod = neg.producao || { em_andamento: 0, etapas: {}, atrasados: [] };
+  const exp = neg.expedicao_30d || { entrega_play: 0, retirada_loja: 0, uber_app: 0 };
+  const prc = neg.pricing || {};
+  const bal = S.balancoData?.resumo || {};
+  const pat = S.visao?.patrimonial || {};
+  const risco = S.utilData?.riscos_patrimoniais || {};
+  const diasTot = Number(S.diariasDados?.total_pendente_reais ?? S.diariasDados?.resumo?.total_pendente ?? 0);
+  const diasQtd = Number(S.diariasDados?.qtd_pendentes ?? (S.diariasDados?.itens || []).length ?? 0);
+  const totExp = Math.max(1, exp.entrega_play + exp.retirada_loja + exp.uber_app);
+
+  return `
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:14px">
+      <div class="card" style="margin:0;border-top:3px solid #f58220">
+        <div class="between" style="margin-bottom:8px">
+          <b style="color:#b45309">🎈 Balão Cheio & Vendas (30d)</b>
+          <button class="btn xs" onclick="ir('producao','esteira')">Abrir Produção →</button>
+        </div>
+        <div class="grid g2" style="gap:8px;margin-bottom:8px">
+          <div><div class="small">Orçamentos</div><b class="num" style="font-size:20px">${orc.total}</b><div class="small">${orc.efetivados} efetivado(s) · <b>${numBR(orc.taxa_conversao_pct, 0)}%</b></div></div>
+          <div><div class="small">Efetivado (R$)</div><b class="num" style="font-size:18px;color:var(--ok)">${brl(orc.valor_efetivado)}</b><div class="small">de ${brl(orc.valor_orcado)} orçados</div></div>
+        </div>
+        <div class="small" style="padding-top:6px;border-top:1px solid var(--line)">
+          Em produção agora: <b>${prod.em_andamento}</b> (Sep. ${prod.etapas?.separacao || 0} · Pers. ${prod.etapas?.personalizacao || 0} · Mont. ${prod.etapas?.montagem || 0}) · Prontos: <b>${prod.etapas?.prontos || 0}</b>
+        </div>
+      </div>
+
+      <div class="card" style="margin:0;border-top:3px solid #0284c7">
+        <div class="between" style="margin-bottom:8px">
+          <b style="color:#0369a1">🔵 Gás Hélio & Patrimônio</b>
+          <button class="btn xs" onclick="S.indTab='balanco';render()">Ver Balanço m³ →</button>
+        </div>
+        <div class="grid g2" style="gap:8px;margin-bottom:8px">
+          <div><div class="small">Frota ativa</div><b class="num" style="font-size:20px">${pat.total_ativos || 0}</b><div class="small">${pat.disponiveis || 0} prontos · ${pat.em_clientes || 0} em clientes</div></div>
+          <div><div class="small">Volume disponível</div><b class="num" style="font-size:18px;color:var(--brand)">${numBR(pat.m3_disponivel || pat.m3_total_frota || 0, 1)} m³</b><div class="small">Perda (${S.balDias || 7}d): ${numBR(bal.perda_m3 || 0, 2)} m³</div></div>
+        </div>
+        <div class="small" style="padding-top:6px;border-top:1px solid var(--line)">
+          Residual recuperado: <b>${numBR(bal.residual_m3 || 0, 2)} m³</b> · Uso interno loja: <b>${numBR(bal.uso_interno_m3 || 0, 2)} m³</b>
+        </div>
+      </div>
+
+      <div class="card" style="margin:0;border-top:3px solid ${(diasTot > 0 || prc.alertas_margem > 0 || risco.sem_assinatura_na_rua > 0) ? 'var(--err)' : 'var(--ok)'}">
+        <div class="between" style="margin-bottom:8px">
+          <b>💰 Riscos, Diárias & Margem</b>
+          <button class="btn xs" onclick="ir('gestao','pricing')">Abrir Pricing →</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;font-size:13px">
+          <div class="between"><span>Diárias de atraso a cobrar</span><b class="mono" style="color:${diasTot > 0 ? 'var(--err)' : 'var(--ok)'}">${brl(diasTot)} (${diasQtd})</b></div>
+          <div class="between"><span>Na rua sem assinatura</span><b style="color:${risco.sem_assinatura_na_rua ? 'var(--err)' : 'var(--ok)'}">${risco.sem_assinatura_na_rua || 0} cilindro(s)</b></div>
+          <div class="between"><span>Pricing com margem &lt; 35%</span><button type="button" class="btn xs ${prc.alertas_margem ? 'warn' : 'ok'}" onclick="S.catPricingAlerta=true;ir('gestao','pricing')">${prc.alertas_margem || 0} alerta(s)</button></div>
+          <div class="between"><span>Catálogo esgotados</span><button type="button" class="btn xs" onclick="S.catProdFiltros.disponibilidade='esgotados';ir('catalogo','produtos')">${neg.catalogo?.esgotados || 0} de ${neg.catalogo?.total || 0}</button></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid g2" style="gap:12px">
+      <div class="card" style="margin:0">
+        <div class="between" style="margin-bottom:8px">
+          <b>🚚 Mix de Expedição (últimos 30 dias)</b>
+          <button class="btn xs" onclick="ir('rotas','dia')">Abrir Expedição →</button>
+        </div>
+        <div class="sbar" style="margin-bottom:8px">
+          ${exp.entrega_play ? `<div style="width:${Math.max(5, (exp.entrega_play / totExp) * 100)}%;background:#0B3D52" title="Entrega Play: ${exp.entrega_play}"></div>` : ''}
+          ${exp.retirada_loja ? `<div style="width:${Math.max(5, (exp.retirada_loja / totExp) * 100)}%;background:#047857" title="Retirada Loja: ${exp.retirada_loja}"></div>` : ''}
+          ${exp.uber_app ? `<div style="width:${Math.max(5, (exp.uber_app / totExp) * 100)}%;background:#f58220" title="Uber/App: ${exp.uber_app}"></div>` : ''}
+          ${!(exp.entrega_play + exp.retirada_loja + exp.uber_app) ? `<div style="width:100%;background:var(--line)"></div>` : ''}
+        </div>
+        <div class="row" style="gap:14px;flex-wrap:wrap;font-size:13px">
+          <span>🚚 Entrega Play: <b>${exp.entrega_play}</b></span>
+          <span>🏪 Retirada na Loja: <b>${exp.retirada_loja}</b></span>
+          <span>🚗 Uber / App: <b>${exp.uber_app}</b></span>
+        </div>
+      </div>
+
+      <div class="card" style="margin:0">
+        <div class="between" style="margin-bottom:8px">
+          <b>⚡ Atalhos de Decisão Rápida</b>
+          <span class="small">Ações da Gestão</span>
+        </div>
+        <div class="row" style="gap:6px;flex-wrap:wrap">
+          <button class="btn sm pri" onclick="S.indTab='giro';render()">Ver Cilindros Parados</button>
+          <button class="btn sm" onclick="ir('clientes','contratos')">Cobrar Diárias / Contratos</button>
+          <button class="btn sm" onclick="ir('gestao','tma')">Ver Prazos & SLA</button>
+          <button class="btn sm" onclick="ir('gestao','auditoria')">Relatório Antifraude</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+// ======================== 5. GESTÃO (SAÚDE & BALANÇO · OPERAÇÃO & PRAZOS · EQUIPE & REGRAS) ========================
 function telaTmaPrazos() {
   const d = S.osIndData;
-  if (!d) return `<div class="card"><div class="sub">Carregando indicadores de TMA e prazos...</div></div>`;
+  if (!d) return `<div class="card"><div class="sub">Carregando indicadores de Operação e Prazos...</div></div>`;
   const tma = d.tma || { media_horas: 0, quantidade: 0, por_tipo: {} };
   const se = d.sla_entrega || { pct: 100, no_prazo: 0, quantidade: 0, media_horas: 0, meta_horas: 24 };
   const sr = d.sla_retirada || { pct: 100, no_prazo: 0, quantidade: 0, media_horas: 0, meta_horas: 48 };
@@ -6479,12 +6659,35 @@ function telaTmaPrazos() {
   const ab = d.abertas_atrasadas || [];
   const fp = d.fora_do_prazo || [];
   const serie = d.serie_por_dia || [];
+  const prod = S.negocioResumo?.producao || { em_andamento: 0, etapas: {}, atrasados: [] };
+  const exp = S.negocioResumo?.expedicao_30d || { entrega_play: 0, retirada_loja: 0, uber_app: 0 };
   return `
     <div class="between" style="margin-bottom:12px;gap:8px;flex-wrap:wrap">
-      <div class="small">Período: <b>${dataBR(d.periodo?.de)}</b> a <b>${dataBR(d.periodo?.ate)}</b> · Horas úteis de segunda a sexta (Curitiba)</div>
+      <div>
+        <h2 style="margin:0;font-size:18px">Operação & Prazos · Produção + Expedição + Rua</h2>
+        <div class="small">Período: <b>${dataBR(d.periodo?.de)}</b> a <b>${dataBR(d.periodo?.ate)}</b> · Horas úteis seg–sex (Curitiba)</div>
+      </div>
       <div class="pills">
         ${[7, 30, 90].map((dias) => `<button class="${Number(S.osIndDias) === dias ? 'on' : ''}" onclick="S.osIndDias=${dias};carregar('gestao')">${dias}d</button>`).join('')}
       </div>
+    </div>
+
+    <div class="card" style="margin-bottom:14px;padding:12px 14px;background:#fafbfd">
+      <div class="between" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <b>🎈 Gargalo da Esteira Balão Cheio & Expedição</b>
+        <button class="btn xs pri" onclick="ir('producao','esteira')">Abrir Produção →</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px">
+        <div class="card" style="padding:8px 10px;margin:0"><div class="small">1. Separação</div><b class="num" style="font-size:18px;color:#0284c7">${prod.etapas?.separacao || 0}</b></div>
+        <div class="card" style="padding:8px 10px;margin:0"><div class="small">2. Personalização</div><b class="num" style="font-size:18px;color:#d97706">${prod.etapas?.personalizacao || 0}</b></div>
+        <div class="card" style="padding:8px 10px;margin:0"><div class="small">3. Montagem</div><b class="num" style="font-size:18px;color:#7c3aed">${prod.etapas?.montagem || 0}</b></div>
+        <div class="card" style="padding:8px 10px;margin:0"><div class="small">4. Prontos / Exp.</div><b class="num" style="font-size:18px;color:var(--ok)">${prod.etapas?.prontos || 0}</b></div>
+        <div class="card" style="padding:8px 10px;margin:0"><div class="small">Atrasados Prod.</div><b class="num" style="font-size:18px;color:${(prod.atrasados || []).length ? 'var(--err)' : 'var(--ok)'}">${(prod.atrasados || []).length}</b></div>
+        <div class="card" style="padding:8px 10px;margin:0"><div class="small">Canais (30d)</div><div class="small" style="margin-top:2px">🚚 ${exp.entrega_play} · 🏪 ${exp.retirada_loja} · 🚗 ${exp.uber_app}</div></div>
+      </div>
+      ${(prod.atrasados || []).length ? `<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line)">
+        ${prod.atrasados.slice(0, 5).map((p) => `<div class="small" style="color:var(--err)">⚠ <b class="mono">${esc(p.os_numero)}</b> · ${esc(p.cliente_nome || '')} · ${esc(p.titulo)} (previsto ${dataBR(p.data_entrega)} · parado em <b>${esc(p.etapa)}</b>)</div>`).join('')}
+      </div>` : ''}
     </div>
 
     <div class="kpi-strip" style="margin-bottom:14px">
@@ -6988,19 +7191,20 @@ function telaConfiguracoes() {
   }
   if (!S.eu?.gestao || S.cfgSub === 'indicadores') {
     const podeGiro = !!S.eu?.gestao;
-    const tab = podeGiro ? (S.indTab || 'balanco') : 'balanco';
+    const tab = podeGiro ? (['resumo', 'balanco', 'giro'].includes(S.indTab) ? S.indTab : 'resumo') : 'balanco';
     const switcher = podeGiro ? `
-      <div class="between" style="margin-bottom:14px">
+      <div class="between" style="margin-bottom:14px;gap:8px;flex-wrap:wrap">
         <div class="pills">
-          <button class="${tab === 'balanco' ? 'on' : ''}" onclick="S.indTab='balanco';render()">Balanço de Gás</button>
-          <button class="${tab === 'giro' ? 'on' : ''}" onclick="S.indTab='giro';render()">Giro & Parados</button>
+          <button class="${tab === 'resumo' ? 'on' : ''}" onclick="S.indTab='resumo';render()">📊 Resumo do Negócio</button>
+          <button class="${tab === 'balanco' ? 'on' : ''}" onclick="S.indTab='balanco';render()">🔵 Balanço de Gás (m³)</button>
+          <button class="${tab === 'giro' ? 'on' : ''}" onclick="S.indTab='giro';render()">🔄 Giro & Custódia</button>
         </div>
         ${tab === 'giro' ? `<div class="row">
           ${[['7', '7d'], ['30', '30d'], ['90', '90d'], ['all', 'Tudo']].map(([k, l]) => `<button class="btn xs ${String(S.utilPeriodo) === k ? 'pri' : 'ghost'}" onclick="S.utilPeriodo='${k}';carregar('gestao')">${l}</button>`).join('')}
           <a class="btn xs" href="/api/exportar/utilizacao">${IC.dl} CSV</a>
         </div>` : ''}
       </div>` : '';
-    return switcher + (tab === 'giro' && podeGiro ? telaIndicadores() : telaBalancoGas());
+    return switcher + (tab === 'resumo' && podeGiro ? telaResumoNegocio() : tab === 'giro' && podeGiro ? telaIndicadores() : telaBalancoGas());
   }
 
   const mods = (Array.isArray(S.ctrModelos) ? S.ctrModelos : []).filter((m) => ['cilindro', 'locacao_cilindro', 'custodia'].includes(m.tipo));
@@ -7009,14 +7213,51 @@ function telaConfiguracoes() {
   const pMap = Array.isArray(S.cfgParams)
     ? Object.fromEntries(S.cfgParams.map((p) => [p.chave, p.valor]))
     : (S.cfgParams || {});
-  const tabRegras = S.cfgTab === 'modelos' ? 'modelos' : 'geral';
+  const tabRegras = S.cfgSub === 'auditoria' ? 'auditoria' : (['equipe', 'geral', 'auditoria'].includes(S.cfgTab) ? S.cfgTab : 'equipe');
+  const exAlertas = S.cfgExcecoes?.resumo?.total_alertas || 0;
   return `
-    ${S.cfgSub === 'regras' ? `
-      <div class="pills" style="margin-bottom:12px">
-        <button class="${tabRegras === 'geral' ? 'on' : ''}" onclick="S.cfgTab='geral';render()">Parâmetros & Equipe</button>
-        <button class="${tabRegras === 'modelos' ? 'on' : ''}" onclick="S.cfgTab='modelos';render()">Modelos de Contrato</button>
-      </div>` : ''}
-    ${S.cfgSub === 'regras' && tabRegras === 'geral' ? `<div class="grid g2">
+    <div class="pills" style="margin-bottom:12px">
+      <button class="${tabRegras === 'equipe' ? 'on' : ''}" onclick="S.cfgSub='regras';S.cfgTab='equipe';render()">👥 Equipe & Acessos (${usersLista.length})</button>
+      <button class="${tabRegras === 'geral' ? 'on' : ''}" onclick="S.cfgSub='regras';S.cfgTab='geral';render()">⚙ Regras, Capacidades & Contratos</button>
+      <button class="${tabRegras === 'auditoria' ? 'on' : ''}" onclick="S.cfgSub='regras';S.cfgTab='auditoria';render()">🛡 Auditoria, Antifraude & CSV${exAlertas ? ` (${exAlertas})` : ''}</button>
+    </div>
+
+    ${tabRegras === 'equipe' ? `<div class="card">
+      <div class="sec-h">
+        <h2>Equipe & Permissões (${usersLista.length})</h2>
+        <button class="btn xs pri" onclick="abrirModalFuncionario(null)">+ Novo funcionário</button>
+      </div>
+      ${usersLista.map((u) => {
+        const perms = Array.isArray(u.permissoes_efetivas) ? u.permissoes_efetivas : [];
+        const ehTotal = perms.includes('*') || u.perfil === 'gestao';
+        const pendente = Boolean(u.pendente) || !String(u.email || '').trim() || /@convite\.pendente$/i.test(String(u.email || ''));
+        const ehProprio = Number(u.id) === Number(S.eu?.id);
+        const nomeEsc = esc(u.nome).replace(/'/g, '');
+        const btnAcesso = !u.ativo || ehProprio ? ''
+          : pendente
+            ? (u.convite
+              ? `<button class="btn xs pri" onclick="abrirLinkAcessoExistente(${u.id},'${nomeEsc}','${escJs(u.convite)}',true)">${IC.send} Enviar acesso</button>`
+              : `<button class="btn xs pri" onclick="gerarAcessoFunc(${u.id},'${nomeEsc}',true)">${IC.send} Gerar convite</button>`)
+            : `<button class="btn xs ghost" onclick="redefinirAcessoFunc(${u.id},'${nomeEsc}')">Redefinir acesso</button>`;
+        return `<div class="between" style="padding:9px 0;border-bottom:1px solid #f1f5f9;gap:10px;${!u.ativo ? 'opacity:.6' : ''}">
+          <div>
+            <div class="row" style="gap:6px;flex-wrap:wrap">
+              <b>${esc(u.nome)}</b>${ehProprio ? `<span class="badge">Você</span>` : ''}
+              <span class="badge ${u.perfil === 'gestao' ? 'brand' : ''}">${esc(u.funcao_nome || lblFuncao(u.funcao))}</span>
+              <span class="badge ${!u.ativo ? 'err' : pendente ? 'warn' : 'ok'}">${!u.ativo ? 'Bloqueado' : pendente ? 'Aguardando ativação' : 'Ativo'}</span>
+            </div>
+            <div class="small">${pendente ? (u.convite ? 'Convite criado · aguardando funcionário ativar' : 'Ainda não ativou · gere um convite') : esc(u.email)} · ${ehTotal ? 'Acesso total (Gestão)' : `${perms.length} permissão(ões) · sem custos`}</div>
+          </div>
+          <div class="row" style="gap:6px;flex-wrap:wrap">
+            ${btnAcesso}
+            <button class="btn xs" onclick="abrirModalFuncionario(${u.id})">${ehProprio ? 'Editar' : 'Editar / Permissões'}</button>
+            ${!ehProprio ? `<button class="btn xs ${u.ativo ? 'danger' : 'ok'}" onclick="alternarBloqueioFunc(${u.id},${u.ativo ? 'false' : 'true'},'${nomeEsc}')">${u.ativo ? 'Bloquear' : 'Reativar'}</button>` : ''}
+          </div>
+        </div>`;
+      }).join('')}
+    </div>` : ''}
+
+    ${tabRegras === 'geral' ? `<div class="grid g2">
       <div class="card">
         <div class="sec-h"><h2>Capacidades & Manômetro (bar de cheio)</h2><button class="btn xs pri" onclick="abrirNovaCap()">+ Nova</button></div>
         ${(S.tipos || []).map((t) => `<div class="between" style="padding:7px 0;border-bottom:1px solid #f1f5f9">
@@ -7038,51 +7279,16 @@ function telaConfiguracoes() {
         </form>
       </div>
       <div class="card" style="grid-column:1 / -1">
-        <div class="sec-h">
-          <h2>Equipe & Permissões (${usersLista.length})</h2>
-          <button class="btn xs pri" onclick="abrirModalFuncionario(null)">+ Novo funcionário</button>
-        </div>
-        ${usersLista.map((u) => {
-          const perms = Array.isArray(u.permissoes_efetivas) ? u.permissoes_efetivas : [];
-          const ehTotal = perms.includes('*') || u.perfil === 'gestao';
-          const pendente = Boolean(u.pendente) || !String(u.email || '').trim() || /@convite\.pendente$/i.test(String(u.email || ''));
-          const ehProprio = Number(u.id) === Number(S.eu?.id);
-          const nomeEsc = esc(u.nome).replace(/'/g, '');
-          const btnAcesso = !u.ativo || ehProprio ? ''
-            : pendente
-              ? (u.convite
-                ? `<button class="btn xs pri" onclick="abrirLinkAcessoExistente(${u.id},'${nomeEsc}','${escJs(u.convite)}',true)">${IC.send} Enviar acesso</button>`
-                : `<button class="btn xs pri" onclick="gerarAcessoFunc(${u.id},'${nomeEsc}',true)">${IC.send} Gerar convite</button>`)
-              : `<button class="btn xs ghost" onclick="redefinirAcessoFunc(${u.id},'${nomeEsc}')">Redefinir acesso</button>`;
-          return `<div class="between" style="padding:9px 0;border-bottom:1px solid #f1f5f9;gap:10px;${!u.ativo ? 'opacity:.6' : ''}">
-            <div>
-              <div class="row" style="gap:6px;flex-wrap:wrap">
-                <b>${esc(u.nome)}</b>${ehProprio ? `<span class="badge">Você</span>` : ''}
-                <span class="badge ${u.perfil === 'gestao' ? 'brand' : ''}">${esc(u.funcao_nome || lblFuncao(u.funcao))}</span>
-                <span class="badge ${!u.ativo ? 'err' : pendente ? 'warn' : 'ok'}">${!u.ativo ? 'Bloqueado' : pendente ? 'Aguardando ativação' : 'Ativo'}</span>
-              </div>
-              <div class="small">${pendente ? (u.convite ? 'Convite criado · aguardando funcionário ativar' : 'Ainda não ativou · gere um convite') : esc(u.email)} · ${ehTotal ? 'Acesso total (Gestão)' : `${perms.length} permissão(ões) · sem custos`}</div>
-            </div>
-            <div class="row" style="gap:6px;flex-wrap:wrap">
-              ${btnAcesso}
-              <button class="btn xs" onclick="abrirModalFuncionario(${u.id})">${ehProprio ? 'Editar' : 'Editar / Permissões'}</button>
-              ${!ehProprio ? `<button class="btn xs ${u.ativo ? 'danger' : 'ok'}" onclick="alternarBloqueioFunc(${u.id},${u.ativo ? 'false' : 'true'},'${nomeEsc}')">${u.ativo ? 'Bloquear' : 'Reativar'}</button>` : ''}
-            </div>
-          </div>`;
-        }).join('')}
+        <div class="sec-h"><h2>Modelos de Contrato de Comodato (Versionados)</h2><button class="btn xs pri" onclick="abrirModelosContrato()">+ Nova Versão</button></div>
+        <p class="sub" style="margin-top:0">Contratos já assinados nunca sofrem alteração. Novas versões passam a valer após validação.</p>
+        ${mods.map((m) => `<div class="item-row" style="padding:10px 0">
+          <div><b>${esc(m.titulo)}</b> <span class="badge brand">v${m.versao}</span><div class="small">${m.validado_juridico ? 'Validado ✓' : 'Pendente validação'}</div></div>
+          ${!m.validado_juridico ? `<button class="btn xs pri" onclick="api('/api/contratos/modelos/${m.id}/validar',{method:'POST',body:{}}).then(()=>{carregar('gestao');toast('Modelo validado!','ok')})">Validar</button>` : `<span class="badge ok">Ativo</span>`}
+        </div>`).join('') || `<div class="empty"><b>Nenhum modelo cadastrado</b></div>`}
       </div>
     </div>` : ''}
 
-    ${S.cfgSub === 'regras' && tabRegras === 'modelos' ? `<div class="card">
-      <div class="sec-h"><h2>Modelos Contratuais (Versionados)</h2><button class="btn xs pri" onclick="abrirModelosContrato()">+ Nova Versão</button></div>
-      <p class="sub" style="margin-top:0">Contratos já assinados nunca sofrem alteração. Novas versões passam a valer após validação.</p>
-      ${mods.map((m) => `<div class="item-row" style="padding:10px 0">
-        <div><b>${esc(m.titulo)}</b> <span class="badge brand">v${m.versao}</span><div class="small">${m.validado_juridico ? 'Validado ✓' : 'Pendente validação'}</div></div>
-        ${!m.validado_juridico ? `<button class="btn xs pri" onclick="api('/api/contratos/modelos/${m.id}/validar',{method:'POST',body:{}}).then(()=>{carregar('gestao');toast('Modelo validado!','ok')})">Validar</button>` : `<span class="badge ok">Ativo</span>`}
-      </div>`).join('') || `<div class="empty"><b>Nenhum modelo cadastrado</b></div>`}
-    </div>` : ''}
-
-    ${S.cfgSub === 'auditoria' ? `
+    ${tabRegras === 'auditoria' ? `
       ${(() => {
         const ex = S.cfgExcecoes;
         if (!ex) return '';
@@ -7818,11 +8024,6 @@ function renderCatProdutos() {
             </div>
             <div class="cat-title" onclick="abrirFichaProduto(${p.id})">${esc(p.nome)}</div>
             ${p.cor || p.tempo_sustentacao ? `<div class="small">${p.cor ? esc(p.cor) : ''}${p.cor && p.tempo_sustentacao ? ' · ' : ''}${p.tempo_sustentacao ? `<span style="color:#0369a1;font-weight:600">⏱ ${esc(p.tempo_sustentacao)}</span>` : ''}</div>` : ''}
-            <div class="cat-prices">
-              ${p.preco_vazio != null ? `<span class="cat-pchip">Vazio ${brl(p.preco_vazio)}</span>` : ''}
-              ${p.preco_ar != null ? `<span class="cat-pchip ar">Com Ar ${brl(p.preco_ar)}</span>` : ''}
-              ${p.preco_gas != null ? `<span class="cat-pchip gas">Com Gás ${brl(p.preco_gas)}</span>` : ''}
-            </div>
             <div class="row" style="gap:5px;margin-top:auto;padding-top:6px;flex-wrap:wrap">
               ${!p.esgotado ? `
                 <button class="btn xs ${marcado ? 'ok' : ''}" style="flex:1;font-weight:700" onclick='toggleSelCatalogo(${escJsonAttr({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor })})'>${marcado ? '✓ Selecionado' : '☐ Selecionar'}</button>
@@ -7963,18 +8164,22 @@ function renderModalFichaProduto() {
           ${p.obs ? `<div style="background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:8px 11px;margin-bottom:10px;font-size:12px;color:var(--ink-2)">
             <b>📦 Loja / Gestor:</b> ${esc(p.obs)}
           </div>` : ''}
+          ${S.eu?.gestao && p.pricing_codigo ? `<div class="between" style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:7px 11px;margin-bottom:10px;gap:6px;flex-wrap:wrap">
+            <span class="small" style="color:#166534">⚙ <b>Regra Pricing:</b> <span class="mono">${esc(p.pricing_codigo)}</span>${p.tem_override ? ' · <span class="badge warn" style="font-size:10px">Preço manual</span>' : ' · <span class="badge ok" style="font-size:10px">Automático</span>'}</span>
+            <button type="button" class="btn xs" onclick="fecharModal();S.catPricingBusca='${escJs(p.pricing_codigo)}';S.catPricingFamilia='';S.catPricingGrupo='';ir('gestao','pricing')">Abrir no Pricing →</button>
+          </div>` : ''}
 
-          <div class="small" style="font-weight:700;margin-bottom:4px">Escolha como o cliente vai levar:</div>
+          <div class="small" style="font-weight:700;margin-bottom:4px">${p.categoria === 'acessorio' ? 'Preço do produto:' : 'Escolha como o cliente vai levar:'}</div>
           <div class="mode-pick">
             ${p.preco_vazio != null ? `<button type="button" class="mode-pick-btn ${_FP.modo === 'vazio' ? 'on' : ''}" onclick="_FP.modo='vazio';renderModalFichaProduto()">
-              <div class="small">Vazio / Pct</div>
+              <div class="small">${p.categoria === 'acessorio' ? 'Unitário / Pacote' : 'Vazio / Pct'}</div>
               <div class="mono" style="font-size:16px;font-weight:800;color:var(--ink);margin-top:2px">${brl(p.preco_vazio)}</div>
             </button>` : ''}
-            ${p.preco_ar != null ? `<button type="button" class="mode-pick-btn ${_FP.modo === 'ar' ? 'on' : ''}" onclick="_FP.modo='ar';renderModalFichaProduto()">
+            ${p.categoria !== 'acessorio' && p.preco_ar != null ? `<button type="button" class="mode-pick-btn ${_FP.modo === 'ar' ? 'on' : ''}" onclick="_FP.modo='ar';renderModalFichaProduto()">
               <div class="small">Com Ar</div>
               <div class="mono" style="font-size:16px;font-weight:800;color:#047857;margin-top:2px">${brl(p.preco_ar)}</div>
             </button>` : ''}
-            ${p.preco_gas != null ? `<button type="button" class="mode-pick-btn ${_FP.modo === 'gas' ? 'on' : ''}" onclick="_FP.modo='gas';renderModalFichaProduto()">
+            ${p.categoria !== 'acessorio' && p.preco_gas != null ? `<button type="button" class="mode-pick-btn ${_FP.modo === 'gas' ? 'on' : ''}" onclick="_FP.modo='gas';renderModalFichaProduto()">
               <div class="small">Com Gás</div>
               <div class="mono" style="font-size:16px;font-weight:800;color:#1d4ed8;margin-top:2px">${brl(p.preco_gas)}</div>
             </button>` : ''}
@@ -8020,7 +8225,7 @@ function adicionarDaFichaProduto() {
   const preco = _FP.modo === 'gas' ? p.preco_gas : _FP.modo === 'vazio' ? p.preco_vazio : p.preco_ar;
   const idx = S.cfgStudio.itens.findIndex((x) => (x.tipo || 'produto') === 'produto' && x.codigo === p.codigo && x.modo === _FP.modo);
   if (idx >= 0) S.cfgStudio.itens[idx].qtd += _FP.qtd;
-  else S.cfgStudio.itens.push({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: _FP.modo, preco_unit: Number(preco) || 0, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor, qtd: _FP.qtd });
+  else S.cfgStudio.itens.push({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: _FP.modo, preco_unit: Number(preco) || 0, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, pricing_codigo: p.pricing_codigo, gas_litros_un: p.gas_litros_un || 0, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor, qtd: _FP.qtd });
   fecharModal();
   toast(`${_FP.qtd}× ${p.nome} adicionado à montagem!`, 'ok');
   render();
@@ -8153,6 +8358,7 @@ function renderCatModelos() {
             </div>
             <div class="cat-title" onclick="abrirDetalheModelo('${escJs(m.codigo)}')">${esc(m.nome)}</div>
             <div class="small">${esc(m.tema)}</div>
+            <div class="small" style="margin-top:2px;color:${m.dimensoes_label ? 'var(--brand)' : 'var(--muted)'};font-weight:${m.dimensoes_label ? '600' : '400'}">📐 ${m.dimensoes_label ? esc(m.dimensoes_label) : 'Medida não informada'}</div>
             <div class="cat-prices">
               ${m.preco_venda != null
                 ? `<span class="cat-pchip ${m.usa_gas ? 'gas' : 'ar'}">${brl(m.preco_venda)}</span>`
@@ -8238,6 +8444,23 @@ async function abrirDetalheModelo(codigo) {
           <div class="small" style="text-align:center;margin-top:6px;color:var(--muted)">Clique na imagem para ampliar em tela cheia</div>
         </div>` : ''}
         ${m.descricao ? `<div class="card" style="padding:10px 12px;margin-bottom:10px;background:#f8fafc">${esc(m.descricao)}</div>` : ''}
+        <form class="card" style="padding:10px 12px;margin-bottom:10px;background:#fffbeb;border:1px solid #fde68a" onsubmit="event.preventDefault();salvarDimensoesModeloRapido(${m.id},'${escJs(m.codigo)}',this)">
+          <div class="between" style="gap:8px;margin-bottom:6px;flex-wrap:wrap">
+            <b style="font-size:13px">📐 Medidas reais da decoração (metros)</b>
+            <span class="small" style="color:#92400e">${m.dimensoes_label ? `Atual: <b>${esc(m.dimensoes_label)}</b>` : 'Sem medida cadastrada — lance manualmente quando souber'}</span>
+          </div>
+          <div class="row" style="gap:8px;align-items:flex-end;flex-wrap:wrap">
+            <div class="field" style="margin:0;flex:1;min-width:120px">
+              <label style="font-size:11.5px">Altura (m)</label>
+              <input class="input num" name="altura_m" type="text" inputmode="decimal" value="${m.altura_m != null ? String(m.altura_m).replace('.', ',') : ''}" placeholder="Ex.: 1,90">
+            </div>
+            <div class="field" style="margin:0;flex:1;min-width:120px">
+              <label style="font-size:11.5px">Largura (m)</label>
+              <input class="input num" name="largura_m" type="text" inputmode="decimal" value="${m.largura_m != null ? String(m.largura_m).replace('.', ',') : ''}" placeholder="Ex.: 1,20">
+            </div>
+            <button class="btn sm pri" type="submit">Salvar medidas ✓</button>
+          </div>
+        </form>
         ${m.itens.length ? `
         <div class="between" style="margin-bottom:8px;flex-wrap:wrap;gap:6px">
           <b>Itens cadastrados manualmente (${m.itens.length})</b>
@@ -8299,6 +8522,8 @@ async function abrirEditarModelo(id) {
         <div class="field"><label>Preço de tabela (R$)</label><input class="input num" name="preco_tabela" type="number" step="0.01" value="${m.preco_tabela ?? ''}" placeholder="Ex.: 189.90"></div>
         <div class="field"><label>Valor personalização (R$)</label><input class="input num" name="personalizacao_valor" type="number" step="0.01" value="${m.personalizacao_valor || 0}"></div>
         <div class="field"><label>Tempo montagem (min)</label><input class="input num" name="minutos_montagem" type="number" value="${m.minutos_montagem || 15}"></div>
+        <div class="field"><label>Altura real (m)</label><input class="input num" name="altura_m" type="text" inputmode="decimal" value="${m.altura_m != null ? String(m.altura_m).replace('.', ',') : ''}" placeholder="Ex.: 1,90 (opcional)"></div>
+        <div class="field"><label>Largura real (m)</label><input class="input num" name="largura_m" type="text" inputmode="decimal" value="${m.largura_m != null ? String(m.largura_m).replace('.', ',') : ''}" placeholder="Ex.: 1,20 (opcional)"></div>
       </div>
       <div class="field"><label>Instruções de montagem</label><textarea class="input" name="descricao" style="min-height:70px">${esc(m.descricao || '')}</textarea></div>
       <div class="field">
@@ -8334,6 +8559,20 @@ function lerFotoModelo(inp) {
   rd.readAsDataURL(f);
 }
 
+async function salvarDimensoesModeloRapido(id, codigo, form) {
+  const fd = new FormData(form);
+  const body = {
+    altura_m: String(fd.get('altura_m') || '').trim(),
+    largura_m: String(fd.get('largura_m') || '').trim(),
+  };
+  try {
+    const upd = await api(`/api/catalogo/modelos/${id}/dimensoes`, { method: 'POST', body });
+    toast(upd.dimensoes_label ? `Medidas salvas: ${upd.dimensoes_label}` : 'Medidas limpas!', 'ok');
+    await carregarCatalogo('modelos');
+    await abrirDetalheModelo(codigo);
+  } catch (e) { toast(e.message, 'err'); }
+}
+
 async function salvarModeloForm(f, id) {
   const b = Object.fromEntries(new FormData(f).entries());
   try {
@@ -8348,44 +8587,71 @@ async function carregarPricingGestao() {
   try {
     const p = new URLSearchParams();
     if (S.catPricingGrupo) p.set('grupo', S.catPricingGrupo);
+    else if (S.catPricingFamilia) p.set('familia', S.catPricingFamilia);
+    if (S.catPricingAlerta) p.set('alerta', '1');
     if (S.catPricingBusca) p.set('q', S.catPricingBusca);
     const [pr, su] = await Promise.all([
       api('/api/pricing?' + p.toString()),
       S.catSustData ? Promise.resolve(S.catSustData) : api('/api/catalogo/sustentacao'),
     ]);
     S.catPricingData = pr;
+    S.catPricingDirty = {};
     S.catSustData = su;
+    if (!S.catPricingGrupo && !S.catPricingFamilia && !S.catPricingBusca && !S.catPricingAlerta) {
+      S.catPricingAll = pr;
+    }
     render();
   } catch (e) { toast(e.message, 'err'); }
 }
 
-function recalcLinhaPricing(id, fonte = 'pacote', gasLitros = 0, custoM3 = 165) {
+function atualizarBarraDirtyPricing() {
+  const n = Object.keys(S.catPricingDirty || {}).length;
+  const bar = document.getElementById('pr-dirty-bar');
+  if (!bar) return;
+  bar.style.display = n > 0 ? 'flex' : 'none';
+  const cnt = document.getElementById('pr-dirty-cnt');
+  if (cnt) cnt.textContent = String(n);
+}
+
+function recalcLinhaPricing(id, fonte = 'pacote', custoM3 = 165, custoInsumo = 0) {
   const qtdEl = document.getElementById(`pr-qpct-${id}`);
   const cpEl = document.getElementById(`pr-cpct-${id}`);
   const cuEl = document.getElementById(`pr-cus-${id}`);
+  const glEl = document.getElementById(`pr-gasl-${id}`);
+  const vazEl = document.getElementById(`pr-vaz-${id}`);
   const arEl = document.getElementById(`pr-ar-${id}`);
   const gasEl = document.getElementById(`pr-gas-${id}`);
+  const marVazEl = document.getElementById(`pr-mar-vaz-${id}`);
   const marArEl = document.getElementById(`pr-mar-ar-${id}`);
   const marGasEl = document.getElementById(`pr-mar-gas-${id}`);
+  const gasCustoEl = document.getElementById(`pr-gasc-${id}`);
+
   const qtd = Math.max(1, Math.round(Number(qtdEl?.value) || 1));
   let cu = cuEl && cuEl.value !== '' ? Number(cuEl.value) : null;
   let cp = cpEl && cpEl.value !== '' ? Number(cpEl.value) : null;
-  if (fonte === 'pacote' && cp != null && Number.isFinite(cp)) {
+  if ((fonte === 'pacote' || fonte === 'qtd') && cp != null && Number.isFinite(cp)) {
     cu = Number((cp / qtd).toFixed(2));
     if (cuEl) cuEl.value = cu.toFixed(2);
   } else if (fonte === 'unit' && cu != null && Number.isFinite(cu)) {
     cp = Number((cu * qtd).toFixed(2));
     if (cpEl) cpEl.value = cp.toFixed(2);
-  } else if (fonte === 'qtd' && cp != null && Number.isFinite(cp)) {
-    cu = Number((cp / qtd).toFixed(2));
-    if (cuEl) cuEl.value = cu.toFixed(2);
   }
+  const gasLitros = Math.max(0, Number(glEl?.value || 0));
+  const custoGas = gasLitros > 0 ? (gasLitros / 1000) * custoM3 : 0;
+  if (gasCustoEl) gasCustoEl.textContent = gasLitros > 0 ? brl(custoGas) : '—';
+
+  const pVaz = vazEl && vazEl.value !== '' ? Number(vazEl.value) : null;
   const pAr = arEl && arEl.value !== '' ? Number(arEl.value) : null;
   const pGas = gasEl && gasEl.value !== '' ? Number(gasEl.value) : null;
-  const custoGas = gasLitros > 0 ? (gasLitros / 1000) * custoM3 : 0;
-  const fmtMar = (m) => m == null ? '' : `<span class="badge ${m < 0 ? 'err' : m < 35 ? 'warn' : 'ok'}" style="font-size:10px;margin-top:3px">Margem ${m.toFixed(0)}%</span>`;
+  const fmtMar = (m) => m == null ? '' : `<span class="badge ${m < 0 ? 'err' : m < 35 ? 'warn' : 'ok'}" style="font-size:10px;margin-top:3px">${m.toFixed(0)}%</span>`;
+  if (marVazEl) marVazEl.innerHTML = (cu != null && pVaz > 0) ? fmtMar(((pVaz - cu) / pVaz) * 100) : '';
   if (marArEl) marArEl.innerHTML = (cu != null && pAr > 0) ? fmtMar(((pAr - cu) / pAr) * 100) : '';
-  if (marGasEl) marGasEl.innerHTML = (cu != null && pGas > 0) ? fmtMar(((pGas - (cu + custoGas)) / pGas) * 100) : '';
+  if (marGasEl) marGasEl.innerHTML = (cu != null && pGas > 0) ? fmtMar(((pGas - (cu + custoGas + custoInsumo)) / pGas) * 100) : '';
+
+  S.catPricingDirty[id] = true;
+  const tr = document.getElementById(`pr-row-${id}`);
+  if (tr) tr.style.background = '#fffbeb';
+  atualizarBarraDirtyPricing();
 }
 
 function renderCatPricing() {
@@ -8393,33 +8659,76 @@ function renderCatPricing() {
   if (!d) return `<div class="card"><div class="sub">Carregando Central de Pricing...</div></div>`;
   const podeEd = Boolean(d.pode_editar && S.eu?.gestao);
   const grupos = d.grupos || {};
+  const familias = d.familias || {};
+  const contFam = d.contagem_familias || {};
+  const res = d.resumo || {};
   const custoM3 = Number(d.custo_m3 || 165);
-  const fmtMarBadge = (m) => m == null ? '' : `<span class="badge ${m < 0 ? 'err' : m < 35 ? 'warn' : 'ok'}" style="font-size:10px;margin-top:3px">Margem ${Number(m).toFixed(0)}%</span>`;
+  const custoIns = Number(d.custo_insumo_balao || 0);
+  const famAtual = S.catPricingFamilia && familias[S.catPricingFamilia] ? familias[S.catPricingFamilia] : null;
+  const dirtyCnt = Object.keys(S.catPricingDirty || {}).length;
+  const fmtMarBadge = (m) => m == null ? '' : `<span class="badge ${m < 0 ? 'err' : m < 35 ? 'warn' : 'ok'}" style="font-size:10px;margin-top:3px">${Number(m).toFixed(0)}%</span>`;
 
   return `
     <div class="between" style="margin-bottom:12px;gap:10px;flex-wrap:wrap">
       <div>
         <h1 class="h1" style="margin:0">Central de Pricing · Motor de Preços (R$)</h1>
-        <div class="sub">Configure quantidade no pacote, custo e preços em Reais — qualquer ajuste atualiza automaticamente o Catálogo (1.434 itens) e as 310 Decorações</div>
+        <div class="sub">Tudo conectado ao vivo: alterou aqui, atualiza automaticamente o Catálogo (${res.total_produtos || 1435} produtos), as ${res.total_decoracoes || 260} Decorações e o Montar Orçamento</div>
       </div>
-      ${podeEd ? `<button class="btn sm pri" onclick="abrirNovoPricing()">+ Novo item de pricing</button>` : ''}
+      ${podeEd ? `<div class="row" style="gap:6px;flex-wrap:wrap">
+        <button class="btn sm acc" onclick="abrirModalReajustePricing()">📊 Reajustar em Lote (Margem / %)</button>
+        <button class="btn sm pri" onclick="abrirNovoPricing()">+ Novo item</button>
+      </div>` : ''}
     </div>
 
     ${podeEd ? `<div class="kpi-strip" style="margin-bottom:12px">
-      <div class="kpi-cell"><div class="kpi-l">Itens no motor</div><div class="kpi-v">${(d.itens || []).length}</div><div class="kpi-s">Linhas ativas de precificação</div></div>
-      <div class="kpi-cell"><div class="kpi-l">Custo do gás hélio</div><div class="kpi-v" style="color:var(--brand)">${brl(custoM3)}</div><div class="kpi-s">por m³ (usado na margem Gás)</div></div>
-      <div class="kpi-cell"><div class="kpi-l">Cascata automática</div><div class="kpi-v" style="color:var(--ok)">100%</div><div class="kpi-s">Catálogo + 310 decorações ao vivo</div></div>
+      <div class="kpi-cell">
+        <div class="kpi-l">Motor conectado</div>
+        <div class="kpi-v">${res.total_itens || (d.itens || []).length}</div>
+        <div class="kpi-s">${res.total_produtos || 1435} produtos · ${res.total_decoracoes || 260} decorações</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-l">Custo do Gás Hélio (R$/m³)</div>
+        <div class="row" style="gap:6px;margin-top:4px;align-items:center">
+          <div class="rs-wrap sm" style="max-width:110px"><span>R$</span><input type="number" step="1" min="1" id="pr-param-m3" value="${custoM3.toFixed(2)}"></div>
+          <button class="btn xs pri" onclick="salvarParametrosMotorPricing()">Aplicar</button>
+        </div>
+        <div class="kpi-s">Recalcula custo/L e margem Gás</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-l">Insumo padrão (Fitilho/Hi-Float)</div>
+        <div class="row" style="gap:6px;margin-top:4px;align-items:center">
+          <div class="rs-wrap sm" style="max-width:100px"><span>R$</span><input type="number" step="0.05" min="0" id="pr-param-ins" value="${custoIns.toFixed(2)}"></div>
+          <button class="btn xs" onclick="salvarParametrosMotorPricing()">Salvar</button>
+        </div>
+        <div class="kpi-s">Somado ao custo do balão cheio</div>
+      </div>
+      <div class="kpi-cell" style="cursor:pointer;${S.catPricingAlerta ? 'border-color:var(--warn);background:#fffbeb' : ''}" onclick="S.catPricingAlerta=!S.catPricingAlerta;carregarPricingGestao()">
+        <div class="kpi-l">Alertas de Margem (&lt;35%)</div>
+        <div class="kpi-v" style="color:${(res.alertas_margem || 0) > 0 ? 'var(--warn)' : 'var(--ok)'}">${res.alertas_margem || 0}</div>
+        <div class="kpi-s">${res.margens_negativas ? `<b style="color:var(--err)">${res.margens_negativas} negativa(s)</b> · clique p/ filtrar` : 'Clique para filtrar atenção'}</div>
+      </div>
     </div>` : ''}
 
-    <div class="pills" style="margin-bottom:10px">
-      <button class="${!S.catPricingGrupo ? 'on' : ''}" onclick="S.catPricingGrupo='';carregarPricingGestao()">Todas as seções</button>
-      ${Object.entries(grupos).map(([k, v]) => `<button class="${S.catPricingGrupo === k ? 'on' : ''}" onclick="S.catPricingGrupo='${escJs(k)}';carregarPricingGestao()">${esc(v)}</button>`).join('')}
+    <div class="pills" style="margin-bottom:8px">
+      <button class="${!S.catPricingFamilia && !S.catPricingGrupo ? 'on' : ''}" onclick="S.catPricingFamilia='';S.catPricingGrupo='';carregarPricingGestao()">Todas (${res.total_itens || (d.itens || []).length})</button>
+      ${Object.entries(familias).map(([fk, fv]) => `<button class="${S.catPricingFamilia === fk ? 'on' : ''}" onclick="S.catPricingFamilia='${escJs(fk)}';S.catPricingGrupo='';carregarPricingGestao()">${esc(fv.nome)} (${contFam[fk] || 0})</button>`).join('')}
     </div>
 
-    <div class="card" style="padding:12px;margin-bottom:12px">
+    ${famAtual && famAtual.grupos.length > 1 ? `<div class="row" style="gap:5px;flex-wrap:wrap;margin-bottom:10px">
+      <button class="btn xs ${!S.catPricingGrupo ? 'pri' : ''}" onclick="S.catPricingGrupo='';carregarPricingGestao()">Todos em ${esc(famAtual.nome)}</button>
+      ${famAtual.grupos.map((gk) => `<button class="btn xs ${S.catPricingGrupo === gk ? 'pri' : ''}" onclick="S.catPricingGrupo='${escJs(gk)}';carregarPricingGestao()">${esc(grupos[gk] || gk)} (${d.contagem_grupos?.[gk] || 0})</button>`).join('')}
+    </div>` : ''}
+
+    <div class="card" style="padding:10px 12px;margin-bottom:12px">
       <div class="between" style="gap:8px;flex-wrap:wrap">
-        <input class="input" style="max-width:340px" placeholder="Buscar balão, tamanho, arco, gás..." value="${esc(S.catPricingBusca)}" oninput="S.catPricingBusca=this.value;clearTimeout(_catBuscaTimer);_catBuscaTimer=setTimeout(()=>carregarPricingGestao(),220)">
-        <div class="small"><b>Dica:</b> informe <b>Qtd/Pct</b> e <b>Custo Pacote (R$)</b> → o sistema calcula automaticamente o <b>Custo Unitário (R$)</b> e a <b>Margem %</b>!</div>
+        <div class="row" style="gap:6px;flex:1;min-width:240px;flex-wrap:wrap">
+          <input class="input" style="max-width:340px;flex:1" placeholder="Buscar balão, tamanho, personalização, base, arco..." value="${esc(S.catPricingBusca)}" oninput="S.catPricingBusca=this.value;clearTimeout(_catBuscaTimer);_catBuscaTimer=setTimeout(()=>carregarPricingGestao(),220)">
+          ${podeEd ? `<label class="row small" style="cursor:pointer;gap:5px;font-weight:600"><input type="checkbox" ${S.catPricingAlerta ? 'checked' : ''} onchange="S.catPricingAlerta=this.checked;carregarPricingGestao()"> Só margem &lt; 35%</label>` : ''}
+        </div>
+        <div id="pr-dirty-bar" class="row" style="gap:6px;display:${dirtyCnt ? 'flex' : 'none'}">
+          <span class="badge warn"><b id="pr-dirty-cnt">${dirtyCnt}</b> linha(s) editada(s)</span>
+          <button class="btn sm ok" onclick="salvarLotePricing()">💾 Salvar tudo alterado</button>
+        </div>
       </div>
     </div>
 
@@ -8427,9 +8736,9 @@ function renderCatPricing() {
       <table class="price-tbl">
         <thead>
           <tr>
-            <th style="min-width:210px">Item / Seção / Tam.</th>
-            <th style="width:76px">Qtd/Pct</th>
-            ${podeEd ? `<th>Custo Pct (R$)</th><th>Custo Un. (R$)</th>` : ''}
+            <th style="min-width:220px">Item / Regra / Vínculo</th>
+            <th style="width:66px">Qtd/Pct</th>
+            ${podeEd ? `<th>Custo Pct (R$)</th><th>Custo Un. (R$)</th><th style="width:86px">Gás (L / R$)</th>` : ''}
             <th>Vazio / Pct (R$)</th>
             <th>Com Ar (R$)</th>
             <th>Com Gás (R$)</th>
@@ -8438,40 +8747,49 @@ function renderCatPricing() {
         </thead>
         <tbody>
           ${(d.itens || []).map((p) => `
-            <tr id="pr-row-${p.id}">
+            <tr id="pr-row-${p.id}" style="${p.alerta_margem ? 'background:#fff9f5' : ''}">
               <td>
                 <div style="font-weight:700">${esc(p.nome)} ${p.tamanho ? `<span class="badge" style="font-size:10px">${esc(p.tamanho)}</span>` : ''}</div>
-                <div class="small"><span class="mono">${esc(p.codigo)}</span> · ${esc(grupos[p.grupo] || p.grupo)}${p.gas_litros_un ? ` · ${p.gas_litros_un}L gás` : ''}${p.tempo_sustentacao ? ' · ⏱ ' + esc(p.tempo_sustentacao) : ''}</div>
+                <div class="row" style="gap:5px;flex-wrap:wrap;margin-top:2px">
+                  <span class="small mono">${esc(p.codigo)}</span>
+                  <span class="small">· ${esc(grupos[p.grupo] || p.grupo)}</span>
+                  ${p.qtd_produtos > 0 ? `<button type="button" class="btn xs ghost" style="padding:1px 6px;font-size:10.5px;color:var(--brand);border:1px solid #bae6fd;background:#f0f9ff" onclick="abrirProdutosDoPricing('${escJs(p.codigo)}')" title="Ver produtos do Catálogo ligados a esta regra">📦 ${p.qtd_produtos} SKU${p.qtd_produtos > 1 ? 's' : ''}${p.qtd_override ? ` (${p.qtd_override} manual)` : ''}</button>` : ''}
+                  ${p.tempo_sustentacao ? `<span class="small">· ⏱ ${esc(p.tempo_sustentacao)}</span>` : ''}
+                </div>
               </td>
               <td>
-                ${podeEd ? `<input class="price-inp" style="width:62px" type="number" step="1" min="1" id="pr-qpct-${p.id}" value="${p.qtd_pacote || 1}" oninput="recalcLinhaPricing(${p.id},'qtd',${Number(p.gas_litros_un || 0)},${custoM3})" title="Quantidade de balões no pacote">` : `<span class="badge">${p.qtd_pacote || 1} un</span>`}
+                ${podeEd ? `<input class="price-inp" style="width:56px" type="number" step="1" min="1" id="pr-qpct-${p.id}" value="${p.qtd_pacote || 1}" oninput="recalcLinhaPricing(${p.id},'qtd',${custoM3},${custoIns})" title="Quantidade de balões no pacote">` : `<span class="badge">${p.qtd_pacote || 1} un</span>`}
               </td>
               ${podeEd ? `
                 <td>
-                  <div class="rs-wrap sm"><span>R$</span><input type="number" step="0.01" id="pr-cpct-${p.id}" value="${p.custo_pacote != null ? Number(p.custo_pacote).toFixed(2) : ''}" placeholder="0,00" oninput="recalcLinhaPricing(${p.id},'pacote',${Number(p.gas_litros_un || 0)},${custoM3})"></div>
+                  <div class="rs-wrap sm"><span>R$</span><input type="number" step="0.01" id="pr-cpct-${p.id}" value="${p.custo_pacote != null ? Number(p.custo_pacote).toFixed(2) : ''}" placeholder="0,00" oninput="recalcLinhaPricing(${p.id},'pacote',${custoM3},${custoIns})"></div>
                 </td>
                 <td>
-                  <div class="rs-wrap sm"><span>R$</span><input type="number" step="0.01" id="pr-cus-${p.id}" value="${p.custo_unit != null ? Number(p.custo_unit).toFixed(2) : ''}" placeholder="0,00" oninput="recalcLinhaPricing(${p.id},'unit',${Number(p.gas_litros_un || 0)},${custoM3})"></div>
+                  <div class="rs-wrap sm"><span>R$</span><input type="number" step="0.01" id="pr-cus-${p.id}" value="${p.custo_unit != null ? Number(p.custo_unit).toFixed(2) : ''}" placeholder="0,00" oninput="recalcLinhaPricing(${p.id},'unit',${custoM3},${custoIns})"></div>
+                </td>
+                <td>
+                  <input class="price-inp" style="width:56px" type="number" step="1" min="0" id="pr-gasl-${p.id}" value="${Number(p.gas_litros_un || 0)}" oninput="recalcLinhaPricing(${p.id},'gas',${custoM3},${custoIns})" title="Litros de hélio consumidos por unidade">
+                  <div class="small mono" id="pr-gasc-${p.id}" style="color:#0369a1;margin-top:2px">${p.gas_litros_un > 0 ? brl(p.custo_gas_un) : '—'}</div>
                 </td>
               ` : ''}
               <td>
                 ${podeEd
-                  ? `<div class="rs-wrap sm"><span>R$</span><input type="number" step="0.01" id="pr-vaz-${p.id}" value="${p.preco_vazio != null ? Number(p.preco_vazio).toFixed(2) : ''}" placeholder="—"></div>`
+                  ? `<div><div class="rs-wrap sm"><span>R$</span><input type="number" step="0.01" id="pr-vaz-${p.id}" value="${p.preco_vazio != null ? Number(p.preco_vazio).toFixed(2) : ''}" placeholder="—" oninput="recalcLinhaPricing(${p.id},'venda',${custoM3},${custoIns})"></div><div id="pr-mar-vaz-${p.id}">${fmtMarBadge(p.margem_vazio_pct)}</div></div>`
                   : `${p.preco_vazio != null ? brl(p.preco_vazio) : '—'}`}
               </td>
               <td>
                 ${podeEd
-                  ? `<div><div class="rs-wrap sm"><span>R$</span><input type="number" step="0.01" id="pr-ar-${p.id}" value="${p.preco_ar != null ? Number(p.preco_ar).toFixed(2) : ''}" placeholder="—" oninput="recalcLinhaPricing(${p.id},'venda',${Number(p.gas_litros_un || 0)},${custoM3})"></div><div id="pr-mar-ar-${p.id}">${fmtMarBadge(p.margem_ar_pct)}</div></div>`
+                  ? `<div><div class="rs-wrap sm"><span>R$</span><input type="number" step="0.01" id="pr-ar-${p.id}" value="${p.preco_ar != null ? Number(p.preco_ar).toFixed(2) : ''}" placeholder="—" oninput="recalcLinhaPricing(${p.id},'venda',${custoM3},${custoIns})"></div><div id="pr-mar-ar-${p.id}">${fmtMarBadge(p.margem_ar_pct)}</div></div>`
                   : `<b>${p.preco_ar != null ? brl(p.preco_ar) : '—'}</b>`}
               </td>
               <td>
                 ${podeEd
-                  ? `<div><div class="rs-wrap sm"><span>R$</span><input type="number" step="0.01" id="pr-gas-${p.id}" value="${p.preco_gas != null ? Number(p.preco_gas).toFixed(2) : ''}" placeholder="—" oninput="recalcLinhaPricing(${p.id},'venda',${Number(p.gas_litros_un || 0)},${custoM3})"></div><div id="pr-mar-gas-${p.id}">${fmtMarBadge(p.margem_gas_pct)}</div></div>`
+                  ? `<div><div class="rs-wrap sm"><span>R$</span><input type="number" step="0.01" id="pr-gas-${p.id}" value="${p.preco_gas != null ? Number(p.preco_gas).toFixed(2) : ''}" placeholder="—" oninput="recalcLinhaPricing(${p.id},'venda',${custoM3},${custoIns})"></div><div id="pr-mar-gas-${p.id}">${fmtMarBadge(p.margem_gas_pct)}</div></div>`
                   : `<b style="color:#1d4ed8">${p.preco_gas != null ? brl(p.preco_gas) : '—'}</b>`}
               </td>
               ${podeEd ? `<td><button class="btn xs pri" onclick="salvarLinhaPricing(${p.id})">Salvar</button></td>` : ''}
             </tr>
-          `).join('')}
+          `).join('') || `<tr><td colspan="9" class="small" style="text-align:center;padding:24px">Nenhum item encontrado para este filtro.</td></tr>`}
         </tbody>
       </table>
     </div>
@@ -8491,21 +8809,227 @@ function renderCatPricing() {
     </div>` : ''}`;
 }
 
-async function salvarLinhaPricing(id) {
+function lerLinhaPricingDom(id) {
   const val = (elId) => { const v = document.getElementById(elId)?.value; return v === '' || v == null ? null : Number(v); };
+  return {
+    id: Number(id),
+    qtd_pacote: val(`pr-qpct-${id}`) || 1,
+    custo_pacote: val(`pr-cpct-${id}`),
+    custo_unit: val(`pr-cus-${id}`),
+    gas_litros_un: val(`pr-gasl-${id}`) ?? 0,
+    preco_vazio: val(`pr-vaz-${id}`),
+    preco_ar: val(`pr-ar-${id}`),
+    preco_gas: val(`pr-gas-${id}`),
+  };
+}
+
+async function salvarLinhaPricing(id) {
   try {
-    await api(`/api/pricing/${id}`, {
+    await api(`/api/pricing/${id}`, { method: 'POST', body: lerLinhaPricingDom(id) });
+    delete S.catPricingDirty[id];
+    S.catPricingAll = null;
+    toast('Preço salvo e refletido automaticamente no Catálogo e Orçamentos!', 'ok');
+    await carregarPricingGestao();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function salvarLotePricing() {
+  const ids = Object.keys(S.catPricingDirty || {}).map(Number).filter(Boolean);
+  if (!ids.length) return toast('Nenhuma linha alterada.', 'err');
+  try {
+    const itens = ids.map((id) => lerLinhaPricingDom(id));
+    const r = await api('/api/pricing/lote', { method: 'POST', body: { itens } });
+    S.catPricingDirty = {};
+    S.catPricingAll = null;
+    toast(`${r.atualizados} item(ns) salvos e refletidos no Catálogo!`, 'ok');
+    await carregarPricingGestao();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function salvarParametrosMotorPricing() {
+  const m3 = Number(document.getElementById('pr-param-m3')?.value);
+  const ins = Number(document.getElementById('pr-param-ins')?.value || 0);
+  try {
+    await api('/api/pricing/parametros', { method: 'POST', body: { custo_m3: m3, custo_insumo_balao: ins } });
+    S.catPricingAll = null;
+    toast('Parâmetros do motor atualizados — margens recalculadas!', 'ok');
+    await carregarPricingGestao();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+let _RJ_PREV = null;
+function abrirModalReajustePricing() {
+  _RJ_PREV = null;
+  const fams = S.catPricingData?.familias || {};
+  const grupos = S.catPricingData?.grupos || {};
+  abrirModal(`
+    <div class="dh">
+      <div><h3>📊 Reajuste em Lote · Margem % ou Reajuste %</h3><div class="small">Simule antes (Antes → Depois) e aplique com arredondamento comercial</div></div>
+      <button class="btn xs ghost" onclick="fecharModal()">Fechar</button>
+    </div>
+    <form class="db" id="form-reaj-pricing" onsubmit="event.preventDefault();executarReajustePricing(true)">
+      <div class="grid g2" style="gap:10px;margin-bottom:10px">
+        <div class="field" style="margin:0"><label>Modo de cálculo *</label>
+          <select class="input" name="modo" onchange="document.getElementById('rj-box-mar').style.display=this.value==='por_margem'?'block':'none';document.getElementById('rj-box-pct').style.display=this.value==='por_percentual'?'block':'none'">
+            <option value="por_margem">🎯 Por Margem Alvo % (sobre balão + gás + insumos)</option>
+            <option value="por_percentual">📈 Por Percentual % (ex.: +8%, +10%, -5%)</option>
+          </select>
+        </div>
+        <div class="field" style="margin:0"><label>Família / Seção</label>
+          <select class="input" name="alvo">
+            <option value="">Todas as seções (Motor inteiro)</option>
+            <optgroup label="Famílias">
+              ${Object.entries(fams).map(([fk, fv]) => `<option value="fam:${esc(fk)}" ${S.catPricingFamilia === fk ? 'selected' : ''}>${esc(fv.nome)}</option>`).join('')}
+            </optgroup>
+            <optgroup label="Subgrupos específicos">
+              ${Object.entries(grupos).map(([gk, gv]) => `<option value="grp:${esc(gk)}" ${S.catPricingGrupo === gk ? 'selected' : ''}>${esc(gv)}</option>`).join('')}
+            </optgroup>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid g2" style="gap:10px;margin-bottom:10px">
+        <div id="rj-box-mar" class="field" style="margin:0">
+          <label>Margem líquida alvo (%) *</label>
+          <input class="input num" name="margem_alvo" type="number" step="1" min="5" max="95" value="65">
+          <label class="row small" style="margin-top:5px;cursor:pointer"><input type="checkbox" name="apenas_abaixo" checked> Subir somente quem está abaixo da margem alvo</label>
+        </div>
+        <div id="rj-box-pct" class="field" style="margin:0;display:none">
+          <label>Reajuste percentual (%) *</label>
+          <input class="input num" name="percentual" type="number" step="0.5" min="-80" max="300" value="8">
+          <div class="small" style="margin-top:4px">Use positivo para aumento (+8) ou negativo para desconto (-5)</div>
+        </div>
+        <div class="field" style="margin:0">
+          <label>Arredondamento comercial</label>
+          <select class="input" name="arredondamento">
+            <option value="0.50" selected>Múltiplo de R$ 0,50 (ex.: R$ 13,50, R$ 15,00)</option>
+            <option value="0.90">Final ,90 (ex.: R$ 13,90, R$ 14,90)</option>
+            <option value="1.00">Inteiro R$ 1,00 (ex.: R$ 14,00, R$ 15,00)</option>
+            <option value="0.01">Exato em centavos (R$ 0,01)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card" style="padding:10px 12px;background:#f8fafc;margin-bottom:10px">
+        <div class="small" style="font-weight:700;margin-bottom:5px">Quais colunas de preço reajustar?</div>
+        <div class="row" style="gap:14px;flex-wrap:wrap">
+          <label class="row small" style="cursor:pointer;font-weight:600"><input type="checkbox" name="c_vaz"> Vazio</label>
+          <label class="row small" style="cursor:pointer;font-weight:600"><input type="checkbox" name="c_ar" checked> Com Ar</label>
+          <label class="row small" style="cursor:pointer;font-weight:600"><input type="checkbox" name="c_gas" checked> Com Gás</label>
+        </div>
+      </div>
+
+      <div class="row" style="gap:8px;justify-content:flex-end;margin-bottom:10px">
+        <button type="submit" class="btn sm pri">🔍 Simular Prévia (Antes → Depois)</button>
+      </div>
+      <div id="rj-preview-box"></div>
+    </form>`, { wide: true });
+}
+
+async function executarReajustePricing(simular = true) {
+  const f = document.getElementById('form-reaj-pricing');
+  if (!f) return;
+  const fd = new FormData(f);
+  const alvo = String(fd.get('alvo') || '');
+  const campos = [];
+  if (fd.get('c_vaz')) campos.push('preco_vazio');
+  if (fd.get('c_ar')) campos.push('preco_ar');
+  if (fd.get('c_gas')) campos.push('preco_gas');
+  const body = {
+    modo: fd.get('modo'),
+    familia: alvo.startsWith('fam:') ? alvo.slice(4) : null,
+    grupo: alvo.startsWith('grp:') ? alvo.slice(4) : null,
+    campos,
+    margem_alvo: Number(fd.get('margem_alvo') || 65),
+    percentual: Number(fd.get('percentual') || 0),
+    apenas_abaixo: Boolean(fd.get('apenas_abaixo')),
+    arredondamento: fd.get('arredondamento') || '0.50',
+    simular,
+  };
+  try {
+    const r = await api('/api/pricing/reajustar', { method: 'POST', body });
+    const box = document.getElementById('rj-preview-box');
+    if (simular) {
+      _RJ_PREV = r;
+      if (!r.total_alterados) {
+        if (box) box.innerHTML = `<div class="card" style="background:var(--ok-bg);color:var(--ok);padding:12px"><b>Nenhum item precisa de ajuste</b> — todos os itens do filtro já atendem ao critério escolhido!</div>`;
+        return;
+      }
+      if (box) box.innerHTML = `
+        <div class="card flush" style="max-height:280px;overflow:auto;margin-bottom:10px">
+          <div style="padding:8px 12px;background:#fffbeb;border-bottom:1px solid #fde68a;font-size:13px"><b>Prévia:</b> ${r.total_alterados} item(ns) serão atualizados (arredondamento R$ ${esc(r.arredondamento)})</div>
+          <table class="price-tbl">
+            <thead><tr><th>Item</th><th>Vazio</th><th>Com Ar</th><th>Com Gás</th></tr></thead>
+            <tbody>
+              ${r.alteracoes.map((a) => `<tr>
+                <td><b>${esc(a.nome)}</b><div class="small mono">${esc(a.codigo)}</div></td>
+                <td class="mono small">${a.antes.preco_vazio !== a.depois.preco_vazio ? `<span style="text-decoration:line-through;color:var(--muted)">${brl(a.antes.preco_vazio)}</span> → <b style="color:var(--brand)">${brl(a.depois.preco_vazio)}</b>` : (a.antes.preco_vazio != null ? brl(a.antes.preco_vazio) : '—')}</td>
+                <td class="mono small">${a.antes.preco_ar !== a.depois.preco_ar ? `<span style="text-decoration:line-through;color:var(--muted)">${brl(a.antes.preco_ar)}</span> → <b style="color:#047857">${brl(a.depois.preco_ar)}</b>` : (a.antes.preco_ar != null ? brl(a.antes.preco_ar) : '—')}</td>
+                <td class="mono small">${a.antes.preco_gas !== a.depois.preco_gas ? `<span style="text-decoration:line-through;color:var(--muted)">${brl(a.antes.preco_gas)}</span> → <b style="color:#1d4ed8">${brl(a.depois.preco_gas)}</b>${a.nova_margem_gas_pct != null ? ` <span class="badge ok" style="font-size:9.5px">${a.nova_margem_gas_pct.toFixed(0)}%</span>` : ''}` : (a.antes.preco_gas != null ? brl(a.antes.preco_gas) : '—')}</td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+        <div class="row" style="justify-content:flex-end;gap:8px">
+          <button type="button" class="btn sm ghost" onclick="fecharModal()">Cancelar</button>
+          <button type="button" class="btn sm ok" onclick="executarReajustePricing(false)">✓ Confirmar e Aplicar em ${r.total_alterados} item(ns)</button>
+        </div>`;
+    } else {
+      fecharModal();
+      S.catPricingAll = null;
+      toast(`Reajuste aplicado em ${r.total_alterados} item(ns) e refletido no Catálogo!`, 'ok');
+      await carregarPricingGestao();
+    }
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function abrirProdutosDoPricing(codigo) {
+  try {
+    const d = await api(`/api/pricing/${encodeURIComponent(codigo)}/produtos`);
+    const r = d.regra;
+    abrirModal(`
+      <div class="dh">
+        <div>
+          <h3>📦 Produtos ligados a ${esc(r.codigo)}</h3>
+          <div class="small">${esc(r.nome)} · Vazio <b>${r.preco_vazio != null ? brl(r.preco_vazio) : '—'}</b> · Ar <b>${r.preco_ar != null ? brl(r.preco_ar) : '—'}</b> · Gás <b>${r.preco_gas != null ? brl(r.preco_gas) : '—'}</b></div>
+        </div>
+        <button class="btn xs ghost" onclick="fecharModal()">Fechar</button>
+      </div>
+      <div class="db">
+        ${d.total_override > 0 && S.eu?.gestao ? `<div class="between card" style="padding:9px 12px;margin-bottom:10px;background:#fffbeb;border-color:#fde68a;gap:8px;flex-wrap:wrap">
+          <div class="small"><b>${d.total_override}</b> de ${d.total} produto(s) têm preço manual (override) que prevalece sobre esta regra.</div>
+          <div class="row" style="gap:5px;flex-wrap:wrap">
+            <button class="btn xs pri" onclick="sincronizarOverridesPricing('${escJs(r.codigo)}',false)">Resetar Ar/Gás p/ automático</button>
+            <button class="btn xs warn" onclick="sincronizarOverridesPricing('${escJs(r.codigo)}',true)">Resetar TODOS (incl. Vazio)</button>
+          </div>
+        </div>` : ''}
+        <div style="max-height:420px;overflow:auto;display:flex;flex-direction:column;gap:6px">
+          ${d.itens.slice(0, 120).map((p) => `<div class="between" style="border:1px solid var(--line);border-radius:10px;padding:7px 10px;gap:8px">
+            <div class="row" style="gap:8px;min-width:0;flex:1">
+              <img src="${esc(p.foto_url)}" style="width:36px;height:36px;object-fit:contain;border-radius:6px;background:#fff;border:1px solid #f1f5f9">
+              <div style="min-width:0;flex:1">
+                <div style="font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.nome)}</div>
+                <div class="small mono">${esc(p.codigo)} · ${esc(p.marca)}${p.tamanho ? ' · ' + esc(p.tamanho) : ''} ${p.tem_override ? '<span class="badge warn" style="font-size:10px">Manual</span>' : '<span class="badge ok" style="font-size:10px">Auto</span>'}</div>
+              </div>
+            </div>
+            <div class="small mono" style="text-align:right;white-space:nowrap">
+              Vaz ${p.preco_vazio_final != null ? brl(p.preco_vazio_final) : '—'} · Ar ${p.preco_ar_final != null ? brl(p.preco_ar_final) : '—'} · Gás ${p.preco_gas_final != null ? brl(p.preco_gas_final) : '—'}
+            </div>
+          </div>`).join('') || `<div class="small" style="text-align:center;padding:18px">Nenhum produto vinculado.</div>`}
+          ${d.total > 120 ? `<div class="small" style="text-align:center;padding:6px">Mostrando 120 de ${d.total} produtos vinculados.</div>` : ''}
+        </div>
+      </div>`, { wide: true });
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function sincronizarOverridesPricing(codigo, incluirVazio = false) {
+  try {
+    const r = await api(`/api/pricing/${encodeURIComponent(codigo)}/produtos/sincronizar`, {
       method: 'POST',
-      body: {
-        qtd_pacote: val(`pr-qpct-${id}`) || 1,
-        custo_pacote: val(`pr-cpct-${id}`),
-        custo_unit: val(`pr-cus-${id}`),
-        preco_ar: val(`pr-ar-${id}`),
-        preco_gas: val(`pr-gas-${id}`),
-        preco_vazio: val(`pr-vaz-${id}`),
-      },
+      body: { limpar_vazio: incluirVazio, limpar_ar: true, limpar_gas: true },
     });
-    toast('Preço salvo e refletido automaticamente no Catálogo!', 'ok');
+    toast(`${r.alterados} produto(s) sincronizados com a regra automática!`, 'ok');
+    fecharModal();
     await carregarPricingGestao();
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -8625,11 +9149,99 @@ const FORMATOS_CFG = [
   { nome: 'Caixa Revelação com Balões', sub: 'Caixa surpresa com balões flutuantes', pers: 31.10 },
 ];
 
+function pricingListaCfg() {
+  return S.catPricingAll?.itens || S.catPricingData?.itens || [];
+}
+function pricingByGrupoCfg(gruposArr) {
+  const gs = new Set(gruposArr);
+  return pricingListaCfg().filter((x) => gs.has(x.grupo));
+}
+function pricingByCodCfg(cod) {
+  if (!cod) return null;
+  const u = String(cod).toUpperCase();
+  return pricingListaCfg().find((x) => String(x.codigo || '').toUpperCase() === u) || null;
+}
+
+function selecionarPersPricingCfg(cod, lados = null) {
+  const c = S.cfgStudio;
+  if (cod !== undefined && cod !== null) c.pers_codigo = cod;
+  if (lados !== null) c.pers_lados = Math.max(1, Math.min(10, Number(lados) || 1));
+  const pr = pricingByCodCfg(c.pers_codigo);
+  if (pr) {
+    const unit = Number(pr.preco_ar ?? pr.preco_gas ?? pr.preco_vazio ?? 0);
+    c.valor_pers = Number((unit * (c.pers_lados || 1)).toFixed(2));
+  }
+  render();
+}
+
+function selecionarBasePricingCfg(cod) {
+  const c = S.cfgStudio;
+  c.base_codigo = cod || '';
+  const pr = pricingByCodCfg(c.base_codigo);
+  c.acabamento = pr ? pr.nome : 'Pesinho decorativo + fitilhos (incluso)';
+  render();
+}
+
+function addServicoPricingCfg(cod, modoPreferido = 'ar') {
+  const pr = pricingByCodCfg(cod);
+  if (!pr) return toast('Item não encontrado na Central de Pricing.', 'err');
+  const modo = (modoPreferido === 'gas' && pr.preco_gas != null) ? 'gas'
+    : (modoPreferido === 'ar' && pr.preco_ar != null) ? 'ar'
+      : (pr.preco_gas != null ? 'gas' : pr.preco_ar != null ? 'ar' : 'vazio');
+  const preco = modo === 'gas' ? pr.preco_gas : modo === 'vazio' ? pr.preco_vazio : pr.preco_ar;
+  addItemCfgStudio({
+    tipo: 'pricing',
+    codigo: pr.codigo,
+    nome: pr.nome,
+    foto_url: null,
+    modo,
+    preco_unit: Number(preco || 0),
+    preco_vazio: pr.preco_vazio,
+    preco_ar: pr.preco_ar,
+    preco_gas: pr.preco_gas,
+    pricing_codigo: pr.codigo,
+    gas_litros_un: Number(pr.gas_litros_un || 0),
+  });
+}
+
 function calcularTotalCfgStudio() {
   const c = S.cfgStudio;
   const subItens = (c.itens || []).reduce((s, x) => s + (Number(x.preco_unit) || 0) * (Number(x.qtd) || 1), 0);
+  const basePr = pricingByCodCfg(c.base_codigo);
+  const subBase = basePr ? Number(basePr.preco_ar ?? basePr.preco_gas ?? basePr.preco_vazio ?? 0) : 0;
   const subPers = c.personalizacao ? (Number(c.valor_pers) || 0) : 0;
-  return { subItens, subPers, total: subItens + subPers };
+  const total = subItens + subBase + subPers;
+
+  // Raio-X exclusivo para Gestão (custo real + litros de hélio + margem líquida do orçamento)
+  const custoM3 = Number(S.catPricingAll?.custo_m3 || S.catPricingData?.custo_m3 || 165);
+  const custoIns = Number(S.catPricingAll?.custo_insumo_balao || S.catPricingData?.custo_insumo_balao || 0);
+  let gasLitrosTotal = 0;
+  let custoTotal = 0;
+  let temCusto = false;
+  if (S.eu?.gestao) {
+    for (const it of (c.itens || [])) {
+      const q = Number(it.qtd) || 1;
+      const pr = pricingByCodCfg(it.pricing_codigo || it.codigo);
+      const litrosUn = it.modo === 'gas' ? Number(it.gas_litros_un ?? pr?.gas_litros_un ?? 0) : 0;
+      gasLitrosTotal += litrosUn * q;
+      const cu = pr?.custo_unit != null ? Number(pr.custo_unit) : null;
+      if (cu != null) {
+        temCusto = true;
+        const cGas = litrosUn > 0 ? (litrosUn / 1000) * custoM3 : 0;
+        const cIns = it.modo === 'gas' ? custoIns : (it.modo === 'ar' ? custoIns * 0.35 : 0);
+        custoTotal += (cu + cGas + cIns) * q;
+      }
+    }
+    if (basePr && basePr.custo_unit != null) { temCusto = true; custoTotal += Number(basePr.custo_unit); }
+    if (c.personalizacao) {
+      const persPr = pricingByCodCfg(c.pers_codigo);
+      if (persPr && persPr.custo_unit != null) { temCusto = true; custoTotal += Number(persPr.custo_unit) * (c.pers_lados || 1); }
+    }
+  }
+  const custoGasTotal = (gasLitrosTotal / 1000) * custoM3;
+  const lucroEst = temCusto ? total - custoTotal : null;
+  const margemPct = (temCusto && total > 0) ? ((total - custoTotal) / total) * 100 : null;
+  return { subItens, subBase, subPers, total, gasLitrosTotal, custoGasTotal, custoTotal, lucroEst, margemPct, temCusto };
 }
 
 function addItemCfgStudio(item) {
@@ -8687,8 +9299,29 @@ function renderCatConfigurador() {
 
   return `
     <div class="mont-grid">
-      <!-- COLUNA ESQUERDA: BANCADA DIRETA DE ORÇAMENTO (DIA A DIA DO BALCÃO & WHATSAPP) -->
+      <!-- COLUNA ESQUERDA: BANCADA CONSULTIVA DE ORÇAMENTO (VENDEDOR = CONSULTOR DE EXPERIÊNCIA) -->
       <div style="display:flex;flex-direction:column;gap:12px">
+        ${c.editando_id ? `<div class="between card" style="padding:9px 12px;margin:0;background:#eff6ff;border-color:#93c5fd;gap:8px;flex-wrap:wrap">
+          <div class="small" style="color:#1e40af">✏️ <b>Editando orçamento <span class="mono">${esc(c.editando_codigo)}</span></b> — ao salvar, atualiza o mesmo código e o mesmo link da Vitrine enviado ao cliente.</div>
+          <button type="button" class="btn xs ghost" onclick="S.cfgStudio.editando_id=null;S.cfgStudio.editando_codigo='';render()">Cancelar edição</button>
+        </div>` : ''}
+        <!-- 0. Briefing da Experiência do Cliente (vai junto p/ Separação, Personalização, Montagem e Expedição!) -->
+        <div class="card" style="padding:12px 14px;margin:0;background:#fffdf7;border-color:#fde68a">
+          <b style="font-size:13.5px;color:#92400e;display:block;margin-bottom:7px">🎯 Briefing da Experiência do Cliente (visível para todo o time)</b>
+          <div class="grid g3" style="gap:8px">
+            <div class="field" style="margin:0;grid-column:span 2">
+              <label>Ocasião / História / Desejo do cliente</label>
+              <input class="input" value="${esc(c.briefing_ocasiao || '')}" placeholder="Ex.: Filha voltando do exterior — surpresa no quarto com balões flutuantes" oninput="S.cfgStudio.briefing_ocasiao=this.value">
+            </div>
+            <div class="field" style="margin:0">
+              <label>Ambiente</label>
+              <select class="input" onchange="S.cfgStudio.briefing_ambiente=this.value">
+                ${['', 'Quarto / Casa', 'Restaurante', 'Salão / Buffet', 'Empresa / Loja', 'Externo / Jardim'].map((am) => `<option value="${esc(am)}" ${(c.briefing_ambiente || '') === am ? 'selected' : ''}>${am || 'Selecione...'}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+        </div>
+
         <!-- 1. Adicionar balões do estoque real em 1 clique -->
         <div class="card" style="padding:14px;margin:0">
           <div class="between" style="margin-bottom:8px">
@@ -8715,12 +9348,41 @@ function renderCatConfigurador() {
                 </div>
               </div>
               <div class="row" style="gap:4px;flex-shrink:0;flex-wrap:wrap">
-                ${p.preco_vazio != null ? `<button type="button" class="btn xs" onclick='addItemCfgStudio(${escJsonAttr({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'vazio', preco_unit: p.preco_vazio, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor })})'>+ Vazio ${brl(p.preco_vazio)}</button>` : ''}
-                ${p.preco_ar != null ? `<button type="button" class="btn xs" onclick='addItemCfgStudio(${escJsonAttr({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'ar', preco_unit: p.preco_ar, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor })})'>+ Ar ${brl(p.preco_ar)}</button>` : ''}
-                ${p.preco_gas != null ? `<button type="button" class="btn xs pri" onclick='addItemCfgStudio(${escJsonAttr({ tipo: 'produto', codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'gas', preco_unit: p.preco_gas, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor })})'>+ Gás ${brl(p.preco_gas)}</button>` : ''}
+                ${p.preco_vazio != null ? `<button type="button" class="btn xs ${p.categoria === 'acessorio' ? 'pri' : ''}" onclick='addItemCfgStudio(${escJsonAttr({ tipo: 'produto', categoria: p.categoria, codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'vazio', preco_unit: p.preco_vazio, preco_gas: p.categoria === 'acessorio' ? null : p.preco_gas, preco_ar: p.categoria === 'acessorio' ? null : p.preco_ar, preco_vazio: p.preco_vazio, pricing_codigo: p.pricing_codigo, gas_litros_un: p.gas_litros_un || 0, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor })})'>+ ${p.categoria === 'acessorio' ? 'Add' : 'Vazio'} ${brl(p.preco_vazio)}</button>` : ''}
+                ${p.categoria !== 'acessorio' && p.preco_ar != null ? `<button type="button" class="btn xs" onclick='addItemCfgStudio(${escJsonAttr({ tipo: 'produto', categoria: p.categoria, codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'ar', preco_unit: p.preco_ar, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, pricing_codigo: p.pricing_codigo, gas_litros_un: p.gas_litros_un || 0, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor })})'>+ Ar ${brl(p.preco_ar)}</button>` : ''}
+                ${p.categoria !== 'acessorio' && p.preco_gas != null ? `<button type="button" class="btn xs pri" onclick='addItemCfgStudio(${escJsonAttr({ tipo: 'produto', categoria: p.categoria, codigo: p.codigo, nome: p.nome, foto_url: p.foto_url, modo: 'gas', preco_unit: p.preco_gas, preco_gas: p.preco_gas, preco_ar: p.preco_ar, preco_vazio: p.preco_vazio, pricing_codigo: p.pricing_codigo, gas_litros_un: p.gas_litros_un || 0, marca: p.marca, linha_tipo: p.linha_tipo, tamanho: p.tamanho, cor: p.cor })})'>+ Gás ${brl(p.preco_gas)}</button>` : ''}
               </div>
             </div>`).join('') || `<div class="small" style="text-align:center;padding:12px">Nenhum balão disponível para esta busca.</div>`}
           </div>` : `<div class="small" style="color:var(--muted)">Digite acima para buscar rápido, ou escolha na aba <b>1. Vitrine</b> / <b>2. Decorações</b> — tudo cai automaticamente aqui.</div>`}
+
+          ${(() => {
+            const servs = pricingByGrupoCfg(['foil_enchimento', 'bubble_deco', 'arcos', 'especiais', 'taxas_entrega']);
+            if (!servs.length) return '';
+            return `<div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)">
+              <div class="small" style="font-weight:700;color:var(--brand);margin-bottom:5px">+ Adicionar Serviço / Enchimento / Arco / Entrega (tabela Pricing ao vivo)</div>
+              <div class="row" style="gap:6px;flex-wrap:wrap">
+                <select class="input" id="cfg-serv-sel" style="flex:1;min-width:220px;font-size:12.5px">
+                  <option value="">Selecione um serviço ou adicional da Central de Pricing...</option>
+                  <optgroup label="✨ Só Enchimento (Balão do Cliente / Foils)">
+                    ${servs.filter((x) => x.grupo === 'foil_enchimento' || x.codigo.startsWith('BUB-ENCH')).map((x) => `<option value="${esc(x.codigo)}">${esc(x.nome)} — ${x.preco_gas != null ? 'Gás ' + brl(x.preco_gas) : ''}${x.preco_ar != null ? (x.preco_gas != null ? ' · ' : '') + 'Ar ' + brl(x.preco_ar) : ''}</option>`).join('')}
+                  </optgroup>
+                  <optgroup label="🫧 Deco Bubbles Montados">
+                    ${servs.filter((x) => x.grupo === 'bubble_deco' && !x.codigo.startsWith('BUB-ENCH')).map((x) => `<option value="${esc(x.codigo)}">${esc(x.nome)} — ${brl(x.preco_gas ?? x.preco_ar)}</option>`).join('')}
+                  </optgroup>
+                  <optgroup label="🌈 Arcos (Espiral 6m e Orgânico por metro)">
+                    ${servs.filter((x) => x.grupo === 'arcos').map((x) => `<option value="${esc(x.codigo)}">${esc(x.nome)} — ${brl(x.preco_ar)}</option>`).join('')}
+                  </optgroup>
+                  <optgroup label="🎁 Especiais (Presente / Revelação / Caixas)">
+                    ${servs.filter((x) => x.grupo === 'especiais').map((x) => `<option value="${esc(x.codigo)}">${esc(x.nome)} — ${brl(x.preco_gas ?? x.preco_ar)}</option>`).join('')}
+                  </optgroup>
+                  <optgroup label="🚚 Taxas de Entrega">
+                    ${servs.filter((x) => x.grupo === 'taxas_entrega').map((x) => `<option value="${esc(x.codigo)}">${esc(x.nome)} — ${brl(x.preco_ar ?? x.preco_gas ?? x.preco_vazio)}</option>`).join('')}
+                  </optgroup>
+                </select>
+                <button type="button" class="btn xs pri" onclick="const el=document.getElementById('cfg-serv-sel');if(el&&el.value)addServicoPricingCfg(el.value,'gas');else toast('Escolha um serviço da lista.','err')">+ Somar ao orçamento</button>
+              </div>
+            </div>`;
+          })()}
         </div>
 
         <!-- 2. Itens no orçamento com troca rápida de Gás / Ar / Vazio e quantidade -->
@@ -8753,20 +9415,59 @@ function renderCatConfigurador() {
             </div>`).join('')}
           </div>` : `<div style="text-align:center;padding:20px;color:var(--muted);background:#f8fafc;border-radius:10px;border:1px dashed var(--line-2)">
             <b>Nenhum balão adicionado ainda</b>
-            <div class="small" style="margin-top:4px">Busque um balão acima ou clique em <b>+ Vazio / + Ar / + Gás</b> na aba <b>1. Vitrine</b>.</div>
+            <div class="small" style="margin-top:4px">Busque um balão acima ou selecione na Vitrine do Catálogo.</div>
           </div>`}
+          ${(() => {
+            const sugs = [];
+            const temNumLet = (c.itens || []).some((x) => String(x.codigo || '').startsWith('NUM') || String(x.codigo || '').startsWith('LET'));
+            const temLatex = (c.itens || []).some((x) => /latex|látex/i.test(`${x.nome} ${x.linha_tipo}`));
+            if (!c.personalizacao) {
+              const pVin = pricingByCodCfg('PERS-BUB-24-L') || pricingByGrupoCfg(['personalizacao'])[0];
+              sugs.push({ lbl: `✨ Personalizar com frase (${pVin ? '+' + brl(pVin.preco_ar ?? pVin.preco_gas) : '+vinil'})`, act: `S.cfgStudio.personalizacao=true;selecionarPersPricingCfg('${escJs(pVin?.codigo || 'PERS-BUB-24-L')}',1)` });
+            }
+            if (!c.base_codigo) {
+              const pBas = pricingByCodCfg('BASE-05-LISO') || pricingByGrupoCfg(['bases'])[0];
+              if (pBas) sugs.push({ lbl: `🎀 + Base Decorativa (${brl(pBas.preco_ar)})`, act: `selecionarBasePricingCfg('${escJs(pBas.codigo)}')` });
+            }
+            if (!temNumLet) {
+              sugs.push({ lbl: '🔤 + Letras / Números 40" (ex.: BEM-VINDA / Idade)', act: `buscarProdutosCfgStudio({cat:'numero_letra',q:''})` });
+            }
+            if (!temLatex) {
+              sugs.push({ lbl: '🎈 + Balões Látex 11" p/ teto/ambiente', act: `buscarProdutosCfgStudio({cat:'latex_liso',q:'11'})` });
+            }
+            if (!sugs.length) return '';
+            return `<div style="margin-top:10px;padding:9px 11px;border-radius:10px;background:#f0f9ff;border:1px solid #bae6fd">
+              <div class="small" style="font-weight:700;color:#0369a1;margin-bottom:5px">💡 Sugestões do Consultor para enriquecer a experiência & aumentar o mix:</div>
+              <div class="row" style="gap:5px;flex-wrap:wrap">
+                ${sugs.map((s) => `<button type="button" class="btn xs" style="background:#fff;border-color:#7dd3fc;color:#0369a1;font-weight:600" onclick="${s.act}">${s.lbl}</button>`).join('')}
+              </div>
+            </div>`;
+          })()}
         </div>
 
-        <!-- 3. Personalização opcional (Vinil + 88 Fontes ao vivo) -->
+        <!-- 3. Personalização opcional (puxando tabela real do Pricing + 88 Fontes ao vivo) -->
         <div class="card" style="padding:14px;margin:0">
           <div class="between">
             <label class="row" style="cursor:pointer;gap:8px;font-weight:700;font-size:14px;color:var(--brand)">
-              <input type="checkbox" style="width:17px;height:17px;accent-color:var(--brand)" ${c.personalizacao ? 'checked' : ''} onchange="S.cfgStudio.personalizacao=this.checked;render()">
-              3. Vai personalização no balão? (Vinil / Adesivo)
+              <input type="checkbox" style="width:17px;height:17px;accent-color:var(--brand)" ${c.personalizacao ? 'checked' : ''} onchange="S.cfgStudio.personalizacao=this.checked;if(this.checked)selecionarPersPricingCfg(S.cfgStudio.pers_codigo,S.cfgStudio.pers_lados||1);else render()">
+              3. Vai personalização no balão? (Vinil / Desenho · Pricing)
             </label>
             ${c.personalizacao ? `<span class="badge ok">+ ${brl(c.valor_pers)}</span>` : `<span class="small">Opcional</span>`}
           </div>
           ${c.personalizacao ? `<div style="margin-top:12px">
+            ${(() => {
+              const persLista = pricingByGrupoCfg(['personalizacao']);
+              return `<div class="grid g3" style="gap:8px;margin-bottom:8px">
+                <div class="field" style="margin:0;grid-column:span 2"><label>Tipo de personalização (Central de Pricing)</label>
+                  <select class="input" onchange="selecionarPersPricingCfg(this.value,null)">
+                    ${persLista.map((pr) => `<option value="${esc(pr.codigo)}" ${c.pers_codigo === pr.codigo ? 'selected' : ''}>${esc(pr.nome)} — ${brl(pr.preco_ar ?? pr.preco_gas)}</option>`).join('') || `<option value="">Personalização padrão</option>`}
+                  </select>
+                </div>
+                <div class="field" style="margin:0"><label>Qtd lados / aplic.</label>
+                  <input class="input num" type="number" min="1" max="10" step="1" value="${c.pers_lados || 1}" oninput="selecionarPersPricingCfg(null,this.value)">
+                </div>
+              </div>`;
+            })()}
             <div class="grid g2" style="gap:8px;margin-bottom:8px">
               <div class="field" style="margin:0"><label>Frase no balão</label><input class="input" value="${esc(c.texto)}" placeholder="Ex.: Parabéns Ana!" oninput="S.cfgStudio.texto=this.value;document.querySelectorAll('.cfg-fprev').forEach(el=>el.textContent=this.value||'Parabéns Ana!')"></div>
               <div class="field" style="margin:0"><label>Valor personalização (R$)</label><input class="input num" type="number" step="0.10" value="${c.valor_pers}" oninput="S.cfgStudio.valor_pers=Number(this.value)||0;render()"></div>
@@ -8790,26 +9491,40 @@ function renderCatConfigurador() {
           </div>` : ''}
         </div>
 
-        <!-- 4. Dados do cliente + Fechamento ORC -->
+        <!-- 4. Base / Acabamento (Pricing) & Dados do cliente -->
         <div class="card" style="padding:14px;margin:0">
-          <b style="font-size:14px;color:var(--brand);display:block;margin-bottom:8px">4. Acabamento & Dados do cliente</b>
+          <b style="font-size:14px;color:var(--brand);display:block;margin-bottom:8px">4. Base / Acabamento (Pricing) & Dados do cliente</b>
           <div class="grid g3" style="gap:8px;margin-bottom:10px">
-            <div class="field" style="margin:0"><label>Acabamento / Base</label>
-              <select class="input" onchange="S.cfgStudio.acabamento=this.value">
-                ${['Pesinho decorativo + fitilhos', 'Base de látex 5"', 'Base de látex 11" com peso', 'Estrutura de arco', 'Vareta topo de bolo', 'Caixa surpresa', 'Sem base / avulso'].map((a) => `<option value="${esc(a)}" ${c.acabamento === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
+            <div class="field" style="margin:0"><label>Base / Estrutura (puxa do Pricing)</label>
+              <select class="input" onchange="selecionarBasePricingCfg(this.value)">
+                <option value="" ${!c.base_codigo ? 'selected' : ''}>Pesinho + fitilhos padrão (Incluso · R$ 0,00)</option>
+                ${(() => {
+                  const bases = pricingByGrupoCfg(['bases']);
+                  const topos = pricingByGrupoCfg(['topo_bolo']);
+                  return `
+                    ${bases.length ? `<optgroup label="🎀 Bases de Balões">${bases.map((b) => `<option value="${esc(b.codigo)}" ${c.base_codigo === b.codigo ? 'selected' : ''}>${esc(b.nome)} (+${brl(b.preco_ar)})</option>`).join('')}</optgroup>` : ''}
+                    ${topos.length ? `<optgroup label="🎂 Topos de Bolo">${topos.map((b) => `<option value="${esc(b.codigo)}" ${c.base_codigo === b.codigo ? 'selected' : ''}>${esc(b.nome)} (+${brl(b.preco_ar)})</option>`).join('')}</optgroup>` : ''}`;
+                })()}
               </select>
             </div>
             <div class="field" style="margin:0"><label>Nome do cliente</label><input class="input" value="${esc(c.cliente_nome)}" placeholder="Opcional" oninput="S.cfgStudio.cliente_nome=this.value"></div>
             <div class="field" style="margin:0"><label>WhatsApp</label><input class="input" value="${esc(c.cliente_telefone)}" placeholder="(41) 99999-9999" oninput="S.cfgStudio.cliente_telefone=this.value"></div>
           </div>
+
+          ${S.eu?.gestao && (c.itens.length || tot.subBase > 0 || tot.subPers > 0) ? `<div style="background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:8px 11px;margin-bottom:10px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px">
+            <span>🔒 <b>Raio-X Gestão:</b> Hélio estimado <b class="mono">${tot.gasLitrosTotal} L</b> (${brl(tot.custoGasTotal)})</span>
+            ${tot.temCusto ? `<span>Custo est.: <b class="mono">${brl(tot.custoTotal)}</b> · Lucro: <b class="mono" style="color:var(--ok)">${brl(tot.lucroEst)}</b> · <span class="badge ${tot.margemPct < 0 ? 'err' : tot.margemPct < 35 ? 'warn' : 'ok'}" style="font-size:10.5px">Margem ${tot.margemPct != null ? tot.margemPct.toFixed(0) : 0}%</span></span>` : ''}
+          </div>` : ''}
+
           <div class="cfg-price-bar" style="border-radius:12px;flex-wrap:wrap;gap:10px">
             <div>
               <div style="font-size:11px;opacity:.85;text-transform:uppercase">Total estimado do orçamento</div>
               <div class="mono" style="font-size:24px;font-weight:800">${brl(tot.total)}</div>
+              ${(tot.subBase > 0 || tot.subPers > 0) ? `<div style="font-size:11px;opacity:.85">Itens ${brl(tot.subItens)}${tot.subBase > 0 ? ' + Base ' + brl(tot.subBase) : ''}${tot.subPers > 0 ? ' + Vinil ' + brl(tot.subPers) : ''}</div>` : ''}
             </div>
             <div class="row" style="gap:8px;flex-wrap:wrap">
-              <button type="button" class="btn sm" style="background:#f58220;color:#fff;border:0;font-weight:800" ${!c.itens.length ? 'disabled' : ''} onclick="salvarConfiguradorParaCliente(false)">📋 Salvar Orçamento (ORC)</button>
-              ${(S.eu?.gestao || ['estoque', 'operacao', 'coordenacao'].includes(S.eu?.funcao)) ? `<button type="button" class="btn sm" style="background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.35);font-weight:700" ${!c.itens.length ? 'disabled' : ''} onclick="salvarConfiguradorParaCliente(true)">🚀 Efetivar Pedido → Separação</button>` : ''}
+              <button type="button" class="btn sm" style="background:#f58220;color:#fff;border:0;font-weight:800" ${!(c.itens.length || c.base_codigo) ? 'disabled' : ''} onclick="salvarConfiguradorParaCliente(false)">${c.editando_id ? `💾 Atualizar ${esc(c.editando_codigo)}` : '📋 Salvar Orçamento'}</button>
+              ${(S.eu?.gestao || ['estoque', 'operacao', 'coordenacao'].includes(S.eu?.funcao)) ? `<button type="button" class="btn sm" style="background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.35);font-weight:700" ${!(c.itens.length || c.base_codigo) ? 'disabled' : ''} onclick="salvarConfiguradorParaCliente(true)">🚀 Efetivar Pedido → Separação</button>` : ''}
             </div>
           </div>
         </div>
@@ -9092,7 +9807,7 @@ function anexarFotoRefCfg(inp) {
 
 async function salvarConfiguradorParaCliente(irDiretoProducao = false) {
   const c = S.cfgStudio;
-  if (!c.itens.length) return toast('Selecione pelo menos 1 balão antes de gerar o orçamento.', 'err');
+  if (!c.itens.length && !c.base_codigo) return toast('Selecione pelo menos 1 balão ou serviço antes de salvar o orçamento.', 'err');
   const snapTel = c.cliente_telefone || '';
   const snapNome = c.cliente_nome || '';
   const snapImg = c.imagem_ia || '';
@@ -9100,8 +9815,18 @@ async function salvarConfiguradorParaCliente(irDiretoProducao = false) {
   const snapFonte = c.personalizacao ? Number(c.fonte_numero) : null;
   const snapTexto = c.personalizacao ? (c.texto || '') : '';
   const snapCor = c.personalizacao ? (c.cor_vinil || '') : '';
+  const itensEnvio = c.itens.map((x) => ({ tipo: x.tipo || 'produto', codigo: x.codigo, qtd: x.qtd, modo: x.modo }));
+  if (c.base_codigo) {
+    itensEnvio.push({ tipo: 'pricing', codigo: c.base_codigo, qtd: 1, modo: 'ar' });
+  }
+  const obsPartes = [];
+  if (c.briefing_ocasiao) obsPartes.push(`🎯 ${c.briefing_ocasiao.trim()}`);
+  if (c.briefing_ambiente) obsPartes.push(`Ambiente: ${c.briefing_ambiente}`);
+  if (c.acabamento) obsPartes.push(`Acabamento: ${c.acabamento}`);
+  const obsFinal = obsPartes.join(' · ') || null;
+  const editId = c.editando_id || null;
   try {
-    const r = await api('/api/catalogo/selecoes', {
+    const r = await api(editId ? `/api/catalogo/selecoes/${editId}` : '/api/catalogo/selecoes', {
       method: 'POST',
       body: {
         titulo: `${c.formato}${snapNome ? ' · ' + snapNome : ''}`,
@@ -9112,15 +9837,21 @@ async function salvarConfiguradorParaCliente(irDiretoProducao = false) {
         cor_personalizacao: snapCor || null,
         valor_personalizacao: snapPers ? Number(c.valor_pers) || 0 : 0,
         imagem_ia: snapImg || null,
-        obs: c.acabamento || null,
-        itens: c.itens.map((x) => ({ tipo: x.tipo || 'produto', codigo: x.codigo, qtd: x.qtd, modo: x.modo })),
+        obs: obsFinal,
+        itens: itensEnvio,
       },
     });
     // Limpa a montagem atual imediatamente para nunca deixar barra flutuante presa!
     c.itens.length = 0;
+    c.editando_id = null;
+    c.editando_codigo = '';
+    c.base_codigo = '';
+    c.briefing_ocasiao = '';
+    c.briefing_ambiente = '';
+    c.acabamento = 'Pesinho decorativo + fitilhos (incluso)';
     c.imagem_ia = '';
     S.catSelecoesData = null;
-    toast(`Orçamento ${r.codigo} salvo!`, 'ok');
+    toast(editId ? `Orçamento ${r.codigo} atualizado (mesmo link da Vitrine)!` : `Orçamento ${r.codigo} salvo!`, 'ok');
 
     if (irDiretoProducao) {
       return abrirModalEfetivarProducao({
@@ -9134,7 +9865,7 @@ async function salvarConfiguradorParaCliente(irDiretoProducao = false) {
       });
     }
 
-    const podeProd = S.eu?.gestao || ['estoque', 'operacao', 'coordenacao'].includes(S.eu?.funcao);
+    const podeProd = S.eu?.gestao || ['estoque', 'operacao', 'coordenacao', 'vendas', 'comercial'].includes(S.eu?.funcao);
     abrirModal(`
       <div class="dh"><h3>Orçamento ${esc(r.codigo)} pronto!</h3><button class="btn xs ghost" onclick="fecharModal();ir('producao','orcamentos')">Fechar</button></div>
       <div class="db">
@@ -9158,7 +9889,7 @@ async function salvarConfiguradorParaCliente(irDiretoProducao = false) {
 }
 
 async function abrirModalEfetivarProducao(orc) {
-  const podeProd = S.eu?.gestao || ['estoque', 'operacao', 'coordenacao'].includes(S.eu?.funcao);
+  const podeProd = S.eu?.gestao || ['estoque', 'operacao', 'coordenacao', 'vendas', 'comercial'].includes(S.eu?.funcao);
   if (!podeProd) {
     return toast('Informe o código ' + orc.codigo + ' no pedido do Gestor para o Estoque enviar à Produção.', 'ok');
   }
@@ -9170,22 +9901,20 @@ async function abrirModalEfetivarProducao(orc) {
     ? clientes.find((cl) => String(cl.nome || '').toLowerCase().includes(String(orc.cliente_nome).toLowerCase()))
     : null;
   const hoje = hojeIso();
+  const precisaPersIni = Boolean(orc.texto_personalizacao || orc.fonte_numero);
   abrirModal(`
     <div class="dh">
-      <div><h3>🚀 Efetivar Pedido → Produção</h3><div class="small">Vincula o orçamento <b class="mono">${esc(orc.codigo)}</b> ao Nº do pedido no Gestor e envia direto para a esteira Kanban</div></div>
+      <div><h3>🚀 Enviar Pedido p/ Álvaro (Separação)</h3><div class="small">Checklist obrigatório do vendedor · vincula <b class="mono">${esc(orc.codigo)}</b> ao Nº do Gestor e envia direto para a fila do Álvaro</div></div>
       <button class="btn xs ghost" onclick="fecharModal()">Fechar</button>
     </div>
     <form class="db" onsubmit="event.preventDefault();confirmarEfetivarProducao(this)">
       <input type="hidden" name="decoracao_codigo" value="${esc(orc.codigo)}">
-      <input type="hidden" name="fonte_numero" value="${esc(orc.fonte_numero || '')}">
-      <input type="hidden" name="texto_personalizacao" value="${esc(orc.texto_personalizacao || '')}">
-      <input type="hidden" name="cor_personalizacao" value="${esc(orc.cor_personalizacao || '')}">
       <div class="card" style="background:#f0f9ff;border-color:#bae6fd;padding:10px 12px;margin-bottom:12px">
         <div class="between" style="gap:8px;flex-wrap:wrap">
           <div><b class="mono" style="color:var(--brand)">${esc(orc.codigo)}</b> · <b>${esc(orc.titulo || 'Decoração / Balão Cheio')}</b></div>
           <span class="badge ok">${brl(orc.valor_total || 0)}</span>
         </div>
-        ${orc.texto_personalizacao ? `<div class="small" style="margin-top:4px">✍ Personalização: <b>"${esc(orc.texto_personalizacao)}"</b>${orc.fonte_numero ? ` · Fonte #${orc.fonte_numero}` : ''}${orc.cor_personalizacao ? ` · Vinil ${esc(orc.cor_personalizacao)}` : ''}</div>` : ''}
+        <div class="small" style="margin-top:4px;color:#0c4a6e">Fluxo automático: <b>Vendedor → Álvaro (Separação/Cilindro) → Matheus (Personalização) → Josué (Montagem) → Wagner (Expedição)</b></div>
       </div>
       <div class="grid g2" style="gap:10px">
         <div class="field"><label>Nº do Pedido no Gestor *</label><input class="input mono" name="pedido_gestor" required placeholder="Ex.: G-5240" autofocus></div>
@@ -9195,56 +9924,88 @@ async function abrirModalEfetivarProducao(orc) {
             ${clientes.map((cl) => `<option value="${cl.id}" ${matchCli?.id === cl.id ? 'selected' : ''}>${esc(cl.nome)}${cl.bairro ? ' · ' + esc(cl.bairro) : ''}</option>`).join('')}
           </select>
         </div>
-        <div class="field"><label>Como o cliente vai receber?</label>
-          <select class="input" name="modalidade_expedicao">
+        <div class="field"><label>Como o cliente vai receber? *</label>
+          <select class="input" name="modalidade_expedicao" required>
             <option value="retirada_loja">🏪 Retirada na Loja (Balcão · Isento)</option>
             <option value="uber_app">🚗 Uber Flash / App (Cliente chama)</option>
-            <option value="entrega_play">🚚 Entrega Play Balão (R$ 44 CWB / R$ 54 RMC)</option>
+            <option value="entrega_play">🚚 Entrega Play Balão · Wagner (R$ 44 CWB / R$ 54 RMC)</option>
           </select>
         </div>
         <div class="grid g2" style="gap:6px">
-          <div class="field"><label>Data entrega</label><input class="input" type="date" name="data_entrega_prevista" value="${hoje}"></div>
-          <div class="field"><label>Hora</label><input class="input" type="time" name="hora_entrega_prevista" value="14:00"></div>
+          <div class="field"><label>Data entrega *</label><input class="input" type="date" name="data_entrega_prevista" value="${hoje}" required></div>
+          <div class="field"><label>Horário *</label><input class="input" type="time" name="hora_entrega_prevista" value="14:00" required></div>
+        </div>
+      </div>
+      <div class="card" style="padding:9px 11px;margin:6px 0 8px;background:#fffbeb;border-color:#fde68a">
+        <label class="row small" style="cursor:pointer;font-weight:700;margin:0"><input type="checkbox" name="precisa_personalizacao" ${precisaPersIni ? 'checked' : ''} onchange="document.getElementById('ef-pers-box').style.display=this.checked?'grid':'none'"> ✍ Tem personalização em vinil (Matheus)</label>
+        <div id="ef-pers-box" class="grid g3" style="gap:8px;margin-top:8px;display:${precisaPersIni ? 'grid' : 'none'}">
+          <div class="field" style="margin:0"><label style="font-size:11.5px">Texto exato *</label><input class="input" name="texto_personalizacao" value="${esc(orc.texto_personalizacao || '')}" placeholder="Ex.: Parabéns Maria!"></div>
+          <div class="field" style="margin:0"><label style="font-size:11.5px">Fonte Nº (1–88)</label><input class="input mono" type="number" min="1" max="88" name="fonte_numero" value="${esc(orc.fonte_numero || '')}" placeholder="Ex.: 31"></div>
+          <div class="field" style="margin:0"><label style="font-size:11.5px">Cor do vinil</label><input class="input" name="cor_personalizacao" value="${esc(orc.cor_personalizacao || '')}" placeholder="Ex.: Dourado"></div>
+        </div>
+      </div>
+      <div class="card" style="padding:9px 11px;margin:6px 0 8px;background:#f0f9ff;border-color:#bae6fd">
+        <label class="row small" style="cursor:pointer;font-weight:700;margin:0"><input type="checkbox" name="tem_gas" onchange="document.getElementById('ef-gas-box').style.display=this.checked?'block':'none'"> 🔵 Vai cilindro de gás hélio neste mesmo pedido? (Álvaro vincula e só libera p/ Wagner c/ contrato assinado)</label>
+        <div id="ef-gas-box" style="display:none;margin-top:8px">
+          <select class="input" name="capacidade_solicitada">
+            <option value="">Selecione o tamanho do cilindro p/ o Álvaro separar...</option>
+            <option value="K50">K50 · Kit 50 (0,5 m³)</option>
+            <option value="G">G (1,0 m³)</option>
+            <option value="PC">PC (1,5 m³)</option>
+            <option value="PP">PP (2,2 m³)</option>
+            <option value="Q">Q (2,8 m³)</option>
+            <option value="R">R (5,3 m³)</option>
+            <option value="T">T (7,8 m³)</option>
+          </select>
         </div>
       </div>
       <label class="row small" style="cursor:pointer;font-weight:700;margin:6px 0"><input type="checkbox" name="leva_baloes_vazios" onchange="document.getElementById('ef-vaz-box').style.display=this.checked?'block':'none'"> Também leva pacotes / balões vazios do Gestor</label>
       <div id="ef-vaz-box" style="display:none;margin-bottom:8px"><input class="input" name="descricao_vazios" placeholder="Ex.: 2 pcts látex 11&quot; pérola + fitilho"></div>
-      <div class="small" style="background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0">
-        <b>Vai cilindro de gás neste mesmo pedido?</b> <button type="button" class="btn xs" style="margin-left:6px" onclick="fecharModal();iniciarFluxo('entrega',{tem_gas:true,tem_decoracao:true,decoracao_codigo:'${escJs(orc.codigo)}'})">Abrir OS completa com Cilindro + Decoração →</button>
-      </div>
+      <div class="field" style="margin-top:6px"><label>Observações p/ Álvaro / Matheus / Josué</label><input class="input" name="instrucoes_montagem" placeholder="Ex.: Cores exatas, horário do evento, cuidados no transporte..."></div>
       <div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px">
         <button type="button" class="btn sm ghost" onclick="fecharModal()">Cancelar</button>
-        <button class="btn sm pri">Confirmar e Enviar para Produção →</button>
+        <button class="btn sm pri">Confirmar e Enviar p/ Álvaro →</button>
       </div>
     </form>`, { wide: true });
 }
 
 async function confirmarEfetivarProducao(f) {
   const b = Object.fromEntries(new FormData(f).entries());
+  const temGas = Boolean(b.tem_gas);
+  const precisaPers = Boolean(b.precisa_personalizacao || b.texto_personalizacao || b.fonte_numero);
+  if (precisaPers && !String(b.texto_personalizacao || '').trim()) {
+    return toast('Informe o texto exato da personalização para o Matheus.', 'err');
+  }
+  if (temGas && !String(b.capacidade_solicitada || '').trim()) {
+    return toast('Selecione o tamanho do cilindro de gás para o Álvaro separar.', 'err');
+  }
   try {
     const r = await api('/api/os/unificada', {
       method: 'POST',
       body: {
-        tem_gas: false,
+        tem_gas: temGas,
         tem_decoracao: true,
+        checklist_vendedor: true,
+        capacidade_solicitada: temGas ? b.capacidade_solicitada : null,
         canal: (b.modalidade_expedicao || 'retirada_loja') === 'retirada_loja' ? 'balcao' : 'rota',
         modalidade_expedicao: b.modalidade_expedicao || 'retirada_loja',
         cliente_id: Number(b.cliente_id),
         pedido_gestor: b.pedido_gestor,
         decoracao_codigo: b.decoracao_codigo,
-        precisa_personalizacao: Boolean(b.texto_personalizacao || b.fonte_numero),
+        precisa_personalizacao: precisaPers,
         fonte_numero: b.fonte_numero ? Number(b.fonte_numero) : null,
         texto_personalizacao: b.texto_personalizacao || null,
         cor_personalizacao: b.cor_personalizacao || null,
         leva_baloes_vazios: Boolean(b.leva_baloes_vazios),
         descricao_vazios: b.descricao_vazios || null,
+        instrucoes_montagem: b.instrucoes_montagem || null,
         data_entrega_prevista: b.data_entrega_prevista || null,
         hora_entrega_prevista: b.hora_entrega_prevista || null,
       },
     });
     fecharModal();
     S.prodSub = 'esteira';
-    toast(`Orçamento ${b.decoracao_codigo} avançou para Separação (${r.os_numero})!`, 'ok');
+    toast(`Pedido ${b.pedido_gestor} (${r.os_numero}) enviado para a fila do Álvaro!`, 'ok');
     await carregarProducao();
     if (S.aba !== 'producao') ir('producao', 'esteira');
   } catch (e) { toast(e.message, 'err'); }
@@ -9254,6 +10015,70 @@ function verImagemAmpliada(url, titulo) {
   abrirModal(`
     <div class="dh"><h3>${esc(titulo || 'Visualização')}</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <div class="db" style="text-align:center"><img src="${esc(url)}" style="max-width:100%;max-height:76vh;border-radius:10px"></div>`, { wide: true, sub: true });
+}
+
+function editarOrcamentoCfg(selId) {
+  const s = (S.catSelecoesData?.itens || []).find((x) => Number(x.id) === Number(selId));
+  if (!s) return toast('Orçamento não encontrado.', 'err');
+  if (s.efetivado) return toast(`O orçamento ${s.codigo} já foi efetivado em produção.`, 'err');
+  const c = S.cfgStudio;
+  c.editando_id = s.id;
+  c.editando_codigo = s.codigo;
+  c.cliente_nome = s.cliente_nome || '';
+  c.cliente_telefone = s.cliente_telefone || '';
+  const fmtTit = String(s.titulo || '').split(' · ')[0].trim();
+  if (['Buquê', 'Centro de Mesa', 'Deco Bubble', 'Bolha Personalizada', 'Arco Orgânico', 'Topo de Bolo'].includes(fmtTit)) {
+    c.formato = fmtTit;
+  }
+  c.personalizacao = Boolean(s.texto_personalizacao || s.fonte_numero);
+  c.texto = s.texto_personalizacao || 'Parabéns Ana!';
+  c.fonte_numero = s.fonte_numero || 31;
+  c.cor_vinil = s.cor_personalizacao || 'Dourado';
+  const corMatch = CORES_VINIL.find((cv) => cv.nome === c.cor_vinil);
+  c.cor_hex = corMatch ? corMatch.hex : '#c59217';
+  c.imagem_ia = s.tem_imagem_ia ? (s.imagem_preview || '') : '';
+  c.base_codigo = '';
+  c.itens = [];
+  for (const it of (s.itens || [])) {
+    if (it.tipo === 'pricing' && (it.grupo === 'bases' || it.grupo === 'topo_bolo')) {
+      c.base_codigo = it.codigo;
+      c.acabamento = it.nome;
+    } else {
+      const prRef = it.pricing_codigo ? pricingByCodCfg(it.pricing_codigo) : (it.tipo === 'pricing' ? pricingByCodCfg(it.codigo) : null);
+      const isAcess = it.categoria === 'acessorio';
+      const unitCalc = Number(it.preco_unit) || (Number(it.qtd) > 0 ? Number((Number(it.subtotal || 0) / Number(it.qtd)).toFixed(2)) : 0);
+      c.itens.push({
+        tipo: it.tipo || 'produto',
+        categoria: it.categoria,
+        codigo: it.codigo,
+        nome: it.nome,
+        foto_url: it.foto_url || null,
+        modo: isAcess ? 'vazio' : (it.modo || 'ar'),
+        qtd: Number(it.qtd) || 1,
+        preco_unit: unitCalc,
+        preco_vazio: it.preco_vazio ?? (prRef?.preco_vazio ?? (it.modo === 'vazio' ? unitCalc : null)),
+        preco_ar: isAcess ? null : (it.preco_ar ?? (prRef?.preco_ar ?? (it.modo === 'ar' ? unitCalc : null))),
+        preco_gas: isAcess ? null : (it.preco_gas ?? (prRef?.preco_gas ?? (it.modo === 'gas' ? unitCalc : null))),
+        pricing_codigo: it.pricing_codigo || null,
+        gas_litros_un: Number(it.gas_litros_un || prRef?.gas_litros_un || 0),
+        marca: it.marca,
+        linha_tipo: it.linha_tipo,
+        tamanho: it.tamanho,
+        cor: it.cor,
+      });
+    }
+  }
+  const subIt = (s.itens || []).reduce((acc, x) => acc + (Number(x.subtotal) || 0), 0);
+  const diffPers = Math.max(0, Number((Number(s.valor_total || 0) - subIt).toFixed(2)));
+  if (c.personalizacao && diffPers > 0) c.valor_pers = diffPers;
+  const obsRaw = String(s.obs || '');
+  const ambMatch = obsRaw.match(/Ambiente:\s*([^·]+)/);
+  c.briefing_ambiente = ambMatch ? ambMatch[1].trim() : '';
+  c.briefing_ocasiao = obsRaw.replace(/^🎯\s*/, '').split(' · Ambiente:')[0].split(' · Acabamento:')[0].trim();
+  S.prodSub = 'orcamento';
+  if (S.aba !== 'producao') ir('producao', 'orcamento');
+  else render();
+  toast(`Editando ${s.codigo} — ajuste e clique em Atualizar!`, 'ok');
 }
 
 function renderCatSelecoes() {
@@ -9279,10 +10104,11 @@ function renderCatSelecoes() {
           <div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">
             <button class="btn xs" onclick="copiar('${escJs(s.codigo)}','Código ${escJs(s.codigo)} copiado p/ o Gestor!')">Copiar código</button>
             <button class="btn xs" onclick="window.open('/vitrine/${escJs(s.token)}','_blank')">Abrir vitrine</button>
+            ${!s.efetivado ? `<button class="btn xs" onclick="editarOrcamentoCfg(${s.id})">✏️ Editar</button>` : ''}
             <button class="btn xs" onclick="abrirWhatsApp('${escJs(s.cliente_telefone || '')}','Olá! Segue a seleção de balões (${escJs(s.codigo)}): '+location.origin+'/vitrine/${escJs(s.token)}','${escJs(s.cliente_nome || '')}')">${IC.send} WhatsApp</button>
             ${s.efetivado
               ? `<button class="btn xs ok" onclick="S.prodSub='esteira';render()">Ver na Esteira →</button>`
-              : ((S.eu?.gestao || ['estoque', 'operacao', 'coordenacao'].includes(S.eu?.funcao)) ? `<button class="btn xs pri" onclick='abrirModalEfetivarProducao(${escJsonAttr({ codigo: s.codigo, titulo: s.titulo, valor_total: s.valor_total, cliente_nome: s.cliente_nome || '', fonte_numero: s.fonte_numero || null, texto_personalizacao: s.texto_personalizacao || '', cor_personalizacao: s.cor_personalizacao || '' })})'>🚀 Efetivar → Separação</button>` : '')}
+              : ((S.eu?.gestao || ['estoque', 'operacao', 'coordenacao', 'vendas', 'comercial'].includes(S.eu?.funcao)) ? `<button class="btn xs pri" onclick='abrirModalEfetivarProducao(${escJsonAttr({ codigo: s.codigo, titulo: s.titulo, valor_total: s.valor_total, cliente_nome: s.cliente_nome || '', fonte_numero: s.fonte_numero || null, texto_personalizacao: s.texto_personalizacao || '', cor_personalizacao: s.cor_personalizacao || '' })})'>🚀 Enviar p/ Álvaro</button>` : '')}
           </div>
         </div>
       `).join('') || `<div class="card empty"><b>Nenhum orçamento gerado ainda</b>Escolha balões na aba <b>1. Produtos</b> e finalize em <b>3. Minha Montagem</b> para gerar o link do cliente.</div>`}
@@ -9315,7 +10141,7 @@ function abrirModalSelecaoCliente(imagemIaPre = '') {
       <div class="field"><label>Observações</label><input class="input" name="obs" placeholder="Ex.: Retirada sábado às 10h"></div>
       <div class="row" style="justify-content:flex-end;gap:8px;margin-top:8px">
         <button type="button" class="btn sm ghost" onclick="fecharModal()">Cancelar</button>
-        <button class="btn sm pri">Gerar código ORC e link ✓</button>
+        <button class="btn sm pri">Salvar orçamento e gerar link ✓</button>
       </div>
     </form>`, { wide: true });
 }
@@ -9370,60 +10196,47 @@ async function carregarProducao() {
       (!isPers && !isMont) ? api('/api/contratos') : Promise.resolve(null),
       (!isPers && !isMont) ? api('/api/gestao-vista') : Promise.resolve(null),
       (!isPers && !isMont) ? api('/api/logistica?incluir_producao=1') : Promise.resolve(null),
+      (!isPers && !isMont && !S.catPricingAll) ? api('/api/pricing') : Promise.resolve(null),
     ];
-    const [pr, se, fo, ct, gv, lg] = await Promise.allSettled(reqs);
+    const [pr, se, fo, ct, gv, lg, prAll] = await Promise.allSettled(reqs);
     if (pr.status === 'fulfilled') S.prodData = pr.value;
     if (se.status === 'fulfilled' && se.value) S.catSelecoesData = se.value;
     if (fo.status === 'fulfilled' && fo.value) S.catFontesData = fo.value;
     if (ct.status === 'fulfilled' && ct.value) S.ctrDados = ct.value;
     if (gv.status === 'fulfilled' && gv.value) { S.gvData = gv.value; S.cilData = gv.value; S.tipos = gv.value.tipos || S.tipos; }
     if (lg.status === 'fulfilled' && lg.value) S.prodLogi = lg.value;
+    if (prAll.status === 'fulfilled' && prAll.value) S.catPricingAll = prAll.value;
     render();
   } catch (e) { toast(e.message, 'err'); }
 }
 
-function renderBannerUsoInterno(compacto = false) {
-  const cils = S.gvData?.cilindros || S.cilData?.cilindros || [];
-  const ativosUI = cils.filter((c) => c.situacao_com === 'uso_interno' && c.condicao_op !== 'baixado');
-  const podeEst = S.eu?.gestao || ['estoque', 'operacao'].includes(S.eu?.funcao);
-  return `<div class="card" style="padding:${compacto ? '9px 12px' : '10px 14px'};margin-bottom:12px;background:#f5f3ff;border-color:#ddd6fe">
-    <div class="between" style="gap:8px;flex-wrap:wrap">
-      <div style="min-width:0">
-        <b style="color:#5b21b6;font-size:13px">🎈 Gás Hélio p/ Balões Cheios · Cilindro de Uso Interno</b>
-        <div class="small" style="color:#4c1d95;margin-top:2px">
-          ${ativosUI.length
-            ? ativosUI.map((c) => `<b class="mono">${esc(c.codigo)}</b> (${esc(tipoLabel(c))} · ${c.gas_info?.gas_aferido_m3 != null ? numBR(c.gas_info.gas_aferido_m3) + ' m³' : lbl(c.condicao_op)})`).join(' · ')
-            : 'Nenhum cilindro ativo em Uso Interno no momento — o hélio dos balões cheios baixa sempre do cilindro de uso interno da loja (separado dos cilindros de locação).'}
-        </div>
-      </div>
-      ${podeEst ? `<div class="row" style="gap:6px;flex-wrap:wrap">
-        ${ativosUI.length
-          ? `<button type="button" class="btn xs" style="border-color:#c4b5fd;color:#5b21b6" onclick="abrirModalEncerrarUsoInterno('${escJs(ativosUI[0].codigo)}')">📏 Aferir bar / Trocar</button>`
-          : `<button type="button" class="btn xs pri" style="background:#6d28d9;border:0" onclick="abrirModalUsoInterno()">+ Ativar Uso Interno</button>`}
-      </div>` : ''}
-    </div>
-  </div>`;
-}
-
-function cardKanbanProd(p, colTipo, isPers, isMont) {
+function cardKanbanProd(p, colTipo, isPers, isMont, bloqueadoEtapaAnterior = false) {
   const isVendas = !S.eu?.gestao && ['vendas', 'comercial'].includes(S.eu?.funcao);
-  const podeArrastar = !isPers && !isMont && !isVendas;
+  const podeArrastar = !isPers && !isMont && !isVendas && !p.pendencia_motivo;
   const mi = modalidadeInfo(p.modalidade_expedicao || (p.os_canal === 'rota' ? 'entrega_play' : 'retirada_loja'));
   const envolveGas = p.os_escopo === 'mista' || p.os_escopo === 'gas';
   const ordemCols = p.precisa_personalizacao ? ['separacao', 'personalizacao', 'montagem', 'prontos'] : ['separacao', 'montagem', 'prontos'];
   const idxCol = ordemCols.indexOf(colTipo);
   const prevCol = idxCol > 0 ? ordemCols[idxCol - 1] : null;
-  const acaoBtn = isVendas
-    ? ''
-    : colTipo === 'separacao'
-      ? `<button class="btn sm pri" style="flex:1" onclick="event.stopPropagation();avancarProd(${p.id},'separacao','concluido')">Separação pronta →</button>`
-      : colTipo === 'personalizacao'
-        ? `<button class="btn sm ok" style="flex:1" onclick="event.stopPropagation();avancarProd(${p.id},'personalizacao','concluido')">Personalização pronta →</button>`
-        : colTipo === 'montagem'
-          ? `<button class="btn sm ok" style="flex:1" onclick="event.stopPropagation();avancarProd(${p.id},'montagem','concluido')">✓ Pronto → Expedição</button>`
-          : `<button class="btn sm ok" style="flex:1" onclick="event.stopPropagation();ir('rotas','dia')">📦 Ver na Expedição →</button>`;
+  const acaoBtn = p.pendencia_motivo
+    ? `<button class="btn sm warn" style="flex:1" onclick="event.stopPropagation();abrirResolverPendenciaProd(${p.id})">✓ Resolver pendência</button>`
+    : isVendas
+      ? ''
+      : bloqueadoEtapaAnterior
+        ? `<span class="badge warn" style="flex:1;justify-content:center;padding:5px 8px">⏳ Aguardando etapa anterior</span>`
+        : colTipo === 'separacao'
+          ? `<button class="btn sm pri" style="flex:1" onclick="event.stopPropagation();avancarProd(${p.id},'separacao','concluido')">Separação pronta →</button>`
+          : colTipo === 'personalizacao'
+            ? `<button class="btn sm ok" style="flex:1" onclick="event.stopPropagation();avancarProd(${p.id},'personalizacao','concluido')">Personalização pronta →</button>`
+            : colTipo === 'montagem'
+              ? `<button class="btn sm ok" style="flex:1" onclick="event.stopPropagation();avancarProd(${p.id},'montagem','concluido')">✓ Pronto → Wagner</button>`
+              : (p.bloqueio_wagner
+                  ? `<span class="badge err" style="flex:1;justify-content:center;padding:5px 8px">🔒 Travado p/ Wagner</span>`
+                  : `<button class="btn sm ok" style="flex:1" onclick="event.stopPropagation();ir('rotas','dia')">🚚 Ver no Wagner →</button>`);
 
-  return `<div class="pk-card" ${podeArrastar ? `draggable="true" ondragstart="pkDragStart(event,${p.id})" ondragend="this.classList.remove('dragging')"` : ''} onclick="abrirDetalheProducao(${p.id})" title="Clique para ver a ficha completa ou arraste para outra coluna">
+  const podeSinalizarPend = !isVendas && !p.pendencia_motivo && colTipo !== 'prontos';
+
+  return `<div class="pk-card" style="${p.pendencia_motivo ? 'border-color:#f59e0b;background:#fffbeb' : (p.bloqueio_wagner ? 'border-color:#ef4444;background:#fef2f2' : (bloqueadoEtapaAnterior ? 'opacity:.78' : ''))}" ${podeArrastar ? `draggable="true" ondragstart="pkDragStart(event,${p.id})" ondragend="this.classList.remove('dragging')"` : ''} onclick="abrirDetalheProducao(${p.id})" title="Clique para ver a ficha completa ou arraste para outra coluna">
     <div class="between" style="gap:4px">
       <div class="row" style="gap:4px;flex-wrap:wrap">
         ${podeArrastar ? `<span title="Arraste para outra coluna" style="color:var(--muted);font-weight:800;letter-spacing:-1px;user-select:none">⋮⋮</span>` : ''}
@@ -9432,12 +10245,17 @@ function cardKanbanProd(p, colTipo, isPers, isMont) {
       </div>
       <span class="small" style="font-weight:700;color:var(--ink)">${p.hora_entrega ? esc(p.hora_entrega) : dataBR(p.data_entrega)}</span>
     </div>
+    ${p.pendencia_motivo ? `<div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:6px 8px;font-size:11.5px;color:#92400e"><b>↩ Pendência p/ Vendedor:</b> ${esc(p.pendencia_motivo)}</div>` : ''}
+    ${p.bloqueio_wagner ? `<div style="background:#fee2e2;border:1px solid #ef4444;border-radius:8px;padding:6px 8px;font-size:11.5px;color:#991b1b"><b>🔒 Travado p/ Wagner:</b> ${esc(p.bloqueio_wagner)}</div>` : ''}
+    ${isPers && !p.liberado_personalizacao && !p.pendencia_motivo ? `<span class="badge warn" style="font-size:10.5px">⏳ Álvaro ainda separando os balões (pode adiantar vinil)</span>` : ''}
+    ${bloqueadoEtapaAnterior && isMont ? `<span class="badge warn" style="font-size:10.5px">⏳ Falta: ${[p.status_separacao !== 'concluido' ? 'Álvaro (Separação)' : null, (p.precisa_personalizacao && p.status_personalizacao !== 'concluido') ? 'Matheus (Personalização)' : null].filter(Boolean).join(' + ')}</span>` : ''}
     ${p.foto_referencia ? `<img class="pk-thumb" draggable="false" src="${esc(p.foto_referencia)}" alt="${esc(p.titulo)}" onclick="event.stopPropagation();verImagemAmpliada('${escJs(p.foto_referencia)}','${escJs(p.os_numero + ' · ' + p.titulo)}')">` : ''}
     <div>
       <div style="font-weight:700;font-size:13.5px;line-height:1.25">${esc(p.titulo)}</div>
       <div class="row" style="gap:5px;flex-wrap:wrap;margin-top:3px">
         <span class="small">${esc(p.cliente_nome || 'Cliente')}</span>
         <span class="badge ${mi.cor}" style="font-size:10px">${esc(mi.lbl)}</span>
+        ${p.modelo_dimensoes_label ? `<span class="badge brand" style="font-size:10px">📐 ${esc(p.modelo_dimensoes_label)}</span>` : ''}
       </div>
     </div>
     ${envolveGas && !isPers && !isMont ? `<div onclick="event.stopPropagation()" style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;gap:4px">
@@ -9447,7 +10265,7 @@ function cardKanbanProd(p, colTipo, isPers, isMont) {
           : `<button type="button" class="btn xs warn" style="font-size:10.5px;padding:2px 7px" onclick="abrirNovoContrato({cliente_id:${Number(p.cliente_id || 0)},pedido_olist:'${escJs(p.pedido_gestor || '')}'})">📄 Gerar Comodato</button>`}
         ${p.cilindro_codigo
           ? `<span class="badge brand mono" style="font-size:10px">🔵 ${esc(p.cilindro_codigo)}${p.cilindro_tipo ? ' · ' + esc(p.cilindro_tipo) : ''}</span>`
-          : (p.parada_id ? `<button type="button" class="btn xs pri" style="font-size:10.5px;padding:2px 7px" onclick="abrirVincularCilindroProd(${p.parada_id},'${escJs(p.os_numero)}')">🔗 Vincular Cilindro</button>` : `<span class="badge warn" style="font-size:10px">Sem cilindro</span>`)}
+          : (p.parada_id ? `<button type="button" class="btn xs pri" style="font-size:10.5px;padding:2px 7px" onclick="abrirVincularCilindroProd(${p.parada_id},'${escJs(p.os_numero)}')">🔗 Vincular Cilindro${p.capacidade_solicitada ? ' (' + esc(p.capacidade_solicitada) + ')' : ''}</button>` : `<span class="badge warn" style="font-size:10px">Sem cilindro</span>`)}
       </div>
     </div>` : ''}
     ${p.precisa_personalizacao && (colTipo === 'personalizacao' || isPers || colTipo === 'montagem') ? `<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:7px 9px">
@@ -9459,9 +10277,10 @@ function cardKanbanProd(p, colTipo, isPers, isMont) {
       ${p.itens_separacao.length > 3 ? `<div class="small" style="font-size:11px;color:var(--brand);font-weight:600">+ ${p.itens_separacao.length - 3} item(ns) · clique p/ ver ficha completa</div>` : ''}
     </div>` : ''}
     ${p.leva_baloes_vazios ? `<span class="badge warn" style="font-size:10.5px">+ Pacotes vazios: ${esc(p.descricao_vazios || 'ver Gestor')}</span>` : ''}
-    <div class="row" style="margin-top:auto;padding-top:4px;gap:5px" onclick="event.stopPropagation()">
+    <div class="row" style="margin-top:auto;padding-top:4px;gap:5px;flex-wrap:wrap" onclick="event.stopPropagation()">
       ${podeArrastar && prevCol ? `<button class="btn sm ghost" style="padding:0 8px" title="Voltar etapa anterior" onclick="moverColunaProd(${p.id},'${prevCol}')">←</button>` : ''}
       <button class="btn sm" style="padding:0 9px" title="Abrir ficha completa com todos os detalhes" onclick="abrirDetalheProducao(${p.id})">📋 Ficha</button>
+      ${podeSinalizarPend && colTipo === 'separacao' ? `<button class="btn sm ghost" style="padding:0 8px;color:#b45309" title="Devolver pendência p/ Vendedor" onclick="abrirSinalizarPendenciaProd(${p.id},'${escJs(p.os_numero)}')">↩</button>` : ''}
       ${acaoBtn}
     </div>
   </div>`;
@@ -9514,6 +10333,11 @@ function abrirDetalheProducao(id) {
         }).join('')}
       </div>
 
+      ${p.instrucoes_montagem ? `<div class="card" style="padding:10px 13px;margin-bottom:12px;background:#fffdf7;border-color:#fde68a">
+        <b style="color:#92400e;font-size:13px">🎯 Briefing da Experiência do Cliente</b>
+        <div style="font-size:13.5px;color:#1e293b;margin-top:3px">${esc(p.instrucoes_montagem)}</div>
+      </div>` : ''}
+
       <div class="grid g2" style="gap:12px;margin-bottom:14px">
         <div class="card" style="padding:12px;margin:0;background:#fafbfd">
           <div class="small" style="font-weight:800;color:var(--brand);text-transform:uppercase;margin-bottom:6px">👤 Cliente & Expedição</div>
@@ -9521,7 +10345,7 @@ function abrirDetalheProducao(id) {
           <div class="small" style="margin-top:4px">${endTxt ? `📍 ${esc(endTxt)}` : 'Sem endereço cadastrado'}</div>
           <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">
             ${(p.cliente_whatsapp || p.cliente_telefone) ? `<button type="button" class="btn xs ok" onclick="abrirWhatsApp('${escJs(p.cliente_whatsapp || p.cliente_telefone)}','Olá ${escJs(p.cliente_nome || '')}! Sobre seu pedido ${escJs(p.pedido_gestor || p.os_numero)} na Play Balão:','${escJs(p.cliente_nome || '')}')">💬 WhatsApp</button>` : ''}
-            ${endTxt ? `<a class="btn xs" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(endTxt)}" target="_blank" rel="noopener">Maps</a>
+            ${endTxt ? `<a class="btn xs" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(montarEnderecoMapsLimpo({ endereco: endTxt }))}&travelmode=driving" target="_blank" rel="noopener">Maps</a>
               <a class="btn xs" href="https://waze.com/ul?q=${encodeURIComponent(endTxt)}&navigate=yes" target="_blank" rel="noopener">Waze</a>` : ''}
           </div>
           ${p.entregador_app ? `<div class="small" style="margin-top:6px">🚗 <b>App/Entregador:</b> ${esc(p.entregador_app)}</div>` : ''}
@@ -9558,7 +10382,6 @@ function abrirDetalheProducao(id) {
           </div>
         </div>
       </div>` : ''}
-      ${(p.itens_separacao || []).some((it) => it.modo === 'gas') ? renderBannerUsoInterno(true) : ''}
 
       <div style="margin-bottom:12px">
         <div class="between" style="margin-bottom:6px">
@@ -9585,6 +10408,7 @@ function abrirDetalheProducao(id) {
       <div class="row" style="gap:6px;flex-wrap:wrap">
         <button type="button" class="btn sm" onclick="imprimirFichaProducao(${p.id})">🖨 Imprimir Ficha / Comprovante</button>
         ${p.pronto_expedicao ? `<button type="button" class="btn sm ok" onclick="fecharModal();ir('rotas','dia')">📦 Abrir na Expedição →</button>` : ''}
+        ${podeMoverLivre && p.parada_id && p.os_status !== 'concluida' ? `<button type="button" class="btn sm danger" onclick="cancelarOSProducao(${p.parada_id},'${escJs(p.os_numero)}')">Cancelar OS</button>` : ''}
       </div>
       <div class="row" style="gap:6px;flex-wrap:wrap">
         ${!p.pronto_expedicao && podeMoverLivre ? `<button type="button" class="btn sm ok" onclick="moverColunaProd(${p.id},'prontos',true)">✓ Marcar Tudo Pronto → Expedição</button>` : ''}
@@ -9615,27 +10439,103 @@ function imprimirFichaProducao(id) {
     <div><b>Cliente:</b> ${esc(p.cliente_nome || '—')}<br><b>Telefone:</b> ${esc(p.cliente_whatsapp || p.cliente_telefone || '—')}<br><b>Endereço:</b> ${esc(endTxt || 'Retirada na Loja')}</div>
     <div><b>Modalidade:</b> ${esc(mi.lbl)}<br><b>Data / Hora:</b> ${dataBR(p.data_entrega)} ${esc(p.hora_entrega || '')}<br><b>Taxa entrega:</b> ${Number(p.taxa_entrega) > 0 ? brl(p.taxa_entrega) : 'Isento'}</div>
   </div>
+  ${p.instrucoes_montagem ? `<div class="box" style="background:#fffdf7;border-color:#f59e0b"><b>🎯 Briefing da Experiência do Cliente:</b><br>${esc(p.instrucoes_montagem)}</div>` : ''}
   <div class="box"><b>Trabalho / Decoração:</b> ${esc(p.titulo)} ${p.modelo_codigo || p.selecao_codigo ? `(${esc(p.modelo_codigo || p.selecao_codigo)})` : ''}
     ${p.precisa_personalizacao ? `<br><b>Personalização:</b> "${esc(p.texto_personalizacao || '')}" · Fonte #${p.fonte_numero || '?'} · Cor ${esc(p.cor_personalizacao || '—')}` : ''}
     ${p.cilindro_codigo ? `<br><b>Cilindro Vinculado:</b> ${esc(p.cilindro_codigo)} (${esc(p.cilindro_tipo_nome || p.cilindro_tipo || '')})` : ''}
     ${p.leva_baloes_vazios ? `<br><b>+ Pacotes Vazios:</b> ${esc(p.descricao_vazios || 'Conferir pedido Gestor')}` : ''}
-    ${p.instrucoes_montagem || p.os_obs ? `<br><b>Obs.:</b> ${esc(p.instrucoes_montagem || p.os_obs)}` : ''}
+    ${p.os_obs && p.os_obs !== p.instrucoes_montagem ? `<br><b>Obs.:</b> ${esc(p.os_obs)}` : ''}
   </div>
   ${(p.itens_separacao || []).length ? `<div class="box"><b>Itens para Separação & Montagem</b><table><tr><th>Check</th><th>Qtd</th><th>Descrição</th><th>Modo</th><th>Localização</th></tr>
-    ${p.itens_separacao.map((it) => `<tr><td>☐</td><td><b>${esc(it.qtd)}×</b></td><td>${esc(it.item)} ${it.codigo_sku ? `[${esc(it.codigo_sku)}]` : ''}</td><td>${it.modo === 'gas' ? 'Gás Hélio' : 'Ar'}</td><td>${esc(it.sku_obs || '—')}</td></tr>`).join('')}
+    ${p.itens_separacao.map((it) => `<tr><td>☐</td><td><b>${esc(it.qtd)}×</b></td><td>${esc(it.item)} ${it.codigo_sku ? `[${esc(it.codigo_sku)}]` : ''}</td><td>${it.modo === 'gas' ? 'Gás Hélio' : it.modo === 'vazio' ? 'Vazio / Pacote' : 'Ar'}</td><td>${esc(it.sku_obs || '—')}</td></tr>`).join('')}
   </table></div>` : ''}
   <div class="sig"><div>Separado / Conferido · Play Balão</div><div>Recebido por (Cliente / Motorista App) · Data ____/____/______</div></div>
   <script>window.onload=()=>window.print();<\/script></body></html>`);
   w.document.close();
 }
 
+async function cancelarOSProducao(paradaId, osNum) {
+  const motivo = await pedirConfirmacao({
+    titulo: `Cancelar ${osNum}?`,
+    descricao: 'Ao cancelar, eventual cilindro vinculado volta para disponível na Play e o orçamento volta a ficar livre.',
+    botao: 'Confirmar cancelamento',
+    perigo: true,
+    campo: { label: 'Motivo do cancelamento *', placeholder: 'Ex.: Cliente cancelou pedido no Gestor', obrigatorio: true },
+  });
+  if (!motivo) return;
+  try {
+    await api(`/api/logistica/${paradaId}`, { method: 'POST', body: { status: 'cancelado', ocorrencia: motivo } });
+    fecharModal();
+    toast(`${osNum} cancelada — cilindro e orçamento liberados.`, 'ok');
+    S.catSelecoesData = null;
+    await carregarProducao();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
 async function moverColunaProd(id, colDest, reabrirModal = false) {
   try {
     const r = await api(`/api/producao/${id}/etapa`, { method: 'POST', body: { coluna_destino: colDest } });
-    const nomes = { separacao: 'Separação', personalizacao: 'Personalização', montagem: 'Montagem', prontos: 'Prontos / Expedição' };
-    toast(r?.enviado_expedicao ? '✓ Pronto! Enviado automaticamente para a Expedição!' : `Movido para "${nomes[colDest] || colDest}"!`, 'ok');
+    const nomes = { separacao: 'Álvaro · Separação', personalizacao: 'Matheus · Personalização', montagem: 'Josué · Montagem', prontos: 'Wagner · Prontos' };
+    if (r?.bloqueio_wagner) {
+      toast(`Montagem pronta, mas TRAVADA p/ Wagner: ${r.bloqueio_wagner}`, 'err');
+    } else {
+      toast(r?.enviado_expedicao ? '✓ Pronto! Liberado automaticamente para o Wagner!' : `Movido para "${nomes[colDest] || colDest}"!`, 'ok');
+    }
     await carregarProducao();
     if (reabrirModal) abrirDetalheProducao(id);
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+function abrirSinalizarPendenciaProd(id, osNum) {
+  abrirModal(`
+    <div class="dh"><h3>↩ Devolver Pendência p/ Vendedor · ${esc(osNum)}</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" onsubmit="event.preventDefault();confirmarSinalizarPendenciaProd(${id},this)">
+      <div class="field"><label>O que está faltando ou precisa confirmar com o cliente? *</label>
+        <textarea class="input" name="motivo" required minlength="4" placeholder="Ex.: Balão 11&quot; rose gold esgotou; confirmar cor substituta ou fonte do texto"></textarea>
+      </div>
+      <div class="small" style="color:var(--muted)">A OS fica sinalizada no topo para o Vendedor resolver e reenviar sem precisar de WhatsApp paralelo.</div>
+      <div class="df" style="padding:12px 0 0"><button type="button" class="btn" onclick="fecharModal()">Cancelar</button><button class="btn warn">Devolver p/ Vendedor ↩</button></div>
+    </form>`, { sub: true });
+}
+
+async function confirmarSinalizarPendenciaProd(id, f) {
+  const motivo = new FormData(f).get('motivo');
+  try {
+    await api(`/api/producao/${id}/pendencia`, { method: 'POST', body: { motivo } });
+    fecharModal();
+    toast('Pendência sinalizada para o Vendedor!', 'ok');
+    await carregarProducao();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+function abrirResolverPendenciaProd(id) {
+  const p = (S.prodData?.itens || []).find((x) => Number(x.id) === Number(id));
+  if (!p) return;
+  abrirModal(`
+    <div class="dh"><h3>✓ Resolver Pendência · ${esc(p.os_numero)}</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" onsubmit="event.preventDefault();confirmarResolverPendenciaProd(${id},this)">
+      <div class="card" style="background:#fef3c7;border-color:#f59e0b;padding:10px 12px;margin-bottom:10px">
+        <b style="color:#92400e">Pendência sinalizada:</b> ${esc(p.pendencia_motivo || '')}
+      </div>
+      <div class="grid g2" style="gap:8px">
+        <div class="field"><label>Data entrega</label><input class="input" type="date" name="data_entrega" value="${esc(p.data_entrega || '')}"></div>
+        <div class="field"><label>Horário</label><input class="input" type="time" name="hora_entrega" value="${esc(p.hora_entrega || '')}"></div>
+        ${p.precisa_personalizacao ? `
+        <div class="field"><label>Texto personalização</label><input class="input" name="texto_personalizacao" value="${esc(p.texto_personalizacao || '')}"></div>
+        <div class="field"><label>Cor do vinil</label><input class="input" name="cor_personalizacao" value="${esc(p.cor_personalizacao || '')}"></div>` : ''}
+      </div>
+      <div class="field"><label>O que foi ajustado / resposta p/ o Álvaro *</label><textarea class="input" name="observacao" required placeholder="Ex.: Cliente aprovou trocar rose gold por dourado cromado"></textarea></div>
+      <div class="df" style="padding:12px 0 0"><button type="button" class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri">Salvar e Reenviar p/ Álvaro ✓</button></div>
+    </form>`, { sub: true });
+}
+
+async function confirmarResolverPendenciaProd(id, f) {
+  const b = Object.fromEntries(new FormData(f).entries());
+  try {
+    await api(`/api/producao/${id}/pendencia/resolver`, { method: 'POST', body: b });
+    fecharModal();
+    toast('Pendência resolvida e reenviada para o Álvaro!', 'ok');
+    await carregarProducao();
   } catch (e) { toast(e.message, 'err'); }
 }
 
@@ -9675,7 +10575,7 @@ function telaProducao() {
   const isMont = !S.eu?.gestao && S.eu?.funcao === 'montagem';
   const isEst = !S.eu?.gestao && S.eu?.funcao === 'estoque';
   const isVendas = !S.eu?.gestao && ['vendas', 'comercial'].includes(S.eu?.funcao);
-  const podeAbrirOS = S.eu?.gestao || ['estoque', 'operacao', 'coordenacao'].includes(S.eu?.funcao);
+  const podeAbrirOS = S.eu?.gestao || ['estoque', 'operacao', 'coordenacao', 'vendas', 'comercial'].includes(S.eu?.funcao);
   const podeEstoque = S.eu?.gestao || ['estoque', 'operacao'].includes(S.eu?.funcao);
   const podeComodato = S.eu?.gestao || ['estoque', 'operacao', 'coordenacao', 'vendas', 'comercial'].includes(S.eu?.funcao);
   const cheiosProntos = S.centralData?.sinais?.cheios_prontos ?? S.visao?.patrimonial?.cheios_prontos ?? 0;
@@ -9685,36 +10585,59 @@ function telaProducao() {
   const orcsAbertos = orcs.filter((s) => !s.efetivado);
   const qtdMont = S.cfgStudio.itens.reduce((s, x) => s + (Number(x.qtd) || 1), 0);
 
-  // Classifica cada OS na coluna exata da esteira Kanban
+  // Classifica cada OS na coluna exata da esteira Kanban (Vendedor -> Álvaro -> Matheus -> Josué -> Wagner)
+  const pendenciasVend = todos.filter((x) => Boolean(x.pendencia_motivo));
   const colSep = todos.filter((x) => x.status_separacao !== 'concluido');
-  const colPers = todos.filter((x) => x.precisa_personalizacao && x.status_personalizacao !== 'concluido' && (isPers || x.status_separacao === 'concluido'));
-  const colMont = todos.filter((x) => x.status_montagem !== 'concluido' && (isMont || (x.status_separacao === 'concluido' && (!x.precisa_personalizacao || x.status_personalizacao === 'concluido'))));
+  const colPersProntos = todos.filter((x) => x.precisa_personalizacao && x.status_personalizacao !== 'concluido' && x.liberado_personalizacao);
+  const colPersProx = todos.filter((x) => x.precisa_personalizacao && x.status_personalizacao !== 'concluido' && !x.liberado_personalizacao);
+  const colPers = isPers ? [...colPersProntos, ...colPersProx] : colPersProntos;
+  const colMontLib = todos.filter((x) => x.status_montagem !== 'concluido' && x.liberado_montagem);
+  const colMontAguard = todos.filter((x) => x.status_montagem !== 'concluido' && !x.liberado_montagem);
+  const colMont = colMontLib;
   const colPront = todos.filter((x) => x.pronto_expedicao);
 
-  // Trilho reto para Personalização e Montagem (só a etapa deles + prontos)
-  if (isPers || isMont) {
-    const listaAtiva = isPers ? colPers : colMont;
-    const colKey = isPers ? 'personalizacao' : 'montagem';
-    const titSetor = isPers ? 'Minha Fila · Personalização' : 'Minha Fila · Montagem';
-    const subSetor = isPers
-      ? 'Confira a frase na fonte real e a cor do vinil — terminou, clique no botão verde'
-      : 'Confira a foto, os balões separados e o prazo — terminou, clique no botão verde';
+  // Trilho reto para Personalização (Matheus) e Montagem (Josué)
+  if (isPers) {
     return `
       <div class="between" style="margin-bottom:12px;gap:10px;flex-wrap:wrap">
         <div>
-          <h1 class="h1" style="margin:0">${titSetor}</h1>
-          <div class="sub">${subSetor}</div>
+          <h1 class="h1" style="margin:0">Minha Fila · Personalização (Matheus)</h1>
+          <div class="sub">Priorize os itens já separados pelo Álvaro; se quiser adiantar o corte na plotter, os próximos aparecem ao lado</div>
         </div>
         <button class="btn sm" onclick="carregarProducao()">↻ Atualizar</button>
       </div>
-      <div class="prod-kanban" style="grid-template-columns:repeat(2,minmax(290px,1fr))">
+      <div class="prod-kanban cols2">
         <div class="pk-col focus">
-          <div class="pk-hd" style="border-color:var(--brand)"><b>${isPers ? '✍ Para Personalizar' : '🎈 Para Montar'}</b><span class="badge pri">${listaAtiva.length}</span></div>
-          ${listaAtiva.map((p) => cardKanbanProd(p, colKey, isPers, isMont)).join('') || `<div class="small" style="text-align:center;padding:24px">Nenhuma ordem aguardando neste setor ✓</div>`}
+          <div class="pk-hd" style="border-color:var(--ok)"><b>🟢 Prontos p/ Personalizar (Álvaro separou)</b><span class="badge ok">${colPersProntos.length}</span></div>
+          ${colPersProntos.map((p) => cardKanbanProd(p, 'personalizacao', true, false, false)).join('') || `<div class="small" style="text-align:center;padding:24px">Nenhum item aguardando personalização agora ✓</div>`}
         </div>
         <div class="pk-col">
-          <div class="pk-hd" style="border-color:var(--ok)"><b>✓ Prontos / Expedição</b><span class="badge ok">${colPront.length}</span></div>
-          ${colPront.map((p) => cardKanbanProd(p, 'prontos', isPers, isMont)).join('') || `<div class="small" style="text-align:center;padding:24px">Nenhum item pronto ainda.</div>`}
+          <div class="pk-hd" style="border-color:var(--warn)"><b>👀 Próximos (em separação com Álvaro)</b><span class="badge warn">${colPersProx.length}</span></div>
+          ${colPersProx.map((p) => cardKanbanProd(p, 'personalizacao', true, false, false)).join('') || `<div class="small" style="text-align:center;padding:24px">Nenhum próximo na separação.</div>`}
+        </div>
+      </div>`;
+  }
+  if (isMont) {
+    return `
+      <div class="between" style="margin-bottom:12px;gap:10px;flex-wrap:wrap">
+        <div>
+          <h1 class="h1" style="margin:0">Minha Fila · Montagem & Enchimento (Josué)</h1>
+          <div class="sub">Monte somente os pedidos liberados à esquerda (Álvaro e Matheus já concluíram) — terminou, clique em <b>Pronto → Wagner</b></div>
+        </div>
+        <button class="btn sm" onclick="carregarProducao()">↻ Atualizar</button>
+      </div>
+      <div class="prod-kanban cols3">
+        <div class="pk-col focus">
+          <div class="pk-hd" style="border-color:var(--brand)"><b>🟢 Liberados p/ Montar Agora</b><span class="badge pri">${colMontLib.length}</span></div>
+          ${colMontLib.map((p) => cardKanbanProd(p, 'montagem', false, true, false)).join('') || `<div class="small" style="text-align:center;padding:24px">Nenhum pedido liberado para montar agora ✓</div>`}
+        </div>
+        <div class="pk-col">
+          <div class="pk-hd" style="border-color:var(--warn)"><b>⏳ Aguardando Álvaro / Matheus</b><span class="badge warn">${colMontAguard.length}</span></div>
+          ${colMontAguard.map((p) => cardKanbanProd(p, 'montagem', false, true, true)).join('') || `<div class="small" style="text-align:center;padding:24px">Nada em espera anterior.</div>`}
+        </div>
+        <div class="pk-col">
+          <div class="pk-hd" style="border-color:var(--ok)"><b>✓ Prontos → Wagner</b><span class="badge ok">${colPront.length}</span></div>
+          ${colPront.map((p) => cardKanbanProd(p, 'prontos', false, true, false)).join('') || `<div class="small" style="text-align:center;padding:24px">Nenhum item pronto ainda.</div>`}
         </div>
       </div>`;
   }
@@ -9729,14 +10652,13 @@ function telaProducao() {
 
   const acoesTopo = isVendas ? `
     <div class="hero-actions" style="margin-bottom:14px">
-      <button class="act-big pri" onclick="ir('producao','orcamento')"><span class="act-ic">${IC.cat}</span><div><b>Montar Orçamento (Balão Cheio)</b><span>Escolher balões, personalização e gerar ORC</span></div></button>
+      <button class="act-big pri" onclick="ir('producao','orcamento')"><span class="act-ic">${IC.cat}</span><div><b>Montar Orçamento (Balão Cheio)</b><span>Escolher balões, personalização e salvar orçamento</span></div></button>
       <button class="act-big ok" onclick="abrirNovoContrato()"><span class="act-ic">${IC.tag}</span><div><b>Novo Contrato Comodato (Gás)</b><span>Gerar e enviar link p/ assinatura do cliente</span></div></button>
     </div>` : (podeAbrirOS ? `
     <div class="hero-actions" style="margin-bottom:14px">
-      <button class="act-big pri" onclick="iniciarFluxo('entrega',{tem_gas:true,tem_decoracao:true})"><span class="act-ic">${IC.out}</span><div><b>Nova OS (Entrega / Troca)</b><span>Balão cheio e/ou gás (${cheiosProntos} prontos)</span></div></button>
-      <button class="act-big ok" onclick="iniciarFluxo('retirada')"><span class="act-ic">${IC.in}</span><div><b>Nova OS (Retirada)</b><span>Recolher ou receber devolução</span></div></button>
-      ${podeEstoque ? `<button class="act-big acc" onclick="abrirModalCargaFornecedor()"><span class="act-ic">${IC.dl}</span><div><b>Carga White Martins</b><span>Entrada de fornecedor com NF</span></div></button>
-      <button class="act-big purp" onclick="abrirModalEncherPequenos()"><span class="act-ic">${IC.swap}</span><div><b>Encher cilindro</b><span>Transferir gás (${vaziosQtd} vazio(s))</span></div></button>` : ''}
+      <button class="act-big pri" onclick="iniciarFluxo('entrega',{tem_gas:true,tem_decoracao:true})"><span class="act-ic">${IC.out}</span><div><b>Nova OS · Pedido de Cliente</b><span>Balão cheio e/ou gás · Entrega, Troca, Loja ou Uber (${cheiosProntos} prontos)</span></div></button>
+      <button class="act-big ok" onclick="iniciarFluxo('retirada')"><span class="act-ic">${IC.in}</span><div><b>Nova OS · Retirada de Cilindro</b><span>Recolher casco em cliente ou registrar devolução</span></div></button>
+      <button class="act-big acc" onclick="S.prodSub='orcamento';render()"><span class="act-ic">${IC.cat}</span><div><b>Montar Orçamento (Balão Cheio)</b><span>Simular arranjo, calcular preço vivo e efetivar</span></div></button>
     </div>` : '');
 
   const tabsProd = `
@@ -9745,7 +10667,7 @@ function telaProducao() {
         <button class="${pSub === 'esteira' ? 'on' : ''}" onclick="S.prodSub='esteira';render()">🎈 Esteira Balão Cheio (${todos.length})</button>
         <button class="${pSub === 'cilindros' ? 'on' : ''}" onclick="S.prodSub='cilindros';render()">🔵 Esteira Cilindros (${cilTotalAtivo})</button>
         <button class="${pSub === 'orcamento' ? 'on' : ''}" onclick="S.prodSub='orcamento';render()">🧮 Montar Orçamento${qtdMont ? ` (${qtdMont})` : ''}</button>
-        <button class="${pSub === 'orcamentos' ? 'on' : ''}" onclick="S.prodSub='orcamentos';render()">📄 Orçamentos ORC (${orcs.length})</button>
+        <button class="${pSub === 'orcamentos' ? 'on' : ''}" onclick="S.prodSub='orcamentos';render()">📄 Orçamentos (${orcs.length})</button>
       </div>
       <div class="row" style="gap:6px;flex-wrap:wrap">
         ${(pSub === 'esteira' || pSub === 'cilindros') ? `<input class="input" style="max-width:200px" placeholder="Buscar OS, pedido, cliente..." value="${esc(S.prodBusca)}" oninput="S.prodBusca=this.value;clearTimeout(_catBuscaTimer);_catBuscaTimer=setTimeout(()=>carregarProducao(),220)">` : ''}
@@ -9762,15 +10684,22 @@ function telaProducao() {
     corpoProd = renderEsteiraCilindrosProd(cilsAll, ctrsPendAss, parTodas, isVendas, podeEstoque, podeComodato);
   } else {
     corpoProd = !d ? `<div class="card"><div class="sub">Carregando esteira de produção...</div></div>` : `
-      ${renderBannerUsoInterno(false)}
+      ${pendenciasVend.length ? `<div class="card" style="background:#fef3c7;border-color:#f59e0b;padding:10px 14px;margin-bottom:10px">
+        <div class="between" style="gap:8px;flex-wrap:wrap">
+          <b style="color:#92400e">↩ ${pendenciasVend.length} pedido(s) devolvido(s) pelo Álvaro aguardando ajuste do Vendedor</b>
+          <div class="row" style="gap:6px;flex-wrap:wrap">
+            ${pendenciasVend.map((pv) => `<button class="btn xs warn" onclick="abrirResolverPendenciaProd(${pv.id})">${esc(pv.os_numero)} · Resolver →</button>`).join('')}
+          </div>
+        </div>
+      </div>` : ''}
       <div class="small" style="margin-bottom:8px;color:var(--muted)">
         ${isVendas
-          ? '👀 <b>Acompanhamento Comercial:</b> monte orçamentos de balão cheio na coluna 0 e comodatos de gás na aba <b>Esteira Cilindros</b> — após faturar no Gestor, o Estoque e a Produção assumem.'
-          : '💡 <b>Esteira de Balão Cheio:</b> o gás hélio aqui baixa do <b>Cilindro de Uso Interno</b>. Se o pedido também levar cilindro de locação, ele corre em paralelo na <b>Esteira Cilindros</b> e os dois caem juntos na <b>Expedição</b>.'}
+          ? '🚀 <b>Fluxo Vendedor → Álvaro:</b> monte o orçamento e clique em <b>Enviar p/ Álvaro</b> com o checklist completo (nº Gestor, data/hora, modalidade e briefing).'
+          : '💡 <b>Fluxo Oficial da Equipe:</b> <b>Vendedores</b> (0) → <b>Álvaro</b> (1. Separação & Cilindro) → <b>Matheus</b> (2. Personalização) → <b>Josué</b> (3. Montagem) → <b>Wagner</b> (4. Expedição com trava de cilindro + contrato).'}
       </div>
       <div class="prod-kanban cols5">
         <div class="pk-col ${isVendas ? 'focus' : ''}">
-          <div class="pk-hd" style="border-color:#f58220"><b>0. Orçamentos · Vendas</b><span class="badge acc">${orcsAbertos.length}</span></div>
+          <div class="pk-hd" style="border-color:#f58220"><b>0. Vendedores · Orçamentos</b><span class="badge acc">${orcsAbertos.length}</span></div>
           <div class="row" style="gap:5px;margin-bottom:8px">
             <button class="btn xs pri" style="flex:1" onclick="S.prodSub='orcamento';render()">+ Montar Orçamento</button>
           </div>
@@ -9783,26 +10712,26 @@ function telaProducao() {
             <div style="font-weight:700;font-size:13px;line-height:1.25">${esc(s.titulo)}</div>
             <div class="small">${s.cliente_nome ? `<b>${esc(s.cliente_nome)}</b> · ` : ''}${(s.itens || []).length} item(ns)</div>
             <div class="row" style="gap:4px;flex-wrap:wrap;margin-top:4px">
-              <button class="btn xs" onclick="copiar('${escJs(s.codigo)}','Código ${escJs(s.codigo)} copiado p/ o Gestor!')">Copiar</button>
+              <button class="btn xs" onclick="editarOrcamentoCfg(${s.id})">✏️ Editar</button>
               <button class="btn xs" onclick="window.open('/vitrine/${escJs(s.token)}','_blank')">Vitrine</button>
-              ${podeAbrirOS ? `<button class="btn xs pri" style="flex:1" onclick='abrirModalEfetivarProducao(${escJsonAttr({ codigo: s.codigo, titulo: s.titulo, valor_total: s.valor_total, cliente_nome: s.cliente_nome || '', fonte_numero: s.fonte_numero || null, texto_personalizacao: s.texto_personalizacao || '', cor_personalizacao: s.cor_personalizacao || '' })})'>🚀 Efetivar →</button>` : ''}
+              ${podeAbrirOS ? `<button class="btn xs pri" style="flex:1" onclick='abrirModalEfetivarProducao(${escJsonAttr({ codigo: s.codigo, titulo: s.titulo, valor_total: s.valor_total, cliente_nome: s.cliente_nome || '', fonte_numero: s.fonte_numero || null, texto_personalizacao: s.texto_personalizacao || '', cor_personalizacao: s.cor_personalizacao || '' })})'>🚀 Enviar p/ Álvaro</button>` : ''}
             </div>
           </div>`).join('') || `<div class="small" style="text-align:center;padding:18px">Nenhum orçamento aberto.<br>Clique em <b>+ Montar Orçamento</b> acima.</div>`}
         </div>
         <div class="pk-col ${isEst ? 'focus' : ''}" ${!isVendas ? `ondragover="pkDragOver(event,this)" ondragleave="pkDragLeave(event,this)" ondrop="pkDrop(event,'separacao')"` : ''}>
-          <div class="pk-hd" style="border-color:#0284c7"><b>1. Separação & Cilindros</b><span class="badge brand">${colSep.length}</span></div>
+          <div class="pk-hd" style="border-color:#0284c7"><b>1. Separação · Álvaro</b><span class="badge brand">${colSep.length}</span></div>
           ${colSep.map((p) => cardKanbanProd(p, 'separacao', isVendas, isVendas)).join('') || `<div class="small" style="text-align:center;padding:24px">Sem pendências ✓</div>`}
         </div>
         <div class="pk-col" ${!isVendas ? `ondragover="pkDragOver(event,this)" ondragleave="pkDragLeave(event,this)" ondrop="pkDrop(event,'personalizacao')"` : ''}>
-          <div class="pk-hd" style="border-color:#d97706"><b>2. Personalização · Vinil</b><span class="badge warn">${colPers.length}</span></div>
+          <div class="pk-hd" style="border-color:#d97706"><b>2. Personalização · Matheus</b><span class="badge warn">${colPers.length}</span></div>
           ${colPers.map((p) => cardKanbanProd(p, 'personalizacao', isVendas, isVendas)).join('') || `<div class="small" style="text-align:center;padding:24px">Sem pendências ✓</div>`}
         </div>
         <div class="pk-col" ${!isVendas ? `ondragover="pkDragOver(event,this)" ondragleave="pkDragLeave(event,this)" ondrop="pkDrop(event,'montagem')"` : ''}>
-          <div class="pk-hd" style="border-color:#7c3aed"><b>3. Montagem · Balão</b><span class="badge acc">${colMont.length}</span></div>
+          <div class="pk-hd" style="border-color:#7c3aed"><b>3. Montagem · Josué</b><span class="badge acc">${colMont.length}</span></div>
           ${colMont.map((p) => cardKanbanProd(p, 'montagem', isVendas, isVendas)).join('') || `<div class="small" style="text-align:center;padding:24px">Sem pendências ✓</div>`}
         </div>
         <div class="pk-col" ${!isVendas ? `ondragover="pkDragOver(event,this)" ondragleave="pkDragLeave(event,this)" ondrop="pkDrop(event,'prontos')"` : ''}>
-          <div class="pk-hd" style="border-color:#047857"><b>4. Prontos → Expedição</b><span class="badge ok">${colPront.length}</span></div>
+          <div class="pk-hd" style="border-color:#047857"><b>4. Prontos · Wagner</b><span class="badge ok">${colPront.length}</span></div>
           ${colPront.map((p) => cardKanbanProd(p, 'prontos', isVendas, isVendas)).join('') || `<div class="small" style="text-align:center;padding:24px">Nenhum pronto ainda</div>`}
         </div>
       </div>`;
@@ -9837,6 +10766,26 @@ function abrirDetalheParadaGas(paradaId) {
       <button class="btn xs ghost" onclick="fecharModal()">Fechar</button>
     </div>
     <div class="db">
+      ${(() => {
+        const passos = [
+          { l: '1. Pedido / OS', ok: true },
+          ...(p.producao_id ? [
+            { l: '2. Separação', ok: p.status_separacao === 'concluido' },
+            ...(p.precisa_personalizacao ? [{ l: '3. Personaliz.', ok: p.status_personalizacao === 'concluido' }] : []),
+            { l: p.precisa_personalizacao ? '4. Montagem' : '3. Montagem', ok: p.status_montagem === 'concluido' },
+          ] : []),
+          { l: 'Expedição', ok: ['programado', 'pendente', 'reagendado', 'frustrado', 'em_rota', 'concluido'].includes(p.status) },
+          { l: 'Em Rota', ok: ['em_rota', 'concluido'].includes(p.status) },
+          { l: 'Entregue ✓', ok: p.status === 'concluido' },
+        ];
+        return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
+          ${passos.map((st) => `<span class="badge ${st.ok ? 'ok' : ''}" style="font-size:11px;padding:4px 9px">${st.ok ? '✓ ' : '○ '}${st.l}</span>`).join('')}
+        </div>`;
+      })()}
+      ${p.producao_briefing ? `<div class="card" style="padding:10px 12px;margin-bottom:12px;background:#fffdf7;border-color:#fde68a">
+        <b style="color:#92400e;font-size:13px">🎯 Briefing da Experiência do Cliente</b>
+        <div style="font-size:13.5px;margin-top:3px">${esc(p.producao_briefing)}</div>
+      </div>` : ''}
       <div class="grid g2" style="gap:10px;margin-bottom:12px">
         <div class="card" style="padding:12px;margin:0;background:#fafbfd">
           <div class="small" style="font-weight:800;color:var(--brand);text-transform:uppercase;margin-bottom:5px">📍 Local & Contato</div>
@@ -9861,7 +10810,10 @@ function abrirDetalheParadaGas(paradaId) {
       ${p.obs ? `<div class="card" style="padding:10px 12px;background:#f8fafc"><b>📝 Observações:</b> ${esc(p.obs)}</div>` : ''}
     </div>
     <div class="df" style="justify-content:space-between;flex-wrap:wrap;gap:6px">
-      <button type="button" class="btn sm" onclick="fecharModal();ir('rotas','dia')">📦 Ver na Expedição →</button>
+      <div class="row" style="gap:6px">
+        <button type="button" class="btn sm" onclick="fecharModal();ir('rotas','dia')">📦 Ver na Expedição →</button>
+        ${podeEst && !['concluido', 'cancelado'].includes(p.status) ? `<button type="button" class="btn sm danger" onclick="cancelarOSProducao(${p.id},'${escJs(p.os_numero || 'OS #' + p.id)}')">Cancelar OS</button>` : ''}
+      </div>
       <div class="row" style="gap:6px">
         ${podeExec && p.status !== 'aguardando_producao' && p.status !== 'concluido' ? `<button type="button" class="btn sm ok" onclick="fecharModal();abrirConcluirParada(${p.id})">✓ Concluir Entrega / Retirada</button>` : ''}
         <button type="button" class="btn sm ghost" onclick="fecharModal()">Fechar</button>
@@ -9912,9 +10864,9 @@ function renderEsteiraCilindrosProd(cilsAll, ctrsPendAss, parTodas, isVendas, po
         <div class="small">${residuais.length} casco(s) c/ sobra</div>
       </div>
       <div class="card" style="padding:10px 12px;margin:0;border-left:3px solid #6d28d9">
-        <div class="small">Uso Interno · Cascos Cli.</div>
-        <b class="num" style="font-size:17px;color:#5b21b6">${usoIntCils.length} UI · ${cascosClientes.length} Cli.</b>
-        <div class="small">Balão cheio & recargas</div>
+        <div class="small">Para Encher · Cascos Cli.</div>
+        <b class="num" style="font-size:17px;color:#5b21b6">${colEnch.length} fila · ${cascosClientes.length} Cli.</b>
+        <div class="small">Recargas Play & clientes</div>
       </div>
     </div>
 
@@ -9978,6 +10930,7 @@ function renderEsteiraCilindrosProd(cilsAll, ctrsPendAss, parTodas, isVendas, po
         ${colCli.slice(0, 18).map((c) => {
           const atr = Number(c.dias_atraso) || 0;
           const ehTL = c.comodato_regime === 'troca_livre' || c.regime === 'troca_livre';
+          const osRecAtiva = parTodas.find((x) => x.cil_recolha_codigo === c.codigo && !['concluido', 'cancelado'].includes(x.status));
           return `<div class="pk-card" style="border-left:3px solid ${atr > 0 ? 'var(--err)' : '#4f46e5'};cursor:pointer" onclick="abrirCilindro('${escJs(c.codigo)}')" title="Clique para ver a cadeia completa deste cilindro">
             <div class="between" style="gap:4px">
               <b class="mono" style="font-size:12.5px;color:var(--brand)">${esc(c.codigo)}</b>
@@ -9986,8 +10939,9 @@ function renderEsteiraCilindrosProd(cilsAll, ctrsPendAss, parTodas, isVendas, po
             <div style="font-weight:700;font-size:13px">${esc(c.cliente_nome || 'Cliente')}</div>
             <div class="small">${ehTL ? 'Regime Troca Livre' : (c.limite ? `Prazo: <b>${dataBR(c.limite)}</b>` : `${c.dias_na_situacao || 0}d no cliente`)}</div>
             ${!isVendas ? `<div class="row" style="gap:4px;margin-top:4px" onclick="event.stopPropagation()">
-              <button class="btn xs pri" style="flex:1" onclick="mandarRecolhimentoParaEsteira(${c.cliente_id},'${escJs(c.codigo)}','retirada')">+ Retirada</button>
-              <button class="btn xs" onclick="mandarRecolhimentoParaEsteira(${c.cliente_id},'${escJs(c.codigo)}','troca')">Troca</button>
+              ${osRecAtiva
+                ? `<span class="badge ok" style="flex:1;justify-content:center;font-size:10.5px">✓ Coleta agendada (${esc(osRecAtiva.os_numero || 'OS')})</span>`
+                : `<button class="btn xs pri" style="flex:1" onclick="mandarRecolhimentoParaEsteira(${c.cliente_id},'${escJs(c.codigo)}','retirada')">+ Agendar Retirada</button>`}
             </div>` : ''}
           </div>`;
         }).join('') || `<div class="small" style="text-align:center;padding:18px">Nenhum cilindro em cliente</div>`}
@@ -10006,7 +10960,7 @@ function renderEsteiraCilindrosProd(cilsAll, ctrsPendAss, parTodas, isVendas, po
       </div>
 
       <div class="pk-col">
-        <div class="pk-hd" style="border-color:#7c3aed"><b>6. Para Encher / Uso Int.</b><span class="badge acc">${colEnch.length}</span></div>
+        <div class="pk-hd" style="border-color:#7c3aed"><b>6. Para Encher / Recarga</b><span class="badge acc">${colEnch.length}</span></div>
         ${podeEstoque ? `<div class="row" style="gap:4px;margin-bottom:8px">
           <button class="btn xs pri" style="flex:1" onclick="abrirModalEncherPequenos({modo:'play'})">⚡ Play</button>
           <button class="btn xs acc" style="flex:1" onclick="abrirModalEncherPequenos({modo:'cliente'})">👤 Casco Cli.</button>
@@ -10058,7 +11012,11 @@ async function pkDrop(ev, colDest) {
 async function avancarProd(id, etapa, status) {
   try {
     const r = await api(`/api/producao/${id}/etapa`, { method: 'POST', body: { etapa, status } });
-    toast(r?.enviado_expedicao ? '✓ Produção finalizada e enviada automaticamente para a Expedição!' : `Etapa "${etapa}" concluída!`, 'ok');
+    if (r?.bloqueio_wagner) {
+      toast(`Montagem pronta, mas TRAVADA p/ Wagner: ${r.bloqueio_wagner}`, 'err');
+    } else {
+      toast(r?.enviado_expedicao ? '✓ Produção finalizada e liberada automaticamente para o Wagner!' : `Etapa "${etapa}" concluída!`, 'ok');
+    }
     await carregarProducao();
   } catch (e) { toast(e.message, 'err'); }
 }

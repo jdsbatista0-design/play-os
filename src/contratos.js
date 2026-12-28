@@ -489,6 +489,12 @@ export async function criar(env, u, b, origin = '') {
     }
     await env.DB.batch(opsCil);
   }
+  if (clienteId) {
+    await env.DB.prepare(`
+      UPDATE rotas_paradas SET contrato_id = ?
+      WHERE cliente_id = ? AND contrato_id IS NULL AND tipo IN ('entrega','troca') AND status NOT IN ('concluido','cancelado')
+    `).bind(id, clienteId).run().catch(() => {});
+  }
   await registrarEvento(env, id, 'criado', `${TIPOS_CONTRATO[tipo]} criado (${codigo})${cilIds.length ? ` · ${cilIds.length} cilindro(s)` : ''}`, u?.id || null);
   await registrar(env, u?.id || null, 'contrato_criado', codigo, `${tipo} · ${clienteNome}`);
 
@@ -937,7 +943,43 @@ export async function aceitarPublico(env, token, b, ip, userAgent = '') {
       `).bind(assinadoEm, nome, doc, ip || null, c.texto, c.comodato_id)
     );
   }
+  if (c.cliente_id) {
+    ops.push(
+      env.DB.prepare(`
+        UPDATE rotas_paradas SET contrato_id = ?
+        WHERE cliente_id = ? AND (contrato_id IS NULL OR contrato_id = ?) AND tipo IN ('entrega','troca') AND status NOT IN ('concluido','cancelado')
+      `).bind(c.id, c.cliente_id, c.id)
+    );
+  }
   await env.DB.batch(ops);
+  // Destravamento automático p/ Wagner: se havia OS mista/gás com produção já pronta aguardando assinatura deste contrato, libera agora!
+  if (c.cliente_id) {
+    try {
+      const travadas = (await env.DB.prepare(`
+        SELECT r.id parada_id, r.motorista_id, r.cilindro_entrega_id, o.numero os_numero, p.id prod_id
+        FROM rotas_paradas r
+        JOIN ordens_servico o ON o.id = r.os_id
+        JOIN os_producao p ON p.os_id = o.id
+        WHERE r.cliente_id = ?
+          AND r.status = 'aguardando_producao'
+          AND p.status_separacao = 'concluido'
+          AND p.status_montagem = 'concluido'
+          AND p.status_personalizacao IN ('nao_aplica','concluido')
+      `).bind(c.cliente_id).all()).results || [];
+      for (const t of travadas) {
+        if (t.cilindro_entrega_id) {
+          const novoSt = (t.motorista_id || t.cilindro_entrega_id) ? 'programado' : 'pendente';
+          await env.DB.batch([
+            env.DB.prepare(`UPDATE rotas_paradas SET status = ?, contrato_id = ? WHERE id = ?`).bind(novoSt, c.id, t.parada_id),
+            env.DB.prepare(`UPDATE os_producao SET bloqueio_expedicao = NULL, atualizado_em = datetime('now') WHERE id = ?`).bind(t.prod_id),
+          ]);
+          await registrar(env, null, 'producao_para_expedicao', t.os_numero, `Destravado automaticamente para o Wagner após assinatura do contrato ${c.codigo}`);
+        } else {
+          await env.DB.prepare(`UPDATE os_producao SET bloqueio_expedicao = 'Falta vincular cilindro cheio (Álvaro)', atualizado_em = datetime('now') WHERE id = ?`).bind(t.prod_id).run();
+        }
+      }
+    } catch {}
+  }
   await registrarEvento(env, c.id, 'assinado', `Assinado eletronicamente por ${nome}${doc ? ` (${doc})` : ''} · entrega técnica e manual de uso aceitos · IP ${ip || 'local'} · SHA-256 ${hashIntegridade.slice(0, 16)}…`, null);
   await registrar(env, null, 'contrato_assinado', c.codigo, nome);
   return { ok: true, hash: hashIntegridade };
