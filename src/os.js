@@ -922,6 +922,49 @@ export async function centralHoje(env, u, q = null, opc = {}) {
     });
   }
 
+  // ===== PEDIDO ÚNICO, FILAS, APROVAÇÕES E COMERCIAL (reestruturação 29/12/2026) =====
+  // O Hoje passa a juntar o que veio das telas novas; cada item cai para quem resolve.
+  try {
+    const todos = async (sql, ...bind) => (await env.DB.prepare(sql).bind(...bind).all()).results || [];
+    for (const v of await todos(`SELECT v.id, v.numero, v.entrega_data, c.nome cliente_nome FROM vendas v JOIN clientes c ON c.id = v.cliente_id
+        WHERE v.status_comercial = 'confirmado' AND v.entrega_data IS NOT NULL AND v.entrega_data <= ? AND v.status_logistico NOT IN ('entregue','retirado','nao_necessaria') ORDER BY v.entrega_data LIMIT 40`, hoje)) {
+      const atrasado = v.entrega_data < hoje;
+      addItem({
+        id: `ped-${v.id}`, nivel: atrasado ? 'agora' : 'hoje', tipo: atrasado ? 'pedido_atrasado' : 'pedido_hoje', dono_papel: 'coordenacao',
+        titulo: atrasado ? `${v.numero} de ${v.cliente_nome} passou da data de entrega` : `${v.numero} de ${v.cliente_nome} sai hoje`,
+        detalhe: `Entrega marcada para ${v.entrega_data.split('-').reverse().join('/')}`,
+        dias: atrasado ? Math.max(1, Math.round((Date.parse(hoje) - Date.parse(v.entrega_data)) / 86400000)) : 0, valor_reais: 0,
+        acao: 'abrir_pedido', acao_label: 'Abrir pedido', ref: { venda_id: v.id },
+      });
+    }
+    for (const t of await todos(`SELECT t.id, t.setor, t.titulo, t.aguardando_motivo, v.numero FROM tarefas t LEFT JOIN vendas v ON v.id = t.venda_id
+        WHERE t.status = 'aguardando' ORDER BY t.id LIMIT 40`)) {
+      addItem({
+        id: `tar-${t.id}`, nivel: 'agora', tipo: 'tarefa_parada', dono_papel: ['separacao', 'estoque'].includes(t.setor) ? 'estoque' : 'coordenacao',
+        titulo: `${t.numero ? t.numero + ' parado: ' : 'Parado: '}${t.titulo}`, detalhe: t.aguardando_motivo || 'Aguardando',
+        dias: 0, valor_reais: 0, acao: 'abrir_fila', acao_label: 'Abrir fila', ref: { tarefa_id: t.id },
+      });
+    }
+    const aprov = await env.DB.prepare(`SELECT COUNT(*) n, COALESCE(SUM(impacto_valor),0) v FROM aprovacoes WHERE status = 'pendente'`).first();
+    if (Number(aprov?.n || 0) > 0) {
+      addItem({
+        id: 'aprov-pend', nivel: 'hoje', tipo: 'aprovacoes', dono_papel: 'gestao',
+        titulo: `${aprov.n} ${aprov.n === 1 ? 'decisão esperando' : 'decisões esperando'} a gestão`, detalhe: 'Descontos, perdas, cancelamentos e ajustes',
+        dias: 0, valor_reais: round2(aprov.v), acao: 'abrir_aprovacoes', acao_label: 'Abrir aprovações', ref: {},
+      });
+    }
+    for (const o of await todos(`SELECT o.id, COALESCE(cl.nome, o.lead_nome, 'contato') nome, o.proxima_acao, o.proxima_acao_em, o.vendedor_id FROM crm_oportunidades o LEFT JOIN clientes cl ON cl.id = o.cliente_id
+        WHERE o.etapa NOT IN ('ganha','perdida') AND o.proxima_acao_em IS NOT NULL AND substr(o.proxima_acao_em,1,10) <= ? ${u?.gestao ? '' : 'AND (o.vendedor_id = ? OR o.vendedor_id IS NULL)'} ORDER BY o.proxima_acao_em LIMIT 20`, hoje, ...(u?.gestao ? [] : [u?.id]))) {
+      addItem({
+        id: `crm-${o.id}`, nivel: 'hoje', tipo: 'followup', dono_papel: 'vendas',
+        titulo: `Retornar para ${o.nome}`, detalhe: o.proxima_acao || 'Próximo contato combinado',
+        dias: 0, valor_reais: 0, acao: 'abrir_comercial', acao_label: 'Abrir comercial', ref: { oportunidade_id: o.id },
+      });
+    }
+  } catch (e) {
+    if (!/no such table/i.test(String(e?.message))) throw e;
+  }
+
   // Ordena por nível (agora -> hoje -> prevenir) e por peso desc
   const ordemNivel = { agora: 0, hoje: 1, prevenir: 2 };
   itens.sort((a, b) => ordemNivel[a.nivel] - ordemNivel[b.nivel] || b.peso - a.peso);

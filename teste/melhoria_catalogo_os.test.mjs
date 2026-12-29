@@ -402,15 +402,15 @@ test('Frontend: renderização completa de Catálogo, Pricing, 88 Fontes, Estúd
   const htmlHoje = els.get('root').innerHTML;
   assert.ok(!htmlHoje.includes('hero-actions'), 'Hoje não deve mais exibir os 4 botões de abertura de OS');
 
-  // Valida ordem natural do menu: Hoje -> Catálogo -> Produção -> Expedição -> Cilindros -> Clientes -> Gestão
-  const iHoje = htmlHoje.indexOf('>Hoje<');
-  const iCat = htmlHoje.indexOf('>Catálogo<');
-  const iProd = htmlHoje.indexOf('>Produção<');
-  const iExp = htmlHoje.indexOf('>Expedição<');
-  const iCil = htmlHoje.indexOf('>Cilindros<');
-  const iCli = htmlHoje.indexOf('>Clientes<');
-  const iGest = htmlHoje.indexOf('>Gestão<');
-  assert.ok(iHoje > 0 && iCat > iHoje && iProd > iCat && iExp > iProd && iCil > iExp && iCli > iCil && iGest > iCli, 'Menu lateral deve seguir a ordem natural: Hoje -> Catálogo -> Produção -> Expedição -> Cilindros -> Clientes -> Gestão');
+  // Ordem dos módulos (briefing de 29/12/2026, item 2): Hoje, Comercial, Vendas, Catálogo, Produção, Estoque,
+  // Cilindros e gás, Contratos, Expedição, Gestão, Configurações. Cada perfil vê só os que usa, sempre nessa ordem.
+  const nav = htmlHoje.slice(htmlHoje.indexOf('sb-nav'), htmlHoje.indexOf('sb-foot'));
+  const ordem = ['Hoje', 'Comercial', 'Vendas', 'Catálogo', 'Produção', 'Estoque', 'Cilindros e gás', 'Contratos', 'Expedição', 'Gestão', 'Configurações'];
+  const pos = ordem.map((m) => [m, nav.indexOf(`<span>${m}</span>`)]).filter(([, i]) => i >= 0);
+  for (const m of ['Hoje', 'Catálogo', 'Produção', 'Cilindros e gás', 'Contratos', 'Expedição', 'Gestão', 'Configurações']) {
+    assert.ok(pos.some(([n]) => n === m), `A gestão vê o módulo ${m}`);
+  }
+  assert.deepEqual(pos.map(([n]) => n), [...pos].sort((a, b) => a[1] - b[1]).map(([n]) => n), 'Menu lateral segue a ordem dos 11 módulos');
 
   // Valida fluxo Catálogo -> Montar Orçamento -> Efetivar Pedido -> Produção e fotos padrão Play Balão em DEC-001..DEC-004
   const mod1 = await Cat.detalheModelo(env, uGestao, 'DEC-001');

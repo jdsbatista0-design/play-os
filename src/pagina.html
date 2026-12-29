@@ -2024,27 +2024,27 @@ function render() {
   const agoraQtd = S.centralData?.contadores?.agora || '';
   const cacaQtd = S.cacaData?.resumo?.total_em_risco || S.centralData?.sinais?.fora_do_controle || '';
 
-  // Ordem natural da operação: Hoje → Catálogo → Produção → Rotas → Cilindros → Clientes → Gestão
+  // 11 módulos (reestruturação 29/12/2026): Hoje → Comercial → Vendas → Catálogo → Produção → Estoque
+  // → Cilindros e gás → Contratos → Expedição → Gestão → Configurações. Cada perfil vê só o que usa.
+  const podeCli = !isMot && !isSetorProd;
+  const filaVisivel = !isMot || (S.eu.funcoes || []).length > 1;
+  const cfgGestao = ['regras', 'auditoria', 'pricing'];
   const menu = [
     {
-      id: 'inicio', label: 'Hoje', ic: IC.home, show: !isMot && !isSetorProd && !isVendas, badge: agoraQtd,
+      id: 'inicio', label: 'Hoje', ic: IC.home, show: !isMot && !isSetorProd && !isVendas, badge: agoraQtd, on: S.aba === 'inicio',
       subs: [],
     },
     {
-      id: 'catalogo',
-      label: isPers ? 'Fontes (88)' : isMont ? 'Decorações' : 'Catálogo',
-      ic: IC.cat,
-      show: podeCatalogo,
-      badge: '',
-      goDirect: isPers ? "ir('catalogo','fontes')" : isMont ? "ir('catalogo','modelos')" : "ir('catalogo')",
-      subs: [],
+      id: 'comercial', label: 'Comercial', ic: IC.cli, show: podePerm('crm') || podeCli,
+      badge: (S.crmRotina?.followups?.length || 0) + (S.crmRotina?.recompras?.length || 0) || '',
+      on: S.aba === 'comercial' || (S.aba === 'clientes' && S.cliSub !== 'contratos'),
+      subs: [
+        ...(podePerm('crm') ? [{ id: 'rotina', label: 'Rotina, carteira e funil', on: S.aba === 'comercial', go: () => "ir('comercial')" }] : []),
+        ...(podeCli ? [{ id: 'clientes', label: 'Clientes', on: S.aba === 'clientes' && S.cliSub !== 'contratos', go: () => "ir('clientes','clientes')" }] : []),
+      ],
     },
     {
-      id: 'fila', label: 'Minha fila', ic: IC.prod, show: !isMot || (S.eu.funcoes || []).length > 1, badge: (S.filaData?.contadores?.pendente || 0) + (S.filaData?.contadores?.em_andamento || 0) || '',
-      subs: [],
-    },
-    {
-      id: 'vendas', label: 'Vendas', ic: IC.tag, show: podePerm('vendas_criar') || podePerm('vendas_ver'), badge: S.aprovPend || '',
+      id: 'vendas', label: 'Vendas', ic: IC.tag, show: podePerm('vendas_criar') || podePerm('vendas_ver'), badge: S.aprovPend || '', on: S.aba === 'vendas',
       subs: [
         ...(podePerm('vendas_criar') ? [{ id: 'nova', label: 'Nova venda', on: S.aba === 'vendas' && S.vendSub === 'nova', go: () => "ir('vendas','nova')" }] : []),
         { id: 'pedidos', label: 'Pedidos e orçamentos', on: S.aba === 'vendas' && S.vendSub === 'pedidos', go: () => "ir('vendas','pedidos')" },
@@ -2052,23 +2052,30 @@ function render() {
       ],
     },
     {
-      id: 'comercial', label: 'Comercial', ic: IC.cli, show: podePerm('crm'), badge: (S.crmRotina?.followups?.length || 0) + (S.crmRotina?.recompras?.length || 0) || '',
+      id: 'catalogo',
+      label: isPers ? 'Fontes (88)' : isMont ? 'Decorações' : 'Catálogo',
+      ic: IC.cat,
+      show: podeCatalogo,
+      badge: '',
+      on: S.aba === 'catalogo',
+      goDirect: isPers ? "ir('catalogo','fontes')" : isMont ? "ir('catalogo','modelos')" : "ir('catalogo')",
       subs: [],
     },
     {
-      id: 'estoque', label: 'Estoque', ic: IC.cat, show: podePerm('estoque_materiais'), badge: S.estData?.abaixo_minimo || '',
+      id: 'producao', label: 'Produção', ic: IC.prod, show: filaVisivel || podeProducao,
+      badge: ((S.filaData?.contadores?.pendente || 0) + (S.filaData?.contadores?.em_andamento || 0)) || prodPend || '',
+      on: S.aba === 'fila' || S.aba === 'producao',
+      subs: [
+        ...(filaVisivel ? [{ id: 'fila', label: 'Minha fila', badge: (S.filaData?.contadores?.pendente || 0) + (S.filaData?.contadores?.em_andamento || 0) || '', on: S.aba === 'fila', go: () => "ir('fila')" }] : []),
+        ...(podeProducao ? [{ id: 'esteira', label: isSetorProd ? 'Esteira de OS' : 'Esteira de OS (fluxo antigo)', badge: prodPend || '', on: S.aba === 'producao', go: () => "ir('producao')" }] : []),
+      ],
+    },
+    {
+      id: 'estoque', label: 'Estoque', ic: IC.cat, show: podePerm('estoque_materiais'), badge: S.estData?.abaixo_minimo || '', on: S.aba === 'estoque',
       subs: [],
     },
     {
-      id: 'producao', label: isSetorProd ? 'Minha Fila' : 'Produção', ic: IC.prod, show: podeProducao, badge: prodPend || '',
-      subs: [],
-    },
-    {
-      id: 'rotas', label: isMot ? 'Minhas Rotas' : 'Expedição', ic: IC.gv, show: !isSetorProd && !isVendas, badge: rotasQtd || '',
-      subs: [],
-    },
-    {
-      id: 'cilindros', label: 'Cilindros', ic: IC.cil, show: !isMot && !isSetorProd && !isVendas, badge: cacaQtd || '',
+      id: 'cilindros', label: 'Cilindros e gás', ic: IC.cil, show: !isMot && !isSetorProd && !isVendas, badge: cacaQtd || '', on: S.aba === 'cilindros',
       subs: [
         { id: 'frota', label: cilsQtd ? `Todos (${cilsQtd})` : 'Todos', on: S.aba === 'cilindros' && S.cilSub === 'frota', go: () => "ir('cilindros','frota')" },
         { id: 'caca', label: 'Caça-cilindros', badge: cacaQtd, on: S.aba === 'cilindros' && S.cilSub === 'caca', go: () => "ir('cilindros','caca')" },
@@ -2076,30 +2083,40 @@ function render() {
       ],
     },
     {
-      id: 'clientes', label: 'Clientes', ic: IC.cli, show: !isMot && !isSetorProd, badge: ctrPend || '',
-      subs: [
-        { id: 'clientes', label: 'Clientes', on: S.aba === 'clientes' && S.cliSub === 'clientes', go: () => "ir('clientes','clientes')" },
-        { id: 'contratos', label: 'Contratos', badge: ctrPend || ctrAbertos || '', on: S.aba === 'clientes' && S.cliSub === 'contratos', go: () => "ir('clientes','contratos')" },
-      ],
+      id: 'contratos', label: 'Contratos', ic: IC.cli, show: podeCli, badge: ctrPend || '', on: S.aba === 'clientes' && S.cliSub === 'contratos',
+      goDirect: "ir('clientes','contratos')",
+      subs: [],
     },
     {
-      id: 'gestao', label: 'Gestão', ic: S.eu.gestao ? IC.cog : IC.chart, show: !isMot && !isSetorProd && !isVendas && podeBalanco,
+      id: 'rotas', label: isMot ? 'Minhas Rotas' : 'Expedição', ic: IC.gv, show: !isSetorProd && !isVendas, badge: rotasQtd || '', on: S.aba === 'rotas',
+      subs: [],
+    },
+    {
+      id: 'gestao', label: 'Gestão', ic: IC.chart, show: !isMot && !isSetorProd && !isVendas && podeBalanco,
+      on: S.aba === 'gestao' && !(S.eu.gestao && cfgGestao.includes(S.cfgSub)),
       subs: S.eu.gestao ? [
         { id: 'central', label: 'Central executiva', on: S.aba === 'gestao' && S.cfgSub === 'central', go: () => "ir('gestao','central')" },
-        { id: 'aprovacoes', label: 'Aprovações', badge: S.aprovPend || '', on: S.aba === 'vendas' && S.vendSub === 'aprovacoes', go: () => "ir('vendas','aprovacoes')" },
-        { id: 'pricing', label: 'Central de Pricing', on: S.aba === 'gestao' && S.cfgSub === 'pricing', go: () => "ir('gestao','pricing')" },
+        { id: 'aprovacoes', label: 'Aprovações', badge: S.aprovPend || '', on: false, go: () => "ir('vendas','aprovacoes')" },
         { id: 'indicadores', label: 'Saúde & Balanço', on: S.aba === 'gestao' && S.cfgSub === 'indicadores', go: () => "ir('gestao','indicadores')" },
         { id: 'tma', label: 'Operação & Prazos', on: S.aba === 'gestao' && S.cfgSub === 'tma', go: () => "ir('gestao','tma')" },
-        { id: 'regras', label: 'Equipe & Regras', on: S.aba === 'gestao' && (S.cfgSub === 'regras' || S.cfgSub === 'auditoria'), go: () => "ir('gestao','regras')" },
       ] : (S.eu.funcao === 'coordenacao' ? [
         { id: 'tma', label: 'Operação & Prazos', on: S.aba === 'gestao' && S.cfgSub === 'tma', go: () => "ir('gestao','tma')" },
       ] : [
         { id: 'indicadores', label: 'Balanço de Gás', on: S.aba === 'gestao' && S.cfgSub === 'indicadores', go: () => "ir('gestao','indicadores')" },
       ]),
     },
+    {
+      id: 'configuracoes', label: 'Configurações', ic: IC.cog, show: !!S.eu.gestao,
+      on: S.aba === 'gestao' && cfgGestao.includes(S.cfgSub),
+      subs: [
+        { id: 'regras', label: 'Equipe, funções e regras', on: S.aba === 'gestao' && (S.cfgSub === 'regras' || S.cfgSub === 'auditoria'), go: () => "ir('gestao','regras')" },
+        { id: 'pricing', label: 'Preços e custos', on: S.aba === 'gestao' && S.cfgSub === 'pricing', go: () => "ir('gestao','pricing')" },
+      ],
+    },
   ].filter((x) => x.show);
+  for (const g of menu) if (!g.goDirect && g.subs.length) g.goDirect = g.subs[0].go();
 
-  const grpAtivo = menu.find((m) => m.id === S.aba);
+  const grpAtivo = menu.find((m) => m.on);
   const subAtivo = grpAtivo?.subs?.find((s) => s.on);
   const homeAba = isMot ? 'rotas' : (isSetorProd ? 'producao' : (isVendas ? 'catalogo' : 'inicio'));
 
@@ -2123,8 +2140,9 @@ function render() {
   }
 
   const mobPrior = (!S.eu.gestao && ['vendas', 'comercial'].includes(S.eu.funcao))
-    ? ['catalogo', 'clientes', 'cilindros', 'rotas', 'inicio']
-    : ['inicio', 'catalogo', 'producao', 'rotas', 'cilindros'];
+    ? ['vendas', 'catalogo', 'comercial', 'cilindros', 'rotas']
+    : S.eu.gestao ? ['inicio', 'vendas', 'producao', 'rotas', 'gestao']
+    : ['inicio', 'producao', 'rotas', 'cilindros', 'catalogo'];
   const mobTabs = mobPrior.map((id) => menu.find((m) => m.id === id)).filter(Boolean).slice(0, 5);
   if (!mobTabs.length) mobTabs.push(...menu.slice(0, 5));
 
@@ -2143,7 +2161,7 @@ function render() {
           const temSubs = g.subs.length > 0;
           const open = temSubs && !!S.sbAbertos[g.id];
           return `<div class="sb-grp ${open ? 'open' : ''}">
-            <button class="sb-btn ${S.aba === g.id ? 'on' : ''}" onclick="${temSubs ? `toggleMenuGrp('${g.id}')` : (g.goDirect || `ir('${g.id}')`)}">
+            <button class="sb-btn ${g.on ? 'on' : ''}" onclick="${temSubs ? `toggleMenuGrp('${g.id}')` : (g.goDirect || `ir('${g.id}')`)}">
               <span class="sb-btn-l">${g.ic}<span>${g.label}</span></span>
               <span class="row" style="gap:5px">${g.badge ? `<span class="badge acc" style="padding:1px 6px;font-size:10.5px">${g.badge}</span>` : ''}${temSubs ? `<span class="sb-chev">▸</span>` : ''}</span>
             </button>
@@ -2192,7 +2210,7 @@ function render() {
         </div>
         ${!isSetorProd ? `<div class="gsearch">
           <span class="gsearch-ic">${IC.search}</span>
-          <input id="g-search" placeholder="${isVendas ? 'Buscar OS, pedido, orçamento, cliente...' : 'Buscar OS, pedido Gestor, cliente, orçamento ou PB-...'}" value="${esc(S.gBusca)}" oninput="atualizarBuscaGlobal(this.value)" onfocus="atualizarBuscaGlobal(this.value)" autocomplete="off">
+          <input id="g-search" placeholder="Buscar cliente, telefone, CPF, pedido, orçamento, OS, produto, cilindro ou contrato" value="${esc(S.gBusca)}" oninput="atualizarBuscaGlobal(this.value)" onfocus="atualizarBuscaGlobal(this.value)" autocomplete="off">
           <div id="g-drop"></div>
         </div>` : `<div style="flex:1"></div>`}
         <div class="row" style="gap:6px">
@@ -2204,7 +2222,7 @@ function render() {
     ${renderBarraLote()}
     ${renderBarraCarrinhoCat()}
     <nav class="mnav">
-      ${mobTabs.map((a) => `<button class="${S.aba === a.id ? 'on' : ''}" onclick="${a.goDirect || `ir('${a.id}')`}">${a.ic}<span>${a.label}</span>${a.badge ? `<span class="mdot">${a.badge}</span>` : ''}</button>`).join('')}
+      ${mobTabs.map((a) => `<button class="${a.on ? 'on' : ''}" onclick="${a.goDirect || `ir('${a.id}')`}">${a.ic}<span>${a.label}</span>${a.badge ? `<span class="mdot">${a.badge}</span>` : ''}</button>`).join('')}
     </nav>
   </div>`;
 }
@@ -2218,12 +2236,22 @@ function renderResultadosBusca(res, qTexto, modoModal = false) {
   const ctrs = res?.contratos || [];
   const ords = res?.ordens || [];
   const orcs = res?.orcamentos || [];
+  const peds = res?.pedidos || [];
+  const prods = res?.produtos || [];
   const limpar = modoModal ? `fecharModal();` : `S.gBusca='';const gd=document.getElementById('g-drop');if(gd)gd.innerHTML='';`;
-  if (!cils.length && !clis.length && !ctrs.length && !ords.length && !orcs.length) {
+  if (!cils.length && !clis.length && !ctrs.length && !ords.length && !orcs.length && !peds.length && !prods.length) {
     return `<div class="small" style="padding:14px;text-align:center">Nenhum resultado para "${esc(qTexto)}"</div>`;
   }
   return `
-    ${ords.length ? `<div class="gsearch-grp">Pedidos &amp; Ordens de Serviço</div>${ords.map((o) => `<button class="gsearch-it" onclick="${limpar}${o.producao_id ? `S.prodBusca='${escJs(o.numero)}';ir('producao','esteira')` : `S.osBusca='${escJs(o.numero)}';ir('rotas','os')`}">
+    ${peds.length ? `<div class="gsearch-grp">Pedidos e orçamentos</div>${peds.map((v) => `<button class="gsearch-it" onclick="${limpar}abrirPedido(${Number(v.id)})">
+      <span><b class="mono">${esc(v.numero)}</b> · ${esc(v.cliente_nome || '')}${v.entrega_data ? ` <span class="small">· ${dataBR(v.entrega_data)}</span>` : ''}</span>
+      <span class="badge ${v.status_comercial === 'confirmado' ? 'ok' : v.status_comercial === 'cancelado' ? 'err' : 'brand'}">${esc(v.status_comercial)}</span>
+    </button>`).join('')}` : ''}
+    ${prods.length ? `<div class="gsearch-grp">Produtos</div>${prods.map((p) => `<button class="gsearch-it" onclick="${limpar}ir('catalogo')">
+      <span><b class="mono">${esc(p.codigo)}</b> · ${esc(p.nome)}</span>
+      <span class="small">${esc([p.cor, p.tamanho, p.pacote_qtd].filter(Boolean).join(' · '))}</span>
+    </button>`).join('')}` : ''}
+    ${ords.length ? `<div class="gsearch-grp">Ordens de serviço (fluxo antigo)</div>${ords.map((o) => `<button class="gsearch-it" onclick="${limpar}${o.producao_id ? `S.prodBusca='${escJs(o.numero)}';ir('producao','esteira')` : `S.osBusca='${escJs(o.numero)}';ir('rotas','os')`}">
       <span><b class="mono">${esc(o.numero)}</b>${o.pedido_gestor ? ` · Ped. <b class="mono">${esc(o.pedido_gestor)}</b>` : ''} · ${esc(o.cliente_nome || '')}${o.decoracao_resumo ? ` <span class="small">· 🎈 ${esc(o.decoracao_resumo)}</span>` : ''}</span>
       <span class="badge ${o.status === 'concluida' ? 'ok' : o.status === 'cancelada' ? 'err' : o.status === 'em_rota' ? 'acc' : 'brand'}">${esc(o.status)}</span>
     </button>`).join('')}` : ''}
@@ -2279,10 +2307,10 @@ function atualizarBuscaGlobal(val) {
 
 function abrirBuscaMobile() {
   abrirModal(`
-    <div class="dh"><div><h3>Busca rápida</h3><div class="small">Cilindros, clientes e contratos</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <div class="dh"><div><h3>Busca rápida</h3><div class="small">Cliente, telefone, CPF, pedido, orçamento, OS, produto, cilindro ou contrato</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <div class="db">
       <div class="field" style="margin-bottom:10px">
-        <input id="mob-search-inp" class="input" placeholder="Digite PB-..., série, nome ou contrato..." value="${esc(S.gBusca || '')}" oninput="executarBuscaMobile(this.value)" autocomplete="off">
+        <input id="mob-search-inp" class="input" placeholder="Nome, telefone, CPF, PED-..., ORC-..., OS-..., PB-..." value="${esc(S.gBusca || '')}" oninput="executarBuscaMobile(this.value)" autocomplete="off">
       </div>
       <div id="mob-search-res" style="max-height:55vh;overflow-y:auto"><div class="small" style="padding:12px;text-align:center">Digite ao menos 2 caracteres para buscar.</div></div>
     </div>`);
@@ -3414,6 +3442,10 @@ async function executarAcaoCentral(itemId) {
   if (!it) return;
   const r = it.ref || {};
   if (it.acao === 'abrir_rota') return ir('rotas', 'dia');
+  if (it.acao === 'abrir_pedido') return abrirPedido(r.venda_id);
+  if (it.acao === 'abrir_fila') return ir('fila');
+  if (it.acao === 'abrir_aprovacoes') return ir('vendas', 'aprovacoes');
+  if (it.acao === 'abrir_comercial') return ir('comercial');
   if (it.acao === 'receber_medir') return iniciarFluxo('retirada', { cilindro_retorno: r.codigo || it.cilindro_codigo });
   if (it.acao === 'conferir_manometro') return abrirModalLocalizar(r.codigo || it.cilindro_codigo);
   if (it.acao === 'carga_fornecedor') return abrirModalCargaFornecedor();

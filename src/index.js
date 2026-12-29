@@ -436,55 +436,74 @@ async function referencias(env) {
 }
 
 async function buscarGlobal(env, u, q) {
+  // Busca global (reestruturação 29/12/2026): cliente por nome, telefone ou CPF/CNPJ; pedido e orçamento novos;
+  // OS antiga; produto/SKU; cilindro; contrato. Cada grupo só volta para quem tem a permissão dele.
   const raw = String(q.get('q') || '').trim();
-  if (raw.length < 2) return { cilindros: [], clientes: [], contratos: [], ordens: [], orcamentos: [] };
+  const vazio = { cilindros: [], clientes: [], contratos: [], ordens: [], orcamentos: [], pedidos: [], produtos: [] };
+  if (raw.length < 2) return vazio;
   const t = `%${raw}%`;
+  const dig = raw.replace(/\D+/g, '');
+  const tDig = dig.length >= 3 ? `%${dig}%` : '__sem_digitos__';
   const soCilindros = !u?.gestao && ['motorista', 'entrega'].includes(u?.funcao);
-  const [cils, clis, ctrs, ords, orcs] = await Promise.all([
+  const verCli = !soCilindros && pode(u, 'clientes');
+  const verCtr = !soCilindros && pode(u, 'contratos');
+  const verVendas = !soCilindros && (pode(u, 'vendas_ver') || pode(u, 'vendas_criar'));
+  const verCat = !soCilindros && pode(u, 'catalogo');
+  const verOS = !soCilindros && (pode(u, 'producao') || pode(u, 'logistica') || pode(u, 'logistica_solicitar') || verVendas);
+  const vazioR = Promise.resolve({ results: [] });
+  const tel = `REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(%s,''),' ',''),'-',''),'(',''),')',''),'+','')`;
+  const [cils, clis, ctrs, ords, orcs, peds, prods] = await Promise.all([
     env.DB.prepare(`
-      SELECT c.id, c.codigo, c.tipo, c.numero_gravado, c.localizacao, c.condicao_op, cl.nome cliente_nome
+      SELECT c.id, c.codigo, c.tipo, c.numero_gravado, c.localizacao, c.condicao_op, ${verCli ? 'cl.nome' : 'NULL'} cliente_nome
       FROM cilindros c LEFT JOIN clientes cl ON cl.id = c.cliente_id
-      WHERE c.codigo LIKE ? OR COALESCE(c.numero_gravado,'') LIKE ? OR COALESCE(cl.nome,'') LIKE ?
+      WHERE c.codigo LIKE ? OR COALESCE(c.numero_gravado,'') LIKE ? OR (${verCli ? 1 : 0} = 1 AND COALESCE(cl.nome,'') LIKE ?)
       ORDER BY c.codigo ASC LIMIT 10
     `).bind(t, t, t).all(),
-    soCilindros
-      ? Promise.resolve([])
-      : Cli.listarClientesSimples(env, new URLSearchParams(`q=${encodeURIComponent(raw)}&limit=10`)),
-    soCilindros
-      ? Promise.resolve({ results: [] })
-      : env.DB.prepare(`
-          SELECT id, codigo, cliente_nome, status, assinado_em
-          FROM contratos
-          WHERE codigo LIKE ? OR cliente_nome LIKE ?
-          ORDER BY id DESC LIMIT 10
-        `).bind(t, t).all(),
-    soCilindros
-      ? Promise.resolve({ results: [] })
-      : env.DB.prepare(`
-          SELECT o.id, o.numero, o.tipo, o.escopo, o.status, o.pedido_gestor, o.decoracao_resumo,
-            cl.nome cliente_nome, op.id producao_id, op.instrucoes_montagem briefing
-          FROM ordens_servico o
-          LEFT JOIN clientes cl ON cl.id = o.cliente_id
-          LEFT JOIN os_producao op ON op.os_id = o.id
-          WHERE o.numero LIKE ? OR COALESCE(o.pedido_gestor,'') LIKE ? OR COALESCE(cl.nome,'') LIKE ?
-            OR COALESCE(o.decoracao_resumo,'') LIKE ? OR COALESCE(op.instrucoes_montagem,'') LIKE ?
-          ORDER BY o.id DESC LIMIT 8
-        `).bind(t, t, t, t, t).all().catch(() => ({ results: [] })),
-    soCilindros
-      ? Promise.resolve({ results: [] })
-      : env.DB.prepare(`
-          SELECT id, codigo, token, titulo, cliente_nome, valor_total, obs
-          FROM catalogo_selecoes
-          WHERE codigo LIKE ? OR titulo LIKE ? OR COALESCE(cliente_nome,'') LIKE ? OR COALESCE(obs,'') LIKE ?
-          ORDER BY id DESC LIMIT 6
-        `).bind(t, t, t, t).all().catch(() => ({ results: [] })),
+    verCli ? env.DB.prepare(`
+      SELECT c.id, c.nome, c.nome_fantasia, c.bairro, c.whatsapp FROM clientes c
+      WHERE c.nome LIKE ? OR COALESCE(c.nome_fantasia,'') LIKE ? OR COALESCE(c.documento_limpo,'') LIKE ?
+        OR ${tel.replace('%s', 'c.whatsapp')} LIKE ? OR ${tel.replace('%s', 'c.telefone')} LIKE ?
+      ORDER BY c.nome LIMIT 10
+    `).bind(t, t, tDig, tDig, tDig).all() : vazioR,
+    verCtr ? env.DB.prepare(`
+      SELECT id, codigo, cliente_nome, status, assinado_em FROM contratos
+      WHERE codigo LIKE ? OR cliente_nome LIKE ? ORDER BY id DESC LIMIT 10
+    `).bind(t, t).all() : vazioR,
+    verOS ? env.DB.prepare(`
+      SELECT o.id, o.numero, o.tipo, o.escopo, o.status, o.pedido_gestor, o.decoracao_resumo,
+        ${verCli ? 'cl.nome' : 'NULL'} cliente_nome, op.id producao_id, op.instrucoes_montagem briefing
+      FROM ordens_servico o
+      LEFT JOIN clientes cl ON cl.id = o.cliente_id
+      LEFT JOIN os_producao op ON op.os_id = o.id
+      WHERE o.numero LIKE ? OR COALESCE(o.pedido_gestor,'') LIKE ? OR (${verCli ? 1 : 0} = 1 AND COALESCE(cl.nome,'') LIKE ?)
+        OR COALESCE(o.decoracao_resumo,'') LIKE ? OR COALESCE(op.instrucoes_montagem,'') LIKE ?
+      ORDER BY o.id DESC LIMIT 8
+    `).bind(t, t, t, t, t).all().catch(() => ({ results: [] })) : vazioR,
+    verCat ? env.DB.prepare(`
+      SELECT id, codigo, token, titulo, cliente_nome, valor_total, obs FROM catalogo_selecoes
+      WHERE codigo LIKE ? OR titulo LIKE ? OR COALESCE(cliente_nome,'') LIKE ? OR COALESCE(obs,'') LIKE ?
+      ORDER BY id DESC LIMIT 6
+    `).bind(t, t, t, t).all().catch(() => ({ results: [] })) : vazioR,
+    verVendas ? env.DB.prepare(`
+      SELECT v.id, v.numero, v.orcamento_numero, v.status_comercial, v.status_logistico, v.entrega_data, v.total, c.nome cliente_nome
+      FROM vendas v JOIN clientes c ON c.id = v.cliente_id
+      WHERE v.numero LIKE ? OR COALESCE(v.orcamento_numero,'') LIKE ? OR COALESCE(v.pedido_gestor,'') LIKE ? OR c.nome LIKE ?
+        OR COALESCE(v.entrega_endereco,'') LIKE ? OR COALESCE(c.documento_limpo,'') LIKE ? OR ${tel.replace('%s', 'c.whatsapp')} LIKE ?
+      ORDER BY v.id DESC LIMIT 8
+    `).bind(t, t, t, t, t, tDig, tDig).all().catch(() => ({ results: [] })) : vazioR,
+    verCat ? env.DB.prepare(`
+      SELECT codigo, nome, cor, tamanho, pacote_qtd FROM catalogo_produtos
+      WHERE codigo LIKE ? OR nome LIKE ? ORDER BY nome LIMIT 6
+    `).bind(t, t).all().catch(() => ({ results: [] })) : vazioR,
   ]);
   return {
     cilindros: cils.results || [],
-    clientes: clis || [],
+    clientes: clis.results || [],
     contratos: ctrs.results || [],
     ordens: ords.results || [],
     orcamentos: orcs.results || [],
+    pedidos: peds.results || [],
+    produtos: prods.results || [],
   };
 }
 
