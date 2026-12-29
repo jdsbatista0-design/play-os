@@ -26,7 +26,7 @@ registerHooks({
   },
 });
 
-const dbPath = path.resolve('.wrangler/demo-30d.sqlite');
+const dbPath = path.resolve(process.env.DEMO_DB || '.wrangler/demo-30d.sqlite');
 const regen = process.argv.includes('--regen');
 if (regen || !fs.existsSync(dbPath)) {
   const res = await gerarDemo30Dias(dbPath);
@@ -35,6 +35,13 @@ if (regen || !fs.existsSync(dbPath)) {
 
 const env = abrirEnvSqlite(dbPath);
 const { default: worker } = await import('../src/index.js');
+
+// Modo robô: situações tortas no banco e volta ao ponto marcado depois de cada clique.
+if (process.env.ROBO) {
+  const { criarSituacoes } = await import('../teste/robo/situacoes.mjs');
+  const gestao = await env.DB.prepare(`SELECT * FROM usuarios WHERE email = 'jow@demo.local'`).first();
+  console.log('Situações:', (await criarSituacoes(env, { gestao: { ...gestao, gestao: true } })).length);
+}
 
 const publicDir = path.resolve('public');
 const porta = Number(process.env.PORT || 8788);
@@ -58,6 +65,8 @@ const server = http.createServer(async (req, res) => {
       res.end('Not found');
       return;
     }
+    if (process.env.ROBO && reqUrl.pathname === '/__marca') { env.raw.exec('BEGIN; SAVEPOINT robo'); return res.end('ok'); }
+    if (process.env.ROBO && reqUrl.pathname === '/__volta') { env.raw.exec('ROLLBACK TO robo'); return res.end('ok'); }
     const chunks = [];
     for await (const ch of req) chunks.push(ch);
     const body = chunks.length ? Buffer.concat(chunks) : undefined;

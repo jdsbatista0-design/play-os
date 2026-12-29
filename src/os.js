@@ -170,17 +170,24 @@ export function situacaoOS(o) {
   if (o.status === 'cancelada') return r('Cancelada', '', '');
   if (o.status === 'concluida') return r(o.tipo === 'retirada' ? 'Retirada concluída' : 'Entregue', '', '');
   const mod = o.modalidade || o.modalidade_expedicao || 'entrega_play';
-  if (o.parada_status === 'em_rota') return mod === 'uber_app' ? r('Com o entregador do aplicativo', 'coordenacao', 'Confirmar a entrega', 'expedicao') : r('Em rota', 'motorista', 'Concluir no cliente', 'expedicao');
   const temGas = (o.escopo || 'gas') !== 'decoracao', sai = o.tipo !== 'retirada';
-  if (sai && temGas && !o.cil_entrega) return r('Em separação', 'estoque', 'Separar o cilindro', 'separar');
+  const semContrato = sai && temGas && (!o.cil_propriedade || o.cil_propriedade === 'play') && !o.contrato_assinado_em;
+  // Cilindro separado que não está mais na Play (extraviado, movimentado à mão): precisa separar outro.
+  const cilFora = !!o.cil_entrega && !!o.cil_local && !['na_play', 'em_transporte'].includes(o.cil_local);
+  // "Em rota" sem cilindro separado não saiu de verdade: a pendência é do estoque.
+  if (o.parada_status === 'em_rota' && !(sai && temGas && (!o.cil_entrega || cilFora))) {
+    if (semContrato) return r('Em rota sem contrato', 'motorista', 'Colher a assinatura do contrato', 'contrato');
+    return mod === 'uber_app' ? r('Com o entregador do aplicativo', 'estoque', 'Confirmar a entrega', 'expedicao') : r('Em rota', 'motorista', 'Concluir no cliente', 'expedicao');
+  }
+  if (sai && temGas && (!o.cil_entrega || cilFora)) return r('Em separação', 'estoque', cilFora ? `Separar outro cilindro: o ${o.cil_entrega} não está mais na Play` : 'Separar o cilindro', 'separar');
   if (sai && o.producao_id) {
     if (o.pendencia_motivo) return r('Parada na produção', 'vendas', o.pendencia_motivo, 'producao');
     if (o.status_separacao !== 'concluido') return r('Em separação', 'estoque', 'Separar os itens do balão', 'producao');
     if (!['nao_aplica', 'concluido'].includes(o.status_personalizacao)) return r('Na personalização', 'personalizacao', 'Concluir a personalização', 'producao');
     if (o.status_montagem !== 'concluido') return r('Na montagem', 'montagem', 'Concluir a montagem', 'producao');
   }
-  if (sai && temGas && (!o.cil_propriedade || o.cil_propriedade === 'play') && !o.contrato_assinado_em) return r('Aguardando assinatura', 'vendas', 'Cliente assinar o contrato', 'contrato');
-  if (o.parada_status === 'frustrado') return r('Não atendida', 'coordenacao', o.ocorrencia ? `Reagendar. Motivo: ${o.ocorrencia}` : 'Reagendar com o cliente', 'expedicao');
+  if (semContrato) return r('Aguardando assinatura', 'vendas', 'Cliente assinar o contrato', 'contrato');
+  if (o.parada_status === 'frustrado') return r('Não atendida', 'coordenacao', o.ocorrencia ? `Reagendar. Motivo: ${o.ocorrencia}` : 'Reagendar com o cliente', 'reagendar');
   if (!sai) return r('Retirada programada', o.canal === 'balcao' ? 'estoque' : 'motorista', 'Retirar no cliente', 'expedicao');
   if (mod === 'retirada_loja') return r('Pronta na loja', 'estoque', 'Cliente retirar no balcão', 'expedicao');
   if (mod === 'uber_app') return r('Pronta para despacho', 'estoque', 'Despachar pelo aplicativo', 'expedicao');
@@ -192,7 +199,7 @@ async function linhasOS(env, onde, vals = []) {
     SELECT o.id, o.numero, o.tipo, o.canal, o.status, o.escopo, o.pedido_gestor, o.cliente_id, o.parada_id, o.aberta_em, o.concluida_em, o.cancelada_em, o.motivo_cancelamento,
       o.modalidade_expedicao, o.decoracao_resumo, COALESCE(o.obs, rp.obs) obs, cl.nome cliente_nome, COALESCE(cl.whatsapp, cl.telefone) telefone, ua.nome aberta_por_nome, uc.nome concluida_por_nome,
       rp.status parada_status, rp.modalidade, rp.data_programada, rp.hora_programada, rp.ocorrencia, rp.saiu_em, rp.capacidade_solicitada, rp.evidencia,
-      ce.codigo cil_entrega, ce.propriedade cil_propriedade, cr.codigo cil_retorno, ct.id contrato_id, ct.codigo contrato_codigo, ct.enviado_em contrato_enviado_em, ${sqlContratoDaSaida('rp')},
+      ce.codigo cil_entrega, ce.propriedade cil_propriedade, ce.localizacao cil_local, cr.codigo cil_retorno, ct.id contrato_id, ct.codigo contrato_codigo, ct.enviado_em contrato_enviado_em, ${sqlContratoDaSaida('rp')},
       opd.id producao_id, opd.status_separacao, opd.status_personalizacao, opd.status_montagem, opd.pendencia_motivo, opd.separado_em, opd.personalizado_em, opd.montado_em
     FROM ordens_servico o
     LEFT JOIN clientes cl ON cl.id = o.cliente_id
@@ -687,7 +694,7 @@ export async function centralHoje(env, u, q = null, opc = {}) {
         SELECT r.id, r.tipo, r.data_programada, r.hora_programada, r.capacidade_solicitada, o.numero os_numero, cl.nome cliente_nome, t.nome tipo_nome, t.m3
         FROM rotas_paradas r JOIN ordens_servico o ON o.id = r.os_id JOIN clientes cl ON cl.id = r.cliente_id LEFT JOIN cilindro_tipos t ON t.codigo = r.capacidade_solicitada
         WHERE r.tipo IN ('entrega','troca') AND r.cilindro_entrega_id IS NULL AND COALESCE(o.escopo,'gas') != 'decoracao'
-          AND r.status IN ('aguardando_producao','pendente','programado','reagendado','frustrado') AND COALESCE(r.data_programada, ?) <= ?
+          AND r.status IN ('aguardando_producao','pendente','programado','reagendado','frustrado','em_rota') AND COALESCE(r.data_programada, ?) <= ?
         ORDER BY r.data_programada, r.hora_programada, r.id LIMIT 40
       `).bind(hoje, proxUtil),
       env.DB.prepare(`
