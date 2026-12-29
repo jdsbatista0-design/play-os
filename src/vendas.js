@@ -737,7 +737,20 @@ export async function listarAprovacoes(env, u, q = new URLSearchParams()) {
     LEFT JOIN vendas v ON v.id = a.venda_id LEFT JOIN clientes c ON c.id = v.cliente_id
     WHERE (? = 'todas' OR a.status = ?) ${minhas ? 'AND a.solicitante_id = ?' : ''}
     ORDER BY CASE a.status WHEN 'pendente' THEN 0 WHEN 'esclarecimento' THEN 1 ELSE 2 END, a.id DESC LIMIT 200`).bind(status, status, ...(minhas ? [u.id] : [])).all()).results || [];
-  return { itens: rows.map((a) => ({ ...a, original: parse(a.original_json, null), solicitado: parse(a.solicitado_json, null) })) };
+  const itens = rows.map((a) => ({ ...a, original: parse(a.original_json, null), solicitado: parse(a.solicitado_json, null) }));
+  // Central única: os pedidos de prorrogação de contrato (fluxo que já existia) entram na mesma lista da gestão.
+  if (!minhas && ['pendente', 'todas'].includes(status)) {
+    try {
+      const pp = (await env.DB.prepare(`
+        SELECT p.*, c.nome cliente_nome, us.nome solicitante_nome, ct.codigo contrato_codigo FROM prorrogacao_pedidos p
+        LEFT JOIN clientes c ON c.id = p.cliente_id LEFT JOIN usuarios us ON us.id = p.solicitado_por LEFT JOIN contratos ct ON ct.id = p.contrato_id
+        WHERE p.status = 'pendente' ORDER BY p.id`).all()).results || [];
+      for (const x of pp) {
+        itens.push({ id: `pp-${x.id}`, tipo: 'prorrogacao', status: 'pendente', motivo: `+${x.dias} dia(s)${x.contrato_codigo ? ` no contrato ${x.contrato_codigo}` : ''}: ${x.motivo}`, cliente_nome: x.cliente_nome, solicitante_nome: x.solicitante_nome, solicitado_em: x.solicitado_em, origem: 'contrato' });
+      }
+    } catch { /* tabela antiga ausente */ }
+  }
+  return { itens };
 }
 
 export async function solicitarAprovacao(env, u, b = {}) {

@@ -16,6 +16,7 @@ import * as Vnd from './vendas.js';
 import * as Tar from './tarefas.js';
 import * as Est from './estoque.js';
 import * as Crm from './crm.js';
+import * as Gst from './gestao.js';
 import * as OS from './os.js';
 import * as Decor from './decoracao.js';
 import * as Cat from './catalogo.js';
@@ -260,6 +261,7 @@ async function rotear(req, env) {
     ['GET', /^\/api\/vendas\/(\d+)\/repetir$/, (id) => Vnd.repetirVenda(env, u, id)],
     ['POST', /^\/api\/vendas\/(\d+)\/pagamentos$/, (id) => Vnd.adicionarPagamento(env, u, id, b)],
     ['POST', /^\/api\/pagamentos\/(\d+)$/, (id) => Vnd.confirmarPagamento(env, u, id, b)],
+    ['GET', /^\/api\/gestao\/central$/, () => Gst.centralExecutiva(env, u, q)],
     ['GET', /^\/api\/crm\/carteira$/, () => Crm.carteira(env, u, q)],
     ['POST', /^\/api\/crm\/carteira\/(\d+)$/, (id) => Crm.atribuirCliente(env, u, id, b)],
     ['GET', /^\/api\/crm\/funil$/, () => Crm.funil(env, u, q)],

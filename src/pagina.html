@@ -1059,6 +1059,7 @@ function ir(aba, sub = '') {
   if (aba === 'vendas' && ['nova', 'pedidos', 'aprovacoes'].includes(sub)) S.vendSub = sub;
   if (aba === 'gestao') {
     if (sub === 'indicadores') S.cfgSub = 'indicadores';
+    else if (sub === 'central') S.cfgSub = 'central';
     else if (sub === 'pricing') S.cfgSub = 'pricing';
     else if (sub === 'tma') S.cfgSub = 'tma';
     else if (sub === 'regras' || sub === 'geral' || sub === 'modelos' || sub === 'equipe') {
@@ -1067,7 +1068,7 @@ function ir(aba, sub = '') {
       else if (sub === 'equipe') S.cfgTab = 'equipe';
     }
     else if (sub === 'auditoria') { S.cfgSub = 'auditoria'; S.cfgTab = 'auditoria'; }
-    else if (!['indicadores', 'pricing', 'tma', 'regras', 'auditoria'].includes(S.cfgSub)) S.cfgSub = 'indicadores';
+    else if (!['central', 'indicadores', 'pricing', 'tma', 'regras', 'auditoria'].includes(S.cfgSub)) S.cfgSub = S.eu?.gestao ? 'central' : 'indicadores';
   }
   const h = '#/' + aba + (sub ? '/' + sub : '');
   // Marca o hash como nosso: o hashchange que ele dispara não recarrega a tela de novo
@@ -1145,7 +1146,8 @@ async function aplicarHash() {
     else if (r1 === 'pricing') S.cfgSub = 'pricing';
     else if (r1 === 'auditoria') S.cfgSub = 'auditoria';
     else if (r1 === 'tma') S.cfgSub = 'tma';
-    else S.cfgSub = S.eu.funcao === 'coordenacao' && !S.eu.gestao ? 'tma' : 'indicadores';
+    else if (r1 === 'central' && S.eu.gestao) S.cfgSub = 'central';
+    else S.cfgSub = S.eu.funcao === 'coordenacao' && !S.eu.gestao ? 'tma' : (S.eu.gestao ? 'central' : 'indicadores');
   }
   if (aba === 'cilindros') {
     if (r1 === 'inventario' || r1 === 'historico') { S.cilSub = 'controle'; S.cilCtrlTab = r1; }
@@ -1513,14 +1515,18 @@ function telaAprovacoes() {
       <div class="between"><b>${esc(APROV_LBL[a.tipo] || a.tipo)}${a.venda_numero ? ` · ${esc(a.venda_numero)}` : ''}</b><span class="badge ${a.status === 'pendente' ? 'acc' : a.status === 'aprovada' ? 'ok' : ''}">${esc(a.status)}</span></div>
       <div class="small">${esc(a.cliente_nome || '')}${a.impacto_valor != null ? ` · impacto ${brl(a.impacto_valor)}` : ''} · pedido por ${esc(a.solicitante_nome || '')}</div>
       <div style="margin-top:2px">${esc(a.motivo || '')}</div>${a.decisao_obs ? `<div class="small">Resposta: ${esc(a.decisao_obs)}</div>` : ''}
-      ${decide && ['pendente', 'esclarecimento'].includes(a.status) ? `<div class="row" style="gap:6px;margin-top:6px"><button class="btn xs pri" onclick="decidirAprov(${a.id},'aprovar')">Aprovar</button><button class="btn xs" onclick="decidirAprov(${a.id},'esclarecer')">Pedir explicação</button><button class="btn xs ghost err" onclick="decidirAprov(${a.id},'recusar')">Recusar</button></div>` : ''}
+      ${decide && ['pendente', 'esclarecimento'].includes(a.status) ? `<div class="row" style="gap:6px;margin-top:6px"><button class="btn xs pri" onclick="decidirAprov('${a.id}','aprovar')">Aprovar</button>${a.origem === 'contrato' ? '' : `<button class="btn xs" onclick="decidirAprov('${a.id}','esclarecer')">Pedir explicação</button>`}<button class="btn xs ghost err" onclick="decidirAprov('${a.id}','recusar')">Recusar</button></div>` : ''}
       ${!decide && a.status === 'esclarecimento' ? `<button class="btn xs" style="margin-top:6px" onclick="responderAprov(${a.id})">Responder</button>` : ''}
     </div>`).join('') : '<div class="small">Nada pendente.</div>'}</div>`;
 }
 async function decidirAprov(id, decisao) {
   let obs = '';
   if (decisao !== 'aprovar') { obs = prompt(decisao === 'recusar' ? 'Motivo da recusa:' : 'O que precisa ser explicado?') || ''; if (!obs.trim()) return; }
-  try { await api(`/api/aprovacoes/${id}/decidir`, { method: 'POST', body: { decisao, obs } }); toast('Registrado.', 'ok'); carregar('vendas'); } catch (e) { toast(e.message, 'err'); }
+  try {
+    if (String(id).startsWith('pp-')) await api(`/api/prorrogacoes/${String(id).slice(3)}/decidir`, { method: 'POST', body: { decisao: decisao === 'aprovar' ? 'aprovado' : 'recusado', motivo: obs } });
+    else await api(`/api/aprovacoes/${id}/decidir`, { method: 'POST', body: { decisao, obs } });
+    toast('Registrado.', 'ok'); carregar(S.aba);
+  } catch (e) { toast(e.message, 'err'); }
 }
 async function responderAprov(id) {
   const t = prompt('Sua explicação:'); if (!t || !t.trim()) return;
@@ -1810,6 +1816,31 @@ async function salvarMetaUI(f) {
   try { await api('/api/crm/metas', { method: 'POST', body: b }); fecharModal(); carregar('comercial'); } catch (e) { toast(e.message, 'err'); }
 }
 
+
+// ======================== CENTRAL EXECUTIVA (29/12/2026) ========================
+const TIPO_ITEM_LBL = { gas: 'Gás', produto: 'Produtos', balao_cheio: 'Balões cheios', personalizacao: 'Personalização', decoracao: 'Decoração', entrega: 'Entrega', montagem: 'Montagem', servico: 'Serviços' };
+function telaCentralGestao() {
+  const g = S.gstCentral;
+  if (!g) return '<div class="card small">Carregando…</div>';
+  const v = g.quanto_vendemos;
+  const origem = (o) => `<div class="small" style="margin-top:6px;color:var(--muted)">De onde vem: ${esc(o)}</div>`;
+  const bloco = (n, tit, corpo, o) => `<div class="card" style="margin-bottom:10px"><div class="small" style="font-weight:700;color:var(--brand)">${n}. ${tit}</div>${corpo}${origem(o)}</div>`;
+  const kv = (l, val) => `<div><div class="small">${l}</div><b style="font-size:17px">${val}</b></div>`;
+  const grade = (itens) => `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:6px">${itens.join('')}</div>`;
+  return `<div class="row" style="gap:6px;margin-bottom:10px;flex-wrap:wrap"><span class="small">Período</span><input class="input" style="width:auto;padding:5px" type="date" value="${esc(g.periodo.de)}" onchange="S.gstDe=this.value;carregar('gestao')"><input class="input" style="width:auto;padding:5px" type="date" value="${esc(g.periodo.ate)}" onchange="S.gstAte=this.value;carregar('gestao')"></div>
+    ${bloco(1, 'Quanto vendemos?', grade([kv('Venda registrada', brl(v.venda_registrada)), kv('Hoje', brl(v.hoje.total)), kv('Pedidos', v.pedidos), kv('Ticket médio', brl(v.ticket_medio)), kv('Recebido (confirmado)', brl(v.recebimento_confirmado)), kv('A receber', brl(v.a_receber)), kv('Margem realizada', v.margem_realizada_pct != null ? v.margem_realizada_pct + '%' : '—'), kv('Gás vendido', `${v.gas.m3_vendidos} m³`)])
+      + `<div class="small" style="margin-top:8px">${v.por_categoria.map((c) => `${TIPO_ITEM_LBL[c.tipo] || c.tipo}: <b>${brl(c.total)}</b>`).join(' · ')}</div><div class="small">${v.por_vendedora.map((x) => `${esc(x.nome || '—')}: <b>${brl(x.total)}</b> (${x.pedidos})`).join(' · ')}</div>`, v.origem)}
+    ${bloco(2, 'Quanto falta para a meta?', g.meta.meta ? grade([kv('Meta', brl(g.meta.meta)), kv('Realizado', `${brl(g.meta.realizado)} · ${g.meta.pct}%`), kv('Falta', brl(g.meta.falta)), kv('Projeção do mês', brl(g.meta.projecao))]) : '', g.meta.origem)}
+    ${bloco(3, 'Quanto estamos perdendo?', grade([kv('Perdas de material', brl(g.perdas.perdas_material_reais)), kv('Descontos concedidos', brl(g.perdas.descontos_concedidos)), kv('Cilindros com diária vencida', g.perdas.cilindros_com_diaria_vencida)]) + (g.perdas.maiores_perdas.length ? `<div class="small" style="margin-top:6px">${g.perdas.maiores_perdas.map((m) => `${esc(m.descricao)}: ${m.unidades} un (${brl(m.reais)})`).join(' · ')}</div>` : ''), g.perdas.origem)}
+    ${bloco(4, 'Quais pedidos estão atrasados?', g.pedidos_atrasados.pedidos.length ? g.pedidos_atrasados.pedidos.map((p) => `<div class="between small" style="padding:3px 0;cursor:pointer" onclick="abrirPedido(${p.id})"><span><b class="mono">${esc(p.numero)}</b> · ${esc(p.cliente_nome)}</span><span>${dataBR(p.entrega_data)}</span></div>`).join('') : '<div class="small">Nenhum.</div>', g.pedidos_atrasados.origem)}
+    ${bloco(5, 'Quem está com pendências?', g.pendencias_equipe.pessoas.length ? g.pendencias_equipe.pessoas.map((x) => `<div class="between small" style="padding:3px 0"><span>${esc(x.quem)}</span><span>${x.abertas} abertas${x.atrasadas ? ` · <b style="color:var(--err)">${x.atrasadas} atrasadas</b>` : ''}${x.aguardando ? ` · ${x.aguardando} aguardando` : ''}</span></div>`).join('') : '<div class="small">Ninguém com tarefa aberta.</div>', g.pendencias_equipe.origem)}
+    ${bloco(6, 'Quantos cilindros estão fora?', grade([kv('Com clientes', g.cilindros.com_clientes || 0), kv('Em transporte', g.cilindros.em_transporte || 0), kv('Cheios na Play', g.cilindros.cheios_na_play || 0), kv('Para encher', g.cilindros.para_encher || 0), kv('Teste vencido', g.cilindros.teste_vencido || 0)]), g.cilindros.origem)}
+    ${bloco(7, 'Quanto gás temos?', grade([kv('Disponível', `${g.gas.m3_disponivel} m³`), kv('Valor estimado', brl(g.gas.valor_estimado)), kv('Cobertura', g.gas.cobertura_dias != null ? `${g.gas.cobertura_dias} dias` : '—')]), g.gas.origem)}
+    ${bloco(8, 'Quais clientes precisam de atenção?', grade([kv('Hora de recomprar', g.clientes_atencao.hora_de_recomprar), kv('Esfriando', g.clientes_atencao.esfriando), kv('Inativos', g.clientes_atencao.inativos), kv('Diárias vencidas', g.clientes_atencao.diarias_vencidas), kv('Contratos sem assinatura', g.clientes_atencao.contratos_sem_assinatura), kv('Contratos vencidos', g.clientes_atencao.contratos_vencidos)]), g.clientes_atencao.origem)}
+    ${bloco(9, 'O que depende de você?', `<div class="between"><span>${g.decisoes.total} decisão(ões) esperando</span>${g.decisoes.total ? `<button class="btn sm pri" onclick="ir('vendas','aprovacoes')">Abrir aprovações</button>` : ''}</div>`, g.decisoes.origem)}
+    ${bloco(10, 'Onde está o gargalo?', g.gargalo.gargalo ? `<div><b>${esc(SETOR_LBL[g.gargalo.gargalo.setor] || g.gargalo.gargalo.setor)}</b>: ${g.gargalo.gargalo.abertas} abertas, ${g.gargalo.gargalo.atrasadas} atrasadas, ${g.gargalo.gargalo.aguardando} aguardando · paradas em média ${g.gargalo.gargalo.horas_paradas} h</div>` : '<div class="small">Sem fila aberta.</div>', g.gargalo.origem)}`;
+}
+
 async function boot() {
   try {
     const b = await api('/api/boot');
@@ -1920,6 +1951,11 @@ async function carregar(aba) {
       if (cots.status === 'fulfilled') S.decorCotacoes = cots.value;
       if (ins.status === 'fulfilled') S.decorInsumos = ins.value || [];
       if (cl.status === 'fulfilled') S.clientesBase = cl.value;
+    } else if (aba === 'gestao' && S.cfgSub === 'central' && S.eu?.gestao) {
+      const qs = new URLSearchParams();
+      if (S.gstDe) qs.set('de', S.gstDe);
+      if (S.gstAte) qs.set('ate', S.gstAte);
+      S.gstCentral = await api('/api/gestao/central?' + qs.toString());
     } else if (aba === 'gestao') {
       const ate = hojeIso();
       const de = somarDiasIso(ate, -(Number(S.osIndDias) || 30));
@@ -2049,6 +2085,8 @@ function render() {
     {
       id: 'gestao', label: 'Gestão', ic: S.eu.gestao ? IC.cog : IC.chart, show: !isMot && !isSetorProd && !isVendas && podeBalanco,
       subs: S.eu.gestao ? [
+        { id: 'central', label: 'Central executiva', on: S.aba === 'gestao' && S.cfgSub === 'central', go: () => "ir('gestao','central')" },
+        { id: 'aprovacoes', label: 'Aprovações', badge: S.aprovPend || '', on: S.aba === 'vendas' && S.vendSub === 'aprovacoes', go: () => "ir('vendas','aprovacoes')" },
         { id: 'pricing', label: 'Central de Pricing', on: S.aba === 'gestao' && S.cfgSub === 'pricing', go: () => "ir('gestao','pricing')" },
         { id: 'indicadores', label: 'Saúde & Balanço', on: S.aba === 'gestao' && S.cfgSub === 'indicadores', go: () => "ir('gestao','indicadores')" },
         { id: 'tma', label: 'Operação & Prazos', on: S.aba === 'gestao' && S.cfgSub === 'tma', go: () => "ir('gestao','tma')" },
@@ -2073,6 +2111,7 @@ function render() {
     else if (S.aba === 'catalogo') corpo = telaCatalogo();
     else if (S.aba === 'cilindros') corpo = telaCilindros();
     else if (S.aba === 'clientes') corpo = telaClientes();
+    else if (S.aba === 'gestao' && S.cfgSub === 'central' && S.eu.gestao) corpo = telaCentralGestao();
     else if (S.aba === 'gestao') corpo = telaConfiguracoes();
     else if (S.aba === 'vendas') corpo = telaVendas();
     else if (S.aba === 'fila') corpo = telaMinhaFila();

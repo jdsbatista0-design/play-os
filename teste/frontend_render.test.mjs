@@ -394,4 +394,18 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
   assert.ok(els.get('root').innerHTML.includes('Novo lead') && els.get('root').innerHTML.includes('Preço 1'));
   vm.runInContext(`S.crmSub = 'carteira'; S.crmCarteira = { total: 1, contagem: { esfriando: 1 }, clientes: [{ id: 2, nome: 'Ana', situacao: 'esfriando', valor_12m: 300 }] }; render();`, ctx);
   assert.ok(els.get('root').innerHTML.includes('Esfriando') && els.get('root').innerHTML.includes('Assumir'));
+  vm.runInContext(`
+    S.eu = { id: 1, nome: 'Jow', perfil: 'gestao', funcao: 'gestao', funcoes: ['gestao'], gestao: true, permissoes: ['*'] };
+    S.aba = 'gestao'; S.cfgSub = 'central';
+    const o = { origem: 'x' };
+    S.gstCentral = { periodo: { de: '2027-01-01', ate: '2027-01-20' },
+      quanto_vendemos: { ...o, venda_registrada: 1000, hoje: { total: 100 }, pedidos: 4, ticket_medio: 250, recebimento_confirmado: 400, a_receber: 600, margem_realizada_pct: 40, gas: { m3_vendidos: 5 }, por_categoria: [{ tipo: 'gas', total: 800 }], por_vendedora: [{ nome: 'Karen', total: 1000, pedidos: 4 }] },
+      meta: { ...o, meta: 2000, realizado: 1000, pct: 50, falta: 1000, projecao: 1550 }, perdas: { ...o, perdas_material_reais: 30, descontos_concedidos: 10, cilindros_com_diaria_vencida: 2, maiores_perdas: [] },
+      pedidos_atrasados: { ...o, pedidos: [] }, pendencias_equipe: { ...o, pessoas: [{ quem: 'Álvaro', abertas: 3, atrasadas: 1, aguardando: 0 }] },
+      cilindros: { ...o, com_clientes: 120 }, gas: { ...o, m3_disponivel: 40, valor_estimado: 6600, cobertura_dias: 8 }, clientes_atencao: { ...o, hora_de_recomprar: 3, esfriando: 2, inativos: 1, diarias_vencidas: 2, contratos_sem_assinatura: 1, contratos_vencidos: 0 },
+      decisoes: { ...o, total: 2 }, gargalo: { ...o, gargalo: { setor: 'montagem', abertas: 5, atrasadas: 2, aguardando: 1, horas_paradas: 6 } } };
+    render();
+  `, ctx);
+  const cHtml = els.get('root').innerHTML;
+  assert.ok(cHtml.includes('Quanto vendemos?') && cHtml.includes('Onde está o gargalo?') && cHtml.includes('Montagem') && cHtml.includes('Abrir aprovações') && cHtml.includes('De onde vem'));
 });
