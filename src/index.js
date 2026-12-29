@@ -482,7 +482,7 @@ async function buscarGlobal(env, u, q) {
         OR COALESCE(o.decoracao_resumo,'') LIKE ? OR COALESCE(op.instrucoes_montagem,'') LIKE ?
       ORDER BY o.id DESC LIMIT 8
     `).bind(t, t, t, t, t).all().catch(() => ({ results: [] })) : vazioR,
-    verCat ? env.DB.prepare(`
+    (verCat && verCli) ? env.DB.prepare(`
       SELECT id, codigo, token, titulo, cliente_nome, valor_total, obs FROM catalogo_selecoes
       WHERE codigo LIKE ? OR titulo LIKE ? OR COALESCE(cliente_nome,'') LIKE ? OR COALESCE(obs,'') LIKE ?
       ORDER BY id DESC LIMIT 6

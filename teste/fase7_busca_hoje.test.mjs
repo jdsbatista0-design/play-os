@@ -41,6 +41,7 @@ test('Busca global acha cliente por telefone e CPF, pedido novo e produto; quem 
   const mont = await buscar('Maria', ck.mont);
   assert.equal(mont.clientes.length, 0, 'montagem não recebe clientes');
   assert.equal(mont.pedidos.length, 0, 'montagem não recebe pedidos');
+  assert.equal(mont.orcamentos.length, 0, 'montagem não recebe orçamentos com nome de cliente');
   const mot = await buscar('Maria', ck.mot);
   assert.equal(mot.clientes.length + mot.contratos.length + mot.pedidos.length, 0, 'motorista só busca cilindro');
 });

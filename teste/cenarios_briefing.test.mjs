@@ -132,3 +132,25 @@ test('42: lead vira cliente sem redigitar, com a vendedora e a origem; CPF repet
   await assert.rejects(() => Crm.converterLead(env, karen, op2.id, { documento: '529.982.247-25', ...ENDERECO }), /Já existe um cliente/);
   assert.ok(cli.id);
 });
+
+test('28–30: cilindro que volta com residual, vazio (zero medido) e não medido ficam diferentes; o residual fica com a Play', async () => {
+  const { env, jow, alvaro, cli } = await base();
+  const Cil = await import('../src/cilindros.js');
+  await env.DB.prepare(`UPDATE cilindro_tipos SET bar_cheio = 200`).run();
+  const sai = async () => {
+    const cod = (await Cil.criar(env, jow, { tipo: 'T', condicao_op: 'cheio', validade_teste: '2030-01-01', motivo: 'Inicial' })).criados[0];
+    await Ops.registrarOperacao(env, jow, { idempotency_key: chave(), tipo: 'entrega', cliente_id: cli.id, cilindro_saida: cod });
+    return cod;
+  };
+  const gas = async (cod) => (await env.DB.prepare(`SELECT gas_m3, condicao_op FROM cilindros WHERE codigo = ?`).bind(cod).first());
+  const residual = await sai();
+  const vazio = await sai();
+  const naoMedido = await sai();
+  await Ops.registrarOperacao(env, alvaro, { idempotency_key: chave(), tipo: 'devolucao', cilindro_id: residual, bar: 50 });
+  await Ops.registrarOperacao(env, alvaro, { idempotency_key: chave(), tipo: 'devolucao', cilindro_id: vazio, bar: 0 });
+  await assert.rejects(() => Ops.registrarOperacao(env, alvaro, { idempotency_key: chave(), tipo: 'devolucao', cilindro_id: naoMedido }), /manômetro|leitura|medi/i);
+  await Ops.registrarOperacao(env, alvaro, { idempotency_key: chave(), tipo: 'devolucao', cilindro_id: naoMedido, nao_aferido: true, motivo: 'Manômetro quebrado' });
+  assert.equal((await gas(residual)).gas_m3, 1.95, 'T com 50 de 200 bar: 1,95 m³ da Play');
+  assert.equal((await gas(vazio)).gas_m3, 0, 'zero medido é zero');
+  assert.equal((await gas(naoMedido)).gas_m3, null, 'não medido fica sem número, não vira zero');
+});
