@@ -107,7 +107,7 @@ test('Ciclo 8: UI possui auto-liberação de assinatura, links Maps/Waze e captu
 
   // 4) Links Maps e Waze
   assert.ok(html.includes('function montarEnderecoRota('), 'Deve montar endereço completo da parada');
-  assert.ok(html.includes('https://www.google.com/maps/search/?api=1&query='), 'Deve gerar link para Google Maps');
+  assert.ok(html.includes('https://www.google.com/maps/dir/?api=1&destination='), 'Deve gerar link de rota para Google Maps');
   assert.ok(html.includes('https://waze.com/ul?q='), 'Deve gerar link para Waze');
 
   // 6) Foto comprovante na baixa da rota
