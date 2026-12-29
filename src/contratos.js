@@ -5,7 +5,7 @@
 
 import { Erro, params } from './util.js';
 import { tokenAleatorio, registrar, pode } from './acesso.js';
-import { hojeBR, somarDias, diasEntre, num, round2, prazoComodato, ajustarFimDeSemana, formatarEnderecoCliente } from './regras.js';
+import { hojeBR, somarDias, diasEntre, num, round2, prazoComodato, ajustarFimDeSemana, prorrogacaoComodato, incrementoAtePrazo, formatarEnderecoCliente } from './regras.js';
 
 export const TIPOS_CONTRATO = {
   cilindro: 'Comodato de Cilindro + Regulador',
@@ -655,9 +655,14 @@ export async function renovar(env, u, id, b, origin = '') {
   `).bind(id, id).all()).results;
   for (const x of ligados) comIds.add(Number(x.id));
   for (const cid of comIds) {
+    // O comodato passa a vencer exatamente no novo prazo do contrato (sem diferença de fim de semana)
+    const k = await env.DB.prepare(`SELECT entregue_em, dias_livres, prorrogacao_dias FROM comodatos WHERE id = ? AND status = 'aberto'`).bind(cid).first();
+    if (!k) continue;
+    const inc = incrementoAtePrazo(k, novaData);
+    if (inc <= 0) continue;
     ops.push(
-      env.DB.prepare(`UPDATE comodatos SET prorrogacao_dias = prorrogacao_dias + ? WHERE id = ? AND status = 'aberto'`).bind(diasAdd, cid),
-      env.DB.prepare(`INSERT INTO prorrogacoes (comodato_id, dias, motivo, usuario_id) VALUES (?,?,?,?)`).bind(cid, diasAdd, motivo, u.id),
+      env.DB.prepare(`UPDATE comodatos SET prorrogacao_dias = prorrogacao_dias + ? WHERE id = ? AND status = 'aberto'`).bind(inc, cid),
+      env.DB.prepare(`INSERT INTO prorrogacoes (comodato_id, dias, motivo, usuario_id) VALUES (?,?,?,?)`).bind(cid, inc, motivo, u.id),
     );
   }
   await env.DB.batch(ops);
@@ -1213,9 +1218,11 @@ export async function decidirPedidoProrrogacao(env, u, id, b = {}, origin = '') 
     if (ped.contrato_id) {
       await renovar(env, u, ped.contrato_id, { dias: ped.dias, motivo: motFinal }, origin);
     } else if (ped.comodato_id) {
+      const k = await env.DB.prepare(`SELECT entregue_em, dias_livres, prorrogacao_dias FROM comodatos WHERE id = ? AND status = 'aberto'`).bind(ped.comodato_id).first();
+      const inc = k ? prorrogacaoComodato(k, ped.dias).incremento : 0;
       await env.DB.batch([
-        env.DB.prepare(`UPDATE comodatos SET prorrogacao_dias = prorrogacao_dias + ? WHERE id = ? AND status = 'aberto'`).bind(ped.dias, ped.comodato_id),
-        env.DB.prepare(`INSERT INTO prorrogacoes (comodato_id, dias, motivo, usuario_id) VALUES (?,?,?,?)`).bind(ped.comodato_id, ped.dias, motFinal, u.id),
+        env.DB.prepare(`UPDATE comodatos SET prorrogacao_dias = prorrogacao_dias + ? WHERE id = ? AND status = 'aberto'`).bind(inc, ped.comodato_id),
+        env.DB.prepare(`INSERT INTO prorrogacoes (comodato_id, dias, motivo, usuario_id) VALUES (?,?,?,?)`).bind(ped.comodato_id, inc, motFinal, u.id),
       ]);
     }
   }

@@ -322,4 +322,17 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
   await vm.runInContext(`abrirModalNovoCliente(null)`, ctx);
   const modalCliAlvaro = els.get('modal-root').innerHTML;
   assert.ok(!modalCliAlvaro.includes('value="troca_livre"'), 'Operador não-gestão não deve ver opção Troca livre no cadastro de cliente');
+
+  // Vendas: abrir Produção → Orçamentos não pode ser jogado de volta para o Catálogo pelo hash
+  await vm.runInContext(`
+    S.eu = { id: 99, nome: 'Karen', perfil: 'operacao', funcao: 'vendas', funcoes: ['vendas'], gestao: false, permissoes: [] };
+    location.hash = '#/producao/orcamento';
+    aplicarHash();
+  `, ctx);
+  assert.equal(vm.runInContext('S.aba', ctx), 'producao', 'Vendas deve conseguir ficar na Produção (orçamentos)');
+  // ir() marca o próprio hash: o hashchange seguinte não recarrega a tela outra vez
+  vm.runInContext(`ir('clientes', 'clientes');`, ctx);
+  assert.equal(vm.runInContext('S._hashProprio', ctx), '#/clientes/clientes');
+  vm.runInContext(`aplicarHash();`, ctx);
+  assert.equal(vm.runInContext('S._hashProprio', ctx), null, 'hashchange do próprio ir() é ignorado uma vez');
 });

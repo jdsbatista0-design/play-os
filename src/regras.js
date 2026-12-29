@@ -58,6 +58,21 @@ export function prazoComodato(c) {
   return ajustarFimDeSemana(somarDias(c.entregue_em, (c.dias_livres || 0) + (c.prorrogacao_dias || 0)));
 }
 
+// Prorrogação de comodato: o novo prazo conta a partir do prazo ATUAL (já passado para segunda
+// quando caiu no fim de semana) e também é ajustado. Devolve quantos dias somar em prorrogacao_dias
+// para o comodato bater exatamente com esse novo prazo (o mesmo que o contrato mostra).
+export function prorrogacaoComodato(k, dias) {
+  const novoLimite = ajustarFimDeSemana(somarDias(prazoComodato(k), Number(dias) || 0));
+  return { novoLimite, incremento: incrementoAtePrazo(k, novoLimite) };
+}
+
+// Dias a somar em prorrogacao_dias para o prazo do comodato chegar a `limite` (0 se já chega).
+export function incrementoAtePrazo(k, limite) {
+  const base = somarDias(k.entregue_em, Number(k.dias_livres) || 0);
+  const alvo = diasEntre(base, String(limite).slice(0, 10));
+  return Math.max(0, alvo - (Number(k.prorrogacao_dias) || 0));
+}
+
 export function ajustarFimDeSemana(data) {
   const [a, m, d] = data.split('-').map(Number);
   const dia = new Date(Date.UTC(a, m - 1, d)).getUTCDay();

@@ -1,6 +1,6 @@
 // Cilindros: cadastro individual, custódia, comodato/locação com termo, prorrogação e capacidades em m³.
 
-import { hojeBR, situacaoComodato, contaCorrenteDiaria, situacaoTeste, prazoComodato, num, round2, volumeCilindro, diasEntre, SQL_FILTRO_COMODATOS_PENDENTES } from './regras.js';
+import { hojeBR, situacaoComodato, contaCorrenteDiaria, situacaoTeste, prazoComodato, prorrogacaoComodato, num, round2, volumeCilindro, diasEntre, SQL_FILTRO_COMODATOS_PENDENTES } from './regras.js';
 import { tokenAleatorio, registrar, pode } from './acesso.js';
 import { Erro, params } from './util.js';
 import * as Ctr from './contratos.js';
@@ -222,8 +222,8 @@ export async function salvarCapacidade(env, u, b) {
       m3 = excluded.m3,
       bar_cheio = COALESCE(excluded.bar_cheio, cilindro_tipos.bar_cheio),
       ordem = excluded.ordem,
-      preco_final = excluded.preco_final,
-      preco_especial = excluded.preco_especial,
+      preco_final = COALESCE(excluded.preco_final, cilindro_tipos.preco_final),
+      preco_especial = COALESCE(excluded.preco_especial, cilindro_tipos.preco_especial),
       ativo = 1
   `).bind(codigo, nome, m3, barCheio, ordem, b.preco_final != null && b.preco_final !== '' ? round2(num(b.preco_final)) : null, b.preco_especial != null && b.preco_especial !== '' ? round2(num(b.preco_especial)) : null).run();
   await registrar(env, u.id, 'capacidade_salva', codigo, `${nome} (${m3} m³${barCheio ? ` · ${barCheio} bar` : ''})`);
@@ -437,9 +437,10 @@ export async function prorrogar(env, u, id, b) {
   if (!b.motivo || String(b.motivo).trim().length < 3) throw new Erro(400, 'Escreva o motivo da prorrogação.');
   const k = await env.DB.prepare(`SELECT * FROM comodatos WHERE id = ? AND status = 'aberto'`).bind(id).first();
   if (!k) throw new Erro(404, 'Comodato aberto não encontrado.');
-  const novoLimite = prazoComodato({ ...k, prorrogacao_dias: (k.prorrogacao_dias || 0) + dias });
+  // Conta a partir do prazo atual já ajustado (sábado/domingo → segunda), igual ao contrato
+  const { novoLimite, incremento } = prorrogacaoComodato(k, dias);
   const ops = [
-    env.DB.prepare(`UPDATE comodatos SET prorrogacao_dias = prorrogacao_dias + ? WHERE id = ?`).bind(dias, id),
+    env.DB.prepare(`UPDATE comodatos SET prorrogacao_dias = prorrogacao_dias + ? WHERE id = ?`).bind(incremento, id),
     env.DB.prepare(`INSERT INTO prorrogacoes (comodato_id, dias, motivo, usuario_id) VALUES (?,?,?,?)`).bind(id, dias, String(b.motivo).trim(), u.id),
     // C5: sincroniza o prazo do contrato vinculado ao comodato
     env.DB.prepare(`UPDATE contratos SET data_devolucao = ?, renovacoes = renovacoes + 1, atualizado_em = datetime('now') WHERE comodato_id = ? AND status NOT IN ('arquivado','cancelado')`).bind(novoLimite, id),

@@ -1069,7 +1069,8 @@ function ir(aba, sub = '') {
     else if (!['indicadores', 'pricing', 'tma', 'regras', 'auditoria'].includes(S.cfgSub)) S.cfgSub = 'indicadores';
   }
   const h = '#/' + aba + (sub ? '/' + sub : '');
-  if (location.hash !== h) location.hash = h;
+  // Marca o hash como nosso: o hashchange que ele dispara não recarrega a tela de novo
+  if (location.hash !== h) { S._hashProprio = h; location.hash = h; }
   render();
   carregar(aba);
 }
@@ -1084,6 +1085,8 @@ function alternarMenuLateral() {
 }
 async function aplicarHash() {
   if (!S.eu) return;
+  if (S._hashProprio && location.hash === S._hashProprio) { S._hashProprio = null; return; }
+  S._hashProprio = null;
   fecharModal();
   const p = (location.hash || '').replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean);
   const r0 = p[0] || '', r1 = p[1] || '';
@@ -1162,7 +1165,8 @@ async function aplicarHash() {
     if (aba === 'catalogo') S.catSub = 'modelos';
     else { aba = 'producao'; S.prodSetor = 'montagem'; }
   } else if (isVendas) {
-    if (!['catalogo', 'clientes'].includes(aba)) aba = 'catalogo';
+    // Vendas usa Catálogo, Clientes e a Produção (orçamentos / enviar p/ Álvaro)
+    if (!['catalogo', 'clientes', 'producao'].includes(aba)) aba = 'catalogo';
   } else {
     if (aba === 'gestao' && !podeBalanco) aba = padraoAba;
     if (aba === 'catalogo' && !podeCatalogo) aba = padraoAba;

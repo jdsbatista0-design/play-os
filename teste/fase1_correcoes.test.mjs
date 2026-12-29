@@ -107,3 +107,41 @@ test('Funções acumuladas: gestão autoriza, auditoria registra, permissões so
   const aud = await env.DB.prepare(`SELECT estado_antes, estado_depois FROM auditoria WHERE acao = 'usuario_funcoes_extra'`).first();
   assert.ok(aud && aud.estado_depois.includes('vendas'));
 });
+
+test('Fase 1 · prorrogação conta do prazo ajustado (fim de semana → segunda) e comodato bate com o contrato', async () => {
+  const { prazoComodato, prorrogacaoComodato, incrementoAtePrazo } = await import('../src/regras.js');
+  // Entrega seg 07/12 + 5 dias = sáb 12/12 → prazo seg 14/12
+  const k = { entregue_em: '2026-12-07', dias_livres: 5, prorrogacao_dias: 0 };
+  assert.equal(prazoComodato(k), '2026-12-14');
+  // +1 dia: terça 15/12 (antes do conserto ficava na mesma segunda 14/12)
+  const p1 = prorrogacaoComodato(k, 1);
+  assert.equal(p1.novoLimite, '2026-12-15');
+  assert.equal(prazoComodato({ ...k, prorrogacao_dias: p1.incremento }), '2026-12-15');
+  // +2 dias: quarta 16/12
+  const p2 = prorrogacaoComodato(k, 2);
+  assert.equal(prazoComodato({ ...k, prorrogacao_dias: p2.incremento }), '2026-12-16');
+  // Duas prorrogações seguidas de +1 a partir de sexta: sex 11 → seg 14 → ter 15 (a 2ª sempre estende)
+  const k2 = { entregue_em: '2026-12-06', dias_livres: 5, prorrogacao_dias: 0 };
+  assert.equal(prazoComodato(k2), '2026-12-11');
+  const a = prorrogacaoComodato(k2, 1);
+  assert.equal(a.novoLimite, '2026-12-14');
+  const k2b = { ...k2, prorrogacao_dias: a.incremento };
+  const b = prorrogacaoComodato(k2b, 1);
+  assert.equal(b.novoLimite, '2026-12-15');
+  assert.equal(prazoComodato({ ...k2b, prorrogacao_dias: k2b.prorrogacao_dias + b.incremento }), '2026-12-15');
+  // Sincronizar com o contrato: incremento até a data do contrato; nunca encurta
+  assert.equal(incrementoAtePrazo(k, '2026-12-15'), 3);
+  assert.equal(incrementoAtePrazo({ ...k, prorrogacao_dias: 9 }, '2026-12-15'), 0);
+});
+
+test('Fase 1 · editar capacidade sem mandar preço não apaga a tabela Final/Especial do gás', async () => {
+  const { prepararEquipe } = await import('./_ambiente.mjs');
+  const Cil = await import('../src/cilindros.js');
+  const { env, jow } = await prepararEquipe();
+  await Cil.salvarCapacidade(env, jow, { codigo: 'ZZ', nome: 'Teste', m3: 2, preco_final: 900, preco_especial: 800 });
+  await Cil.salvarCapacidade(env, jow, { codigo: 'ZZ', nome: 'Teste renomeado', m3: 2, bar_cheio: 150 });
+  const t = await env.DB.prepare(`SELECT * FROM cilindro_tipos WHERE codigo = 'ZZ'`).first();
+  assert.equal(t.nome, 'Teste renomeado');
+  assert.equal(t.preco_final, 900);
+  assert.equal(t.preco_especial, 800);
+});
