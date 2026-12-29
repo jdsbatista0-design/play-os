@@ -166,7 +166,7 @@ async function rotear(req, env) {
     delete b.valor_aquisicao;
     delete b.custo_unit;
   }
-  const euObj = () => ({ id: u.id, nome: u.nome, email: u.email, perfil: u.perfil, funcao: u.funcao, funcao_nome: (FUNCOES[u.funcao] || {}).nome, gestao: u.gestao, permissoes: u.permissoes_efetivas || [] });
+  const euObj = () => ({ id: u.id, nome: u.nome, email: u.email, perfil: u.perfil, funcao: u.funcao, funcao_nome: (FUNCOES[u.funcao] || {}).nome, gestao: u.gestao, funcoes: u.funcoes || [u.funcao], permissoes: u.permissoes_efetivas || [] });
 
   // Exportação CSV patrimonial (UTF-8 BOM + ;)
   m = caminho.match(/^\/api\/exportar\/([a-z_]+)$/);

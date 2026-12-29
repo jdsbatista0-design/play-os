@@ -335,4 +335,41 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
   assert.equal(vm.runInContext('S._hashProprio', ctx), '#/clientes/clientes');
   vm.runInContext(`aplicarHash();`, ctx);
   assert.equal(vm.runInContext('S._hashProprio', ctx), null, 'hashchange do próprio ir() é ignorado uma vez');
+
+  // Pedido único: os 7 passos da Nova venda, a lista, as aprovações e a Minha fila renderizam sem erro
+  vm.runInContext(`
+    S.eu = { id: 99, nome: 'Karen', perfil: 'operacao', funcao: 'vendas', funcoes: ['vendas'], gestao: false, permissoes: ['vendas_criar', 'vendas_ver', 'catalogo', 'clientes'] };
+    S.aba = 'vendas'; S.vendSub = 'nova'; nvNovo(); S.clientesBase = [{ id: 1, nome: 'Maria Festa', bairro: 'Centro' }];
+    S.tipos = [{ codigo: 'G', nome: 'G', m3: 1 }];
+  `, ctx);
+  const htmlPassos = [];
+  for (let passo = 1; passo <= 5; passo++) {
+    vm.runInContext(`S.nv.passo = ${passo}; S.nv.cliente = { id: 1, nome: 'Maria Festa' }; S.nv.itens = [{ tipo: 'gas', capacidade: 'G', modalidade_gas: 'comodato', quantidade: 1, _desc: 'Gás G' }, { tipo: 'balao_cheio', referencia: '131445', quantidade: 2, enchimento: 'gas', _desc: 'Foil' }]; render();`, ctx);
+    htmlPassos.push(els.get('root').innerHTML);
+  }
+  assert.ok(htmlPassos[0].includes('Quem está comprando?'));
+  assert.ok(htmlPassos[1].includes('O que vai no pedido?') && htmlPassos[1].includes('Gás G'));
+  assert.ok(htmlPassos[2].includes('Detalhes para a produção') && htmlPassos[2].includes('Texto / nome'));
+  assert.ok(htmlPassos[3].includes('Como o cliente recebe?'));
+  assert.ok(htmlPassos[4].includes('Como vai pagar?') && htmlPassos[4].includes('opcional'));
+  vm.runInContext(`S.nv.passo = 6; S.nv.sim = { itens: [{ descricao: 'Gás G', quantidade: 1, preco_unit: 400, total: 400, desconto: 0, desconto_solicitado: 0 }], total: 400, pendencias_desconto: [], alcada_pct: 5 }; render();`, ctx);
+  const revisao = els.get('root').innerHTML;
+  assert.ok(revisao.includes('Fechar pedido') && revisao.includes('Salvar como orçamento') && !revisao.includes('custo'), 'revisão sem custo para a vendedora');
+  vm.runInContext(`S.nv.passo = 7; S.nv.resultado = { id: 5, numero: 'PED-2027-000001', total: 400, status_comercial: 'confirmado', resumo: 'Aguardando separação', tarefas: [{ setor: 'separacao' }, { setor: 'expedicao' }] }; render();`, ctx);
+  assert.ok(els.get('root').innerHTML.includes('PED-2027-000001') && els.get('root').innerHTML.includes('Separação'));
+  vm.runInContext(`S.vendSub = 'pedidos'; S.vendLista = { itens: [{ id: 5, numero: 'PED-2027-000001', cliente_nome: 'Maria', total: 400, resumo: 'Pronto para sair' }] }; render();`, ctx);
+  assert.ok(els.get('root').innerHTML.includes('Pronto para sair'));
+  vm.runInContext(`S.vendSub = 'aprovacoes'; S.aprovLista = { itens: [{ id: 1, tipo: 'desconto', status: 'esclarecimento', motivo: 'Cliente antigo', venda_numero: 'ORC-2027-000002' }] }; render();`, ctx);
+  assert.ok(els.get('root').innerHTML.includes('Responder'), 'quem pediu responde ao esclarecimento');
+  vm.runInContext(`
+    S.aba = 'fila'; S.filaData = { contadores: { pendente: 1 }, tarefas: [
+      { id: 1, setor: 'separacao', titulo: 'Separar pedido PED-2027-000001', status: 'pendente', pode_agir: true, prazo: '2027-01-20', cliente_nome: 'Maria', detalhe: { itens: [{ descricao: 'Gás G', quantidade: 1, capacidade: 'G', venda_item_id: 3 }] } },
+      { id: 2, setor: 'personalizacao', titulo: 'Personalizar', status: 'bloqueada', pode_agir: false, detalhe: { itens: [{ descricao: 'Foil', config: { texto: 'Lia 5 anos' } }] } },
+    ] };
+    render();
+  `, ctx);
+  const filaHtml = els.get('root').innerHTML;
+  assert.ok(filaHtml.includes('Separar pedido') && filaHtml.includes('Iniciar') && filaHtml.includes('Solicitar material') && filaHtml.includes('Lia 5 anos'));
+  vm.runInContext(`concluirTarefa(1);`, ctx);
+  assert.ok(els.get('modal-root').innerHTML.includes('Escolher os cilindros'), 'concluir separação com gás pede o cilindro físico');
 });
