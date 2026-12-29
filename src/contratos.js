@@ -1019,17 +1019,13 @@ async function sha256Hex(texto) {
 // O código cobre tudo que prova a assinatura, inclusive o desenho.
 const hashAssinatura = (a) => sha256Hex([a.codigo, a.texto, a.nome, a.documento, a.assinado_em, a.ip || '', a.dispositivo || '', a.assinatura_img, ...(a.evidencias ? [a.evidencias] : [])].join('|'));
 
-export const DECLARACAO_ASSINATURA = 'Li e concordo com todas as cláusulas. Aceito assinar por meio eletrônico, com o mesmo valor da assinatura em papel (MP 2.200-2/2001, art. 10, § 2º), e estou ciente de que nome, CPF/CNPJ, foto com documento, localização (se permitida), data, hora, IP e aparelho ficam guardados como prova deste contrato.';
+export const DECLARACAO_ASSINATURA = 'Li e concordo com todas as cláusulas. Aceito assinar por meio eletrônico, com o mesmo valor da assinatura em papel (MP 2.200-2/2001, art. 10, § 2º), e estou ciente de que nome, CPF/CNPJ, localização (se permitida), data, hora, IP e aparelho ficam guardados como prova deste contrato.';
 const lerEvidencias = (a) => { try { return a?.evidencias ? JSON.parse(a.evidencias) : null; } catch { return null; } };
 
 export async function conferirAssinaturas(env, contratoId) {
   const codigo = await env.DB.prepare(`SELECT codigo FROM contratos WHERE id = ?`).bind(Number(contratoId)).first('codigo');
   const rows = (await env.DB.prepare(`SELECT * FROM contrato_assinaturas WHERE contrato_id = ? ORDER BY id DESC`).bind(Number(contratoId)).all()).results;
-  return Promise.all(rows.map(async (a) => {
-    const ev = lerEvidencias(a);
-    const fotoOk = !ev || ev.foto_sha256 === await sha256Hex(a.foto);
-    return { ...a, integra: fotoOk && (await hashAssinatura({ ...a, codigo })) === a.hash };
-  }));
+  return Promise.all(rows.map(async (a) => ({ ...a, integra: (await hashAssinatura({ ...a, codigo })) === a.hash })));
 }
 
 const horaBrasilia = (t) => new Date(`${String(t).replace(' ', 'T')}Z`).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
@@ -1049,10 +1045,10 @@ function resumoDispositivo(ua) {
   return nav ? `${sist} · ${nav}` : sist;
 }
 
-// Foto e localização de quem assinou: dado pessoal, só para a gestão.
+// Localização e telefone de quem assinou: dado pessoal, só para a gestão.
 export async function evidencias(env, u, id) {
-  const lista = (await conferirAssinaturas(env, id)).map((a) => ({ id: a.id, nome: a.nome, assinado_em: a.assinado_em, integra: a.integra, foto: a.foto, evidencias: lerEvidencias(a) }));
-  await registrarEvento(env, id, 'provas_consultadas', 'Foto e localização da assinatura consultadas', u.id);
+  const lista = (await conferirAssinaturas(env, id)).map((a) => ({ id: a.id, nome: a.nome, assinado_em: a.assinado_em, integra: a.integra, evidencias: lerEvidencias(a) }));
+  await registrarEvento(env, id, 'provas_consultadas', 'Localização e envio da assinatura consultados', u.id);
   return { assinaturas: lista };
 }
 
@@ -1077,13 +1073,10 @@ export async function aceitarPublico(env, token, b, ip, userAgent = '', equipe =
   if (!b.aceite_entrega_tecnica) throw new Erro(400, 'Marque que leu o manual de uso e as orientações de segurança.');
   const assinaturaImg = typeof b.assinatura_img === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/=]{20,}$/.test(b.assinatura_img) && b.assinatura_img.length <= 180000 ? b.assinatura_img : null;
   if (!assinaturaImg) throw new Erro(400, 'Assine com o dedo no quadro antes de confirmar.');
-  const foto = typeof b.foto === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]{20,}$/.test(b.foto) && b.foto.length <= 500000 ? b.foto : null;
-  if (!foto) throw new Erro(400, 'Tire a foto do seu rosto com o documento ao lado.');
   const g = b.geo && typeof b.geo === 'object' ? b.geo : {};
   const geoOk = [g.lat, g.lng].every((v) => typeof v === 'number' && Number.isFinite(v)) && Math.abs(g.lat) <= 90 && Math.abs(g.lng) <= 180;
   const evid = JSON.stringify({
     declaracao: DECLARACAO_ASSINATURA,
-    foto_sha256: await sha256Hex(foto),
     localizacao: geoOk ? { lat: g.lat, lng: g.lng, precisao_m: Math.round(Number(g.precisao) || 0) } : null,
     enviado_em: c.enviado_em || null, enviado_via: c.enviado_via || null, telefone: c.cliente_telefone || null,
     aberto_em: c.aberto_em || null,
@@ -1118,8 +1111,8 @@ export async function aceitarPublico(env, token, b, ip, userAgent = '', equipe =
       `).bind(assinadoEm, nome, doc, ip || null, c.texto, c.comodato_id)
     );
   }
-  ops.push(env.DB.prepare(`INSERT INTO contrato_assinaturas (contrato_id, texto, nome, documento, ip, dispositivo, assinatura_img, hash, assinado_em, foto, evidencias) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
-    .bind(c.id, c.texto, nome, doc, ip || null, uaLimpo, assinaturaImg, hashIntegridade, assinadoEm, foto, evid));
+  ops.push(env.DB.prepare(`INSERT INTO contrato_assinaturas (contrato_id, texto, nome, documento, ip, dispositivo, assinatura_img, hash, assinado_em, evidencias) VALUES (?,?,?,?,?,?,?,?,?,?)`)
+    .bind(c.id, c.texto, nome, doc, ip || null, uaLimpo, assinaturaImg, hashIntegridade, assinadoEm, evid));
   await env.DB.batch(ops);
   if (c.cliente_id) await ligarParadas(env, c.id, c.cliente_id, c.contrato_mae);
   // Destravamento automático p/ Wagner: se havia OS mista/gás com produção já pronta aguardando assinatura deste contrato, libera agora!
@@ -1151,7 +1144,7 @@ export async function aceitarPublico(env, token, b, ip, userAgent = '', equipe =
       }
     } catch {}
   }
-  await registrarEvento(env, c.id, 'assinado', `Assinado eletronicamente por ${nome}${doc ? ` (${doc})` : ''} · manual de uso e segurança aceitos · foto com documento${geoOk ? ' · localização' : ''}${equipe ? ` · no aparelho de ${equipe.nome}` : ''} · IP ${ip || 'local'} · SHA-256 ${hashIntegridade.slice(0, 16)}…`, null);
+  await registrarEvento(env, c.id, 'assinado', `Assinado eletronicamente por ${nome}${doc ? ` (${doc})` : ''} · manual de uso e segurança aceitos${geoOk ? ' · localização' : ''}${equipe ? ` · no aparelho de ${equipe.nome}` : ''} · IP ${ip || 'local'} · SHA-256 ${hashIntegridade.slice(0, 16)}…`, null);
   await registrar(env, null, 'contrato_assinado', c.codigo, nome);
   return { ok: true, hash: hashIntegridade };
 }
@@ -1194,8 +1187,7 @@ export async function paginaPublica(env, token, origin = '') {
           <div><span>Endereço IP</span><b>${esc(c.assinado_ip || '—')}</b></div>
           <div><span>Dispositivo / Navegador</span><b>${esc(resumoDispositivo(c.assinado_ua))}</b></div>
           <div><span>Aceites obrigatórios</span><b>Cláusulas${c.aceite_entrega_tecnica ? ' + Manual e segurança ✓' : ' ✓'}</b></div>
-          ${ev ? `<div><span>Foto com documento</span><b>Registrada (acesso restrito)</b></div>
-          <div><span>Localização</span><b>${ev.localizacao ? 'Registrada (acesso restrito)' : 'Não autorizada pelo signatário'}</b></div>
+          ${ev ? `<div><span>Localização</span><b>${ev.localizacao ? 'Registrada (acesso restrito)' : 'Não autorizada pelo signatário'}</b></div>
           <div><span>Link enviado</span><b>${ev.enviado_em ? `${esc(horaBrasilia(ev.enviado_em))}${ev.telefone ? ` · telefone final ${esc(String(ev.telefone).replace(/\D/g, '').slice(-4))}` : ''}` : 'Assinado sem envio registrado'}</b></div>
           <div><span>${ev.aparelho_da_equipe ? 'Assinado na presença de' : 'Contrato aberto em'}</span><b>${esc(ev.aparelho_da_equipe || (ev.aberto_em ? horaBrasilia(ev.aberto_em) : '—'))}</b></div>` : ''}
         </div>
@@ -1214,11 +1206,6 @@ export async function paginaPublica(env, token, origin = '') {
         <div class="sig-wrap">
           <div class="sig-head"><span>Assine com o dedo no quadro</span><button type="button" class="link-btn" id="limpar">Limpar</button></div>
           <canvas id="sig" width="560" height="150"></canvas>
-        </div>
-        <div class="sig-wrap">
-          <div class="sig-head"><span>Foto do seu rosto com o documento ao lado</span></div>
-          <label class="foto-btn" id="foto-lb"><input type="file" id="foto" accept="image/*" capture="user"><span id="foto-tx">Tirar foto</span><img id="foto-pv" alt="Sua foto" hidden></label>
-          <div style="font-size:12.5px;color:#475569;margin-top:6px">Protege você e a Play Balão: prova que foi você quem assinou. Só a gestão da Play tem acesso.</div>
         </div>
         <label class="chk"><input type="checkbox" name="aceito" required> ${esc(DECLARACAO_ASSINATURA)}</label>
         <label class="chk"><input type="checkbox" name="aceite_entrega_tecnica" required> Li o manual de uso e as orientações de segurança acima.</label>
@@ -1241,22 +1228,7 @@ export async function paginaPublica(env, token, origin = '') {
         cv.addEventListener('touchstart', ini, { passive: false }); cv.addEventListener('touchmove', mov, { passive: false }); window.addEventListener('touchend', fim);
         document.getElementById('limpar').onclick = () => { ctx.clearRect(0, 0, cv.width, cv.height); riscou = false; };
         const msg = (t) => { document.getElementById('msg').textContent = t; };
-        let foto = null, geo = null;
-        document.getElementById('foto').onchange = (e) => {
-          const arq = e.target.files[0]; if (!arq) return;
-          const url = URL.createObjectURL(arq), im = new Image();
-          im.onerror = () => { foto = null; msg('Não consegui ler a foto. Tire outra.'); };
-          im.onload = () => {
-            const k = Math.min(1, 1000 / Math.max(im.width, im.height)), q = document.createElement('canvas');
-            q.width = Math.round(im.width * k); q.height = Math.round(im.height * k);
-            q.getContext('2d').drawImage(im, 0, 0, q.width, q.height);
-            foto = q.toDataURL('image/jpeg', 0.72);
-            if (foto.length > 480000) foto = q.toDataURL('image/jpeg', 0.45);
-            const pv = document.getElementById('foto-pv'); pv.src = foto; pv.hidden = false;
-            document.getElementById('foto-tx').textContent = 'Tirar outra'; msg(''); URL.revokeObjectURL(url);
-          };
-          im.src = url;
-        };
+        let geo = null;
         const pegarLocal = () => new Promise((ok) => {
           if (!navigator.geolocation) return ok(null);
           const fim = setTimeout(() => ok(null), 12000);
@@ -1265,11 +1237,10 @@ export async function paginaPublica(env, token, origin = '') {
         document.getElementById('f').onsubmit = async (e) => {
           e.preventDefault();
           if (!riscou) { document.getElementById('msg').textContent = 'Assine com o dedo no quadro.'; return; }
-          if (!foto) { msg('Tire a foto do seu rosto com o documento ao lado.'); return; }
           const f = e.target, bt = f.querySelector('button.btn');
           bt.disabled = true; bt.textContent = 'Registrando assinatura...';
           if (!geo) geo = await pegarLocal();
-          const body = { versao: '${versao}', nome: f.nome.value, documento: f.documento.value, aceito: f.aceito.checked, aceite_entrega_tecnica: f.aceite_entrega_tecnica.checked, assinatura_img: cv.toDataURL('image/png'), foto, geo };
+          const body = { versao: '${versao}', nome: f.nome.value, documento: f.documento.value, aceito: f.aceito.checked, aceite_entrega_tecnica: f.aceite_entrega_tecnica.checked, assinatura_img: cv.toDataURL('image/png'), geo };
           let r = null, j = {};
           try { r = await fetch(location.pathname, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-PB': '1' }, body: JSON.stringify(body) }); j = await r.json(); } catch { j = { erro: 'Sem conexão. Tente de novo: seus dados continuam aqui.' }; }
           if (r?.ok) location.reload();
@@ -1297,10 +1268,9 @@ export async function paginaPublica(env, token, origin = '') {
     pre{white-space:pre-wrap;font-family:inherit;font-size:14.5px;line-height:1.62;margin:0;color:#1e293b}
     .form-box{border:2px solid #F58220}
     label{display:block;margin:12px 0;font-weight:600;font-size:14px}
-    input:not([type=checkbox]):not([type=file]){display:block;width:100%;margin-top:5px;padding:12px;font-size:16px;border:1px solid #cbd5e1;border-radius:10px}
+    input:not([type=checkbox]){display:block;width:100%;margin-top:5px;padding:12px;font-size:16px;border:1px solid #cbd5e1;border-radius:10px}
     .sig-wrap{margin:14px 0}.sig-head{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#475569;margin-bottom:6px}
     canvas{width:100%;height:140px;border:1.5px dashed #94a3b8;border-radius:12px;background:#f8fafc;touch-action:none;cursor:crosshair}
-    .foto-btn{display:flex;flex-direction:column;align-items:center;gap:8px;margin:0;padding:14px;border:1.5px dashed #94a3b8;border-radius:12px;background:#f8fafc;color:#0E4C64;font-weight:700;cursor:pointer}.foto-btn input{position:absolute;width:1px;height:1px;opacity:0}.foto-btn:focus-within{outline:3px solid #F58220}.foto-btn img{max-width:100%;max-height:220px;border-radius:10px}
     .link-btn{background:none;border:0;color:#0E4C64;font-weight:700;cursor:pointer;font-size:13px}
     .chk{display:flex;gap:10px;align-items:flex-start;font-weight:500}.chk input{width:20px;height:20px;margin-top:2px;accent-color:#0E4C64}
     .btn{width:100%;padding:14px;font-size:16px;font-weight:700;border:0;border-radius:12px;background:#0E4C64;color:#fff;cursor:pointer;margin-top:8px}

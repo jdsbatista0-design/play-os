@@ -5,7 +5,7 @@ import { garantirEsquema } from '../src/esquema.js';
 import * as Cil from '../src/cilindros.js';
 import * as Cli from '../src/clientes_custodia.js';
 import * as Ctr from '../src/contratos.js';
-import { assinar, versao, ASSINATURA, FOTO } from './apoio/contrato.mjs';
+import { assinar, versao, ASSINATURA } from './apoio/contrato.mjs';
 import * as Ops from '../src/operacoes.js';
 import * as Notas from '../src/notas.js';
 import { centralHoje, registrarTentativaCaca } from '../src/os.js';
@@ -118,8 +118,7 @@ test('Mesmo cilindro em duas OS é barrado; cancelar a OS cancela o contrato e d
 test('Assinatura exige documento, desenho e o texto que está na tela', async () => {
   const c = await cenario(), p = await abrirOS(c), t = (await separar(c, p.id, 0)).contrato_saida.contrato.token;
   const texto = (await linha(c, `SELECT texto FROM contratos WHERE token = ?`, t)).texto;
-  const bom = { ...ACEITE, documento: '52998224725', assinatura_img: ASSINATURA, foto: FOTO, versao: versao(texto) };
-  await assert.rejects(() => Ctr.aceitarPublico(c.env, t, { ...bom, foto: null }, 'ip'), /foto/);
+  const bom = { ...ACEITE, documento: '52998224725', assinatura_img: ASSINATURA, versao: versao(texto) };
   await assert.rejects(() => Ctr.aceitarPublico(c.env, t, { ...bom, documento: '111' }, 'ip'), /CPF ou CNPJ/);
   await assert.rejects(() => Ctr.aceitarPublico(c.env, t, { ...bom, assinatura_img: null }, 'ip'), /dedo/);
   await assert.rejects(() => Ctr.aceitarPublico(c.env, t, { ...bom, aceite_entrega_tecnica: false }, 'ip'), /manual/);
@@ -162,19 +161,19 @@ test('Minuta nova fica guardada para o advogado, sem valer até a gestão valida
   assert.ok(t.includes('CNPJ 02.328.782/0001-18') && !/\{\w+\}/.test(t));
 });
 
-test('Provas de quem assinou: foto e local entram no código, ficam fora da página pública e só a gestão consulta', async () => {
+test('Provas da assinatura: local, envio e abertura entram no código, ficam fora da página pública e só a gestão consulta', async () => {
   const c = await cenario(), p = await abrirOS(c), ct = (await separar(c, p.id, 0)).contrato_saida.contrato;
   await Ctr.marcarAbertura(c.env, ct.token, 'ip', 'WhatsApp/2.23 A');
   assert.equal((await linha(c, `SELECT aberto_em a FROM contratos WHERE id = ?`, ct.id)).a, null, 'prévia do link não é o cliente abrindo');
   await Ctr.marcarAbertura(c.env, ct.token, 'ip', 'Mozilla/5.0 (iPhone)');
   await assinar(c.env, ct.token, { ...ACEITE, geo: { lat: -25.48, lng: -49.24, precisao: 12.4 } });
   const a = (await Ctr.evidencias(c.env, c.us.gestao, ct.id)).assinaturas[0];
-  assert.equal(a.foto, FOTO); assert.equal(a.integra, true); assert.ok(a.evidencias.aberto_em);
+  assert.equal(a.integra, true); assert.ok(a.evidencias.aberto_em);
   assert.deepEqual(a.evidencias.localizacao, { lat: -25.48, lng: -49.24, precisao_m: 12 });
   const html = await Ctr.paginaPublica(c.env, ct.token, 'https://x.test');
-  assert.ok(!html.includes(FOTO) && !html.includes('-25.48') && html.includes('https://x.test/contrato/'));
-  assert.ok(!JSON.stringify(await Ctr.detalhe(c.env, c.us.vendas, ct.id)).includes(FOTO));
+  assert.ok(!html.includes('-25.48') && html.includes('https://x.test/contrato/'));
+  assert.ok(!JSON.stringify(await Ctr.detalhe(c.env, c.us.vendas, ct.id)).includes('-25.48'));
   await c.env.DB.prepare(`DROP TRIGGER ctr_ass_imut_upd`).run();
-  await c.env.DB.prepare(`UPDATE contrato_assinaturas SET foto = foto || 'A'`).run();
-  assert.equal((await Ctr.conferirAssinaturas(c.env, ct.id))[0].integra, false, 'trocar a foto aparece');
+  await c.env.DB.prepare(`UPDATE contrato_assinaturas SET evidencias = replace(evidencias, '-25.48', '-23.55')`).run();
+  assert.equal((await Ctr.conferirAssinaturas(c.env, ct.id))[0].integra, false, 'trocar o local aparece');
 });

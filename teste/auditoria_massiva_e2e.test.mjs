@@ -11,7 +11,7 @@ import { abrirEnvSqlite } from '../scripts/demo_gerar.mjs';
 import { garantirEsquema } from '../src/esquema.js';
 import { permissoesEfetivas, hashSenha, entrar, cookieSessao } from '../src/acesso.js';
 import * as Cat from '../src/catalogo.js';
-import { Ops, FOTO } from './apoio/contrato.mjs';
+import { Ops } from './apoio/contrato.mjs';
 import { PRODUTOS_INICIAL, MODELOS_INICIAL, FONTES_INICIAL, PRICING_INICIAL } from '../src/catalogo_dados.js';
 
 registerHooks({
@@ -394,7 +394,6 @@ test('Auditoria 4: Fluxos E2E reais com estado (Catálogo → ORC → Produção
   assert.equal(rPubCtr.status, 200);
   const rAss = await apiCall('POST', `/contrato/${ctr1.json.contrato.token}`, {
     nome: "Cris D'Avila", documento: '11222333000181', aceito: true, versao: rPubCtr.text.match(/versao: '([a-f0-9]{64})'/)[1],
-    foto: FOTO,
     assinatura_img: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
     aceite_entrega_tecnica: true,
   }, null);

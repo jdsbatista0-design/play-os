@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { garantirEsquema } from '../src/esquema.js';
 import { hashSenha, entrar, cookieSessao } from '../src/acesso.js';
 import { abrirEnvSqlite } from '../scripts/demo_gerar.mjs';
-import { Ctr, ASSINATURA, FOTO, versao } from './apoio/contrato.mjs';
+import { Ctr, ASSINATURA, versao } from './apoio/contrato.mjs';
 
 registerHooks({
   load(url, context, nextLoad) {
@@ -433,7 +433,7 @@ test('Auditoria 24h · Cenário 6: Vendedora vê preco_unit (sem vazar custos), 
   assert.equal(osMista.json.escopo, 'mista');
   const ctr = await req('GET', `/api/logistica/${osMista.json.parada_id}/contrato`, ck.vendas);
   const txt = (await env.DB.prepare('SELECT texto FROM contratos WHERE id = ?').bind(ctr.json.contrato.id).first()).texto;
-  const ass = await req('POST', `/contrato/${ctr.json.contrato.token}`, null, { nome: 'Família Mista', documento: '52998224725', aceito: true, aceite_entrega_tecnica: true, assinatura_img: ASSINATURA, foto: FOTO, versao: versao(txt) });
+  const ass = await req('POST', `/contrato/${ctr.json.contrato.token}`, null, { nome: 'Família Mista', documento: '52998224725', aceito: true, aceite_entrega_tecnica: true, assinatura_img: ASSINATURA, versao: versao(txt) });
   assert.equal(ass.status, 200, ass.text);
 
   const av = await req('POST', `/api/producao/${osMista.json.producao.id}/etapa`, ck.estoque, { coluna_destino: 'prontos' });

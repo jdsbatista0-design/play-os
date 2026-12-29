@@ -131,7 +131,7 @@ Pedido do Jow: "pensa no negócio e como melhorar os fluxos, fluido, seguro e f�
 - Dez/2026 — Gestão do sistema detalhada em GESTAO.md (10 níveis).
 - Dez/2026 — Só cilindros e gás, sem decoração e sem Olist. 5 dias livres, R$ 30/dia, fim de semana passa para segunda. Gás medido no manômetro (bar). O gás que sobra é da Play. Tamanhos oficiais confirmados (0,5 · 1 · 1,5 · 2,2 · 2,8 · 5,3 · 7,8). Prorrogação, abono, data passada e encerramento com cilindro no cliente: só o Jow.
 
-## 16. Contrato do cilindro (Jow aprovou publicar em 29/12/2026, 12:14)
+## 16. Contrato do cilindro (Jow aprovou publicar em 29/12/2026, 12:14; registros da assinatura, 14:47)
 
 - Quem abre a OS pede **tamanho e quantidade**. Quem escolhe o cilindro é o **estoque**, na separação.
 - Ao separar, o sistema gera o contrato com o código do cilindro, tamanho, série, regulador, valor de reposição, prazo e diária. Pedido com vários cilindros tem um contrato só.
@@ -139,8 +139,9 @@ Pedido do Jow: "pensa no negócio e como melhorar os fluxos, fluido, seguro e f�
 - Sem assinatura não sai em rota, não é entregue na loja nem despachado por Uber.
 - Trocou o cilindro antes de sair: o contrato anterior perde o efeito e nasce outro para assinar.
 - Para assinar: nome, CPF/CNPJ válido, desenho no quadro e leitura das orientações de segurança, que fazem parte do texto. Se o texto mudou depois que a página abriu, o cliente precisa ler de novo.
-- Também é obrigatória a **foto do rosto com o documento ao lado**. A localização é pedida, mas o cliente pode negar (a recusa fica registrada). O sistema guarda ainda envio, abertura, telefone do cadastro e, se for no aparelho da equipe, quem estava logado.
-- Foto e localização entram no código de conferência. Só a gestão vê, e cada consulta fica no histórico. Na página pública aparecem só como registradas.
+- O cliente aceita de forma expressa assinar por meio eletrônico. A localização é pedida, mas ele pode negar (fica registrado). O sistema guarda ainda envio, abertura, telefone do cadastro e, se for no aparelho da equipe, quem estava logado. **Não se pede foto do rosto com documento** (Jow, 29/12/2026).
+- Esses registros entram no código de conferência. Só a gestão vê a localização, e cada consulta fica no histórico.
+- Próximo passo, ainda não feito: ligar um provedor externo de assinatura por trás, sem mudar o trabalho da equipe.
 - Reposição do cilindro não devolvido: **R$ 2.500** (Jow, 29/12/2026).
 - Cada assinatura fica guardada com o texto exato e um código de conferência. Não pode ser alterada nem apagada.
 - A diária cobrada é a do contrato assinado. O prazo nunca é menor que o do contrato.

@@ -862,8 +862,8 @@ export async function garantirEsquema(env) {
       assinado_em TEXT NOT NULL
     )
   `).run();
-  // Provas de quem assinou: entram no código de integridade; a foto só a gestão vê.
-  await addCols('contrato_assinaturas', [['foto', 'TEXT'], ['evidencias', 'TEXT']]);
+  // Provas de quem assinou: entram no código de integridade; a localização só a gestão vê.
+  await addCols('contrato_assinaturas', [['evidencias', 'TEXT']]);
   await addCols('contratos', [['aberto_em', 'TEXT']]);
   await db.prepare(`CREATE INDEX IF NOT EXISTS ctr_ass_ctr ON contrato_assinaturas(contrato_id)`).run();
   await db.prepare(`CREATE TRIGGER IF NOT EXISTS ctr_ass_imut_upd BEFORE UPDATE ON contrato_assinaturas BEGIN SELECT RAISE(ABORT, 'Assinatura de contrato e imutavel'); END`).run();

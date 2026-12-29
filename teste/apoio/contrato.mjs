@@ -5,12 +5,11 @@ import * as CtrReal from '../../src/contratos.js';
 import * as OpsReal from '../../src/operacoes.js';
 
 export const ASSINATURA = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk';
-export const FOTO = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAEB';
 export const versao = (texto) => createHash('sha256').update(String(texto)).digest('hex');
 
 export async function assinar(env, token, dados = {}, ip = '127.0.0.1', ua = 'Teste') {
   const c = await env.DB.prepare(`SELECT texto, cliente_doc FROM contratos WHERE token = ?`).bind(token).first();
-  return CtrReal.aceitarPublico(env, token, { documento: c?.cliente_doc || '52998224725', assinatura_img: ASSINATURA, foto: FOTO, versao: versao(c?.texto), ...dados }, ip, ua);
+  return CtrReal.aceitarPublico(env, token, { documento: c?.cliente_doc || '52998224725', assinatura_img: ASSINATURA, versao: versao(c?.texto), ...dados }, ip, ua);
 }
 
 export async function cobrir(env, u, clienteId, codigoOuId, data) {
