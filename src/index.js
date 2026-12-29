@@ -269,9 +269,14 @@ async function rotear(req, env) {
     ['POST', /^\/api\/decoracao\/cotacoes\/(\d+)\/duplicar$/, (id) => Decor.duplicarCotacao(env, u, id)],
     ['POST', /^\/api\/decoracao\/cotacoes\/(\d+)\/status$/, (id) => Decor.atualizarStatusCotacao(env, u, id, b)],
 
-    // 6B. Central de Pricing, Catálogo Digital (1.323 SKUs + 178 receitas + 88 fontes), Filas de Produção e Estúdio IA
+    // 6B. Central de Pricing, Catálogo Digital (1.435 SKUs + 260 decorações + 88 fontes) e Produção
     ['GET', /^\/api\/pricing$/, () => Cat.listarPricing(env, u, q)],
     ['POST', /^\/api\/pricing$/, () => Cat.salvarPricingItem(env, u, null, b)],
+    ['POST', /^\/api\/pricing\/lote$/, () => Cat.salvarPricingLote(env, u, b)],
+    ['POST', /^\/api\/pricing\/reajustar$/, () => Cat.reajustarPricingLote(env, u, b)],
+    ['POST', /^\/api\/pricing\/parametros$/, () => Cat.salvarParametrosPricing(env, u, b)],
+    ['GET', /^\/api\/pricing\/([^/]+)\/produtos$/, (cod) => Cat.listarProdutosDoPricing(env, u, decodeURIComponent(cod))],
+    ['POST', /^\/api\/pricing\/([^/]+)\/produtos\/sincronizar$/, (cod) => Cat.sincronizarProdutosDoPricing(env, u, decodeURIComponent(cod), b)],
     ['POST', /^\/api\/pricing\/([^/]+)$/, (id) => Cat.salvarPricingItem(env, u, decodeURIComponent(id), b)],
     ['GET', /^\/api\/catalogo\/produtos$/, () => Cat.listarProdutos(env, u, q)],
     ['GET', /^\/api\/catalogo\/produtos\/([^/]+)$/, (id) => Cat.detalheProduto(env, u, decodeURIComponent(id))],
@@ -282,15 +287,20 @@ async function rotear(req, env) {
     ['POST', /^\/api\/catalogo\/modelos$/, () => Cat.salvarModelo(env, u, null, b)],
     ['GET', /^\/api\/catalogo\/modelos\/([^/]+)$/, (cod) => Cat.detalheModelo(env, u, decodeURIComponent(cod))],
     ['POST', /^\/api\/catalogo\/modelos\/(\d+)$/, (id) => Cat.salvarModelo(env, u, id, b)],
+    ['POST', /^\/api\/catalogo\/modelos\/([^/]+)\/dimensoes$/, (id) => Cat.salvarDimensoesModelo(env, u, decodeURIComponent(id), b)],
     ['POST', /^\/api\/catalogo\/modelos\/([^/]+)\/esgotado$/, (id) => Cat.alternarEsgotadoModelo(env, u, decodeURIComponent(id), b)],
     ['GET', /^\/api\/catalogo\/fontes$/, () => Cat.listarFontes(env, u, q)],
     ['GET', /^\/api\/catalogo\/sustentacao$/, () => Cat.obterSustentacao(env, u)],
     ['GET', /^\/api\/catalogo\/selecoes$/, () => Cat.listarSelecoes(env, u, q)],
     ['POST', /^\/api\/catalogo\/selecoes$/, () => Cat.criarSelecao(env, u, b, url.origin)],
+    ['POST', /^\/api\/catalogo\/selecoes\/(\d+)$/, (id) => Cat.atualizarSelecao(env, u, id, b, url.origin)],
     ['GET', /^\/api\/catalogo\/buscar-os$/, () => Cat.buscarCatalogoParaOS(env, u, q)],
     ['GET', /^\/api\/catalogo\/referencia\/([^/]+)$/, (cod) => Cat.obterReferenciaDecoracao(env, u, decodeURIComponent(cod))],
+    ['GET', /^\/api\/gestao\/resumo-negocio$/, () => Cat.resumoNegocioGestao(env, u)],
     ['GET', /^\/api\/producao$/, () => Cat.listarFilaProducao(env, u, q)],
     ['POST', /^\/api\/producao\/(\d+)\/etapa$/, (id) => Cat.avancarEtapaProducao(env, u, id, b)],
+    ['POST', /^\/api\/producao\/(\d+)\/pendencia$/, (id) => Cat.sinalizarPendenciaProducao(env, u, id, b)],
+    ['POST', /^\/api\/producao\/(\d+)\/pendencia\/resolver$/, (id) => Cat.resolverPendenciaProducao(env, u, id, b)],
     ['POST', /^\/api\/os\/unificada$/, () => Cat.abrirOSUnificada(env, u, b, { origin: url.origin })],
 
     // 7. Indicadores de utilização dos ativos, OS/SLA, Caça-cilindros, Central Hoje, equipe e auditoria
@@ -328,12 +338,13 @@ const CAMPOS_CUSTO_GESTAO = new Set([
   'custo_m3', 'preco_m3', 'custo_total', 'custo_perda', 'valor_aquisicao',
   'custo_m3_referencia', 'valor_notas_reais', 'custo_perda_enchimento_reais',
   'custo_diferenca_reais', 'perda_total_reais', 'custo',
-  'pacote_preco', 'preco_unit', 'custo_materiais', 'custo_gas', 'custo_mao_obra',
+  'pacote_preco', 'custo_materiais', 'custo_gas', 'custo_mao_obra',
   'custo_base', 'custo_gas_item', 'subtotal_custo', 'lucro_reais', 'lucroReais', 'custoBase', 'custo_unit',
 ]);
 export function sanitizarCustosHttp(u, caminho, dado) {
   if (u?.gestao || dado == null || typeof dado !== 'object') return dado;
   const ocultarValorTotal = caminho.startsWith('/api/operacoes');
+  const ocultarPrecoUnitCusto = caminho.startsWith('/api/decoracao');
   const limpar = (v) => {
     if (Array.isArray(v)) return v.map(limpar);
     if (v && typeof v === 'object') {
@@ -341,6 +352,7 @@ export function sanitizarCustosHttp(u, caminho, dado) {
       for (const [k, val] of Object.entries(v)) {
         if (CAMPOS_CUSTO_GESTAO.has(k)) continue;
         if (ocultarValorTotal && k === 'valor_total') continue;
+        if (ocultarPrecoUnitCusto && k === 'preco_unit') continue;
         out[k] = limpar(val);
       }
       return out;
@@ -366,10 +378,10 @@ async function referencias(env) {
 
 async function buscarGlobal(env, u, q) {
   const raw = String(q.get('q') || '').trim();
-  if (raw.length < 2) return { cilindros: [], clientes: [], contratos: [] };
+  if (raw.length < 2) return { cilindros: [], clientes: [], contratos: [], ordens: [], orcamentos: [] };
   const t = `%${raw}%`;
   const soCilindros = !u?.gestao && ['motorista', 'entrega'].includes(u?.funcao);
-  const [cils, clis, ctrs] = await Promise.all([
+  const [cils, clis, ctrs, ords, orcs] = await Promise.all([
     env.DB.prepare(`
       SELECT c.id, c.codigo, c.tipo, c.numero_gravado, c.localizacao, c.condicao_op, cl.nome cliente_nome
       FROM cilindros c LEFT JOIN clientes cl ON cl.id = c.cliente_id
@@ -387,8 +399,34 @@ async function buscarGlobal(env, u, q) {
           WHERE codigo LIKE ? OR cliente_nome LIKE ?
           ORDER BY id DESC LIMIT 10
         `).bind(t, t).all(),
+    soCilindros
+      ? Promise.resolve({ results: [] })
+      : env.DB.prepare(`
+          SELECT o.id, o.numero, o.tipo, o.escopo, o.status, o.pedido_gestor, o.decoracao_resumo,
+            cl.nome cliente_nome, op.id producao_id, op.instrucoes_montagem briefing
+          FROM ordens_servico o
+          LEFT JOIN clientes cl ON cl.id = o.cliente_id
+          LEFT JOIN os_producao op ON op.os_id = o.id
+          WHERE o.numero LIKE ? OR COALESCE(o.pedido_gestor,'') LIKE ? OR COALESCE(cl.nome,'') LIKE ?
+            OR COALESCE(o.decoracao_resumo,'') LIKE ? OR COALESCE(op.instrucoes_montagem,'') LIKE ?
+          ORDER BY o.id DESC LIMIT 8
+        `).bind(t, t, t, t, t).all().catch(() => ({ results: [] })),
+    soCilindros
+      ? Promise.resolve({ results: [] })
+      : env.DB.prepare(`
+          SELECT id, codigo, token, titulo, cliente_nome, valor_total, obs
+          FROM catalogo_selecoes
+          WHERE codigo LIKE ? OR titulo LIKE ? OR COALESCE(cliente_nome,'') LIKE ? OR COALESCE(obs,'') LIKE ?
+          ORDER BY id DESC LIMIT 6
+        `).bind(t, t, t, t).all().catch(() => ({ results: [] })),
   ]);
-  return { cilindros: cils.results || [], clientes: clis || [], contratos: ctrs.results || [] };
+  return {
+    cilindros: cils.results || [],
+    clientes: clis || [],
+    contratos: ctrs.results || [],
+    ordens: ords.results || [],
+    orcamentos: orcs.results || [],
+  };
 }
 
 async function trocarSenha(env, u, b) {

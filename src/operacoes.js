@@ -1093,7 +1093,8 @@ export async function listarLogistica(env, u, q) {
       ce.codigo cil_entrega_codigo, ce.tipo cil_entrega_tipo,
       cr.codigo cil_recolha_codigo, cr.tipo cil_recolha_tipo,
       ct.codigo contrato_codigo, ct.status contrato_status, ct.assinado_em contrato_assinado_em,
-      opd.id producao_id, opd.titulo producao_titulo
+      opd.id producao_id, opd.titulo producao_titulo, opd.instrucoes_montagem producao_briefing,
+      opd.status_separacao, opd.status_personalizacao, opd.status_montagem, opd.precisa_personalizacao
     FROM rotas_paradas r
     JOIN clientes cl ON cl.id = r.cliente_id
     LEFT JOIN ordens_servico o ON o.id = r.os_id
@@ -1120,7 +1121,7 @@ export async function listarLogistica(env, u, q) {
 // ---------- ROTEIRIZADOR INTELIGENTE CURITIBA & RMC (Play Balão · Hauer) ----------
 const PLAY_SEDE = {
   nome: 'Play Balão (Hauer)',
-  endereco: 'Rua Tenente Francisco Ferreira de Souza, 1539-C, Hauer, Curitiba, PR, 81630-010',
+  endereco: 'Rua Tenente Francisco Ferreira de Souza, 1539, Hauer, Curitiba - PR, 81630-010',
   lat: -25.4809,
   lng: -49.2471,
 };
@@ -1189,13 +1190,46 @@ function distKmHaversine(a, b) {
   // Fator viário urbano 1.32× para aproximar distância real de rua
   return Math.max(0.4, 2 * R * Math.asin(Math.sqrt(s)) * 1.32);
 }
-function enderecoCompletoParada(p) {
+function sanitizarEnderecoMaps(p) {
   const ruaNum = p.cliente_rua ? [p.cliente_rua, p.cliente_numero].filter(Boolean).join(', ') : '';
-  const log = p.endereco || ruaNum || p.cliente_endereco || '';
-  const bairro = p.bairro || p.cliente_bairro || '';
-  const cidade = p.municipio || p.cliente_cidade || 'Curitiba';
-  const estado = p.cliente_estado || 'PR';
-  return [log, bairro, `${cidade} - ${estado}`].filter(Boolean).join(', ');
+  let log = String(p.endereco || ruaNum || p.cliente_endereco || '').trim();
+  const bairro = String(p.bairro || p.cliente_bairro || '').trim();
+  const cidade = String(p.municipio || p.cliente_cidade || 'Curitiba').trim();
+  const estado = String(p.cliente_estado || 'PR').trim();
+  const cep = String(p.cliente_cep || '').replace(/[^\d-]/g, '').trim();
+
+  // Remove prefixo de nome fantasia antes do logradouro (ex.: "Cetac, R. Padre Ildefonso" ou "Cetac - Av. Batel")
+  const mPrefix = log.match(/^[^,-]{2,45}[,-]\s*((?:(?:r|av|al|tv|rod|estr|p[cç])\.|(?:rua|avenida|alameda|travessa|rodovia|estrada|pra[cç]a)\b).*)$/i);
+  if (mPrefix) log = mPrefix[1].trim();
+
+  // Expande abreviações comuns e remove complementos que travam o geocoder do Google Maps
+  log = log
+    .replace(/\bR\.\s*/gi, 'Rua ')
+    .replace(/\bAv\.\s*/gi, 'Avenida ')
+    .replace(/\bAl\.\s*/gi, 'Alameda ')
+    .replace(/\bTv\.\s*/gi, 'Travessa ')
+    .replace(/\bDes\.\s*/gi, 'Desembargador ')
+    .replace(/(\d+)\s*[-/]\s*[A-Za-z]\b/g, '$1')
+    .replace(/\b(?:sala|sl\.?|apto\.?|ap\.?|apartamento|bloco|bl\.?|conj\.?|conjunto|loja|lj\.?|andar|fundos|casa\s*\d*)\s*[A-Za-z0-9-]*/gi, '')
+    .replace(/\s*[-,]\s*$/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+
+  const logNorm = normGeoRota(log);
+  const partes = [];
+  if (log) partes.push(log);
+  if (bairro && (!logNorm || !logNorm.includes(normGeoRota(bairro)))) partes.push(bairro);
+  const cidNorm = normGeoRota(cidade);
+  if (cidade && (!logNorm || !logNorm.includes(cidNorm))) {
+    partes.push(estado ? `${cidade} - ${estado}` : cidade);
+  } else if (estado && !/\b(PR|SC|SP|RJ|RS|MG)\b/i.test(log)) {
+    partes.push(estado);
+  }
+  if (/^\d{5}-?\d{3}$/.test(cep) && !log.includes(cep)) partes.push(cep);
+  return partes.filter(Boolean).join(', ');
+}
+function enderecoCompletoParada(p) {
+  return sanitizarEnderecoMaps(p);
 }
 function horaMinutos(h) {
   const m = String(h || '').match(/^(\d{1,2}):(\d{2})/);
@@ -1284,8 +1318,14 @@ export function otimizarRotaParadas(paradas = [], { respeitarHorarios = true } =
   tempoTot += Math.max(5, Math.round((distVolta / 28) * 60));
 
   // Google Maps Directions Multi-Paradas (até 9 waypoints oficiais no link gratuito, com trânsito ao vivo!)
-  const wps = sequencia.slice(0, 9).map((s) => encodeURIComponent(s.endereco_maps)).join('%7C');
-  const mapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(PLAY_SEDE.endereco)}&destination=${encodeURIComponent(PLAY_SEDE.endereco)}&waypoints=${wps}&travelmode=driving`;
+  const wpsValidos = sequencia
+    .map((s) => s.endereco_maps)
+    .filter((e) => e && e.length >= 8)
+    .slice(0, 9);
+  const wps = wpsValidos.map((e) => encodeURIComponent(e)).join('%7C');
+  const mapsUrl = wpsValidos.length
+    ? `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(PLAY_SEDE.endereco)}&destination=${encodeURIComponent(PLAY_SEDE.endereco)}&waypoints=${wps}&travelmode=driving`
+    : '';
 
   return { sequencia, distancia_total_km: distTot, distancia_volta_km: distVolta, tempo_estimado_min: tempoTot, maps_url: mapsUrl, sede: PLAY_SEDE.nome };
 }
@@ -1330,9 +1370,10 @@ export async function roteirizarParadas(env, u, b = {}) {
 }
 
 export async function criarParada(env, u, b) {
-  if (!pode(u, 'logistica') && !pode(u, 'logistica_solicitar') && !u.gestao) {
-    await registrar(env, u?.id, 'acesso_negado', 'rota_criar', 'Sem acesso para agendar movimentação na rota');
-    throw new Erro(403, 'Sem acesso para agendar movimentação.');
+  const ehMot = !u?.gestao && ['motorista', 'entrega'].includes(u?.funcao);
+  if (ehMot || (!pode(u, 'logistica') && !pode(u, 'logistica_solicitar') && !u.gestao)) {
+    await registrar(env, u?.id, 'acesso_negado', 'rota_criar', 'Sem acesso para criar OS/agendar movimentação na rota');
+    throw new Erro(403, 'Apenas Coordenação, Estoque ou Gestão podem abrir OS na esteira.');
   }
   const tipo = ['entrega', 'troca', 'retirada', 'devolucao'].includes(b.tipo) ? b.tipo : 'entrega';
   const precisaPedido = tipo === 'entrega' || tipo === 'troca';
@@ -1358,17 +1399,48 @@ export async function criarParada(env, u, b) {
       throw new Erro(400, `O cilindro ${cilRec.codigo} não está fora da Play. A OS de retirada só aceita cilindros que estão fora (em cliente ou em rota).`);
     }
   }
-  // B4: não agendar rota de entrega/troca para cliente sem contrato assinado (evita motorista descobrir na porta do cliente)
+  // Trava anti-duplicidade: impede gerar múltiplas OS abertas para o mesmo cilindro ou mesmo pedido do Gestor
+  if (cilRec) {
+    const dupRec = await env.DB.prepare(`
+      SELECT r.id, o.numero FROM rotas_paradas r LEFT JOIN ordens_servico o ON o.id = r.os_id
+      WHERE r.cilindro_recolha_id = ? AND r.status NOT IN ('concluido','cancelado') LIMIT 1
+    `).bind(cilRec.id).first();
+    if (dupRec) {
+      throw new Erro(409, `O cilindro ${cilRec.codigo} já possui a ${dupRec.numero || 'OS ativa'} aberta na Expedição. Acompanhe ou conclua a OS existente em vez de duplicar.`);
+    }
+  }
+  if (cilEnt) {
+    const dupEnt = await env.DB.prepare(`
+      SELECT r.id, o.numero FROM rotas_paradas r LEFT JOIN ordens_servico o ON o.id = r.os_id
+      WHERE r.cilindro_entrega_id = ? AND r.status NOT IN ('concluido','cancelado') LIMIT 1
+    `).bind(cilEnt.id).first();
+    if (dupEnt) {
+      throw new Erro(409, `O cilindro ${cilEnt.codigo} já está vinculado à ${dupEnt.numero || 'OS ativa'} aberta na Expedição.`);
+    }
+  }
+  if (pedidoGestor && !b._permitir_mesmo_pedido_lote) {
+    const dupPed = await env.DB.prepare(`
+      SELECT id, numero FROM ordens_servico
+      WHERE cliente_id = ? AND upper(COALESCE(pedido_gestor,'')) = upper(?) AND status NOT IN ('concluida','cancelada') LIMIT 1
+    `).bind(cl.id, pedidoGestor).first();
+    if (dupPed) {
+      throw new Erro(409, `O pedido do Gestor "${pedidoGestor}" já possui a ${dupPed.numero} em andamento para este cliente.`);
+    }
+  }
+  // B4: não agendar rota de entrega/troca para cliente sem contrato assinado (evita motorista descobrir na porta do cliente).
+  // Exceção segura: quando aguardar_producao=true, a OS entra na esteira de produção (status='aguardando_producao') e só destrava p/ o Wagner quando tiver cilindro vinculado + contrato assinado.
   let contratoId = b.contrato_id ? Number(b.contrato_id) : null;
   if ((tipo === 'entrega' || tipo === 'troca') && (!cilEnt || cilEnt.propriedade === 'play')) {
     if (!validarCpfCnpj(cl.documento)) {
-      throw new Erro(400, `O cliente "${cl.nome}" não possui CPF/CNPJ válido cadastrado. Atualize o documento antes de agendar a entrega.`);
+      if (!b.aguardar_producao) {
+        throw new Erro(400, `O cliente "${cl.nome}" não possui CPF/CNPJ válido cadastrado. Atualize o documento antes de agendar a entrega.`);
+      }
     }
     const ctrAss = await Ctr.buscarContratoAssinadoCliente(env, cl.id, contratoId);
-    if (!ctrAss) {
+    if (!ctrAss && !b.aguardar_producao) {
       throw new Erro(400, 'Cliente sem contrato assinado. Gere e colha a assinatura do comodato antes de agendar a entrega na rota.');
     }
-    contratoId = ctrAss.id;
+    if (ctrAss) contratoId = ctrAss.id;
   }
   const modalidade = ['entrega_play', 'retirada_loja', 'uber_app'].includes(b.modalidade) ? b.modalidade : 'entrega_play';
   const taxaCalc = b.taxa_entrega != null && b.taxa_entrega !== ''
@@ -1473,7 +1545,42 @@ export async function atualizarParada(env, u, id, b) {
   }
   await env.DB.batch(ops);
   await registrar(env, u.id, 'parada_atualizada', `rota #${id}`, `${p.status} → ${st}`, { motivo: b.ocorrencia || b.obs });
-  return { ok: true, status: st };
+
+  // Destravamento automático p/ Wagner: se a produção já terminou mas estava aguardando cilindro/contrato, libera na hora!
+  let destravouWagner = false;
+  if (st === 'aguardando_producao' && os?.id) {
+    const prod = await env.DB.prepare(`SELECT * FROM os_producao WHERE os_id = ?`).bind(os.id).first();
+    const prodPronta = prod
+      && prod.status_separacao === 'concluido'
+      && prod.status_montagem === 'concluido'
+      && (prod.status_personalizacao === 'nao_aplica' || prod.status_personalizacao === 'concluido');
+    if (prodPronta) {
+      const cliReg = p.cliente_id ? await env.DB.prepare(`SELECT regime_cilindros FROM clientes WHERE id = ?`).bind(p.cliente_id).first('regime_cilindros') : null;
+      const exigeGas = ['mista', 'gas'].includes(os.escopo) && p.tipo !== 'retirada' && cliReg !== 'casco_cliente';
+      let ctrOk = !exigeGas;
+      let ctrIdOk = ctrNovo;
+      if (exigeGas) {
+        const cAss = await Ctr.buscarContratoAssinadoCliente(env, p.cliente_id, ctrNovo);
+        if (cAss) { ctrOk = true; ctrIdOk = cAss.id; }
+      }
+      const cilOk = !exigeGas || Boolean(cilEnt);
+      if (cilOk && ctrOk) {
+        const novoSt = (b.motorista_id || p.motorista_id || cilEnt) ? 'programado' : 'pendente';
+        await env.DB.batch([
+          env.DB.prepare(`UPDATE rotas_paradas SET status = ?, contrato_id = COALESCE(?, contrato_id) WHERE id = ?`).bind(novoSt, ctrIdOk, id),
+          env.DB.prepare(`UPDATE os_producao SET bloqueio_expedicao = NULL, atualizado_em = datetime('now') WHERE id = ?`).bind(prod.id),
+        ]);
+        await registrar(env, u.id, 'producao_para_expedicao', os.numero, `Destravado automaticamente para o Wagner (cilindro + contrato OK)`);
+        destravouWagner = true;
+      } else if (exigeGas) {
+        const mot = [];
+        if (!cilOk) mot.push('Falta vincular cilindro cheio (Álvaro)');
+        if (!ctrOk) mot.push('Falta contrato assinado pelo cliente');
+        await env.DB.prepare(`UPDATE os_producao SET bloqueio_expedicao = ?, atualizado_em = datetime('now') WHERE id = ?`).bind(mot.join(' · '), prod.id).run();
+      }
+    }
+  }
+  return { ok: true, status: destravouWagner ? 'programado' : st, destravado_expedicao: destravouWagner };
 }
 
 export async function concluirParada(env, u, id, b, opc = {}) {

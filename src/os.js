@@ -951,9 +951,9 @@ export async function centralHoje(env, u, q = null, opc = {}) {
   if (!itensVisiveis.length) {
     frase = 'Tudo em dia hoje. Nenhuma pendência aberta.';
   } else if (nAgora && nHoje) {
-    frase = `${nAgora} ${nAgora === 1 ? 'coisa urgente' : 'coisas urgentes'} e ${nHoje} para hoje. Comece por: ${primeiro.titulo}.`;
+    frase = `${nAgora} ${nAgora === 1 ? 'pendência urgente' : 'pendências urgentes'} e ${nHoje} para hoje. Comece por: ${primeiro.titulo}.`;
   } else if (nAgora) {
-    frase = `${nAgora} ${nAgora === 1 ? 'coisa urgente' : 'coisas urgentes'}. Comece por: ${primeiro.titulo}.`;
+    frase = `${nAgora} ${nAgora === 1 ? 'pendência urgente' : 'pendências urgentes'}. Comece por: ${primeiro.titulo}.`;
   } else if (nHoje) {
     frase = `${nHoje} ${nHoje === 1 ? 'pendência' : 'pendências'} para hoje. Comece por: ${primeiro.titulo}.`;
   } else {

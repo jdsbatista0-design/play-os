@@ -1,7 +1,7 @@
 // Esquema do banco D1 do Play OS — v20 (Gestão à Vista, Controle Real de Gás e Blindagem de Custódia).
 // 100% independente de ERP/Olist · Migrações estritamente aditivas (nunca apaga tabelas ou dados existentes).
 
-const VERSAO = '32';
+const VERSAO = '37';
 
 const SQL = `
 CREATE TABLE IF NOT EXISTS meta (chave TEXT PRIMARY KEY, valor TEXT);
@@ -487,6 +487,8 @@ CREATE TABLE IF NOT EXISTS catalogo_modelos (
   preco_modo TEXT NOT NULL DEFAULT 'composicao' CHECK (preco_modo IN ('composicao','tabela')),
   preco_tabela REAL,
   foto_real TEXT,
+  altura_m REAL,
+  largura_m REAL,
   esgotado INTEGER NOT NULL DEFAULT 0,
   ativo INTEGER NOT NULL DEFAULT 1,
   pagina_caderno TEXT,
@@ -550,6 +552,10 @@ CREATE TABLE IF NOT EXISTS os_producao (
   status_montagem TEXT NOT NULL DEFAULT 'pendente' CHECK (status_montagem IN ('pendente','em_andamento','concluido')),
   montado_por INTEGER REFERENCES usuarios(id),
   montado_em TEXT,
+  pendencia_motivo TEXT,
+  pendencia_por INTEGER REFERENCES usuarios(id),
+  pendencia_em TEXT,
+  bloqueio_expedicao TEXT,
   criado_em TEXT NOT NULL DEFAULT (datetime('now')),
   atualizado_em TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -874,6 +880,16 @@ export async function garantirEsquema(env) {
   await addCols('pricing_itens', [
     ['qtd_pacote', 'INTEGER NOT NULL DEFAULT 1'],
     ['custo_pacote', 'REAL'],
+  ]);
+  await addCols('catalogo_modelos', [
+    ['altura_m', 'REAL'],
+    ['largura_m', 'REAL'],
+  ]);
+  await addCols('os_producao', [
+    ['pendencia_motivo', 'TEXT'],
+    ['pendencia_por', 'INTEGER'],
+    ['pendencia_em', 'TEXT'],
+    ['bloqueio_expedicao', 'TEXT'],
   ]);
   try {
     await db.prepare(`
