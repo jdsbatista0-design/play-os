@@ -4740,7 +4740,7 @@ function irmasDoPedido(p) {
     && String(x.pedido_gestor || '').trim() === ped && x.tipo === 'entrega' && !faltaCilindroParada(x) && (x.modalidade || 'entrega_play') === (p.modalidade || 'entrega_play'));
 }
 function ligarAssinatura() {
-  const cv = document.getElementById('cpar-ass'); if (!cv) return;
+  const cv = document.getElementById('cpar-ass'); if (!cv?.getContext) return;
   const w = cv.clientWidth || 320, h = cv.clientHeight || 170;
   cv.width = w * 2; cv.height = h * 2;
   const cx = cv.getContext('2d');

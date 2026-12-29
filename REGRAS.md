@@ -131,7 +131,7 @@ Pedido do Jow: "pensa no negócio e como melhorar os fluxos, fluido, seguro e f�
 - Dez/2026 — Gestão do sistema detalhada em GESTAO.md (10 níveis).
 - Dez/2026 — Só cilindros e gás, sem decoração e sem Olist. 5 dias livres, R$ 30/dia, fim de semana passa para segunda. Gás medido no manômetro (bar). O gás que sobra é da Play. Tamanhos oficiais confirmados (0,5 · 1 · 1,5 · 2,2 · 2,8 · 5,3 · 7,8). Prorrogação, abono, data passada e encerramento com cilindro no cliente: só o Jow.
 
-## 16. Contrato do cilindro (29/12/2026, aguardando o Jow aprovar a publicação)
+## 16. Contrato do cilindro (Jow aprovou publicar em 29/12/2026, 12:14)
 
 - Quem abre a OS pede **tamanho e quantidade**. Quem escolhe o cilindro é o **estoque**, na separação.
 - Ao separar, o sistema gera o contrato com o código do cilindro, tamanho, série, regulador, valor de reposição, prazo e diária. Pedido com vários cilindros tem um contrato só.

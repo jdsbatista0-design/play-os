@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { garantirEsquema } from '../src/esquema.js';
 import * as Cat from '../src/catalogo.js';
-import * as Ops from '../src/operacoes.js';
-import * as Ctr from '../src/contratos.js';
+import { Ops } from './apoio/contrato.mjs';
+import { Ctr } from './apoio/contrato.mjs';
 
 function criarD1(db) {
   const wrap = (sql, args = []) => ({
@@ -133,8 +133,9 @@ test('Fluxo ponta a ponta: Vendedor (checklist) -> Álvaro (pendência + separa�
   const vincCil = await Ops.atualizarParada(env, uAlvaro, os.parada_id, { cilindro_entrega: 'G-900' });
   assert.equal(vincCil.destravado_expedicao, false);
 
-  // 10) Vendedor gera contrato de comodato e cliente assina eletronicamente -> DESTRAVA AUTOMATICAMENTE para o Wagner!
-  const ctr = await Ctr.criar(env, uVendedor, { tipo: 'cilindro', cliente_id: clienteId, pedido_olist: 'G-7701' }, 'https://play-os.test');
+  // 10) O contrato já nasceu com o G-900 na separação; o cliente assina eletronicamente -> DESTRAVA AUTOMATICAMENTE para o Wagner!
+  assert.equal(vincCil.contrato_saida.situacao, 'aguardando');
+  const ctr = vincCil.contrato_saida;
   await Ctr.aceitarPublico(env, ctr.contrato.token, { nome: 'Cliente Festa Real', documento: '52998224725', aceito: true, aceite_entrega_tecnica: true }, '127.0.0.1', 'TestUA');
 
   // Agora aparece AUTOMATICAMENTE na fila do Wagner!

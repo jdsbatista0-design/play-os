@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { garantirEsquema } from '../src/esquema.js';
 import { hashSenha, entrar, cookieSessao } from '../src/acesso.js';
 import { abrirEnvSqlite } from '../scripts/demo_gerar.mjs';
-import * as Ctr from '../src/contratos.js';
+import { Ctr, ASSINATURA, versao } from './apoio/contrato.mjs';
 
 registerHooks({
   load(url, context, nextLoad) {
@@ -226,9 +226,6 @@ test('Simulação 24h — Cenário 2 e 3: Zero OS duplicadas na retirada de cili
   const cilCod = rCil.json.cilindro?.codigo || rCil.json.codigo || (typeof rCil.json.criados?.[0] === 'string' ? rCil.json.criados[0] : rCil.json.criados?.[0]?.codigo) || rCil.json.codigos?.[0];
   assert.ok(cilCod, `Cadastro cilindro deve retornar codigo: ${rCil.text}`);
 
-  const rCtr = await req('POST', '/api/contratos', ck.coordenacao, { cliente_id: cliId, data_devolucao: '2026-12-30' });
-  assert.equal(rCtr.status, 200, `Criar contrato falhou: ${rCtr.text}`);
-  await Ctr.aceitarPublico(env, rCtr.json.contrato.token, { nome: 'Buffet Curitiba Real', aceito: true, aceite_entrega_tecnica: true }, '127.0.0.1', 'SimTest');
 
   // Entrega ao cliente (OS única)
   const rEnt = await req('POST', '/api/logistica', ck.estoque, {
@@ -240,6 +237,13 @@ test('Simulação 24h — Cenário 2 e 3: Zero OS duplicadas na retirada de cili
     tipo: 'entrega', cliente_id: cliId, cilindro_entrega: cilCod, pedido_gestor: 'G-8802', data_programada: '2026-12-24',
   });
   assert.equal(rEntDup.status, 409, 'Cilindro já vinculado a uma OS aberta NÃO pode gerar 2ª OS');
+
+  // O contrato nasceu com a separação: sem assinatura não entrega
+  const semAss = await req('POST', `/api/logistica/${rEnt.json.id}/concluir`, ck.motorista, { cilindro_entrega: cilCod, evidencia: 'x' });
+  assert.equal(semAss.status, 409);
+  const rCtr = await req('GET', `/api/logistica/${rEnt.json.id}/contrato`, ck.motorista);
+  assert.equal(rCtr.json.situacao, 'aguardando', rCtr.text);
+  await Ctr.aceitarPublico(env, rCtr.json.contrato.token, { nome: 'Buffet Curitiba Real', aceito: true, aceite_entrega_tecnica: true }, '127.0.0.1', 'SimTest');
 
   // Conclui entrega -> cilindro agora está no cliente
   const rConcEnt = await req('POST', `/api/logistica/${rEnt.json.id}/concluir`, ck.motorista, {
@@ -384,7 +388,7 @@ test('Simulação 24h — Auditoria completa de UI & Botões em todos os 7 perfi
 });
 
 test('Auditoria 24h · Cenário 6: Vendedora vê preco_unit (sem vazar custos), Acessório só Vazio, OS Mista some da Coluna 4 ao entregar e Cancelamento libera tudo', async () => {
-  const { ck, req } = await setupEmpresaReal();
+  const { env, ck, req } = await setupEmpresaReal();
 
   // 1) Vendas NÃO vê custos no /api/pricing, mas VÊ preco_unit nos itens de orçamento!
   const prV = await req('GET', '/api/pricing', ck.vendas);
@@ -422,16 +426,15 @@ test('Auditoria 24h · Cenário 6: Vendedora vê preco_unit (sem vazar custos), 
   const cliId = cli.json.id;
   const cil = (await req('POST', '/api/cilindros', ck.admin, { tipo: 'G', numero_gravado: 'AUD-MISTA-1', condicao_op: 'cheio', bar: 200 })).json.criados[0];
 
-  const ctr = await req('POST', '/api/contratos', ck.vendas, { tipo: 'cilindro', cliente_id: cliId, pedido_olist: 'G-AUD-100' });
-  assert.equal(ctr.status, 200);
-  const ass = await req('POST', `/contrato/${ctr.json.contrato.token}`, null, { nome: 'Família Mista', documento: '52998224725', aceito: true, aceite_entrega_tecnica: true });
-  assert.equal(ass.status, 200);
-
   const osMista = await req('POST', '/api/os/unificada', ck.estoque, {
     tem_gas: true, tem_decoracao: true, cliente_id: cliId, pedido_gestor: 'G-AUD-100', decoracao_codigo: sel.json.codigo, modalidade_expedicao: 'entrega_play', cilindro_entrega: cil,
   });
   assert.equal(osMista.status, 200);
   assert.equal(osMista.json.escopo, 'mista');
+  const ctr = await req('GET', `/api/logistica/${osMista.json.parada_id}/contrato`, ck.vendas);
+  const txt = (await env.DB.prepare('SELECT texto FROM contratos WHERE id = ?').bind(ctr.json.contrato.id).first()).texto;
+  const ass = await req('POST', `/contrato/${ctr.json.contrato.token}`, null, { nome: 'Família Mista', documento: '52998224725', aceito: true, aceite_entrega_tecnica: true, assinatura_img: ASSINATURA, versao: versao(txt) });
+  assert.equal(ass.status, 200, ass.text);
 
   const av = await req('POST', `/api/producao/${osMista.json.producao.id}/etapa`, ck.estoque, { coluna_destino: 'prontos' });
   assert.equal(av.status, 200);
