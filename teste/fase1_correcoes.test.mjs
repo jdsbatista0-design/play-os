@@ -145,3 +145,26 @@ test('Fase 1 · editar capacidade sem mandar preço não apaga a tabela Final/Es
   assert.equal(t.preco_final, 900);
   assert.equal(t.preco_especial, 800);
 });
+
+test('Fase 1 · montagem, personalização e motorista não leem clientes nem contratos pela API', async () => {
+  const W = await importarWorker();
+  const { hashSenha, entrar, cookieSessao } = await import('../src/acesso.js');
+  const { env } = await prepararEquipe();
+  const { hash, sal } = await hashSenha('teste1234');
+  const ck = {};
+  for (const [slug, funcao, perfil] of [['mont', 'montagem', 'operacao'], ['pers', 'personalizacao', 'operacao'], ['mot', 'motorista', 'operacao'], ['vend', 'vendas', 'operacao'], ['est', 'estoque', 'operacao']]) {
+    await env.DB.prepare(`INSERT INTO usuarios (nome, email, senha_hash, sal, funcao, perfil, ativo) VALUES (?,?,?,?,?,?,1)`).bind(slug, `${slug}@t.local`, hash, sal, funcao, perfil).run();
+    ck[slug] = cookieSessao((await entrar(env, `${slug}@t.local`, 'teste1234', '127.0.0.1')).token, new Request('https://play-os.test/')).split(';')[0];
+  }
+  const get = (path, c) => W.default.fetch(new Request(`https://play-os.test${path}`, { headers: { cookie: c } }), env, {});
+  for (const rota of ['/api/clientes-custodia', '/api/contratos', '/api/contratos/modelos', '/api/prorrogacoes']) {
+    for (const slug of ['mont', 'pers', 'mot']) {
+      assert.equal((await get(rota, ck[slug])).status, 403, `${slug} não pode ler ${rota}`);
+    }
+    for (const slug of ['vend', 'est']) {
+      assert.equal((await get(rota, ck[slug])).status, 200, `${slug} continua lendo ${rota}`);
+    }
+  }
+  const neg = await env.DB.prepare(`SELECT count(*) n FROM auditoria WHERE acao = 'acesso_negado'`).first('n');
+  assert.ok(neg >= 12, 'Cada tentativa negada fica registrada');
+});

@@ -234,10 +234,10 @@ async function rotear(req, env) {
 
     // 4. Clientes independentes e Custódia de cilindros
     ['GET', /^\/api\/clientes$/, () => Cli.listarClientesSimples(env, q)],
-    ['GET', /^\/api\/clientes-custodia$/, () => Cli.listarClientesCustodia(env, u, q)],
+    ['GET', /^\/api\/clientes-custodia$/, () => comPerm(u, 'clientes', () => Cli.listarClientesCustodia(env, u, q), env, 'clientes_listar')],
     ['POST', /^\/api\/clientes-custodia$/, () => Cli.salvarClienteCustodia(env, u, null, b)],
     ['POST', /^\/api\/clientes-custodia\/importar$/, () => Cli.importarClientesCustodia(env, u, b)],
-    ['GET', /^\/api\/clientes-custodia\/(\d+)$/, (id) => Cli.detalheClienteCustodia(env, u, id)],
+    ['GET', /^\/api\/clientes-custodia\/(\d+)$/, (id) => comPerm(u, 'clientes', () => Cli.detalheClienteCustodia(env, u, id), env, `cliente #${id}`)],
     ['POST', /^\/api\/clientes-custodia\/(\d+)$/, (id) => Cli.salvarClienteCustodia(env, u, id, b)],
 
     // 5. Contratos de comodato e locação de cilindros + assinatura eletrônica
@@ -261,12 +261,12 @@ async function rotear(req, env) {
     ['POST', /^\/api\/aprovacoes$/, () => Vnd.solicitarAprovacao(env, u, b)],
     ['POST', /^\/api\/aprovacoes\/(\d+)\/decidir$/, (id) => Vnd.decidirAprovacao(env, u, id, b)],
     ['POST', /^\/api\/aprovacoes\/(\d+)\/responder$/, (id) => Vnd.responderEsclarecimento(env, u, id, b)],
-    ['GET', /^\/api\/contratos$/, () => Ctr.listar(env, u, q)],
+    ['GET', /^\/api\/contratos$/, () => comPerm(u, 'contratos', () => Ctr.listar(env, u, q), env, 'contratos_listar')],
     ['POST', /^\/api\/contratos$/, () => so(u, CLIENTES, () => Ctr.criar(env, u, b, url.origin))],
-    ['GET', /^\/api\/contratos\/modelos$/, () => Ctr.listarModelos(env)],
+    ['GET', /^\/api\/contratos\/modelos$/, () => comPerm(u, 'contratos', () => Ctr.listarModelos(env), env, 'contratos_modelos')],
     ['POST', /^\/api\/contratos\/modelos$/, () => Ctr.salvarModelo(env, u, b)],
     ['POST', /^\/api\/contratos\/modelos\/(\d+)\/validar$/, (id) => Ctr.validarModeloJuridico(env, u, id)],
-    ['GET', /^\/api\/contratos\/(\d+)$/, (id) => Ctr.detalhe(env, u, id)],
+    ['GET', /^\/api\/contratos\/(\d+)$/, (id) => comPerm(u, 'contratos', () => Ctr.detalhe(env, u, id), env, `contrato #${id}`)],
     ['POST', /^\/api\/contratos\/(\d+)\/enviar$/, (id) => so(u, CLIENTES, () => Ctr.enviar(env, u, id, b, url.origin))],
     ['POST', /^\/api\/contratos\/(\d+)\/renovar$/, (id) => so(u, ESTOQUE, () => Ctr.renovar(env, u, id, b, url.origin))],
     ['POST', /^\/api\/contratos\/(\d+)\/devolver-cilindro$/, (id) => Ctr.devolucaoParcialCilindro(env, u, id, b)],
@@ -276,7 +276,7 @@ async function rotear(req, env) {
     ['DELETE', /^\/api\/contratos\/(\d+)$/, (id) => so(u, CLIENTES, () => Ctr.excluir(env, u, id))],
     ['GET', /^\/api\/diarias$/, () => Cil.listarDiariasCobrar(env, u, q)],
     ['POST', /^\/api\/diarias\/(\d+)$/, (id) => Cil.atualizarDiaria(env, u, id, b)],
-    ['GET', /^\/api\/prorrogacoes$/, () => Ctr.listarPedidosProrrogacao(env, u, q)],
+    ['GET', /^\/api\/prorrogacoes$/, () => comPerm(u, 'contratos', () => Ctr.listarPedidosProrrogacao(env, u, q), env, 'prorrogacoes_listar')],
     ['POST', /^\/api\/prorrogacoes\/pedir$/, () => Ctr.pedirProrrogacao(env, u, b)],
     ['POST', /^\/api\/prorrogacoes\/(\d+)\/decidir$/, (id) => Ctr.decidirPedidoProrrogacao(env, u, id, b, url.origin)],
 
@@ -504,6 +504,12 @@ async function so(u, funcoes, fn, env = null, req = null, alvo = null) {
   }
   if (env) await registrar(env, u?.id, 'acesso_negado', alvo || 'rota', `Função ${u?.funcao || ''} bloqueada`, { ip: req?.headers?.get('CF-Connecting-IP') || null });
   throw new Erro(403, 'Esta ação exige outra permissão.');
+}
+// Leitura que expõe dados de cliente (CPF/CNPJ, endereço, contrato): só quem tem a permissão.
+async function comPerm(u, perm, fn, env = null, alvo = null) {
+  if (u.gestao || pode(u, perm)) return fn();
+  if (env) await registrar(env, u?.id, 'acesso_negado', alvo || 'leitura', `Função ${u?.funcao || ''} sem permissão "${perm}"`);
+  throw new Erro(403, 'Esta tela não faz parte da sua função.');
 }
 async function soGestao(u, fn, env = null, req = null, alvo = null) {
   if (u.gestao) return fn();
