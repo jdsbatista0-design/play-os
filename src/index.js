@@ -5,7 +5,7 @@ import pagina from './pagina.html';
 import qrcodeJs from './dab301aca62a102889f05980c3e91ace66a60192-qrcode.txt';
 import logoPng from './d6b0bbb8c3bf3018877f56d4aa5cfdbc05009cde-logo.png';
 import { garantirEsquema } from './esquema.js';
-import { garantirAdmin, entrar, sair, usuarioDaRequisicao, cookieSessao, cookieApagar, hashSenha, registrar, tokenAleatorio, FUNCOES } from './acesso.js';
+import { garantirAdmin, entrar, sair, usuarioDaRequisicao, cookieSessao, cookieApagar, hashSenha, registrar, tokenAleatorio, FUNCOES, funcoesDo, pode } from './acesso.js';
 import * as Cil from './cilindros.js';
 import * as Ops from './operacoes.js';
 import * as Cli from './clientes_custodia.js';
@@ -251,6 +251,8 @@ async function rotear(req, env) {
     ['POST', /^\/api\/contratos\/(\d+)\/devolver-cilindro$/, (id) => Ctr.devolucaoParcialCilindro(env, u, id, b)],
     ['POST', /^\/api\/contratos\/(\d+)\/arquivar$/, (id) => so(u, CLIENTES, () => Ctr.arquivar(env, u, id, b))],
     ['POST', /^\/api\/contratos\/(\d+)\/cancelar$/, (id) => soGestao(u, () => Ctr.cancelar(env, u, id, b))],
+    // 29/12/2026: os botões "Excluir contrato" chamavam DELETE sem rota (404). Rascunho não assinado é cancelado, nunca apagado.
+    ['DELETE', /^\/api\/contratos\/(\d+)$/, (id) => so(u, CLIENTES, () => Ctr.excluir(env, u, id))],
     ['GET', /^\/api\/diarias$/, () => Cil.listarDiariasCobrar(env, u, q)],
     ['POST', /^\/api\/diarias\/(\d+)$/, (id) => Cil.atualizarDiaria(env, u, id, b)],
     ['GET', /^\/api\/prorrogacoes$/, () => Ctr.listarPedidosProrrogacao(env, u, q)],
@@ -319,6 +321,7 @@ async function rotear(req, env) {
     ['POST', /^\/api\/usuarios$/, () => soGestao(u, () => Usr.salvarUsuario(env, u, null, b))],
     ['POST', /^\/api\/usuarios\/(\d+)$/, (id) => soGestao(u, () => Usr.salvarUsuario(env, u, id, b))],
     ['POST', /^\/api\/usuarios\/(\d+)\/status$/, (id) => soGestao(u, () => Usr.alternarStatusUsuario(env, u, id, b))],
+    ['POST', /^\/api\/usuarios\/(\d+)\/funcoes$/, (id) => Usr.salvarFuncoesExtras(env, u, id, b)],
     ['POST', /^\/api\/usuarios\/convite$/, () => soGestao(u, () => Usr.convidarUsuario(env, u, null, b))],
     ['POST', /^\/api\/usuarios\/(\d+)\/convite$/, (id) => soGestao(u, () => Usr.convidarUsuario(env, u, id, b))],
     ['POST', /^\/api\/senha$/, () => trocarSenha(env, u, b)],
@@ -340,9 +343,12 @@ const CAMPOS_CUSTO_GESTAO = new Set([
   'custo_diferenca_reais', 'perda_total_reais', 'custo',
   'pacote_preco', 'custo_materiais', 'custo_gas', 'custo_mao_obra',
   'custo_base', 'custo_gas_item', 'subtotal_custo', 'lucro_reais', 'lucroReais', 'custoBase', 'custo_unit',
+  // 29/12/2026: campos que vazavam ou que nascem no pedido único
+  'custo_pacote', 'custo_unit_previsto', 'custo_previsto', 'custo_realizado', 'margem_pct', 'margem_prevista',
+  'margem_realizada', 'margem_reais', 'hora_mao_obra_custo', 'custo_mao_obra_interno',
 ]);
 export function sanitizarCustosHttp(u, caminho, dado) {
-  if (u?.gestao || dado == null || typeof dado !== 'object') return dado;
+  if (u?.gestao || pode(u, 'ver_custos') || dado == null || typeof dado !== 'object') return dado;
   const ocultarValorTotal = caminho.startsWith('/api/operacoes');
   const ocultarPrecoUnitCusto = caminho.startsWith('/api/decoracao');
   const limpar = (v) => {
@@ -472,7 +478,7 @@ async function so(u, funcoes, fn, env = null, req = null, alvo = null) {
   if (u.gestao) return fn();
   const perms = Array.isArray(u.permissoes_efetivas) ? u.permissoes_efetivas : null;
   const permNecessaria = funcoes === ESTOQUE ? 'operacoes' : 'contratos';
-  if (funcoes.includes(u.funcao) && (!perms || perms.includes('*') || perms.includes(permNecessaria) || perms.includes('cilindros_criar'))) {
+  if (funcoesDo(u).some((f) => funcoes.includes(f)) && (!perms || perms.includes('*') || perms.includes(permNecessaria) || perms.includes('cilindros_criar'))) {
     return fn();
   }
   if (env) await registrar(env, u?.id, 'acesso_negado', alvo || 'rota', `Função ${u?.funcao || ''} bloqueada`, { ip: req?.headers?.get('CF-Connecting-IP') || null });

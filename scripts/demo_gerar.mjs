@@ -80,6 +80,7 @@ export async function gerarDemo30Dias(dbPath = path.resolve('.wrangler/demo-30d.
     { nome: 'Estoque (Demo)', email: 'alvaro@demo.local', perfil: 'operacao', funcao: 'estoque' },
     { nome: 'Motorista (Demo)', email: 'wagner@demo.local', perfil: 'operacao', funcao: 'motorista' },
     { nome: 'Adm / Cobrança (Demo)', email: 'alzira@demo.local', perfil: 'operacao', funcao: 'coordenacao' },
+    { nome: 'Financeiro (Demo)', email: 'financeiro@demo.local', perfil: 'operacao', funcao: 'financeiro' },
     { nome: 'Vendas (Demo)', email: 'karen@demo.local', perfil: 'operacao', funcao: 'vendas' },
     { nome: 'Montagem (Demo)', email: 'montagem@demo.local', perfil: 'operacao', funcao: 'montagem' },
     { nome: 'Personalização (Demo)', email: 'pers@demo.local', perfil: 'operacao', funcao: 'personalizacao' },
@@ -98,7 +99,7 @@ export async function gerarDemo30Dias(dbPath = path.resolve('.wrangler/demo-30d.
       permissoes_efetivas: permissoesEfetivas(m.funcao, m.perfil, null),
     };
   }
-  const { gestao: jow, estoque: alvaro, motorista: wagner, coordenacao: alzira, vendas: karen } = U;
+  const { gestao: jow, estoque: alvaro, motorista: wagner, coordenacao: alzira, vendas: karen, financeiro: fin } = U;
 
   // 2) 14 clientes claramente fictícios com contrato-mãe assinado (exceto 1 sem assinatura para testar alerta)
   const nomesClientes = [
@@ -217,7 +218,7 @@ export async function gerarDemo30Dias(dbPath = path.resolve('.wrangler/demo-30d.
     const comRow = await env.DB.prepare(`SELECT id FROM comodatos WHERE cilindro_id = (SELECT id FROM cilindros WHERE codigo = ?) ORDER BY id DESC LIMIT 1`).bind(cod).first();
     await env.DB.prepare(`UPDATE comodatos SET entregue_em = ? WHERE id = ?`).bind(dia(-18), comRow.id).run();
     await Ops.registrarOperacao(env, jow, { tipo: 'retirada', cilindro_retorno: cod, bar: 0, data: dia(-8), motivo: 'Simulação demo 30d' });
-    await Cil.atualizarDiaria(env, alzira, comRow.id, { acao: 'pago', pedido_gestor: 'G-3010-D' });
+    await Cil.atualizarDiaria(env, fin, comRow.id, { acao: 'pago', pedido_gestor: 'G-3010-D' });
   }
   {
     // Retirada agendada fora do prazo (> 48h úteis)
@@ -249,7 +250,7 @@ export async function gerarDemo30Dias(dbPath = path.resolve('.wrangler/demo-30d.
       pedido_gestor: 'G-3021', data: dia(-22), motivo: 'Simulação demo 30d',
     });
     await Ops.registrarOperacao(env, jow, { tipo: 'retirada', cilindro_retorno: codParcial, bar: 0, data: dia(-6), motivo: 'Simulação demo 30d' });
-    await Cil.atualizarDiaria(env, alzira, eP.comodato_id, { acao: 'pago', valor: 60, motivo: 'Pagamento parcial no balcão' });
+    await Cil.atualizarDiaria(env, fin, eP.comodato_id, { acao: 'pago', valor: 60, motivo: 'Pagamento parcial no balcão' });
 
     const codAbono = frota.G[2];
     const eA = await Ops.registrarOperacao(env, jow, {

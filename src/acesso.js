@@ -16,7 +16,7 @@ export const FUNCOES = {
   operacao: { nome: 'Operação / Estoque', perfil: 'operacao', descricao: 'Operação de estoque e movimentações de pátio' },
   entrega: { nome: 'Motorista / Entrega', perfil: 'operacao', descricao: 'Entregas e coletas em rota' },
   comercial: { nome: 'Atendimento / Contratos', perfil: 'operacao', descricao: 'Atendimento, clientes e contratos' },
-  financeiro: { nome: 'Auditoria / Consulta', perfil: 'operacao', descricao: 'Consulta e relatórios' },
+  financeiro: { nome: 'Financeiro', perfil: 'operacao', descricao: 'Confere e confirma pagamentos, acompanha diárias e pendências (sem custos)' },
 };
 
 export const PERFIS = {
@@ -36,6 +36,9 @@ export const PERMISSOES_SO_GESTAO = new Set([
   'parametros',
   'excecoes',
   'pricing',
+  'ver_custos',
+  'aprovar',
+  'metas',
 ]);
 
 export const CATALOGO_PERMISSOES = [
@@ -54,6 +57,12 @@ export const CATALOGO_PERMISSOES = [
   { chave: 'catalogo', nome: 'Consultar Catálogo Digital, Preços de Venda e Montar Seleções', grupo: 'Catálogo e Produção' },
   { chave: 'catalogo_esgotado', nome: 'Marcar e Reativar Itens Esgotados no Catálogo', grupo: 'Catálogo e Produção' },
   { chave: 'producao', nome: 'Atuar na Fila de Produção (Separação, Personalização e Montagem)', grupo: 'Catálogo e Produção' },
+  { chave: 'vendas_criar', nome: 'Fazer Venda e Orçamento (Pedido Único)', grupo: 'Vendas' },
+  { chave: 'vendas_ver', nome: 'Consultar Pedidos', grupo: 'Vendas' },
+  { chave: 'crm', nome: 'Carteira, Leads, Funil e Recompra', grupo: 'Vendas' },
+  { chave: 'confirmar_pagamento', nome: 'Confirmar Pagamentos Recebidos', grupo: 'Financeiro' },
+  { chave: 'estoque_materiais', nome: 'Movimentar Estoque de Materiais (Separar, Repor, Contar)', grupo: 'Estoque' },
+  { chave: 'tarefas_distribuir', nome: 'Distribuir e Reatribuir Tarefas da Equipe', grupo: 'Coordenação' },
   { chave: 'exportar', nome: 'Exportar Planilhas CSV', grupo: 'Auditoria' },
   { chave: 'auditoria', nome: 'Visualizar Trilha de Auditoria', grupo: 'Auditoria' },
 ];
@@ -61,16 +70,16 @@ export const CATALOGO_PERMISSOES = [
 export const PERMISSOES = {
   admin: ['*'],
   gestao: ['*'],
-  estoque: ['visao', 'cilindros', 'cilindros_criar', 'operacoes', 'clientes', 'contratos', 'logistica', 'inventario', 'catalogo', 'catalogo_esgotado', 'producao'],
-  operacao: ['visao', 'cilindros', 'cilindros_criar', 'operacoes', 'clientes', 'contratos', 'logistica', 'inventario', 'catalogo', 'catalogo_esgotado', 'producao'],
+  estoque: ['visao', 'cilindros', 'cilindros_criar', 'operacoes', 'clientes', 'contratos', 'logistica', 'inventario', 'catalogo', 'catalogo_esgotado', 'producao', 'estoque_materiais', 'vendas_ver'],
+  operacao: ['visao', 'cilindros', 'cilindros_criar', 'operacoes', 'clientes', 'contratos', 'logistica', 'inventario', 'catalogo', 'catalogo_esgotado', 'producao', 'estoque_materiais', 'vendas_ver'],
   motorista: ['logistica', 'operacoes_externas', 'cilindros'],
   entrega: ['logistica', 'operacoes_externas', 'cilindros'],
-  coordenacao: ['visao', 'cilindros', 'clientes', 'contratos', 'cobranca_diarias', 'logistica_solicitar', 'cotacoes', 'catalogo'],
-  comercial: ['visao', 'cilindros', 'clientes', 'contratos', 'logistica_solicitar', 'cotacoes', 'catalogo'],
-  vendas: ['visao', 'cilindros', 'clientes', 'contratos', 'logistica_solicitar', 'cotacoes', 'catalogo'],
+  coordenacao: ['visao', 'cilindros', 'clientes', 'contratos', 'cobranca_diarias', 'logistica_solicitar', 'cotacoes', 'catalogo', 'vendas_ver', 'tarefas_distribuir'],
+  comercial: ['visao', 'cilindros', 'clientes', 'contratos', 'logistica_solicitar', 'cotacoes', 'catalogo', 'vendas_criar', 'vendas_ver', 'crm'],
+  vendas: ['visao', 'cilindros', 'clientes', 'contratos', 'logistica_solicitar', 'cotacoes', 'catalogo', 'vendas_criar', 'vendas_ver', 'crm'],
   montagem: ['catalogo', 'producao'],
   personalizacao: ['catalogo', 'producao'],
-  financeiro: ['visao', 'cilindros', 'clientes', 'contratos', 'cobranca_diarias', 'exportar', 'auditoria'],
+  financeiro: ['visao', 'cilindros', 'clientes', 'contratos', 'cobranca_diarias', 'exportar', 'auditoria', 'vendas_ver', 'confirmar_pagamento'],
 };
 
 export function parsePermissoesCustom(raw) {
@@ -79,10 +88,19 @@ export function parsePermissoesCustom(raw) {
   try { return JSON.parse(String(raw)); } catch { return null; }
 }
 
-export function permissoesEfetivas(funcao, perfil, permissoesCustom = null) {
+// Funções extras (29/12/2026): um funcionário pode acumular funções com autorização da gestão.
+export function listaFuncoesExtras(raw) {
+  if (!raw) return [];
+  let v = raw;
+  if (typeof raw === 'string') { try { v = JSON.parse(raw); } catch { return []; } }
+  return Array.isArray(v) ? [...new Set(v.map(String).filter((f) => FUNCOES[f] && f !== 'admin' && f !== 'gestao'))] : [];
+}
+
+export function permissoesEfetivas(funcao, perfil, permissoesCustom = null, funcoesExtras = null) {
   const isGestao = perfil === 'gestao' || funcao === 'admin' || funcao === 'gestao';
   if (isGestao) return ['*'];
   const base = new Set(PERMISSOES[funcao] || []);
+  for (const f of listaFuncoesExtras(funcoesExtras)) for (const p of (PERMISSOES[f] || [])) base.add(p);
   const custom = parsePermissoesCustom(permissoesCustom);
   if (custom) {
     if (Array.isArray(custom)) {
@@ -108,7 +126,7 @@ export function pode(u, perm) {
   if (PERMISSOES_SO_GESTAO.has(perm)) return false;
   const lista = Array.isArray(u.permissoes_efetivas)
     ? u.permissoes_efetivas
-    : permissoesEfetivas(u.funcao, u.perfil, u.permissoes_json || u.permissoes);
+    : permissoesEfetivas(u.funcao, u.perfil, u.permissoes_json || u.permissoes, u.funcoes_extra);
   return lista.includes('*') || lista.includes(perm);
 }
 
@@ -163,13 +181,14 @@ export async function usuarioDaRequisicao(env, req) {
   const token = lerCookie(req, COOKIE);
   if (!token) return null;
   const u = await env.DB.prepare(
-    `SELECT u.id, u.nome, u.email, u.perfil, u.funcao, u.permissoes_json FROM sessoes s JOIN usuarios u ON u.id = s.usuario_id
+    `SELECT u.id, u.nome, u.email, u.perfil, u.funcao, u.permissoes_json, u.funcoes_extra FROM sessoes s JOIN usuarios u ON u.id = s.usuario_id
      WHERE s.token = ? AND s.expira > datetime('now') AND u.ativo = 1`).bind(token).first();
   if (!u) return null;
   const p = PERFIS[u.perfil] || PERFIS.operacao;
   const gestao = p.gestao || u.funcao === 'admin' || u.funcao === 'gestao';
-  const permissoes_efetivas = permissoesEfetivas(u.funcao, u.perfil, u.permissoes_json);
-  return { ...u, perfil_nome: p.nome, gestao, permissoes_efetivas, token };
+  const funcoes = [u.funcao, ...listaFuncoesExtras(u.funcoes_extra)];
+  const permissoes_efetivas = permissoesEfetivas(u.funcao, u.perfil, u.permissoes_json, u.funcoes_extra);
+  return { ...u, perfil_nome: p.nome, gestao, funcoes, permissoes_efetivas, token };
 }
 
 export async function sair(env, req) {
@@ -211,3 +230,14 @@ function lerCookie(req, nome) {
 }
 function bytesParaHex(b) { return [...b].map((x) => x.toString(16).padStart(2, '0')).join(''); }
 function hexParaBytes(h) { return new Uint8Array(h.match(/../g).map((x) => parseInt(x, 16))); }
+
+// Lista de funções do usuário (principal + extras). Use no lugar de comparar só u.funcao.
+export function funcoesDo(u) {
+  if (!u) return [];
+  if (Array.isArray(u.funcoes) && u.funcoes.length) return u.funcoes;
+  return [u.funcao, ...listaFuncoesExtras(u.funcoes_extra)].filter(Boolean);
+}
+export function temFuncao(u, ...nomes) {
+  const fs = funcoesDo(u);
+  return nomes.some((n) => fs.includes(n));
+}

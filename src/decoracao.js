@@ -501,7 +501,7 @@ async function aprovar(e){
   msg.textContent = 'Registrando aprovação...';
   try{
     const r = await fetch('/api/publico/orcamento/${esc(cot.token)}/aprovar', {
-      method:'POST', headers:{'Content-Type':'application/json','X-Play-OS':'1'},
+      method:'POST', headers:{'Content-Type':'application/json','X-PB':'1'},
       body: JSON.stringify({ nome: f.nome.value, telefone: f.telefone.value })
     });
     const d = await r.json();

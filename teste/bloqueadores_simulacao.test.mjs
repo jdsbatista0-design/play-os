@@ -27,6 +27,8 @@ function criarEnvMemoria() {
 
 const env = criarEnvMemoria();
 await garantirEsquema(env);
+// Estas contas foram escritas com a diária de R$ 30; desde 28/12/2026 o padrão é R$ 100.
+await env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES ('diaria', '30')`).run();
 await env.DB.prepare(`UPDATE cilindro_tipos SET bar_cheio = 200`).run();
 await env.DB.prepare(`INSERT OR IGNORE INTO usuarios (id, nome, email, senha_hash, sal, perfil, funcao) VALUES (1, 'Jow', 'jow@play.local', 'x', 'y', 'gestao', 'admin')`).run();
 await env.DB.prepare(`INSERT OR IGNORE INTO usuarios (id, nome, email, senha_hash, sal, perfil, funcao) VALUES (2, 'Alvaro', 'alvaro@play.local', 'x', 'y', 'operacao', 'estoque')`).run();
@@ -37,6 +39,8 @@ const jow = { id: 1, nome: 'Jow', perfil: 'gestao', funcao: 'admin', gestao: tru
 const alvaro = { id: 2, nome: 'Alvaro', perfil: 'operacao', funcao: 'estoque', gestao: false };
 const wagner = { id: 3, nome: 'Wagner', perfil: 'operacao', funcao: 'motorista', gestao: false };
 const alzira = { id: 4, nome: 'Alzira', perfil: 'operacao', funcao: 'coordenacao', gestao: false };
+await env.DB.prepare(`INSERT OR IGNORE INTO usuarios (id, nome, email, senha_hash, sal, perfil, funcao) VALUES (5, 'Financeiro', 'fin@play.local', 'x', 'y', 'operacao', 'financeiro')`).run();
+const fin = { id: 5, nome: 'Financeiro', perfil: 'operacao', funcao: 'financeiro', gestao: false };
 
 function cpfValido(n) {
   const base = String(100000000 + (n * 7919) % 800000000).slice(0, 9);
@@ -185,7 +189,8 @@ test('D1: Diárias a cobrar lista atrasos com WhatsApp pronto, permite marcar co
   // Jow abona e1 com motivo obrigatório (ok) e Alzira marca e2 como pago
   await assert.rejects(() => Cil.atualizarDiaria(env, jow, e1.comodato_id, { acao: 'abonar', motivo: '' }), /motivo/i);
   await Cil.atualizarDiaria(env, jow, e1.comodato_id, { acao: 'abonar', motivo: 'Acordo comercial com diretoria' });
-  await Cil.atualizarDiaria(env, alzira, e2.comodato_id, { acao: 'pago' });
+  await assert.rejects(() => Cil.atualizarDiaria(env, alzira, e2.comodato_id, { acao: 'pago' }), /financeiro ou a gestão/);
+  await Cil.atualizarDiaria(env, fin, e2.comodato_id, { acao: 'pago' });
 
   const pos = await Cil.listarDiariasCobrar(env, jow, new URLSearchParams('status=todos'));
   assert.equal(pos.itens.find((x) => x.comodato_id === e1.comodato_id).status, 'abonado');

@@ -2442,6 +2442,7 @@ async function concluirFluxo(acao) {
           data_entrega_prevista: w.data_programada || hojeIso(),
           hora_entrega_prevista: w.hora_entrega_prevista || null,
           cilindros_codigos: temGas ? w.saidas.map((x) => x.codigo) : [],
+          entradas: temGas && modoEf !== 'entrega' ? w.entradas : undefined,
           cilindro_entrega: temGas && w.saidas[0] ? w.saidas[0].codigo : null,
           cilindro_entrega_id: temGas && w.saidas[0] ? (S.cilData?.cilindros || []).find((c) => c.codigo === w.saidas[0].codigo)?.id : null,
           decoracao_codigo: temDec ? (String(w.decoracao_codigo || '').trim().toUpperCase() || null) : null,
@@ -8702,6 +8703,15 @@ function renderCatPricing() {
         </div>
         <div class="kpi-s">Somado ao custo do balão cheio</div>
       </div>
+      <div class="kpi-cell">
+        <div class="kpi-l">Diária do cilindro após os dias livres</div>
+        <div class="row" style="gap:6px;margin-top:4px;align-items:center">
+          <div class="rs-wrap sm" style="max-width:100px"><span>R$</span><input type="number" step="1" min="0" id="pr-param-diaria" value="${Number(d.diaria_cilindro ?? 100).toFixed(2)}"></div>
+          <div class="rs-wrap sm" style="max-width:90px"><input type="number" step="1" min="0" max="60" id="pr-param-dias" value="${Number(d.dias_livres_cilindro ?? 5)}"><span>dias</span></div>
+          <button class="btn xs" onclick="salvarParametrosMotorPricing()">Salvar</button>
+        </div>
+        <div class="kpi-s">Vale para entregas novas; contrato já assinado não muda</div>
+      </div>
       <div class="kpi-cell" style="cursor:pointer;${S.catPricingAlerta ? 'border-color:var(--warn);background:#fffbeb' : ''}" onclick="S.catPricingAlerta=!S.catPricingAlerta;carregarPricingGestao()">
         <div class="kpi-l">Alertas de Margem (&lt;35%)</div>
         <div class="kpi-v" style="color:${(res.alertas_margem || 0) > 0 ? 'var(--warn)' : 'var(--ok)'}">${res.alertas_margem || 0}</div>
@@ -8849,8 +8859,10 @@ async function salvarLotePricing() {
 async function salvarParametrosMotorPricing() {
   const m3 = Number(document.getElementById('pr-param-m3')?.value);
   const ins = Number(document.getElementById('pr-param-ins')?.value || 0);
+  const diaria = document.getElementById('pr-param-diaria')?.value;
+  const dias = document.getElementById('pr-param-dias')?.value;
   try {
-    await api('/api/pricing/parametros', { method: 'POST', body: { custo_m3: m3, custo_insumo_balao: ins } });
+    await api('/api/pricing/parametros', { method: 'POST', body: { custo_m3: m3, custo_insumo_balao: ins, diaria: diaria !== '' && diaria != null ? Number(diaria) : undefined, dias_livres: dias !== '' && dias != null ? Number(dias) : undefined } });
     S.catPricingAll = null;
     toast('Parâmetros do motor atualizados — margens recalculadas!', 'ok');
     await carregarPricingGestao();

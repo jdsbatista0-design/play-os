@@ -1,8 +1,8 @@
 // Módulo unificado: Central de Pricing, Catálogo Digital (1.323 SKUs + 178 receitas reais + 88 fontes),
 // OS Unificada (Gás + Balão Cheio/Decoração) e Filas de Produção por Setor (Kanban).
 
-import { Erro } from './util.js';
-import { pode, registrar, tokenAleatorio } from './acesso.js';
+import { Erro, limparCacheParams } from './util.js';
+import { pode, registrar, tokenAleatorio, temFuncao } from './acesso.js';
 import { num, round2 } from './regras.js';
 import {
   PRICING_INICIAL,
@@ -279,7 +279,7 @@ export async function listarPricing(env, u, q = null) {
   const [rowsRes, allCountRes, paramRows, vincRes, totProdRes, totDecRes] = await Promise.all([
     env.DB.prepare(`SELECT * FROM pricing_itens WHERE ${where.join(' AND ')} ORDER BY id ASC`).bind(...bind).all(),
     env.DB.prepare(`SELECT grupo, count(*) n FROM pricing_itens WHERE ativo = 1 GROUP BY grupo`).all(),
-    env.DB.prepare(`SELECT chave, valor FROM parametros WHERE chave IN ('custo_m3', 'custo_insumo_balao')`).all().catch(() => ({ results: [] })),
+    env.DB.prepare(`SELECT chave, valor FROM parametros WHERE chave IN ('custo_m3', 'custo_insumo_balao', 'diaria', 'dias_livres')`).all().catch(() => ({ results: [] })),
     env.DB.prepare(`
       SELECT upper(pricing_codigo) cod, count(*) total,
         sum(CASE WHEN preco_ar_override IS NOT NULL OR preco_gas_override IS NOT NULL OR preco_vazio_override IS NOT NULL THEN 1 ELSE 0 END) overrides
@@ -369,6 +369,8 @@ export async function listarPricing(env, u, q = null) {
     contagem_familias: contagemFamilias,
     custo_m3: u?.gestao ? custoM3 : undefined,
     custo_insumo_balao: u?.gestao ? custoInsumo : undefined,
+    diaria_cilindro: num(paramsMap.get('diaria') || 100),
+    dias_livres_cilindro: num(paramsMap.get('dias_livres') || 5),
     resumo: {
       total_itens: Object.values(contagemGrupos).reduce((s, n) => s + n, 0),
       total_produtos: Number(totProdRes?.n || 0),
@@ -568,8 +570,21 @@ export async function salvarParametrosPricing(env, u, b = {}) {
     if (!(v >= 0 && v < 500)) throw new Erro(400, 'Informe um custo de insumo padrão válido (R$/un).');
     ops.push(env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES ('custo_insumo_balao', ?)`).bind(String(round2(v))));
   }
+  // Diária de cilindro em evento (decisão 28/12/2026: editável no Pricing). Vale para entregas e contratos
+  // NOVOS; comodato e contrato já abertos guardam a diária do dia em que foram feitos.
+  if (b.diaria !== undefined) {
+    const v = num(b.diaria);
+    if (!(v >= 0 && v < 10000)) throw new Erro(400, 'Informe uma diária válida (R$ por cilindro por dia).');
+    ops.push(env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES ('diaria', ?)`).bind(String(round2(v))));
+  }
+  if (b.dias_livres !== undefined) {
+    const v = Math.round(num(b.dias_livres));
+    if (!(v >= 0 && v <= 60)) throw new Erro(400, 'Dias livres deve ficar entre 0 e 60.');
+    ops.push(env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES ('dias_livres', ?)`).bind(String(v)));
+  }
   if (!ops.length) throw new Erro(400, 'Nenhum parâmetro informado.');
   await env.DB.batch(ops);
+  limparCacheParams(env); // sem isto a diária nova só valia depois de 15 s
   await registrar(env, u.id, 'pricing_parametros', 'motor', JSON.stringify(b));
   return { ok: true };
 }
@@ -970,9 +985,10 @@ export async function alternarEsgotadoProduto(env, u, idOuCodigo, b = {}) {
 }
 
 export async function salvarProduto(env, u, id, b = {}) {
-  if (!u?.gestao && !['estoque', 'operacao'].includes(u?.funcao)) {
+  if (!u?.gestao && !temFuncao(u, 'estoque', 'operacao')) {
     throw new Erro(403, 'Somente a gestão ou estoque pode editar fotos e fichas de produtos.');
   }
+  await bloquearPrecoSemPricing(env, u, b, ['preco_ar_override', 'preco_gas_override', 'preco_vazio_override', 'pricing_codigo'], 'catalogo_produtos', id);
   await garantirCatalogoPopulado(env);
   if (b.foto_url && String(b.foto_url).length > 2_800_000) {
     throw new Erro(400, 'Foto muito grande (máximo ~2 MB).');
@@ -1365,9 +1381,10 @@ export async function detalheModelo(env, u, codigoOuId) {
 }
 
 export async function salvarModelo(env, u, id, b = {}) {
-  if (!u?.gestao && !['estoque', 'operacao'].includes(u?.funcao)) {
+  if (!u?.gestao && !temFuncao(u, 'estoque', 'operacao')) {
     throw new Erro(403, 'Somente a gestão ou estoque pode editar modelos e fotos do catálogo.');
   }
+  await bloquearPrecoSemPricing(env, u, b, ['preco_modo', 'preco_tabela', 'personalizacao_valor', 'itens'], 'catalogo_modelos', id);
   await garantirCatalogoPopulado(env);
 
   if (b.foto_real && String(b.foto_real).length > 2_800_000) {
@@ -2118,13 +2135,17 @@ export async function abrirOSUnificada(env, u, b = {}, ctx = {}) {
     } else {
       const cods = Array.isArray(b.cilindros_codigos) ? b.cilindros_codigos.filter(Boolean) : [];
       if (cods.length) {
+        // Correção 29/12/2026: a chamada usava campos que registrarOperacaoLote não lê (tipo/cilindros) e
+        // devolvia sempre 400 "Modo de operação inválido." no balcão com cilindro escolhido.
         const lRes = await Ops.registrarOperacaoLote(env, u, {
-          tipo: tipoGas,
+          modo: tipoGas,
           cliente_id: clienteId,
           pedido_gestor: pedidoGestor,
-          cilindros: cods,
+          saidas: tipoGas === 'retirada' ? [] : cods.map((codigo) => ({ codigo })),
+          entradas: Array.isArray(b.entradas) ? b.entradas : (tipoGas === 'retirada' ? cods.map((codigo) => ({ codigo })) : []),
           contrato_id: b.contrato_id || null,
           obs: limpo(b.obs),
+          idempotency_key: b.idempotency_key || null,
         }, ctx);
         gasResultado = lRes;
         osId = lRes?.os?.id || lRes?.os_id || null;
@@ -2974,4 +2995,28 @@ export async function resumoNegocioGestao(env, u) {
     },
     pricing: u?.gestao ? { alertas_margem: alertasMargem, margens_negativas: margensNegativas, custo_m3: custoM3 } : undefined,
   };
+}
+
+// 29/12/2026: preço de venda só muda pela Central de Pricing (gestão). Estoque continua editando foto,
+// medidas e ficha, mas um campo de preço enviado por quem não tem 'pricing' é recusado e auditado.
+async function bloquearPrecoSemPricing(env, u, b, campos, tabela, id) {
+  if (pode(u, 'pricing')) return;
+  const atual = id ? await env.DB.prepare(`SELECT * FROM ${tabela} WHERE id = ?`).bind(Number(id)).first() : null;
+  const igual = (campo, valor) => {
+    if (campo === 'itens') {
+      const antes = atual ? String(atual.itens_json || '[]') : '[]';
+      return JSON.stringify(Array.isArray(valor) ? valor : parseJson(String(valor || '[]'), [])) === JSON.stringify(parseJson(antes, []));
+    }
+    const vAtual = atual ? atual[campo] : null;
+    const vazio = (x) => x === null || x === undefined || String(x).trim() === '';
+    if (vazio(valor) && vazio(vAtual)) return true;
+    if (vazio(valor) || vazio(vAtual)) return false;
+    const n1 = Number(String(valor).replace(',', '.')); const n2 = Number(vAtual);
+    if (Number.isFinite(n1) && Number.isFinite(n2)) return Math.abs(n1 - n2) < 0.005;
+    return String(valor).trim() === String(vAtual).trim();
+  };
+  const tentados = campos.filter((c) => b[c] !== undefined && !igual(c, b[c]) && !(c === 'personalizacao_valor' && !atual && !Number(b[c])) && !(c === 'preco_modo' && !atual && b[c] === 'composicao'));
+  if (!tentados.length) return;
+  await registrar(env, u?.id, 'acesso_negado', `${tabela} ${id || 'novo'}`, `Tentativa de alterar preço sem permissão de Pricing: ${tentados.join(', ')}`);
+  throw new Erro(403, 'Preço só muda pela Central de Pricing (gestão). Peça a alteração à gestão.');
 }

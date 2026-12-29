@@ -34,6 +34,8 @@ function criarEnvMemoria() {
 async function setupBase() {
   const env = criarEnvMemoria();
   await garantirEsquema(env);
+  // Estas contas foram escritas com a diária de R$ 30; desde 28/12/2026 o padrão é R$ 100.
+  await env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES ('diaria', '30')`).run();
   await env.DB.prepare(`UPDATE cilindro_tipos SET bar_cheio = 200`).run();
   await env.DB.prepare(`UPDATE cilindro_tipos SET bar_cheio = 150 WHERE codigo = 'K50'`).run();
   const criarU = async (nome, email, perfil, funcao) => {
@@ -50,6 +52,7 @@ async function setupBase() {
   const wagner = await criarU('Wagner', 'wagner@play.test', 'operacao', 'motorista');
   const alzira = await criarU('Alzira', 'alzira@play.test', 'operacao', 'coordenacao');
   const karen = await criarU('Karen', 'karen@play.test', 'operacao', 'vendas');
+  const fin = await criarU('Financeiro', 'fin@play.test', 'operacao', 'financeiro');
   const cli = await Cli.salvarClienteCustodia(env, jow, null, {
     nome: 'Cliente Exemplo', documento: '52998224725', whatsapp: '41999990001',
     rua: 'Rua Exemplo', numero: '100', cep: '80230-010', bairro: 'Batel', cidade: 'Curitiba', estado: 'PR', pais: 'Brasil',
@@ -61,7 +64,7 @@ async function setupBase() {
   await Ctr.aceitarPublico(env, ctr.contrato.token, {
     nome: 'Cliente Exemplo', documento: '52998224725', aceito: true, aceite_entrega_tecnica: true,
   }, '127.0.0.1');
-  return { env, jow, alvaro, wagner, alzira, karen, cli, ctr: ctr.contrato };
+  return { env, jow, alvaro, wagner, alzira, karen, fin, cli, ctr: ctr.contrato };
 }
 
 test('escolherAmbiente: preview usa DB_DEMO ou responde 503 e nunca produção; produção/localhost usam DB', () => {
@@ -131,7 +134,7 @@ test('Horas úteis (Curitiba UTC-3): sexta 11h00 → segunda 10h10 = 23,17 h (s�
 });
 
 test('Diária em conta corrente + extrato diarias_lancamentos + abono só perdoa saldo do dia + recolhido_em encerra prazo', async () => {
-  const { env, jow, alzira, wagner, alvaro, cli } = await setupBase();
+  const { env, jow, alzira, wagner, alvaro, cli, fin } = await setupBase();
   const c1 = (await Cil.criar(env, jow, { tipo: 'G', condicao_op: 'cheio', motivo: 'Carga inicial' })).criados[0];
   const hoje = hojeBR();
   const entregue = somarDias(hoje, -12); // 5 dias livres -> ~6-7 dias de atraso
@@ -143,8 +146,10 @@ test('Diária em conta corrente + extrato diarias_lancamentos + abono só perdoa
   const kId = ent.comodato_id;
 
   // 1) Pagamento parcial soma ao já pago e grava em diarias_lancamentos
-  await Cil.atualizarDiaria(env, alzira, kId, { acao: 'pago', valor: 30, obs: 'PIX parcial', pedido_gestor: 'PED-1001' });
-  await Cil.atualizarDiaria(env, alzira, kId, { acao: 'pago', valor: 30, obs: 'PIX parte 2' });
+  // 29/12/2026: coordenação cobra, mas só financeiro/gestão confirma pagamento (senão vira abono disfarçado).
+  await assert.rejects(() => Cil.atualizarDiaria(env, alzira, kId, { acao: 'pago', valor: 30 }), /financeiro ou a gestão/);
+  await Cil.atualizarDiaria(env, fin, kId, { acao: 'pago', valor: 30, obs: 'PIX parcial', pedido_gestor: 'PED-1001' });
+  await Cil.atualizarDiaria(env, fin, kId, { acao: 'pago', valor: 30, obs: 'PIX parte 2' });
   const k1 = await env.DB.prepare(`SELECT * FROM comodatos WHERE id = ?`).bind(kId).first();
   assert.equal(Number(k1.diaria_valor_pago), 60, 'Pagar deve somar ao já pago');
 

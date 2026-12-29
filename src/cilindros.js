@@ -602,6 +602,12 @@ export async function atualizarDiaria(env, u, comodatoId, b = {}) {
     return { ok: true, status: 'cobrado', saldo: cc.saldo };
   }
 
+  // 29/12/2026: marcar "pago" zera o saldo; sem dinheiro confirmado isso vira abono disfarçado.
+  // Só quem confirma pagamento (financeiro ou gestão) registra; quem cobra (coordenação, vendas, estoque) marca "cobrado".
+  if (!pode(u, 'confirmar_pagamento')) {
+    await registrar(env, u?.id, 'acesso_negado', `diaria #${comodatoId}`, `Tentativa de marcar diária paga sem permissão de confirmar pagamento (${u?.funcao || ''})`);
+    throw new Erro(403, 'Só o financeiro ou a gestão confirma pagamento de diária. Marque como cobrado e avise o financeiro.');
+  }
   const valPago = b.valor != null && b.valor !== '' ? round2(num(b.valor)) : cc.saldo;
   if (!(valPago > 0)) throw new Erro(400, 'Valor pago precisa ser maior que zero.');
   const novoPago = round2(cc.valorPago + valPago);

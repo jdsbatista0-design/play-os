@@ -2,7 +2,7 @@
 import { Erro } from './util.js';
 import {
   FUNCOES, PERMISSOES, PERMISSOES_SO_GESTAO, CATALOGO_PERMISSOES,
-  hashSenha, tokenAleatorio, registrar, permissoesEfetivas, parsePermissoesCustom,
+  hashSenha, tokenAleatorio, registrar, permissoesEfetivas, parsePermissoesCustom, listaFuncoesExtras,
 } from './acesso.js';
 
 function sanitizarPermissoesEntrada(funcao, raw) {
@@ -37,7 +37,7 @@ export async function listarUsuarios(env) {
     SELECT id, nome,
       CASE WHEN email LIKE '%@convite.pendente' THEN '' ELSE email END email,
       CASE WHEN email LIKE '%@convite.pendente' THEN 1 ELSE 0 END pendente,
-      perfil, funcao, ativo, permissoes_json, criado_em,
+      perfil, funcao, ativo, permissoes_json, funcoes_extra, criado_em,
       CASE WHEN convite IS NOT NULL AND convite_expira > datetime('now') THEN convite END convite
     FROM usuarios
     ORDER BY ativo DESC, nome
@@ -47,7 +47,8 @@ export async function listarUsuarios(env) {
     pendente: Boolean(r.pendente),
     funcao_nome: FUNCOES[r.funcao]?.nome || r.funcao,
     permissoes_custom: parsePermissoesCustom(r.permissoes_json),
-    permissoes_efetivas: permissoesEfetivas(r.funcao, r.perfil, r.permissoes_json),
+    funcoes_extra: listaFuncoesExtras(r.funcoes_extra),
+    permissoes_efetivas: permissoesEfetivas(r.funcao, r.perfil, r.permissoes_json, r.funcoes_extra),
   }));
 }
 
@@ -189,4 +190,25 @@ export async function convidarUsuario(env, u, id, b) {
     .bind(nome, `${token}@convite.pendente`, h.hash, h.sal, FUNCOES[b.funcao].perfil, b.funcao, permsJson, token).run();
   await registrar(env, u.id, 'convite_criado', nome, b.funcao, { depois: { nome, funcao: b.funcao, permissoes: parsePermissoesCustom(permsJson) } });
   return { id: r.meta.last_row_id, convite: token };
+}
+
+// Acúmulo de funções (29/12/2026): só a gestão autoriza; fica registrado na auditoria com antes/depois.
+export async function salvarFuncoesExtras(env, u, id, b = {}) {
+  if (!u?.gestao) {
+    await registrar(env, u?.id, 'acesso_negado', `usuario #${id}`, 'Tentativa de alterar funções acumuladas sem ser gestão');
+    throw new Erro(403, 'Somente a gestão autoriza acumular funções.');
+  }
+  const ant = await env.DB.prepare(`SELECT id, nome, funcao, funcoes_extra FROM usuarios WHERE id = ?`).bind(id).first();
+  if (!ant) throw new Erro(404, 'Funcionário não encontrado.');
+  const pedidas = Array.isArray(b.funcoes) ? b.funcoes.map(String) : [];
+  const invalidas = pedidas.filter((f) => !FUNCOES[f] || f === 'admin' || f === 'gestao');
+  if (invalidas.length) throw new Erro(400, `Função inválida para acumular: ${invalidas.join(', ')}.`);
+  const novas = listaFuncoesExtras(pedidas).filter((f) => f !== ant.funcao);
+  const json = novas.length ? JSON.stringify(novas) : null;
+  await env.DB.prepare(`UPDATE usuarios SET funcoes_extra = ? WHERE id = ?`).bind(json, id).run();
+  await env.DB.prepare(`DELETE FROM sessoes WHERE usuario_id = ?`).bind(id).run(); // novo acesso vale no próximo login
+  await registrar(env, u.id, 'usuario_funcoes_extra', `usuario #${id}`, `${ant.nome}: ${novas.map((f) => FUNCOES[f].nome).join(', ') || 'nenhuma função extra'}`, {
+    antes: { funcoes_extra: listaFuncoesExtras(ant.funcoes_extra) }, depois: { funcoes_extra: novas }, motivo: String(b.motivo || '').trim() || null,
+  });
+  return { ok: true, funcoes_extra: novas };
 }

@@ -25,7 +25,7 @@ export const PRESETS_CONTRATO = {
   cilindro: {
     titulo: 'Comodato de Cilindro + Regulador',
     dias: 5,
-    diaria_atraso: 30,
+    diaria_atraso: 100, // referência; o valor real vem do parâmetro "diaria" (Pricing)
     valor_locacao: 0,
     valor_caucao: 0,
     valor_reposicao: 3000,
@@ -37,7 +37,7 @@ export const PRESETS_CONTRATO = {
   contrato_mae: {
     titulo: 'Contrato-Mãe de Comodato Recorrente',
     dias: 365,
-    diaria_atraso: 30,
+    diaria_atraso: 100, // referência; o valor real vem do parâmetro "diaria" (Pricing)
     valor_locacao: 0,
     valor_caucao: 0,
     valor_reposicao: 3000,
@@ -48,7 +48,7 @@ export const PRESETS_CONTRATO = {
   locacao_cilindro: {
     titulo: 'Locação de Cilindro de Gás',
     dias: 30,
-    diaria_atraso: 30,
+    diaria_atraso: 100, // referência; o valor real vem do parâmetro "diaria" (Pricing)
     valor_locacao: 0,
     valor_caucao: 0,
     valor_reposicao: 3000,
@@ -59,7 +59,7 @@ export const PRESETS_CONTRATO = {
   custodia: {
     titulo: 'Termo de Custódia de Cilindro',
     dias: 15,
-    diaria_atraso: 30,
+    diaria_atraso: 100, // referência; o valor real vem do parâmetro "diaria" (Pricing)
     valor_locacao: 0,
     valor_caucao: 0,
     valor_reposicao: 3000,
@@ -268,6 +268,8 @@ export async function listar(env, u, q) {
   const busca = (q.get('q') || '').trim();
   if (tipo && tipo !== 'todos') { where.push('ct.tipo = ?'); bind.push(tipo); }
   if (situacao === 'arquivado') where.push(`ct.status IN ('arquivado','cancelado')`);
+  // Rascunho excluído antes da assinatura fica no banco (histórico), mas só aparece no filtro de arquivados.
+  if (situacao !== 'arquivado') where.push(`NOT (ct.status = 'cancelado' AND ct.assinado_em IS NULL AND COALESCE(ct.arquivado_motivo,'') = 'Excluído antes da assinatura')`);
   else if (situacao && situacao !== 'todos' && situacao !== 'atrasado' && situacao !== 'vencendo') {
     if (situacao === 'aguardando_assinatura') where.push(`ct.status NOT IN ('arquivado','cancelado') AND ct.assinado_em IS NULL`);
     else if (situacao === 'ativo') where.push(`ct.status NOT IN ('arquivado','cancelado') AND ct.assinado_em IS NOT NULL`);
@@ -434,7 +436,16 @@ export async function criar(env, u, b, origin = '') {
   const titulo = String(b.titulo || '').trim() || (itens.length ? `${TIPOS_CONTRATO[tipo]} — ${itens[0].nome}` : preset.titulo);
   const valorLocacao = round2(num(b.valor_locacao ?? itens.reduce((s, i) => s + i.valor_locacao * i.qtd, 0)));
   const valorCaucao = round2(num(b.valor_caucao ?? preset.valor_caucao ?? 0));
-  const diariaAtraso = round2(num(b.diaria_atraso ?? (tipo === 'cilindro' ? p.diaria : preset.diaria_atraso ?? p.diaria) ?? 30));
+  // 29/12/2026: todos os tipos de contrato de cilindro usam a diária vigente do Pricing (parâmetro "diaria"),
+  // não um valor fixo no código. Só a gestão pode negociar diária, valores ou texto diferentes do modelo.
+  if (!u?.gestao) {
+    const tentou = ['diaria_atraso', 'valor_caucao', 'valor_reposicao', 'valor_locacao', 'texto'].filter((k) => b[k] !== undefined && b[k] !== null && String(b[k]).trim() !== '');
+    if (tentou.length) {
+      await registrar(env, u?.id, 'acesso_negado', 'contrato_novo', `Tentativa de alterar ${tentou.join(', ')} do contrato sem ser gestão`);
+      throw new Erro(403, 'Diária, valores e texto do contrato seguem o modelo aprovado. Peça à gestão para negociar condição diferente.');
+    }
+  }
+  const diariaAtraso = round2(num(b.diaria_atraso ?? p.diaria ?? preset.diaria_atraso ?? 100));
   const valorReposicao = round2(num(b.valor_reposicao ?? (itens.reduce((s, i) => s + i.valor_reposicao * i.qtd, 0) || preset.valor_reposicao || 0)));
   const codigo = await proximoCodigo(env);
   const token = b.token || tokenAleatorio(16);
@@ -792,12 +803,15 @@ export async function devolucaoParcialCilindro(env, u, contratoId, b) {
 }
 
 export async function excluir(env, u, id) {
-  if (!u.gestao && u.funcao !== 'vendas') throw new Erro(403, 'Sem permissão para excluir contrato.');
+  if (!u.gestao && !pode(u, 'contratos')) throw new Erro(403, 'Sem permissão para excluir contrato.');
   const c = await env.DB.prepare(`SELECT * FROM contratos WHERE id = ?`).bind(id).first();
   if (!c) throw new Erro(404, 'Contrato não encontrado.');
   if (c.assinado_em && c.status !== 'cancelado') throw new Erro(409, 'Contrato já assinado pelo cliente não pode ser apagado — use Arquivar ou Cancelar.');
   if (c.comodato_id) throw new Erro(409, 'Contrato vinculado a comodato de cilindro deve ser encerrado pela devolução do cilindro.');
-  await env.DB.prepare(`DELETE FROM contratos WHERE id = ?`).bind(id).run();
+  // Nada é apagado: o rascunho sai das listas como cancelado e o histórico (contrato_eventos) fica.
+  if (c.status === 'cancelado') return { ok: true };
+  await env.DB.prepare(`UPDATE contratos SET status = 'cancelado', arquivado_em = datetime('now'), arquivado_por = ?, arquivado_motivo = 'Excluído antes da assinatura', atualizado_em = datetime('now') WHERE id = ?`).bind(u.id, id).run();
+  await registrarEvento(env, id, 'excluido', 'Rascunho excluído antes da assinatura (cancelado, histórico preservado)', u.id);
   await registrar(env, u.id, 'contrato_excluido', c.codigo, c.cliente_nome);
   return { ok: true };
 }
@@ -812,7 +826,7 @@ export async function enviar(env, u, id, b = {}, origin = '') {
     if (!res.ok) throw new Erro(502, `Falha no envio automático: ${res.erro}`);
     return { ...(await detalhe(env, u, id)), envio_auto: res };
   }
-  await env.DB.prepare(`UPDATE contratos SET enviado_em = datetime('now'), enviado_canal = ?, atualizado_em = datetime('now') WHERE id = ?`)
+  await env.DB.prepare(`UPDATE contratos SET enviado_em = datetime('now'), enviado_via = ?, atualizado_em = datetime('now') WHERE id = ?`)
     .bind(canal, id).run();
   await registrarEvento(env, id, 'enviado', `Contrato enviado ao cliente via ${canal}`, u.id);
   return detalhe(env, u, id);
@@ -847,16 +861,14 @@ export async function dispararWebhook(env, contratoId, evento, origin = '', usua
     if (!r.ok) {
       const txt = await r.text().catch(() => '');
       const erro = `HTTP ${r.status}${txt ? ': ' + txt.slice(0, 120) : ''}`;
-      await env.DB.prepare(`UPDATE contratos SET envio_auto_status = 'erro', envio_auto_erro = ? WHERE id = ?`).bind(erro, contratoId).run();
       await registrarEvento(env, contratoId, 'envio_auto', `Erro no disparo automático: ${erro}`, usuarioId);
       return { ok: false, erro };
     }
-    await env.DB.prepare(`UPDATE contratos SET enviado_em = datetime('now'), enviado_canal = 'webhook', envio_auto_status = 'ok', envio_auto_erro = NULL WHERE id = ?`).bind(contratoId).run();
+    await env.DB.prepare(`UPDATE contratos SET enviado_em = datetime('now'), enviado_via = 'webhook', atualizado_em = datetime('now') WHERE id = ?`).bind(contratoId).run();
     await registrarEvento(env, contratoId, 'envio_auto', `Enviado automaticamente via webhook (${evento})`, usuarioId);
     return { ok: true };
   } catch (e) {
     const erro = e?.message || 'Erro de conexão';
-    await env.DB.prepare(`UPDATE contratos SET envio_auto_status = 'erro', envio_auto_erro = ? WHERE id = ?`).bind(erro, contratoId).run();
     await registrarEvento(env, contratoId, 'envio_auto', `Erro no disparo automático: ${erro}`, usuarioId);
     return { ok: false, erro };
   }

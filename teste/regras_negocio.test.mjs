@@ -94,17 +94,17 @@ test('Regra 3: parâmetros padrão — 5 dias livres, diária R$ 30, custo do m�
   limparCacheParams();
   const p = await params(env, { forcar: true });
   assert.equal(Number(p.dias_livres), 5);
-  assert.equal(Number(p.diaria), 30, 'Diária padrão deve ser R$ 30');
+  assert.equal(Number(p.diaria), 100, 'Diária padrão deve ser R$ 100 (decisão de 28/12/2026)');
   assert.equal(Number(p.custo_m3), 165, 'Falta o parâmetro custo_m3 (padrão R$ 165)');
 });
 
-test('Regra 3: contrato gerado na entrega tem R$ 30/dia e devolução na segunda quando o prazo cai no fim de semana', async () => {
+test('Regra 3: contrato gerado na entrega tem a diária vigente (R$ 100/dia) e devolução na segunda quando o prazo cai no fim de semana', async () => {
   const cod = await novoCilindro('T', 'cheio');
   const r = await Ops.registrarOperacao(env, gestao, { idempotency_key: chave(), tipo: 'entrega', cliente_id: cliente.id, cilindro_saida: cod, data: '2026-11-30', pedido_gestor: 'PED-RN-01' });
   assert.ok(r.contrato_id, 'A entrega deve gerar contrato');
   const { contrato } = await Ctr.detalhe(env, gestao, r.contrato_id);
   assert.equal(contrato.data_devolucao, '2026-12-07', 'Prazo do contrato cai no sábado: deve passar para segunda');
-  assert.match(contrato.texto, /R\$\s?30,00\s?\/\s?dia/, 'O texto do contrato deve trazer a diária de R$ 30,00/dia');
+  assert.match(contrato.texto, /R\$\s?100,00\s?\/\s?dia/, 'O texto do contrato deve trazer a diária vigente de R$ 100,00/dia');
 });
 
 // ---------- Regra 4: gás ----------

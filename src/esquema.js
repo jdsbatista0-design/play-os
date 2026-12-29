@@ -1,7 +1,8 @@
+import { migrarV38 } from './esquema_v38.js';
 // Esquema do banco D1 do Play OS — v20 (Gestão à Vista, Controle Real de Gás e Blindagem de Custódia).
 // 100% independente de ERP/Olist · Migrações estritamente aditivas (nunca apaga tabelas ou dados existentes).
 
-const VERSAO = '37';
+const VERSAO = '38';
 
 const SQL = `
 CREATE TABLE IF NOT EXISTS meta (chave TEXT PRIMARY KEY, valor TEXT);
@@ -599,7 +600,7 @@ Endereço/Contato: {endereco} · {telefone}.`;
 
 const PARAMETROS_PADRAO = {
   dias_livres: '5',
-  diaria: '30',
+  diaria: '100', // decisão do Jow em 28/12/2026 (antes R$ 30); a gestão ajusta no Pricing
   custo_m3: '165',
   aviso_teste_dias: '90',
   sla_entrega_horas: '24',
@@ -944,6 +945,9 @@ export async function garantirEsquema(env) {
   ]) {
     try { await db.prepare(idxSql).run(); } catch {}
   }
+
+  // v38 (29/12/2026): pedido único, tarefas, aprovações, estoque local, CRM — só aditivo.
+  await migrarV38(db, addCols);
 
   await semear(db);
   await db.prepare(`INSERT OR REPLACE INTO meta (chave, valor) VALUES ('versao', ?)`).bind(VERSAO).run();
