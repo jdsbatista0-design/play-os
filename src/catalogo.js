@@ -779,7 +779,7 @@ export async function obterSustentacao(env, u) {
 // ETAPA 2 — CATÁLOGO DIGITAL (1.323 PRODUTOS + 178 MODELOS + VITRINE)
 // =====================================================================
 
-async function carregarMapaPricing(env) {
+export async function carregarMapaPricing(env) {
   const rows = (await env.DB.prepare(`SELECT * FROM pricing_itens WHERE ativo = 1`).all()).results || [];
   return new Map(rows.map((r) => [r.codigo, r]));
 }
@@ -792,7 +792,7 @@ function comVersaoFoto(url) {
   return `${url}?v=${FOTO_VER}`;
 }
 
-function enriquecerProduto(row, pricingMap) {
+export function enriquecerProduto(row, pricingMap) {
   const p = row.pricing_codigo ? pricingMap.get(row.pricing_codigo) : null;
   const temas = parseJson(row.temas_json, []);
   return {
@@ -1203,7 +1203,7 @@ function inferirPricingFallbackReceita(it, sku, modo, pricingMap) {
   return usar('FOIL-18-20', 12, 22);
 }
 
-function calcularModelo(row, pricingMap, prodMap, fotoIdx = null) {
+export function calcularModelo(row, pricingMap, prodMap, fotoIdx = null) {
   const itensRaw = parseJson(row.itens_json, []);
   let totalInsumos = 0;
   let temGas = false;

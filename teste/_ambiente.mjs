@@ -9,6 +9,8 @@ export function criarEnvMemoria(extra = {}) {
   const raw = new DatabaseSync(':memory:');
   const wrap = (sql, binds = []) => ({
     _isQuery: /^\s*(SELECT|PRAGMA|WITH)\b/i.test(sql),
+    _sql: sql,
+    _binds: binds,
     bind(...args) { return wrap(sql, args); },
     async first(col) { const r = raw.prepare(sql).get(...binds); if (!r) return null; return col ? r[col] : r; },
     async all() { return { results: raw.prepare(sql).all(...binds) }; },
@@ -20,11 +22,16 @@ export function criarEnvMemoria(extra = {}) {
     DB: {
       prepare(sql) { return wrap(sql, []); },
       // D1 executa o batch numa transação: se um comando falha, nada é gravado.
+      // Executa tudo de forma síncrona, como o D1 (um batch não se intercala com outro).
       async batch(stmts) {
         raw.exec('BEGIN');
         try {
-          const out = [];
-          for (const s of stmts) out.push(s._isQuery ? await s.all() : await s.run());
+          const out = stmts.map((s) => {
+            const st = raw.prepare(s._sql);
+            if (s._isQuery) return { results: st.all(...s._binds) };
+            const i = st.run(...s._binds);
+            return { meta: { changes: i.changes, last_row_id: Number(i.lastInsertRowid) } };
+          });
           raw.exec('COMMIT');
           return out;
         } catch (e) { raw.exec('ROLLBACK'); throw e; }

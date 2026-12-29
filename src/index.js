@@ -12,6 +12,7 @@ import * as Cli from './clientes_custodia.js';
 import * as Intel from './inteligencia.js';
 import * as Ctr from './contratos.js';
 import * as Usr from './usuarios.js';
+import * as Vnd from './vendas.js';
 import * as OS from './os.js';
 import * as Decor from './decoracao.js';
 import * as Cat from './catalogo.js';
@@ -240,6 +241,26 @@ async function rotear(req, env) {
     ['POST', /^\/api\/clientes-custodia\/(\d+)$/, (id) => Cli.salvarClienteCustodia(env, u, id, b)],
 
     // 5. Contratos de comodato e locação de cilindros + assinatura eletrônica
+    // Pedido único (29/12/2026)
+    ['GET', /^\/api\/vendas$/, () => Vnd.listarVendas(env, u, q)],
+    ['POST', /^\/api\/vendas$/, () => Vnd.criarVenda(env, u, b)],
+    ['POST', /^\/api\/vendas\/simular$/, async () => {
+      const cli = await env.DB.prepare(`SELECT * FROM clientes WHERE id = ?`).bind(Number(b.cliente_id)).first();
+      if (!cli) throw new Erro(400, 'Escolha o cliente.');
+      if (!pode(u, 'vendas_criar')) throw new Erro(403, 'Sem permissão para fazer vendas.');
+      return Vnd.precificar(env, u, cli, b.itens);
+    }],
+    ['GET', /^\/api\/vendas\/cliente\/(\d+)$/, (id) => Vnd.resumoClienteVenda(env, u, id)],
+    ['GET', /^\/api\/vendas\/(\d+)$/, (id) => Vnd.detalheVenda(env, u, id)],
+    ['POST', /^\/api\/vendas\/(\d+)\/confirmar$/, (id) => Vnd.confirmarVenda(env, u, id)],
+    ['POST', /^\/api\/vendas\/(\d+)\/cancelar$/, (id) => Vnd.cancelarVenda(env, u, id, b)],
+    ['GET', /^\/api\/vendas\/(\d+)\/repetir$/, (id) => Vnd.repetirVenda(env, u, id)],
+    ['POST', /^\/api\/vendas\/(\d+)\/pagamentos$/, (id) => Vnd.adicionarPagamento(env, u, id, b)],
+    ['POST', /^\/api\/pagamentos\/(\d+)$/, (id) => Vnd.confirmarPagamento(env, u, id, b)],
+    ['GET', /^\/api\/aprovacoes$/, () => Vnd.listarAprovacoes(env, u, q)],
+    ['POST', /^\/api\/aprovacoes$/, () => Vnd.solicitarAprovacao(env, u, b)],
+    ['POST', /^\/api\/aprovacoes\/(\d+)\/decidir$/, (id) => Vnd.decidirAprovacao(env, u, id, b)],
+    ['POST', /^\/api\/aprovacoes\/(\d+)\/responder$/, (id) => Vnd.responderEsclarecimento(env, u, id, b)],
     ['GET', /^\/api\/contratos$/, () => Ctr.listar(env, u, q)],
     ['POST', /^\/api\/contratos$/, () => so(u, CLIENTES, () => Ctr.criar(env, u, b, url.origin))],
     ['GET', /^\/api\/contratos\/modelos$/, () => Ctr.listarModelos(env)],
