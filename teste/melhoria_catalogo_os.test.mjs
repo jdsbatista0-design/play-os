@@ -8,9 +8,9 @@ import { permissoesEfetivas } from '../src/acesso.js';
 import * as Cat from '../src/catalogo.js';
 import * as Cil from '../src/cilindros.js';
 import * as Cli from '../src/clientes_custodia.js';
-import * as Ctr from '../src/contratos.js';
+import { Ctr } from './apoio/contrato.mjs';
 import * as OS from '../src/os.js';
-import * as Ops from '../src/operacoes.js';
+import { Ops } from './apoio/contrato.mjs';
 
 function criarEnvMemoria(extra = {}) {
   const raw = new DatabaseSync(':memory:');

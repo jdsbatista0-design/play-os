@@ -5,8 +5,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { garantirEsquema } from '../src/esquema.js';
 import * as Cil from '../src/cilindros.js';
 import * as Cli from '../src/clientes_custodia.js';
-import * as Ctr from '../src/contratos.js';
-import * as Ops from '../src/operacoes.js';
+import { Ctr } from './apoio/contrato.mjs';
+import { Ops } from './apoio/contrato.mjs';
 import * as Intel from '../src/inteligencia.js';
 import * as OS from '../src/os.js';
 

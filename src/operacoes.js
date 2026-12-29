@@ -4,7 +4,7 @@
 
 import { Erro, params } from './util.js';
 import { registrar, tokenAleatorio, pode } from './acesso.js';
-import { hojeBR, num, round2, situacaoTeste, m3PeloManometro, validarCpfCnpj, validarPedidoGestor } from './regras.js';
+import { hojeBR, num, round2, prazoComodato, diasEntre, situacaoTeste, m3PeloManometro, validarCpfCnpj, validarPedidoGestor } from './regras.js';
 import {
   validarEstado3D, paraCamposLegados, derivarEstado3D, CONDICOES_OP,
   LOCALIZACOES, SITUACOES_COM, LABELS_LOCALIZACAO, LABELS_CONDICAO,
@@ -82,14 +82,14 @@ function condicaoPorVolume(m3, cap, pedida) {
 }
 
 // ---------- CENTRAL ÚNICA DE MOVIMENTAÇÕES PATRIMONIAIS ----------
-async function encerrarCustodiaAberta(env, u, cilId, dataIso, motivo) {
+async function encerrarCustodiaAberta(env, u, cilId, dataIso, motivo, contratoNovo = 0) {
   const kAbertos = (await env.DB.prepare(`SELECT id FROM comodatos WHERE cilindro_id = ? AND status = 'aberto'`).bind(cilId).all()).results;
   if (kAbertos.length) {
     await env.DB.prepare(`UPDATE comodatos SET status = 'encerrado', devolvido_em = COALESCE(devolvido_em, ?), recebido_por = COALESCE(recebido_por, ?) WHERE cilindro_id = ? AND status = 'aberto'`)
       .bind(dataIso, u?.id || null, cilId).run();
   }
-  const ctrs = (await env.DB.prepare(`SELECT DISTINCT contrato_id FROM contrato_cilindros WHERE cilindro_id = ? AND papel = 'ativo'`).bind(cilId).all()).results;
-  await env.DB.prepare(`UPDATE contrato_cilindros SET papel = 'devolvido', devolvido_em = COALESCE(devolvido_em, ?) WHERE cilindro_id = ? AND papel = 'ativo'`).bind(dataIso, cilId).run();
+  const ctrs = (await env.DB.prepare(`SELECT DISTINCT contrato_id FROM contrato_cilindros WHERE cilindro_id = ? AND papel = 'ativo' AND contrato_id != ?`).bind(cilId, contratoNovo).all()).results;
+  await env.DB.prepare(`UPDATE contrato_cilindros SET papel = 'devolvido', devolvido_em = COALESCE(devolvido_em, ?) WHERE cilindro_id = ? AND papel = 'ativo' AND contrato_id != ?`).bind(dataIso, cilId, contratoNovo).run();
   for (const k of kAbertos) {
     await Ctr.arquivarPorComodato(env, u, k.id, dataIso, motivo).catch(() => {});
   }
@@ -104,6 +104,12 @@ async function encerrarCustodiaAberta(env, u, cilId, dataIso, motivo) {
       }
     }
   }
+}
+
+// Entregou antes do dia escrito no contrato? O prazo nunca fica menor do que o cliente assinou.
+function diasDoContrato(ctr, entrega, dias) {
+  if (!ctr || ctr.contrato_mae || entrega < hojeBR()) return dias; // lançamento de data passada segue os dias padrão
+  return prazoComodato({ entregue_em: entrega, dias_livres: dias, prorrogacao_dias: 0 }) < ctr.data_devolucao ? diasEntre(entrega, ctr.data_devolucao) : dias;
 }
 
 export async function registrarOperacao(env, u, b, opc = {}) {
@@ -178,22 +184,24 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     const val3d = validarEstado3D(locDestino, est.condicao_op, situacaoCom, { cliente_id: cliente.id });
     if (!val3d.ok) throw new Erro(400, val3d.erro);
 
-    const dias = Number.isFinite(parseInt(b.dias_livres, 10)) ? parseInt(b.dias_livres, 10) : num(p.dias_livres || 5);
+    let dias = Number.isFinite(parseInt(b.dias_livres, 10)) ? parseInt(b.dias_livres, 10) : num(p.dias_livres || 5);
     const token = tokenAleatorio(16);
     const leg = paraCamposLegados(locDestino, est.condicao_op);
 
     const ctrAssinado = cil.propriedade === 'play'
-      ? await Ctr.buscarContratoAssinadoCliente(env, cliente.id, b.contrato_id || null)
+      ? await Ctr.buscarContratoAssinadoCliente(env, cliente.id, b.contrato_id || null, cil.id, hoje)
       : null;
-    if (cil.propriedade === 'play' && !ctrAssinado && (!u.gestao || b.exigir_assinatura === true)) {
-      throw new Erro(400, 'Cilindro não pode sair sem contrato assinado (comodato).');
+    if (cil.propriedade === 'play' && !ctrAssinado) {
+      throw new Erro(400, `Cilindro não pode sair sem contrato assinado que cite o ${cil.codigo}.`);
     }
+
+    dias = diasDoContrato(ctrAssinado, hoje, dias);
 
     let comodatoId = null;
     let contratoId = ctrAssinado ? ctrAssinado.id : (b.contrato_id ? Number(b.contrato_id) : null);
     // B2: garante que nunca sobra comodato órfão aberto para um cilindro que está sendo entregue da Play
     if (cil.propriedade === 'play') {
-      await encerrarCustodiaAberta(env, u, cil.id, hoje, 'Saneamento automático antes de nova entrega');
+      await encerrarCustodiaAberta(env, u, cil.id, hoje, 'Saneamento automático antes de nova entrega', ctrAssinado?.id);
     }
     const ops = [];
     let regimeCom = cliente.regime_cilindros === 'troca_livre' ? 'troca_livre' : 'comodato';
@@ -206,7 +214,7 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     } else if (b.regime === 'comodato') {
       regimeCom = 'comodato';
     }
-    const diariaCom = regimeCom === 'troca_livre' ? 0 : num(p.diaria || 30);
+    const diariaCom = regimeCom === 'troca_livre' ? 0 : num(ctrAssinado?.diaria_atraso ?? p.diaria ?? 30); // vale o que o cliente assinou
     if (!emTransito && cil.propriedade === 'play') {
       ops.push(
         env.DB.prepare(`INSERT INTO comodatos (cilindro_id, cliente_id, entregue_em, dias_livres, diaria, regime, termo_token, termo_aceite_em, entregue_por, obs)
@@ -226,7 +234,7 @@ export async function registrarOperacao(env, u, b, opc = {}) {
 
     if (!emTransito && cil.propriedade === 'play') {
       if (contratoId) {
-        await env.DB.prepare(`INSERT INTO contrato_cilindros (contrato_id, cilindro_id, papel) VALUES (?, ?, 'ativo')`).bind(contratoId, cil.id).run();
+        await env.DB.prepare(`INSERT INTO contrato_cilindros (contrato_id, cilindro_id, papel) SELECT ?1, ?2, 'ativo' WHERE NOT EXISTS (SELECT 1 FROM contrato_cilindros WHERE contrato_id = ?1 AND cilindro_id = ?2 AND papel = 'ativo')`).bind(contratoId, cil.id).run();
       } else if (b.gerar_contrato !== false) {
         try {
           contratoId = await Ctr.criarDoComodato(env, u, {
@@ -237,6 +245,7 @@ export async function registrarOperacao(env, u, b, opc = {}) {
       }
       if (contratoId) {
         await env.DB.prepare(`UPDATE cilindros SET contrato_ativo_id = ? WHERE id = ?`).bind(contratoId, cil.id).run();
+        await env.DB.prepare(`UPDATE contratos SET comodato_id = COALESCE(comodato_id, ?) WHERE id = ? AND contrato_mae = 0`).bind(comodatoId, contratoId).run();
       }
     }
 
@@ -304,10 +313,10 @@ export async function registrarOperacao(env, u, b, opc = {}) {
       throw new Erro(400, `O cliente "${cliente.nome}" não possui CPF/CNPJ válido cadastrado. Atualize o documento do cliente antes de liberar a saída do cilindro.`);
     }
     const ctrAssinadoSai = sai.propriedade === 'play'
-      ? await Ctr.buscarContratoAssinadoCliente(env, cliente.id, b.contrato_id || null)
+      ? await Ctr.buscarContratoAssinadoCliente(env, cliente.id, b.contrato_id || null, sai.id, hoje)
       : null;
-    if (sai.propriedade === 'play' && !ctrAssinadoSai && (!u.gestao || b.exigir_assinatura === true)) {
-      throw new Erro(400, 'Cilindro não pode sair na troca sem contrato assinado (comodato).');
+    if (sai.propriedade === 'play' && !ctrAssinadoSai) {
+      throw new Erro(400, `Cilindro não pode sair na troca sem contrato assinado que cite o ${sai.codigo}.`);
     }
 
     const leituraRet = await lerManometro(env, ret, b);
@@ -326,13 +335,13 @@ export async function registrarOperacao(env, u, b, opc = {}) {
 
     // B2: saneia eventual comodato órfão aberto no cilindro de saída antes da troca
     if (sai.propriedade === 'play') {
-      await encerrarCustodiaAberta(env, u, sai.id, hoje, 'Saneamento automático antes de saída em troca');
+      await encerrarCustodiaAberta(env, u, sai.id, hoje, 'Saneamento automático antes de saída em troca', ctrAssinadoSai?.id);
     }
     const contratoVinculado = sai.propriedade !== 'play'
       ? null
       : (ctrAssinadoSai?.id || (b.contrato_id ? Number(b.contrato_id) : (ret.contrato_ativo_id || (kAberto ? await env.DB.prepare(`SELECT id FROM contratos WHERE comodato_id = ? AND status NOT IN ('arquivado','cancelado') ORDER BY id DESC LIMIT 1`).bind(kAberto.id).first('id') : null))));
 
-    const dias = Number.isFinite(parseInt(b.dias_livres, 10)) ? parseInt(b.dias_livres, 10) : num(p.dias_livres || 5);
+    const dias = diasDoContrato(ctrAssinadoSai, hoje, Number.isFinite(parseInt(b.dias_livres, 10)) ? parseInt(b.dias_livres, 10) : num(p.dias_livres || 5));
     const token = tokenAleatorio(16);
     const legRet = paraCamposLegados('na_play', condRet);
     const legSai = paraCamposLegados('no_cliente', estSai.condicao_op);
@@ -357,7 +366,7 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     } else if (b.regime === 'comodato') {
       regimeTroca = 'comodato';
     }
-    const diariaTroca = regimeTroca === 'troca_livre' ? 0 : num(p.diaria || 30);
+    const diariaTroca = regimeTroca === 'troca_livre' ? 0 : num(ctrAssinadoSai?.diaria_atraso ?? p.diaria ?? 30);
     if (sai.propriedade === 'play') {
       idxNovoKom = batchOps.length;
       batchOps.push(
@@ -380,7 +389,8 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     if (contratoVinculado) {
       await env.DB.batch([
         env.DB.prepare(`UPDATE contrato_cilindros SET papel = 'substituido', devolvido_em = ?, substituido_por = ? WHERE contrato_id = ? AND cilindro_id = ? AND papel = 'ativo'`).bind(hoje, sai.id, contratoVinculado, ret.id),
-        env.DB.prepare(`INSERT INTO contrato_cilindros (contrato_id, cilindro_id, papel, obs) VALUES (?, ?, 'ativo', ?)`).bind(contratoVinculado, sai.id, `Substituição patrimonial de ${ret.codigo}`),
+        env.DB.prepare(`INSERT INTO contrato_cilindros (contrato_id, cilindro_id, papel, obs) SELECT ?1, ?2, 'ativo', ?3 WHERE NOT EXISTS (SELECT 1 FROM contrato_cilindros WHERE contrato_id = ?1 AND cilindro_id = ?2 AND papel = 'ativo')`).bind(contratoVinculado, sai.id, `Substituição patrimonial de ${ret.codigo}`),
+        env.DB.prepare(`UPDATE contratos SET comodato_id = COALESCE(comodato_id, ?) WHERE id = ? AND contrato_mae = 0`).bind(novoKomId, contratoVinculado),
         env.DB.prepare(`INSERT INTO contrato_eventos (contrato_id, acao, detalhe, usuario_id) VALUES (?, 'substituicao_troca', ?, ?)`).bind(contratoVinculado, `Troca física: retornou ${ret.codigo} (${LABELS_CONDICAO[condRet]}) e saiu ${sai.codigo}`, u.id),
       ]);
     }
@@ -1093,7 +1103,9 @@ export async function listarLogistica(env, u, q) {
       mot.nome motorista_nome,
       ce.codigo cil_entrega_codigo, ce.tipo cil_entrega_tipo,
       cr.codigo cil_recolha_codigo, cr.tipo cil_recolha_tipo,
-      ct.codigo contrato_codigo, ct.status contrato_status, ct.assinado_em contrato_assinado_em,
+      ct.codigo contrato_codigo, ct.status contrato_status, ct.token contrato_token, ce.propriedade cil_entrega_propriedade, r.regulador,
+      CASE WHEN ct.assinado_em IS NOT NULL AND ct.status NOT IN ('arquivado','cancelado') AND (r.status = 'concluido' OR (ct.data_devolucao >= date('now','-3 hours')
+        AND (ct.contrato_mae = 1 OR EXISTS (SELECT 1 FROM contrato_cilindros cc WHERE cc.contrato_id = ct.id AND cc.cilindro_id = r.cilindro_entrega_id AND cc.papel = 'ativo')))) THEN ct.assinado_em END contrato_assinado_em,
       opd.id producao_id, opd.titulo producao_titulo, opd.instrucoes_montagem producao_briefing,
       opd.status_separacao, opd.status_personalizacao, opd.status_montagem, opd.precisa_personalizacao
     FROM rotas_paradas r
@@ -1432,8 +1444,7 @@ export async function criarParada(env, u, b) {
       throw new Erro(409, `O pedido do Gestor "${pedidoGestor}" já possui a ${dupPed.numero} em andamento para este cliente.`);
     }
   }
-  // B4: não agendar rota de entrega/troca para cliente sem contrato assinado (evita motorista descobrir na porta do cliente).
-  // Exceção segura: quando aguardar_producao=true, a OS entra na esteira de produção (status='aguardando_producao') e só destrava p/ o Wagner quando tiver cilindro vinculado + contrato assinado.
+  // A OS abre sem contrato: ele nasce quando o estoque separa o cilindro, e a saída espera a assinatura.
   let contratoId = b.contrato_id ? Number(b.contrato_id) : null;
   if ((tipo === 'entrega' || tipo === 'troca') && (!cilEnt || cilEnt.propriedade === 'play')) {
     if (!validarCpfCnpj(cl.documento)) {
@@ -1441,11 +1452,7 @@ export async function criarParada(env, u, b) {
         throw new Erro(400, `O cliente "${cl.nome}" não possui CPF/CNPJ válido cadastrado. Atualize o documento antes de agendar a entrega.`);
       }
     }
-    const ctrAss = await Ctr.buscarContratoAssinadoCliente(env, cl.id, contratoId);
-    if (!ctrAss && !b.aguardar_producao) {
-      throw new Erro(400, 'Cliente sem contrato assinado. Gere e colha a assinatura do comodato antes de agendar a entrega na rota.');
-    }
-    if (ctrAss) contratoId = ctrAss.id;
+    contratoId = cilEnt ? (await Ctr.buscarContratoAssinadoCliente(env, cl.id, contratoId, cilEnt.id))?.id || null : null;
   }
   const modalidade = ['entrega_play', 'retirada_loja', 'uber_app'].includes(b.modalidade) ? b.modalidade : 'entrega_play';
   const taxaCalc = b.taxa_entrega != null && b.taxa_entrega !== ''
@@ -1487,6 +1494,7 @@ export async function criarParada(env, u, b) {
   if (cilEnt && derivarEstado3D(cilEnt).localizacao === 'na_play' && derivarEstado3D(cilEnt).situacao_com === 'disponivel') {
     await env.DB.prepare(`UPDATE cilindros SET situacao_com = 'reservado', ultima_mov_em = datetime('now') WHERE id = ?`).bind(cilEnt.id).run();
   }
+  if (cilEnt) await Ctr.contratoDaSaida(env, u, paradaId, { gerar: true });
   await registrar(env, u.id, 'parada_criada', `rota #${paradaId}`, `${os.numero} · ${tipo} · ${cl.nome}${pedidoGestor ? ` · pedido ${pedidoGestor}` : ''}`);
   return { id: paradaId, os_id: os.id, os_numero: os.numero };
 }
@@ -1521,7 +1529,20 @@ export async function atualizarParada(env, u, id, b) {
   const taxaNova = b.taxa_entrega !== undefined && b.taxa_entrega !== '' ? round2(num(b.taxa_entrega)) : (p.taxa_entrega ?? 0);
   const ctrNovo = b.contrato_id !== undefined ? (b.contrato_id ? Number(b.contrato_id) : null) : p.contrato_id;
 
+  // Separação: só cilindro da Play cheio, disponível e fora de outra OS. O anterior volta para o estoque.
+  const trocouSaida = ['entrega', 'troca'].includes(p.tipo) && Number(cilEnt || 0) !== Number(p.cilindro_entrega_id || 0);
+  if (trocouSaida && p.status === 'em_rota') throw new Erro(409, 'Esta entrega já saiu. Marque como não atendida antes de trocar o cilindro.');
+  if (trocouSaida && cilEnt) {
+    const c = await buscarCilindro(env, cilEnt), e = derivarEstado3D(c);
+    if (c.propriedade !== 'play' && c.dono_cliente_id && Number(c.dono_cliente_id) !== Number(p.cliente_id)) throw new Erro(400, `O cilindro ${c.codigo} pertence a outro cliente.`);
+    if (e.localizacao !== 'na_play' || (c.propriedade === 'play' && (e.condicao_op !== 'cheio' || e.situacao_com !== 'disponivel'))) throw new Erro(409, `O cilindro ${c.codigo} não está cheio e disponível na Play. Escolha outro.`);
+    if (situacaoTeste(c.validade_teste, hojeBR()) === 'vencido') throw new Erro(400, `O teste do cilindro ${c.codigo} venceu em ${c.validade_teste}. Escolha outro.`);
+    const dup = await env.DB.prepare(`SELECT o.numero FROM rotas_paradas r LEFT JOIN ordens_servico o ON o.id = r.os_id WHERE r.cilindro_entrega_id = ? AND r.id != ? AND r.status NOT IN ('concluido','cancelado') LIMIT 1`).bind(c.id, id).first();
+    if (dup) throw new Erro(409, `O cilindro ${c.codigo} já está separado para a ${dup.numero || 'outra OS'}.`);
+  }
+
   const os = await garantirOSParada(env, p, u);
+  if (st === 'em_rota') await exigirContratoDaSaida(env, u, { ...p, cilindro_entrega_id: cilEnt }, os);
   if (st === 'em_rota' && p.status !== 'em_rota' && ['entrega', 'troca'].includes(p.tipo) && (os.escopo || 'gas') !== 'decoracao' && !cilEnt) {
     throw new Erro(409, `${os.numero} ainda não tem cilindro separado. O estoque precisa separar antes de sair.`);
   }
@@ -1551,7 +1572,14 @@ export async function atualizarParada(env, u, id, b) {
   if ((st === 'cancelado' || st === 'frustrado') && p.cilindro_recolha_id) {
     ops.push(env.DB.prepare(`UPDATE cilindros SET localizacao = 'no_cliente', situacao_com = 'em_comodato', ultima_mov_em = datetime('now') WHERE id = ? AND localizacao = 'em_transporte' AND situacao_com = 'aguardando_retirada'`).bind(p.cilindro_recolha_id));
   }
+  if (trocouSaida && cilEnt) ops.push(env.DB.prepare(`UPDATE cilindros SET situacao_com = 'reservado', ultima_mov_em = datetime('now') WHERE id = ? AND propriedade = 'play' AND localizacao = 'na_play'`).bind(cilEnt));
+  if (trocouSaida && p.cilindro_entrega_id) ops.push(env.DB.prepare(`UPDATE cilindros SET situacao_com = 'disponivel', ultima_mov_em = datetime('now') WHERE id = ? AND localizacao = 'na_play' AND situacao_com = 'reservado'`).bind(p.cilindro_entrega_id));
+  if (b.regulador !== undefined) ops.push(env.DB.prepare(`UPDATE rotas_paradas SET regulador = ? WHERE id = ?`).bind(b.regulador ? 1 : 0, id));
   await env.DB.batch(ops);
+  if (p.cilindro_entrega_id && ['entrega', 'troca'].includes(p.tipo) && (trocouSaida || st === 'cancelado')) {
+    await Ctr.soltarCilindroDaSaida(env, u, p.cliente_id, p.cilindro_entrega_id, st === 'cancelado' ? `${os.numero} cancelada` : `Cilindro trocado antes da saída na ${os.numero}`);
+  }
+  const contratoSaida = cilEnt && (trocouSaida || b.regulador !== undefined) && !['cancelado', 'frustrado'].includes(st) ? await Ctr.contratoDaSaida(env, u, id, { gerar: true }) : null;
   await registrar(env, u.id, 'parada_atualizada', `rota #${id}`, `${p.status} → ${st}`, { motivo: b.ocorrencia || b.obs });
 
   // Destravamento automático p/ Wagner: se a produção já terminou mas estava aguardando cilindro/contrato, libera na hora!
@@ -1568,7 +1596,7 @@ export async function atualizarParada(env, u, id, b) {
       let ctrOk = !exigeGas;
       let ctrIdOk = ctrNovo;
       if (exigeGas) {
-        const cAss = await Ctr.buscarContratoAssinadoCliente(env, p.cliente_id, ctrNovo);
+        const cAss = await Ctr.buscarContratoAssinadoCliente(env, p.cliente_id, ctrNovo, cilEnt);
         if (cAss) { ctrOk = true; ctrIdOk = cAss.id; }
       }
       const cilOk = !exigeGas || Boolean(cilEnt);
@@ -1588,7 +1616,16 @@ export async function atualizarParada(env, u, id, b) {
       }
     }
   }
-  return { ok: true, status: destravouWagner ? 'programado' : st, destravado_expedicao: destravouWagner };
+  return { ok: true, status: destravouWagner ? 'programado' : st, destravado_expedicao: destravouWagner, contrato_saida: contratoSaida };
+}
+
+// Sem contrato assinado que cite o cilindro, ninguém sai nem entrega. Vale para todas as funções.
+async function exigirContratoDaSaida(env, u, p, os) {
+  if (!['entrega', 'troca'].includes(p.tipo) || !p.cilindro_entrega_id) return;
+  const c = await buscarCilindro(env, p.cilindro_entrega_id);
+  if (c.propriedade !== 'play' || await Ctr.buscarContratoAssinadoCliente(env, p.cliente_id, p.contrato_id, c.id)) return;
+  await registrar(env, u?.id, 'acesso_negado', os.numero, `Saída do ${c.codigo} sem contrato assinado`);
+  throw new Erro(409, `Falta o cliente assinar o contrato do cilindro ${c.codigo}. Abra a ${os.numero} e colha a assinatura.`);
 }
 
 export async function concluirParada(env, u, id, b, opc = {}) {
@@ -1633,6 +1670,10 @@ export async function concluirParada(env, u, id, b, opc = {}) {
 
   const cilSai = b.cilindro_entrega || p.cilindro_entrega_id;
   const cilRet = b.cilindro_recolha || p.cilindro_recolha_id;
+  if (b.cilindro_entrega && p.cilindro_entrega_id && (await buscarCilindro(env, b.cilindro_entrega)).id !== Number(p.cilindro_entrega_id)) {
+    throw new Erro(409, 'O cilindro é outro. Volte, troque na separação e colha a assinatura do contrato novo.');
+  }
+  if (cilSai) await exigirContratoDaSaida(env, u, { ...p, cilindro_entrega_id: (await buscarCilindro(env, cilSai)).id }, os);
   const temCilindroNaParada = Boolean(cilSai || cilRet || (os.escopo || 'gas') !== 'decoracao');
   const entregadorApp = limpo(b.entregador_app) || p.entregador_app || null;
   let opRes = null;
@@ -1667,7 +1708,7 @@ export async function concluirParada(env, u, id, b, opc = {}) {
     env.DB.prepare(`UPDATE ordens_servico SET status = 'concluida', concluida_em = datetime('now'), concluida_por = ? WHERE id = ?`)
       .bind(u.id, os.id),
   ]);
-  const notaStatus = await arquivarNota(env, u, { parada: p, os, comodatoId: opRes?.comodato_id || opRes?.operacao?.comodato_id || null, prova, foto: fotoComp });
+  const notaStatus = await arquivarNota(env, u, { parada: p, os, comodatoId: opRes?.comodato_id || opRes?.operacao?.comodato_id || null, prova, foto: fotoComp, cilindros: { sai: opRes?.operacao?.cilindro_saida_id || null, volta: opRes?.operacao?.cilindro_retorno_id || null }, contratoId: opRes?.contrato_id || opRes?.operacao?.contrato_id || null });
   return { ok: true, operacao_id: opRes?.operacao?.id || null, contrato_id: opRes?.contrato_id || null, os_id: os.id, os_numero: os.numero, tem_foto_comprovante: Boolean(fotoComp), nota_status: notaStatus };
 }
 
@@ -2265,9 +2306,11 @@ export async function registrarOperacaoLote(env, u, b, opc = {}) {
       if (!validarCpfCnpj(cliente.documento)) {
         throw new Erro(400, `O cliente "${cliente.nome}" não possui CPF/CNPJ válido cadastrado. Atualize o documento antes de liberar a saída.`);
       }
-      const ctrAss = await Ctr.buscarContratoAssinadoCliente(env, cliente.id, b.contrato_id || null);
-      if (!ctrAss && (!u.gestao || b.exigir_assinatura === true)) {
-        throw new Erro(400, 'Cilindro não pode sair sem contrato assinado (comodato).');
+      for (const it of saidas) {
+        const c = await buscarCilindro(env, String(it.codigo || it.cilindro_id).trim());
+        if (c.propriedade === 'play' && !(await Ctr.buscarContratoAssinadoCliente(env, cliente.id, b.contrato_id || null, c.id, hoje))) {
+          throw new Erro(400, `Cilindro não pode sair sem contrato assinado que cite o ${c.codigo}.`);
+        }
       }
     }
   }

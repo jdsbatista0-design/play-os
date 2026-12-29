@@ -185,6 +185,11 @@ async function rotear(req, env) {
     });
   }
 
+  // Quem separa, entrega ou cuida do contrato vê a situação; só quem lida com contrato ou estoque gera.
+  const contratoSaida = (id, gerar) => {
+    if (!u.gestao && !['contratos', 'logistica', ...(gerar ? [] : ['operacoes_externas'])].some((p) => pode(u, p))) throw new Erro(403, 'Sem permissão para ver este contrato.');
+    return Ctr.contratoDaSaida(env, u, id, { gerar, origin: url.origin });
+  };
   const rotas = [
     // Boot, busca global e referências
     ['GET', /^\/api\/boot$/, async () => ({ eu: euObj(), ref: await referencias(env) })],
@@ -219,6 +224,8 @@ async function rotear(req, env) {
     ['POST', /^\/api\/logistica\/roteirizar$/, () => Ops.roteirizarParadas(env, u, b)],
     ['POST', /^\/api\/logistica\/(\d+)$/, (id) => Ops.atualizarParada(env, u, id, b)],
     ['POST', /^\/api\/logistica\/(\d+)\/concluir$/, (id) => Ops.concluirParada(env, u, id, b, { origin: url.origin })],
+    ['GET', /^\/api\/logistica\/(\d+)\/contrato$/, (id) => contratoSaida(id, false)],
+    ['POST', /^\/api\/logistica\/(\d+)\/contrato$/, (id) => contratoSaida(id, true)],
     ['GET', /^\/api\/logistica\/(\d+)\/foto$/, (id) => Ops.obterFotoParada(env, id)],
     ['GET', /^\/api\/inventarios$/, () => Ops.listarInventarios(env)],
     ['POST', /^\/api\/inventarios$/, () => Ops.iniciarInventario(env, u, b)],
@@ -250,6 +257,7 @@ async function rotear(req, env) {
     ['POST', /^\/api\/contratos\/(\d+)\/enviar$/, (id) => so(u, CLIENTES, () => Ctr.enviar(env, u, id, b, url.origin))],
     ['POST', /^\/api\/contratos\/(\d+)\/renovar$/, (id) => so(u, ESTOQUE, () => Ctr.renovar(env, u, id, b, url.origin))],
     ['POST', /^\/api\/contratos\/(\d+)\/devolver-cilindro$/, (id) => Ctr.devolucaoParcialCilindro(env, u, id, b)],
+    ['DELETE', /^\/api\/contratos\/(\d+)$/, (id) => Ctr.excluir(env, u, id)],
     ['POST', /^\/api\/contratos\/(\d+)\/arquivar$/, (id) => so(u, CLIENTES, () => Ctr.arquivar(env, u, id, b))],
     ['POST', /^\/api\/contratos\/(\d+)\/cancelar$/, (id) => soGestao(u, () => Ctr.cancelar(env, u, id, b))],
     ['GET', /^\/api\/diarias$/, () => Cil.listarDiariasCobrar(env, u, q)],
@@ -378,6 +386,8 @@ async function referencias(env) {
     tamanhos: tiposRes.results,
     dias_livres: num(p.dias_livres ?? 5),
     diaria: num(p.diaria ?? 30),
+    reposicao_cilindro: num(p.reposicao_cilindro ?? 2500),
+    reposicao_regulador: num(p.reposicao_regulador ?? 500),
     aviso_teste_dias: num(p.aviso_teste_dias ?? 90),
     prefixo: p.prefixo_cilindro || 'PB',
   };

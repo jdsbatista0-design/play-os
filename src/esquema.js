@@ -597,6 +597,36 @@ A FLY BALÃO GÁS HÉLIO LTDA (Play Balão) registra a entrada em custódia do(s
 Entrada em: {data_retirada} · Previsão de devolução/retirada: {data_devolucao}.
 Endereço/Contato: {endereco} · {telefone}.`;
 
+const TITULO_MINUTA_COMODATO = 'Comodato de Cilindro (minuta para o advogado)';
+const MINUTA_COMODATO = `CONTRATO DE COMODATO DE CILINDRO DE GÁS HÉLIO Nº {codigo}
+
+COMODANTE: FLY BALÃO GÁS HÉLIO LTDA (Play Balão), CNPJ 02.328.782/0001-18, Rua Tenente Francisco Ferreira de Souza, 1539, Hauer, Curitiba/PR.
+COMODATÁRIO(A): {cliente}, CPF/CNPJ {documento}, telefone {telefone}, endereço {endereco}.
+Pedido: {pedido}.
+
+1. OBJETO. A Comodante empresta gratuitamente ao(à) Comodatário(a), para uso do gás hélio adquirido no pedido acima, os seguintes equipamentos, que continuam sendo propriedade da Comodante:
+{itens}
+
+2. ENTREGA. A entrega é provada pelo comprovante assinado por quem receber o equipamento, que identifica o cilindro pelo código e passa a fazer parte deste contrato.
+
+3. PRAZO. O empréstimo é gratuito por {dias_livres} dias contados da entrega, com devolução prevista para {data_devolucao}. Prazo que terminar em sábado ou domingo passa para a segunda-feira. A prorrogação só vale se confirmada pela Comodante por escrito.
+
+4. ATRASO. Vencido o prazo sem devolução, o(a) Comodatário(a) pagará aluguel de R$ {diaria} por dia e por cilindro até a efetiva devolução (Código Civil, art. 582), sem prejuízo do direito da Comodante de retomar o equipamento.
+
+5. GUARDA E USO. O(A) Comodatário(a) deve conservar o equipamento como se fosse seu, mantê-lo em pé, preso, ventilado, longe de calor e fora do alcance de crianças, e não pode ceder, emprestar, recarregar com terceiros, pintar ou alterar a válvula.
+
+6. SEGURANÇA. O gás hélio não deve ser inalado: há risco de asfixia e morte. O(A) Comodatário(a) declara ter lido as orientações de uso seguro que acompanham este contrato.
+
+7. PERDA, EXTRAVIO OU DANO. Se o equipamento não for devolvido em até 30 dias após o prazo, ou voltar com dano irreparável, o(a) Comodatário(a) pagará o valor de reposição indicado no item 1, sem prejuízo das diárias vencidas até essa data.
+
+8. GÁS RESTANTE. O gás que sobrar no cilindro devolvido fica com a Comodante, sem crédito ou reembolso.
+
+9. DADOS PESSOAIS. Os dados deste contrato são usados para executá-lo, cobrar e cumprir obrigações legais, conforme a Lei 13.709/2018.
+
+10. ASSINATURA ELETRÔNICA. As partes aceitam a assinatura eletrônica como válida (MP 2.200-2/2001, art. 10, § 2º). Ficam registrados nome, CPF/CNPJ, data, hora, endereço IP, aparelho e a assinatura desenhada.
+
+11. FORO. Fica eleito o foro de Curitiba/PR, ressalvado o direito do consumidor de escolher o foro do seu domicílio.`;
+
 const PARAMETROS_PADRAO = {
   dias_livres: '5',
   diaria: '30',
@@ -607,6 +637,8 @@ const PARAMETROS_PADRAO = {
   prefixo_cilindro: 'PB',
   termo_texto: TERMO_COMODATO_PADRAO,
   empresa_whatsapp: '',
+  reposicao_cilindro: '2500',
+  reposicao_regulador: '500',
   decor_perda_pct: '10',
   decor_valor_hora: '80',
   decor_bloco_min: '15',
@@ -741,6 +773,7 @@ export async function garantirEsquema(env) {
     ['entregador_app', 'TEXT'],
     ['hora_programada', 'TEXT'],
     ['ordem_rota', 'INTEGER NOT NULL DEFAULT 0'],
+    ['regulador', 'INTEGER NOT NULL DEFAULT 1'],
   ]);
   try {
     await db.prepare(`
@@ -807,12 +840,31 @@ export async function garantirEsquema(env) {
       status TEXT NOT NULL DEFAULT 'arquivada' CHECK (status IN ('arquivada','pendente')),
       pendencia TEXT,
       resolucao TEXT,
+      declaracao TEXT,
       registrado_por INTEGER REFERENCES usuarios(id),
       registrado_em TEXT NOT NULL DEFAULT (datetime('now')),
       resolvido_por INTEGER REFERENCES usuarios(id),
       resolvido_em TEXT
     )
   `).run();
+  // Cada assinatura do cliente fica guardada com o texto exato que ele leu. Não se altera nem se apaga.
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS contrato_assinaturas (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      contrato_id INTEGER NOT NULL,
+      texto TEXT NOT NULL,
+      nome TEXT NOT NULL,
+      documento TEXT NOT NULL,
+      ip TEXT,
+      dispositivo TEXT,
+      assinatura_img TEXT NOT NULL,
+      hash TEXT NOT NULL,
+      assinado_em TEXT NOT NULL
+    )
+  `).run();
+  await db.prepare(`CREATE INDEX IF NOT EXISTS ctr_ass_ctr ON contrato_assinaturas(contrato_id)`).run();
+  await db.prepare(`CREATE TRIGGER IF NOT EXISTS ctr_ass_imut_upd BEFORE UPDATE ON contrato_assinaturas BEGIN SELECT RAISE(ABORT, 'Assinatura de contrato e imutavel'); END`).run();
+  await db.prepare(`CREATE TRIGGER IF NOT EXISTS ctr_ass_imut_del BEFORE DELETE ON contrato_assinaturas BEGIN SELECT RAISE(ABORT, 'Assinatura de contrato e imutavel'); END`).run();
   await db.prepare(`CREATE INDEX IF NOT EXISTS notas_comodato ON notas_assinadas(comodato_id)`).run();
   await db.prepare(`CREATE INDEX IF NOT EXISTS notas_status ON notas_assinadas(status)`).run();
   // Histórico imutável de movimentos (impede UPDATE e DELETE no banco)
@@ -988,6 +1040,10 @@ async function semear(db) {
   for (const [tipo, titulo, texto] of modelos) {
     ops.push(db.prepare(`INSERT OR IGNORE INTO contrato_modelos (tipo, versao, titulo, texto, validado_juridico) VALUES (?, 1, ?, ?, 1)`).bind(tipo, titulo, texto));
   }
+  // Minuta mais completa, só para o advogado revisar: fica sem efeito até a gestão validar em Modelos.
+  ops.push(db.prepare(`INSERT INTO contrato_modelos (tipo, versao, titulo, texto, validado_juridico)
+    SELECT 'cilindro', (SELECT COALESCE(max(versao),0)+1 FROM contrato_modelos WHERE tipo = 'cilindro'), ?, ?, 0
+    WHERE NOT EXISTS (SELECT 1 FROM contrato_modelos WHERE titulo = ?)`).bind(TITULO_MINUTA_COMODATO, MINUTA_COMODATO, TITULO_MINUTA_COMODATO));
   await db.batch(ops);
 
   // Seed inicial do catálogo de insumos de decoração com balões (só se a tabela estiver vazia)

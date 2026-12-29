@@ -7,8 +7,8 @@ import { garantirEsquema } from '../src/esquema.js';
 import { calcularCotacaoDecoracao } from '../src/regras.js';
 import { permissoesEfetivas, pode } from '../src/acesso.js';
 import * as Decor from '../src/decoracao.js';
-import * as Ctr from '../src/contratos.js';
-import * as Ops from '../src/operacoes.js';
+import { Ctr } from './apoio/contrato.mjs';
+import { Ops } from './apoio/contrato.mjs';
 
 function criarEnvMemoria() {
   const raw = new DatabaseSync(':memory:');
@@ -182,7 +182,7 @@ test('Ciclo 3.4: Assinatura eletrônica grava SHA-256 + User-Agent e imprime Cer
   const ua = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1';
   const res = await Ctr.aceitarPublico(env, ctr.token, {
     nome: 'Carlos Eduardo Aurora',
-    documento: '12.345.678/0001-99',
+    documento: '529.982.247-25',
     aceito: true,
     aceite_entrega_tecnica: true,
   }, '189.40.10.22', ua);

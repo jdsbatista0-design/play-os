@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { garantirEsquema } from '../src/esquema.js';
 import * as Cil from '../src/cilindros.js';
-import * as Ops from '../src/operacoes.js';
+import { Ops } from './apoio/contrato.mjs';
 import * as Usr from '../src/usuarios.js';
 import * as Cli from '../src/clientes_custodia.js';
 import * as Intel from '../src/inteligencia.js';

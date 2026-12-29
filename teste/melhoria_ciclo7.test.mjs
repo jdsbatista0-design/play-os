@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { garantirEsquema } from '../src/esquema.js';
 import * as Cli from '../src/clientes_custodia.js';
-import * as Ctr from '../src/contratos.js';
+import { Ctr } from './apoio/contrato.mjs';
 
 function criarEnvMemoria() {
   const raw = new DatabaseSync(':memory:');

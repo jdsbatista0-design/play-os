@@ -13,6 +13,7 @@ import {
 } from './catalogo_dados.js';
 import * as OS from './os.js';
 import * as Ops from './operacoes.js';
+import * as Ctr from './contratos.js';
 
 export const FAMILIAS_PRICING = {
   latex: { nome: '🎈 Látex', grupos: ['latex_unitario', 'latex_duplo'] },
@@ -569,6 +570,12 @@ export async function salvarParametrosPricing(env, u, b = {}) {
     ops.push(env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES ('custo_insumo_balao', ?)`).bind(String(round2(v))));
   }
   const antes = await params(env, { forcar: true });
+  for (const [k, nome] of [['reposicao_cilindro', 'do cilindro'], ['reposicao_regulador', 'do regulador']]) {
+    if (b[k] === undefined) continue;
+    const v = num(b[k]);
+    if (b[k] === '' || b[k] === null || !(v >= 0 && v <= 100000)) throw new Erro(400, `Informe um valor de reposição ${nome} válido (R$).`);
+    ops.push(env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES (?, ?)`).bind(k, String(round2(v))));
+  }
   if (b.diaria !== undefined) {
     const v = num(b.diaria);
     if (b.diaria === '' || b.diaria === null || !(v >= 0 && v <= 10000)) throw new Erro(400, 'Informe uma diária válida (R$).');
@@ -582,7 +589,7 @@ export async function salvarParametrosPricing(env, u, b = {}) {
   if (!ops.length) throw new Erro(400, 'Nenhum parâmetro informado.');
   await env.DB.batch(ops);
   limparCacheParams(env);
-  const mudou = Object.keys(b).filter((k) => ['custo_m3', 'custo_insumo_balao', 'diaria', 'dias_livres'].includes(k) && String(antes[k] ?? '') !== String(b[k])).map((k) => `${k}: ${antes[k] ?? '—'} → ${b[k]}`);
+  const mudou = Object.keys(b).filter((k) => ['custo_m3', 'custo_insumo_balao', 'diaria', 'dias_livres', 'reposicao_cilindro', 'reposicao_regulador'].includes(k) && String(antes[k] ?? '') !== String(b[k])).map((k) => `${k}: ${antes[k] ?? '—'} → ${b[k]}`);
   await registrar(env, u.id, 'pricing_parametros', 'motor', mudou.join(' · ') || 'sem mudança');
   return { ok: true };
 }
@@ -2270,7 +2277,9 @@ export async function listarFilaProducao(env, u, q = null) {
       rp.endereco parada_endereco, rp.bairro parada_bairro, rp.municipio parada_municipio, rp.entregador_app,
       ce.codigo cilindro_codigo, ce.tipo cilindro_tipo, ce.numero_gravado cilindro_serie,
       ctip.nome cilindro_tipo_nome, ctip.m3 cilindro_m3,
-      ct.codigo contrato_codigo, ct.status contrato_status, ct.assinado_em contrato_assinado_em,
+      ct.codigo contrato_codigo, ct.status contrato_status,
+      CASE WHEN ct.assinado_em IS NOT NULL AND ct.status NOT IN ('arquivado','cancelado') AND (rp.status = 'concluido' OR (ct.data_devolucao >= date('now','-3 hours')
+        AND (ct.contrato_mae = 1 OR EXISTS (SELECT 1 FROM contrato_cilindros cc WHERE cc.contrato_id = ct.id AND cc.cilindro_id = rp.cilindro_entrega_id AND cc.papel = 'ativo')))) THEN ct.assinado_em END contrato_assinado_em,
       cm.altura_m modelo_altura_m, cm.largura_m modelo_largura_m
     FROM os_producao p
     JOIN ordens_servico o ON o.id = p.os_id
@@ -2391,19 +2400,7 @@ async function verificarTravaWagner(env, os, parada) {
     motivos.push('Falta vincular cilindro cheio (Álvaro)');
   }
 
-  let contratoAssinadoId = null;
-  if (parada?.contrato_id) {
-    const cEsp = await env.DB.prepare(`SELECT id FROM contratos WHERE id = ? AND status NOT IN ('arquivado','cancelado') AND assinado_em IS NOT NULL`).bind(parada.contrato_id).first();
-    if (cEsp) contratoAssinadoId = cEsp.id;
-  }
-  if (!contratoAssinadoId && os.cliente_id) {
-    const cCli = await env.DB.prepare(`
-      SELECT id FROM contratos
-      WHERE cliente_id = ? AND status NOT IN ('arquivado','cancelado') AND assinado_em IS NOT NULL
-      ORDER BY contrato_mae DESC, id DESC LIMIT 1
-    `).bind(os.cliente_id).first();
-    if (cCli) contratoAssinadoId = cCli.id;
-  }
+  const contratoAssinadoId = (await Ctr.buscarContratoAssinadoCliente(env, os.cliente_id, parada?.contrato_id, parada?.cilindro_entrega_id))?.id || null;
   if (!contratoAssinadoId) {
     motivos.push('Falta contrato assinado pelo cliente');
   }

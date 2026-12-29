@@ -4,8 +4,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { garantirEsquema } from '../src/esquema.js';
 import * as Cil from '../src/cilindros.js';
 import * as Cli from '../src/clientes_custodia.js';
-import * as Ctr from '../src/contratos.js';
-import * as Ops from '../src/operacoes.js';
+import { Ctr } from './apoio/contrato.mjs';
+import { Ops } from './apoio/contrato.mjs';
 import * as Notas from '../src/notas.js';
 import { centralHoje, registrarTentativaCaca } from '../src/os.js';
 import * as Cat from '../src/catalogo.js';
@@ -39,6 +39,11 @@ async function cenario() {
   const ctr = await Ctr.criar(env, us.gestao, { tipo: 'cilindro', cliente_id: cli.id });
   await Ctr.aceitarPublico(env, ctr.contrato.token, { nome: 'Buffet', documento: '52998224725', aceito: true, aceite_entrega_tecnica: true }, '127.0.0.1');
   return { env, us, cli, cods };
+}
+async function entregarAssinado(c, i, extra) {
+  const p = await abrir(c, i, extra), s = await Ctr.contratoDaSaida(c.env, c.us.estoque, p.id);
+  await Ctr.aceitarPublico(c.env, s.contrato.token, { nome: 'Buffet', aceito: true, aceite_entrega_tecnica: true });
+  return Ops.concluirParada(c.env, c.us.entrega, p.id, { recebedor: 'M', assinatura: PNG });
 }
 const abrir = (c, i, extra = {}) => Ops.criarParada(c.env, c.us.estoque, { tipo: 'entrega', cliente_id: c.cli.id, cilindro_entrega: c.cods[i], pedido_gestor: '500', data_programada: hojeBR(), ...extra });
 
@@ -185,11 +190,11 @@ test('Recompra: cliente que passou do ritmo aparece para vendas e some depois do
 test('Diária no pricing: só gestão, vale para entrega nova e não muda a que já está na rua', async () => {
   const c = await cenario();
   await Cat.salvarParametrosPricing(c.env, c.us.gestao, { diaria: 100, dias_livres: 5 });
-  await Ops.concluirParada(c.env, c.us.entrega, (await abrir(c, 0)).id, { recebedor: 'M', assinatura: PNG });
+  await entregarAssinado(c, 0);
   await assert.rejects(() => Cat.salvarParametrosPricing(c.env, c.us.estoque, { diaria: 1 }), /gestão/);
   for (const d of ['', null, -1]) await assert.rejects(() => Cat.salvarParametrosPricing(c.env, c.us.gestao, { diaria: d }), /diária válida/);
   await Cat.salvarParametrosPricing(c.env, c.us.gestao, { diaria: 80 });
   assert.equal((await params(c.env)).diaria, '80');
-  await Ops.concluirParada(c.env, c.us.entrega, (await abrir(c, 1, { pedido_gestor: '501' })).id, { recebedor: 'M', assinatura: PNG });
+  await entregarAssinado(c, 1, { pedido_gestor: '501' });
   assert.deepEqual((await c.env.DB.prepare(`SELECT diaria FROM comodatos ORDER BY id`).all()).results.map((x) => x.diaria), [100, 80]);
 });

@@ -5,9 +5,9 @@ import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { garantirEsquema } from '../src/esquema.js';
 import * as Cil from '../src/cilindros.js';
-import * as Ops from '../src/operacoes.js';
+import { Ops } from './apoio/contrato.mjs';
 import * as Cli from '../src/clientes_custodia.js';
-import * as Ctr from '../src/contratos.js';
+import { Ctr } from './apoio/contrato.mjs';
 
 function criarEnvMemoria() {
   const raw = new DatabaseSync(':memory:');
@@ -139,14 +139,15 @@ test('Regra 9: cilindro não sai sem contrato assinado; contrato-mãe cobre reco
   const mae = await Ctr.criar(env, gestao, { tipo: 'contrato_mae', cliente_id: cliRec.id, cliente_nome: 'Decoradora Recorrente' });
   const token = mae.contrato.token;
 
-  // Assinar SEM marcar "recebi a entrega técnica e o manual de uso" deve ser recusado
+  // Assinar SEM marcar "recebi manual de uso" deve ser recusado
   let assinouSemManual = false;
   try { await Ctr.aceitarPublico(env, token, { nome: 'Maria Decoradora', aceito: true }, '127.0.0.1'); assinouSemManual = true; } catch {}
   assert.equal(assinouSemManual, false, 'Assinatura deve exigir aceite de entrega técnica e manual de uso');
 
   // Página pública inclui o texto obrigatório do aceite
   const htmlPub = await Ctr.paginaPublica(env, token);
-  assert.match(htmlPub, /Recebi a entrega t[ée]cnica e o manual de uso/i);
+  assert.match(htmlPub, /Li o manual de uso e as orienta/i);
+  assert.match(htmlPub, /Não inale o gás hélio/);
 
   // Assinar COM o aceite de entrega técnica e manual funciona
   await Ctr.aceitarPublico(env, token, { nome: 'Maria Decoradora', aceito: true, aceite_entrega_tecnica: true }, '127.0.0.1');

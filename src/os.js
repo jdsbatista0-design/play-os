@@ -644,9 +644,11 @@ export async function centralHoje(env, u, q = null, opc = {}) {
         ORDER BY x.m3 DESC LIMIT 60
       `).bind(somarDias(hoje, -180), somarDias(hoje, -7)),
       env.DB.prepare(`
-        SELECT ct.id, ct.codigo, ct.cliente_id, ct.cliente_nome, substr(datetime(ct.criado_em, '-3 hours'),1,10) dia FROM contratos ct
+        SELECT ct.id, ct.codigo, ct.cliente_id, ct.cliente_nome, ct.enviado_em, substr(datetime(ct.criado_em, '-3 hours'),1,10) dia,
+          (SELECT min(r.data_programada) FROM rotas_paradas r WHERE r.contrato_id = ct.id AND r.status NOT IN ('concluido','cancelado')) sai_em
+        FROM contratos ct
         WHERE ct.status = 'aguardando_assinatura' AND ct.assinado_em IS NULL AND substr(datetime(ct.criado_em, '-3 hours'),1,10) >= ?
-          AND NOT EXISTS (SELECT 1 FROM contratos c2 WHERE c2.cliente_id = ct.cliente_id AND c2.assinado_em IS NOT NULL AND c2.status NOT IN ('arquivado','cancelado'))
+          AND NOT EXISTS (SELECT 1 FROM rotas_paradas r2 WHERE r2.cliente_id = ct.cliente_id AND upper(COALESCE(r2.pedido_gestor,'')) = upper(COALESCE(ct.pedido_olist,'')) AND ct.pedido_olist IS NOT NULL AND r2.tipo IN ('entrega','troca') AND r2.cilindro_entrega_id IS NULL AND r2.status NOT IN ('concluido','cancelado'))
         ORDER BY ct.id LIMIT 20
       `).bind(ha30d),
       env.DB.prepare(`SELECT cliente_id, max(substr(datetime(em, '-3 hours'),1,10)) dia FROM caca_tentativas WHERE comodato_id IS NULL AND cilindro_id IS NULL AND cliente_id IS NOT NULL GROUP BY cliente_id`),
@@ -852,9 +854,9 @@ export async function centralHoje(env, u, q = null, opc = {}) {
   }
   for (const c of (lote[12]?.results || [])) {
     addItem({
-      id: `ctr-ass-${c.id}`, nivel: 'hoje', tipo: 'contrato_sem_assinar', dono_papel: 'vendas',
-      titulo: `${c.cliente_nome} ainda não assinou o contrato`, detalhe: `${c.codigo} · criado em ${c.dia.split('-').reverse().join('/')} · sem assinatura o cilindro não sai`,
-      dias: Math.max(1, diasEntre(c.dia, hoje)), valor_reais: 0, acao: 'cobrar_assinatura', acao_label: 'Mandar de novo', ref: { contrato_id: c.id, cliente_id: c.cliente_id },
+      id: `ctr-ass-${c.id}`, nivel: c.sai_em && c.sai_em <= hoje ? 'agora' : 'hoje', tipo: 'contrato_sem_assinar', dono_papel: 'vendas',
+      titulo: c.enviado_em ? `${c.cliente_nome} ainda não assinou o contrato` : `Mandar o contrato para ${c.cliente_nome}`, detalhe: `${c.codigo} · ${c.sai_em ? `entrega ${c.sai_em <= hoje ? 'hoje' : c.sai_em.split('-').reverse().join('/')}` : `criado em ${c.dia.split('-').reverse().join('/')}`} · sem assinatura o cilindro não sai`,
+      dias: Math.max(1, diasEntre(c.dia, hoje)), valor_reais: 0, acao: 'cobrar_assinatura', acao_label: c.enviado_em ? 'Mandar de novo' : 'Mandar', ref: { contrato_id: c.id, cliente_id: c.cliente_id },
     });
   }
   const falado = new Map((lote[13]?.results || []).map((x) => [Number(x.cliente_id), x.dia]));

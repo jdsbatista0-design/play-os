@@ -442,7 +442,8 @@ export async function prorrogar(env, u, id, b) {
     env.DB.prepare(`UPDATE comodatos SET prorrogacao_dias = prorrogacao_dias + ? WHERE id = ?`).bind(dias, id),
     env.DB.prepare(`INSERT INTO prorrogacoes (comodato_id, dias, motivo, usuario_id) VALUES (?,?,?,?)`).bind(id, dias, String(b.motivo).trim(), u.id),
     // C5: sincroniza o prazo do contrato vinculado ao comodato
-    env.DB.prepare(`UPDATE contratos SET data_devolucao = ?, renovacoes = renovacoes + 1, atualizado_em = datetime('now') WHERE comodato_id = ? AND status NOT IN ('arquivado','cancelado')`).bind(novoLimite, id),
+    env.DB.prepare(`UPDATE contratos SET data_devolucao = max(data_devolucao, ?), renovacoes = renovacoes + 1, atualizado_em = datetime('now') WHERE contrato_mae = 0 AND status NOT IN ('arquivado','cancelado')
+      AND (comodato_id = ? OR id IN (SELECT contrato_id FROM contrato_cilindros WHERE cilindro_id = ? AND papel = 'ativo'))`).bind(novoLimite, id, k.cilindro_id),
   ];
   await env.DB.batch(ops);
   await mov(env, u, { cilindro_id: k.cilindro_id, tipo: 'prorrogacao', cliente_id: k.cliente_id, comodato_id: id, obs: `+${dias} dias (novo prazo ${novoLimite}): ${String(b.motivo).trim()}` });

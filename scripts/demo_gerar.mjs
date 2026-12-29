@@ -8,6 +8,7 @@ import { hojeBR, somarDias } from '../src/regras.js';
 import * as Cli from '../src/clientes_custodia.js';
 import * as Cil from '../src/cilindros.js';
 import * as Ctr from '../src/contratos.js';
+import { assinar } from '../teste/apoio/contrato.mjs';
 import * as Ops from '../src/operacoes.js';
 import * as OS from '../src/os.js';
 import * as Decor from '../src/decoracao.js';
@@ -139,7 +140,7 @@ export async function gerarDemo30Dias(dbPath = path.resolve('.wrangler/demo-30d.
       cliente_nome: nome,
     });
     if (i !== 13) {
-      await Ctr.aceitarPublico(env, ctr.contrato.token, {
+      await assinar(env, ctr.contrato.token, {
         nome, aceito: true, aceite_entrega_tecnica: true,
       }, '127.0.0.1', 'DemoSeed');
     }

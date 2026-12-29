@@ -6,9 +6,9 @@ import { garantirEsquema } from '../src/esquema.js';
 import { permissoesEfetivas } from '../src/acesso.js';
 import { hojeBR, somarDias } from '../src/regras.js';
 import * as Cil from '../src/cilindros.js';
-import * as Ops from '../src/operacoes.js';
+import { Ops } from './apoio/contrato.mjs';
 import * as Cli from '../src/clientes_custodia.js';
-import * as Ctr from '../src/contratos.js';
+import { Ctr } from './apoio/contrato.mjs';
 import * as OS from '../src/os.js';
 
 function criarEnvMemoria() {

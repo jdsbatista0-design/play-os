@@ -41,20 +41,34 @@ export function lerProva(b) {
   };
 }
 
+// O que a pessoa declara ao assinar a entrega. É a mesma frase que aparece na tela dela.
+async function declaracaoEntrega(env, { sai, volta }, contratoId, regulador) {
+  const ver = (id) => (id ? env.DB.prepare(`SELECT c.codigo, t.m3 FROM cilindros c JOIN cilindro_tipos t ON t.codigo = c.tipo WHERE c.id = ?`).bind(id).first() : null);
+  const [s, v, ct] = [await ver(sai), await ver(volta), contratoId ? await env.DB.prepare(`SELECT codigo FROM contratos WHERE id = ?`).bind(contratoId).first('codigo') : null];
+  const nome = (c) => `${c.codigo} de ${String(c.m3).replace('.', ',')} m³`;
+  return [
+    s && `Recebi o cilindro ${nome(s)}${Number(regulador ?? 1) ? ' com regulador' : ''}, funcionando, com a entrega técnica${ct ? `, conforme o contrato ${ct}` : ''}.`,
+    v && `Devolvi o cilindro ${nome(v)}.`,
+  ].filter(Boolean).join(' ') || null;
+}
+
 // Com nome e assinatura (ou foto da nota) arquiva sozinha. Sem prova vira pendência, mas nunca trava o motorista na rua.
-export async function arquivarNota(env, u, { parada, os, comodatoId, prova, foto }) {
-  if (parada.modalidade === 'uber_app') return null;
+export async function arquivarNota(env, u, { parada, os, comodatoId, prova, foto, cilindros = {}, contratoId = null }) {
+  const uber = parada.modalidade === 'uber_app';
   const informou = prova.recebedor || prova.assinatura || prova.motivo || foto;
-  if (!informou && !ehMotorista(u)) return null;
+  // Cilindro da Play com cliente sempre deixa rastro: sem prova, vira pendência.
+  if (!informou && !ehMotorista(u) && !comodatoId) return null;
+  if (uber && !comodatoId) return null;
   const falta = [];
-  if (!prova.assinatura && !foto) falta.push('assinatura');
-  if (!prova.recebedor) falta.push('nome de quem recebeu');
+  if (uber) falta.push('confirmação de quem recebeu do Uber');
+  else if (!prova.assinatura && !foto) falta.push('assinatura');
+  if (!uber && !prova.recebedor) falta.push('nome de quem recebeu');
   const status = falta.length ? 'pendente' : 'arquivada';
   const pendencia = falta.length ? `Falta ${falta.join(' e ')}${prova.motivo ? `: ${prova.motivo}` : ''}` : null;
   await env.DB.prepare(`
-    INSERT INTO notas_assinadas (parada_id, os_id, comodato_id, cliente_id, recebedor, assinatura, status, pendencia, registrado_por)
-    VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(parada_id) DO NOTHING
-  `).bind(parada.id, os.id, comodatoId || null, parada.cliente_id, prova.recebedor, prova.assinatura, status, pendencia, u.id).run();
+    INSERT INTO notas_assinadas (parada_id, os_id, comodato_id, cliente_id, recebedor, assinatura, status, pendencia, declaracao, registrado_por)
+    VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(parada_id) DO NOTHING
+  `).bind(parada.id, os.id, comodatoId || null, parada.cliente_id, prova.recebedor, prova.assinatura, status, pendencia, await declaracaoEntrega(env, cilindros, contratoId, parada.regulador), u.id).run();
   await registrar(env, u.id, status === 'arquivada' ? 'nota_arquivada' : 'nota_pendente', os.numero, pendencia || `Recebido por ${prova.recebedor}`);
   return status;
 }
