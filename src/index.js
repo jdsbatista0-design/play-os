@@ -13,6 +13,7 @@ import * as Intel from './inteligencia.js';
 import * as Ctr from './contratos.js';
 import * as Usr from './usuarios.js';
 import * as Vnd from './vendas.js';
+import * as Tar from './tarefas.js';
 import * as OS from './os.js';
 import * as Decor from './decoracao.js';
 import * as Cat from './catalogo.js';
@@ -257,6 +258,11 @@ async function rotear(req, env) {
     ['GET', /^\/api\/vendas\/(\d+)\/repetir$/, (id) => Vnd.repetirVenda(env, u, id)],
     ['POST', /^\/api\/vendas\/(\d+)\/pagamentos$/, (id) => Vnd.adicionarPagamento(env, u, id, b)],
     ['POST', /^\/api\/pagamentos\/(\d+)$/, (id) => Vnd.confirmarPagamento(env, u, id, b)],
+    ['GET', /^\/api\/tarefas$/, () => Tar.listarFila(env, u, q)],
+    ['GET', /^\/api\/tarefas\/(\d+)$/, (id) => Tar.detalheTarefa(env, u, id)],
+    ['POST', /^\/api\/tarefas\/(\d+)\/acao$/, (id) => Tar.agir(env, u, id, b)],
+    ['POST', /^\/api\/tarefas\/(\d+)\/material$/, (id) => Tar.solicitarMaterial(env, u, id, b)],
+    ['POST', /^\/api\/tarefas\/(\d+)\/distribuir$/, (id) => Tar.distribuir(env, u, id, b)],
     ['GET', /^\/api\/aprovacoes$/, () => Vnd.listarAprovacoes(env, u, q)],
     ['POST', /^\/api\/aprovacoes$/, () => Vnd.solicitarAprovacao(env, u, b)],
     ['POST', /^\/api\/aprovacoes\/(\d+)\/decidir$/, (id) => Vnd.decidirAprovacao(env, u, id, b)],

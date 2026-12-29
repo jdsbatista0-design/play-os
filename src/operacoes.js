@@ -24,7 +24,7 @@ const TIPOS_FISICOS = new Set(['entrega', 'troca', 'retirada', 'devolucao', 'uso
 
 const limpo = (v) => { const s = String(v ?? '').trim(); return s || null; };
 
-async function buscarCilindro(env, codigoOuId) {
+export async function buscarCilindro(env, codigoOuId) {
   const s = String(codigoOuId ?? '').trim();
   if (!s) throw new Erro(400, 'Informe o código ou ID do cilindro.');
   const c = /^\d+$/.test(s)
@@ -1369,9 +1369,10 @@ export async function roteirizarParadas(env, u, b = {}) {
   return { ok: true, modo: 'otimizar', ...plano };
 }
 
-export async function criarParada(env, u, b) {
+export async function criarParada(env, u, b, opc = {}) {
   const ehMot = !u?.gestao && ['motorista', 'entrega'].includes(u?.funcao);
-  if (ehMot || (!pode(u, 'logistica') && !pode(u, 'logistica_solicitar') && !u.gestao)) {
+  // opc.interno: o próprio pedido libera a expedição quando a produção termina (quem concluiu pode ser a montagem).
+  if (!opc.interno && (ehMot || (!pode(u, 'logistica') && !pode(u, 'logistica_solicitar') && !u.gestao))) {
     await registrar(env, u?.id, 'acesso_negado', 'rota_criar', 'Sem acesso para criar OS/agendar movimentação na rota');
     throw new Erro(403, 'Apenas Coordenação, Estoque ou Gestão podem abrir OS na esteira.');
   }
@@ -1430,7 +1431,8 @@ export async function criarParada(env, u, b) {
   // B4: não agendar rota de entrega/troca para cliente sem contrato assinado (evita motorista descobrir na porta do cliente).
   // Exceção segura: quando aguardar_producao=true, a OS entra na esteira de produção (status='aguardando_producao') e só destrava p/ o Wagner quando tiver cilindro vinculado + contrato assinado.
   let contratoId = b.contrato_id ? Number(b.contrato_id) : null;
-  if ((tipo === 'entrega' || tipo === 'troca') && (!cilEnt || cilEnt.propriedade === 'play')) {
+  // Entrega só de balões/decoração (escopo 'decoracao') não leva cilindro: não exige contrato de comodato.
+  if ((tipo === 'entrega' || tipo === 'troca') && (!cilEnt || cilEnt.propriedade === 'play') && b.escopo !== 'decoracao') {
     if (!validarCpfCnpj(cl.documento)) {
       if (!b.aguardar_producao) {
         throw new Erro(400, `O cliente "${cl.nome}" não possui CPF/CNPJ válido cadastrado. Atualize o documento antes de agendar a entrega.`);
@@ -1580,6 +1582,7 @@ export async function atualizarParada(env, u, id, b) {
       }
     }
   }
+  if (p.tarefa_id) await (await import('./tarefas.js')).sincronizarParada(env, u, id);
   return { ok: true, status: destravouWagner ? 'programado' : st, destravado_expedicao: destravouWagner };
 }
 
@@ -1656,6 +1659,7 @@ export async function concluirParada(env, u, id, b, opc = {}) {
     env.DB.prepare(`UPDATE ordens_servico SET status = 'concluida', concluida_em = datetime('now'), concluida_por = ? WHERE id = ?`)
       .bind(u.id, os.id),
   ]);
+  if (p.tarefa_id) await (await import('./tarefas.js')).sincronizarParada(env, u, id);
   return { ok: true, operacao_id: opRes?.operacao?.id || null, contrato_id: opRes?.contrato_id || null, os_id: os.id, os_numero: os.numero, tem_foto_comprovante: Boolean(fotoComp) };
 }
 

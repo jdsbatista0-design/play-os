@@ -458,12 +458,15 @@ export function planejarTarefas(v, itens, { contratoOk = false } = {}) {
   const anteriores = [...new Set(tarefas.map((t) => t.setor))];
   if (v.entrega_modo !== 'retirada_imediata' || anteriores.length) {
     const ehRetirada = v.entrega_modo === 'retirada_imediata' || v.entrega_modo === 'retirada_agendada';
+    // Cilindro saindo no balcão passa pelo estoque (registro oficial da saída e do comodato).
+    const comGas = separaveis.some((i) => i.tipo === 'gas');
+    const respBalcao = comGas ? 'estoque' : 'vendas';
     tarefas.push({
       setor: 'expedicao',
       titulo: ehRetirada ? `Entregar no balcão · ${v.numero}` : v.entrega_modo === 'montagem_local' ? `Montagem no local · ${v.numero}` : `Entregar · ${v.numero}`,
-      responsavel_funcao: ehRetirada ? 'vendas' : 'motorista', responsavel_id: ehRetirada ? v.vendedor_id : null,
+      responsavel_funcao: ehRetirada ? respBalcao : 'motorista', responsavel_id: ehRetirada && !comGas ? v.vendedor_id : null,
       prazo: prazoHora, prioridade: 1, depende_de: anteriores,
-      detalhe: { modo: v.entrega_modo, endereco: v.entrega_endereco, janela: v.entrega_janela, recebedor: v.entrega_recebedor },
+      detalhe: { modo: v.entrega_modo, endereco: v.entrega_endereco, janela: v.entrega_janela, recebedor: v.entrega_recebedor, com_gas: comGas },
     });
   }
   const statusProducao = precisaMontagem || precisaPersonalizacao || separaveis.length ? 'aguardando_separacao' : 'nao_necessaria';
@@ -698,6 +701,7 @@ async function executarCancelamento(env, u, v, ts, motivo) {
       .bind(v.id, `Devolver ou estornar o pagamento recebido · ${v.numero} (cancelado)`, hojeBR()));
   }
   await env.DB.batch(stmts);
+  await (await import('./tarefas.js')).liberarReservasVenda(env, v.id);
   await registrar(env, u.id, 'pedido_cancelado', v.numero, motivo);
 }
 

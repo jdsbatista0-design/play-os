@@ -997,6 +997,8 @@ export async function aceitarPublico(env, token, b, ip, userAgent = '') {
       }
     } catch {}
   }
+  // Pedido único: fecha a tarefa de contrato e libera a entrega dos pedidos deste cliente.
+  if (c.cliente_id) await (await import('./tarefas.js')).contratoAssinado(env, c.cliente_id);
   await registrarEvento(env, c.id, 'assinado', `Assinado eletronicamente por ${nome}${doc ? ` (${doc})` : ''} · entrega técnica e manual de uso aceitos · IP ${ip || 'local'} · SHA-256 ${hashIntegridade.slice(0, 16)}…`, null);
   await registrar(env, null, 'contrato_assinado', c.codigo, nome);
   return { ok: true, hash: hashIntegridade };
