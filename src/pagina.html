@@ -1684,9 +1684,11 @@ function elegivelFluxo(c, op) {
 }
 
 async function iniciarFluxo(modo, pre = {}) {
-  if (!S.cilData?.cilindros?.length) {
-    try { const [c, cl] = await Promise.all([api('/api/cilindros/matriz'), api('/api/clientes')]); S.cilData = c; S.clientesBase = cl; } catch {}
-  }
+  // Cada lista é buscada por conta própria: outra tela pode ter carregado só os cilindros.
+  await Promise.all([
+    S.cilData?.cilindros?.length ? null : api('/api/cilindros/matriz').then((c) => { S.cilData = c; }).catch(() => {}),
+    S.clientesBase?.length ? null : api('/api/clientes').then((cl) => { S.clientesBase = cl; }).catch(() => toast('Não foi possível carregar os clientes. Feche e abra a OS novamente.', 'err')),
+  ]);
   const cils = S.cilData?.cilindros || [];
   const podeBalcao = S.eu?.gestao || ['estoque', 'operacao'].includes(S.eu?.funcao);
   const canalDefault = !podeBalcao ? 'rota' : (pre.canal || (S.aba === 'rotas' ? 'rota' : 'balcao'));
@@ -1882,7 +1884,7 @@ function renderListaCliFluxo(baseArg = null) {
     return normTxt(`${c.nome} ${c.nome_fantasia || ''} ${c.bairro || ''} ${c.documento || ''}`).includes(qCli);
   });
   if (!list.length) {
-    return `<div class="small" style="padding:10px;text-align:center">${soComFora ? 'Nenhum cliente com cilindro fora da Play neste filtro.' : 'Nenhum cliente encontrado. Clique em <b>+ Novo cliente</b> acima.'}</div>`;
+    return `<div class="small" style="padding:10px;text-align:center">${soComFora ? 'Nenhum cliente com cilindro fora da Play neste filtro.' : !qCli ? 'Nenhum cliente carregado. Clique em <b>+ Novo cliente</b> para cadastrar.' : 'Nenhum cliente encontrado. Clique em <b>+ Novo cliente</b> acima.'}</div>`;
   }
   return list.slice(0, 25).map((c) => {
     const qFora = foraPorCli.get(Number(c.id)) || 0;
@@ -1941,7 +1943,7 @@ function renderFluxo() {
   const cs = w.contrato_status;
 
   const statusContratoHtml = exigeCtrPlay && w.cliente_id
-    ? `<div class="small" style="padding:7px 10px;border-radius:8px;background:#f0f9ff;color:var(--ink-2)">${cs?.mae ? `<b>${esc(cs.mae.codigo)}</b> cobre todos os cilindros deste cliente.` : 'O contrato sai sozinho quando o estoque separar o cilindro.'}</div>`
+    ? `<div class="small" style="padding:7px 10px;border-radius:8px;background:#f0f9ff;color:var(--ink-2)">${cs?.mae ? `<b>${esc(cs.mae.codigo)}</b> cobre todos os cilindros deste cliente.` : 'O contrato é gerado quando o estoque separar o cilindro.'}</div>`
     : ehEnch && w.cliente_id ? `<div class="small" style="padding:6px 9px;border-radius:8px;background:#f0f9ff;color:var(--brand);font-weight:600">Cilindro do próprio cliente · sem contrato</div>` : '';
 
   const blocoEnchEtapa = ehEnch ? `
@@ -2000,10 +2002,10 @@ function renderFluxo() {
       <div id="fl-ped-err" class="small" style="color:var(--err);font-weight:600;margin-top:3px">${esc(w.erroPedido || '')}</div>
     </div>` : ''}
     <div>
-      <div class="os-sec-h"><label>${sai ? 'Como chega ao cliente?' : 'Como chega na Play?'}</label></div>
+      <div class="os-sec-h"><label>${sai || (ehEnch && enchEtapa === 'devolver') ? 'Como o cliente vai receber (Expedição)' : 'Como o cilindro chega à Play'}</label></div>
       <div class="seg-bar">
-        ${sai ? [['entrega_play', 'Play leva'], ['retirada_loja', 'Cliente busca'], ['uber_app', 'Uber ou app']].map(([k, t]) => `<button type="button" class="${(w.modalidade || 'entrega_play') === k ? 'on' : ''}" onclick="_W.modalidade='${k}';renderFluxo()">${t}</button>`).join('')
-          : `<button type="button" class="${canal === 'rota' ? 'on' : ''}" onclick="_W.canal='rota';renderFluxo()">Play busca</button>${podeBalcao ? `<button type="button" class="${canal === 'balcao' ? 'on' : ''}" onclick="_W.canal='balcao';renderFluxo()">Cliente trouxe</button>` : ''}`}
+        ${sai ? [['entrega_play', 'Entrega Play'], ['retirada_loja', 'Loja (Balcão)'], ['uber_app', 'Uber / App']].map(([k, t]) => `<button type="button" class="${(w.modalidade || 'entrega_play') === k ? 'on' : ''}" onclick="_W.modalidade='${k}';renderFluxo()">${t}</button>`).join('')
+          : `<button type="button" class="${canal === 'rota' ? 'on' : ''}" onclick="_W.canal='rota';renderFluxo()">${ehEnch && enchEtapa === 'devolver' ? 'Entrega Play' : 'Coleta Play'}</button>${podeBalcao ? `<button type="button" class="${canal === 'balcao' ? 'on' : ''}" onclick="_W.canal='balcao';renderFluxo()">Loja (Balcão)</button>` : ''}`}
       </div>
       ${(() => {
         const modSel = modalidadeFluxo(w, canal);
@@ -2185,9 +2187,9 @@ function renderFluxo() {
 
   const blocoSaida = (w.modo === 'entrega' || w.modo === 'troca') ? `
     <div class="card" style="padding:12px;margin-bottom:0;background:#fafbfc">
-      ${w.saidas.length ? `<b style="font-size:13px">Cilindro que vai</b>
-      ${w.saidas.map((it, idx) => `<div class="between" style="background:var(--brand-soft);border:1px solid #c6e2ee;border-radius:9px;padding:7px 10px;margin-top:6px"><span><b class="mono">${esc(it.codigo)}</b> · <b>${esc(tipoLabel(it))}</b></span><button type="button" class="btn xs ghost" onclick="_W.saidas.splice(${idx},1);renderFluxo()">Tirar</button></div>`).join('')}`
-      : `<b style="font-size:13px">Quantos de cada tamanho?</b>
+      ${w.saidas.length ? `<b style="font-size:13px">Cilindro de saída</b>
+      ${w.saidas.map((it, idx) => `<div class="between" style="background:var(--brand-soft);border:1px solid #c6e2ee;border-radius:9px;padding:7px 10px;margin-top:6px"><span><b class="mono">${esc(it.codigo)}</b> · <b>${esc(tipoLabel(it))}</b></span><button type="button" class="btn xs ghost" onclick="_W.saidas.splice(${idx},1);renderFluxo()">Remover</button></div>`).join('')}`
+      : `<b style="font-size:13px">Quantidade por tamanho</b>
       <div class="small" style="margin:2px 0 8px">O estoque escolhe o cilindro depois.</div>
       ${tipos.map((t) => { const n = w.tamanhos[t.codigo] || 0; return `<div class="between" style="padding:6px 0;border-bottom:1px solid #f1f5f9">
         <b>${esc(tipoLabel(t))}</b>
@@ -2231,14 +2233,14 @@ function renderFluxo() {
     </div>` : '';
 
   const titModo = temDec && !temGas ? 'Decoração / Balão Cheio'
-    : ({ entrega: 'Levar gás', troca: 'Trocar vazio por cheio', retirada: 'Recolher cilindro', enchimento: 'Encher cilindro do cliente' }[w.modo] || 'Atendimento');
+    : ({ entrega: 'Entrega', troca: 'Troca', retirada: 'Retirada', enchimento: 'Enchimento (Casco do Cliente)' }[w.modo] || 'Atendimento');
   const btnTexto = sai ? (w.salvando ? 'Abrindo...' : 'Abrir OS') : canal === 'rota'
     ? (w.salvando ? 'Agendando...' : temDec ? 'Salvar OS (Rota + Produção) ✓' : ehEnch ? (enchEtapa === 'receber' ? 'Agendar coleta do casco ✓' : 'Agendar entrega do casco ✓') : 'Agendar na Rota ✓')
     : (w.salvando ? 'Concluindo...' : temDec ? 'Salvar OS (Balcão + Produção) ✓' : ehEnch ? (enchEtapa === 'receber' ? 'Receber casco no Balcão ✓' : 'Devolver casco cheio ✓') : 'Concluir no Balcão ✓');
 
   abrirModal(`
     <div class="dh">
-      <div><h3>Nova Ordem de Serviço · ${titModo}</h3><div class="small">Depois de abrir, a OS segue sozinha: estoque, assinatura e entrega</div></div>
+      <div><h3>Nova Ordem de Serviço · ${titModo}</h3><div class="small">Atendimento completo vinculado ao pedido do Gestor</div></div>
       <button class="btn xs ghost" onclick="fecharModal()">Fechar</button>
     </div>
     <div class="db">
@@ -2252,12 +2254,12 @@ function renderFluxo() {
             </div>
           </div>
           ${temGas ? `<div>
-            <div class="os-sec-h"><label>O que o cliente precisa?</label></div>
+            <div class="os-sec-h"><label>Tipo de atendimento (Gás)</label></div>
             <div class="seg-bar">
-              <button type="button" class="${w.modo === 'entrega' ? 'on' : ''}" onclick="_W.modo='entrega';_W.entradas=[];renderFluxo()">Levar gás</button>
-              <button type="button" class="${w.modo === 'troca' ? 'on' : ''}" onclick="_W.modo='troca';renderFluxo()">Trocar</button>
-              <button type="button" class="${w.modo === 'retirada' ? 'on' : ''}" onclick="_W.modo='retirada';_W.saidas=[];_W.tamanhos={};renderFluxo()">Recolher</button>
-              <button type="button" class="${w.modo === 'enchimento' ? 'on' : ''}" onclick="_W.modo='enchimento';_W.saidas=[];_W.entradas=[];_W.tamanhos={};renderFluxo()">Encher o dele</button>
+              <button type="button" class="${w.modo === 'entrega' ? 'on' : ''}" onclick="_W.modo='entrega';_W.entradas=[];renderFluxo()">Entrega</button>
+              <button type="button" class="${w.modo === 'troca' ? 'on' : ''}" onclick="_W.modo='troca';renderFluxo()">Troca</button>
+              <button type="button" class="${w.modo === 'retirada' ? 'on' : ''}" onclick="_W.modo='retirada';_W.saidas=[];_W.tamanhos={};renderFluxo()">Retirada</button>
+              <button type="button" class="${w.modo === 'enchimento' ? 'on' : ''}" onclick="_W.modo='enchimento';_W.saidas=[];_W.entradas=[];_W.tamanhos={};renderFluxo()">Enchimento</button>
             </div>
           </div>` : ''}
           ${temGas ? blocoEnchEtapa : ''}
@@ -2302,7 +2304,7 @@ function textoRodapeFluxo() {
   if ((temDec || w.modo === 'entrega' || w.modo === 'troca' || (ehEnch && enchEtapa === 'devolver')) && !String(w.pedido_gestor || '').trim()) faltam.push('nº do pedido');
   if (temGas && canal === 'balcao') {
     if ((w.modo === 'entrega' || w.modo === 'troca' || (ehEnch && enchEtapa === 'devolver')) && !w.saidas.length) faltam.push('cilindro saindo');
-    if ((w.modo === 'retirada' || w.modo === 'troca' || (ehEnch && enchEtapa === 'receber')) && !w.entradas.length) faltam.push('cilindro voltando');
+    if ((w.modo === 'retirada' || w.modo === 'troca' || (ehEnch && enchEtapa === 'receber')) && !w.entradas.length) faltam.push('cilindro de retorno');
   }
   if (temGas && pedePorTamanho(w) && ['entrega', 'troca'].includes(w.modo) && !tamanhosFluxo(w).length) faltam.push('tamanho');
   if (temGas && w.modo === 'troca' && canal === 'rota' && !w.entradas.length) faltam.push('cilindro que volta');
@@ -2379,9 +2381,9 @@ async function concluirFluxo(acao) {
   if (temGas && pedePorTamanho(w) && ['entrega', 'troca'].includes(w.modo) && !tams.length) return toast('Escolha o tamanho do cilindro.', 'err');
   if (temGas && w.modo === 'troca' && acao === 'rota') {
     const vao = Math.max(w.saidas.length, tams.length);
-    if (!w.entradas.length) return toast('Na troca, informe o cilindro que volta.', 'err');
-    if (!vao) return toast('Na troca, escolha o cilindro cheio que vai.', 'err');
-    if (vao < w.entradas.length) return toast('Vão menos cilindros do que voltam. Escolha mais um ou tire um da volta.', 'err');
+    if (!w.entradas.length) return toast('Na troca, informe o cilindro de retorno.', 'err');
+    if (!vao) return toast('Na troca, informe o cilindro cheio de saída.', 'err');
+    if (vao < w.entradas.length) return toast('Há mais cilindros de retorno do que de saída. Ajuste as quantidades.', 'err');
   }
   if (temDec) {
     w.salvando = true; renderFluxo();
@@ -2650,8 +2652,8 @@ function contatoVenda(r) {
       <div class="card" style="margin-bottom:12px;white-space:pre-wrap">${esc(msg)}</div>
       <button class="btn ok lg" style="width:100%" ${r.whatsapp ? '' : 'disabled'} onclick="abrirWhatsApp('${escJs(r.whatsapp || '')}','${escJs(msg)}','${escJs(nome)}')">${r.whatsapp ? 'Abrir WhatsApp' : 'Sem telefone no cadastro'}</button>
     </div>
-    <div class="df">${r.cliente_id ? `<button class="btn" onclick="registrarContato({cliente_id:${Number(r.cliente_id)},resultado:'outro',obs:'Contato de venda'},'Anotado. Ele volta para a lista se for preciso falar de novo.')">Já falei</button>
-      ${r.assunto === 'recompra' ? `<button class="btn pri" onclick="fecharModal();iniciarFluxo('entrega',{tem_gas:true,canal:'rota',cliente_id:${Number(r.cliente_id)},cliente_nome:'${escJs(nome)}'})">Vendeu: abrir OS</button>` : ''}` : ''}</div>`);
+    <div class="df">${r.cliente_id ? `<button class="btn" onclick="registrarContato({cliente_id:${Number(r.cliente_id)},resultado:'outro',obs:'Contato de venda'},'Contato registrado.')">Contato realizado</button>
+      ${r.assunto === 'recompra' ? `<button class="btn pri" onclick="fecharModal();iniciarFluxo('entrega',{tem_gas:true,canal:'rota',cliente_id:${Number(r.cliente_id)},cliente_nome:'${escJs(nome)}'})">Venda fechada: abrir OS</button>` : ''}` : ''}</div>`);
 }
 async function registrarContato(b, msg) {
   try {
@@ -2668,18 +2670,18 @@ async function resolverCliente(clienteId) {
   const venceu = itens.some((y) => y.dias < 0);
   const saldo = itens.reduce((t, y) => t + y.saldo_diarias, 0);
   const cods = itens.map((y) => `${y.codigo} (${y.tipo_nome})`).join(', ');
-  const msg = `Olá ${x.cliente_nome}! Aqui é da Play Balão. O prazo ${itens.length > 1 ? 'dos cilindros' : 'do cilindro'} ${cods} ${x.dias < 0 ? 'venceu' : x.dias === 0 ? 'vence' : 'vence'} em ${dataBR(x.limite)}. Quer que eu leve gás cheio e já recolha o vazio na mesma viagem? Se não for usar mais, posso agendar a retirada.`;
+  const msg = `Olá ${x.cliente_nome}! Aqui é da Play Balão. O prazo ${itens.length > 1 ? 'dos cilindros' : 'do cilindro'} ${cods} ${x.dias < 0 ? 'venceu' : x.dias === 0 ? 'vence' : 'vence'} em ${dataBR(x.limite)}. Podemos entregar uma nova carga e retirar o cilindro vazio na mesma viagem. Se não for mais utilizar, agendamos a retirada.`;
   const opc = (go, t, d, c = '') => `<button class="btn lg ${c}" style="width:100%;justify-content:flex-start;text-align:left;margin-bottom:8px;white-space:normal" onclick="${go}"><span><b>${t}</b><br><span style="font-weight:400;font-size:13px;opacity:.85">${d}</span></span></button>`;
   abrirModal(`<div class="dh"><div><h3>${esc(x.cliente_nome)}</h3><div class="small">${esc(cods)}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <div class="db">
       <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:12px"><span class="badge ${venceu ? 'err' : 'warn'}">${x.dias < 0 ? `Venceu há ${-x.dias} dia(s)` : x.dias === 0 ? 'Vence hoje' : `Vence em ${x.dias} dia(s)`}</span>${saldo > 0 ? `<span class="badge err">Diárias ${brl(saldo)}</span>` : ''}</div>
       <button class="btn ok lg" style="width:100%;margin-bottom:16px" ${x.whatsapp ? '' : 'disabled'} onclick="abrirWhatsApp('${escJs(x.whatsapp)}','${escJs(msg)}','${escJs(x.cliente_nome)}')">${x.whatsapp ? '1. Falar no WhatsApp' : 'Sem telefone no cadastro'}</button>
-      <div style="font-weight:700;margin-bottom:8px">2. O que ele respondeu?</div>
-      ${opc(`respostaTroca([${ids}])`, 'Quer gás cheio', 'Vende a carga: leva o cheio e recolhe este na mesma viagem', 'pri')}
-      ${opc(`retirarNota(${x.comodato_id})`, 'Pode buscar', 'Abre a retirada na lista do motorista')}
-      ${opc(`registrarContato([${itens.map((y) => `{cliente_id:${y.cliente_id},comodato_id:${y.comodato_id},cilindro_id:${y.cilindro_id},resultado:'vai_devolver'}`).join(',')}],'Anotado. Se não trouxer em 2 dias úteis, volta para a lista.')`, 'Vai trazer na loja', 'Volta para a lista em 2 dias úteis se não trouxer')}
-      ${itens.map((y) => opc(`abrirRenovarNota(${y.comodato_id})`, `Quer mais prazo${itens.length > 1 ? ` · ${esc(y.codigo)}` : ''}`, S.eu?.gestao ? 'Renova agora' : 'Vai para a gestão aprovar')).join('')}
-      ${opc(`registrarContato([${itens.map((y) => `{cliente_id:${y.cliente_id},comodato_id:${y.comodato_id},cilindro_id:${y.cilindro_id},resultado:'sem_resposta'}`).join(',')}],'Anotado. Volta para a lista no próximo dia útil.')`, 'Não respondeu', 'Volta no próximo dia útil. No terceiro, sobe para a gestão')}
+      <div style="font-weight:700;margin-bottom:8px">2. Resposta do cliente</div>
+      ${opc(`respostaTroca([${ids}])`, 'Nova carga', 'Entrega do cilindro cheio e retirada do vazio na mesma viagem', 'pri')}
+      ${opc(`retirarNota(${x.comodato_id})`, 'Autorizou a retirada', 'Abre a retirada na lista do motorista')}
+      ${opc(`registrarContato([${itens.map((y) => `{cliente_id:${y.cliente_id},comodato_id:${y.comodato_id},cilindro_id:${y.cilindro_id},resultado:'vai_devolver'}`).join(',')}],'Registrado. Sem devolução em 2 dias úteis, retorna à lista.')`, 'Devolução na loja', 'Retorna à lista em 2 dias úteis se não houver devolução')}
+      ${itens.map((y) => opc(`abrirRenovarNota(${y.comodato_id})`, `Quer mais prazo${itens.length > 1 ? ` · ${esc(y.codigo)}` : ''}`, S.eu?.gestao ? 'Renovar prazo' : 'Depende da aprovação da gestão')).join('')}
+      ${opc(`registrarContato([${itens.map((y) => `{cliente_id:${y.cliente_id},comodato_id:${y.comodato_id},cilindro_id:${y.cilindro_id},resultado:'sem_resposta'}`).join(',')}],'Registrado. Retorna à lista no próximo dia útil.')`, 'Não respondeu', 'Retorna à lista no próximo dia útil. Na terceira tentativa, segue para a gestão')}
     </div>`);
 }
 async function respostaTroca(ids) {
@@ -4707,7 +4709,7 @@ function abrirConcluirParada(id) {
         <div class="small" style="margin-top:4px">O cliente assina com o dedo. Se ele assinou a nota de papel, a foto dela também vale.</div>
       </div>
       <label class="row" style="margin-bottom:10px;cursor:pointer;min-height:36px"><input type="checkbox" name="sem_ass" onchange="document.getElementById('cpar-sem-w').style.display=this.checked?'block':'none';document.getElementById('cpar-ass-w').style.display=this.checked?'none':'block'"> Não consegui a assinatura</label>
-      <div class="field" id="cpar-sem-w" style="display:none"><label>O que aconteceu? *</label><input class="input" name="sem_assinatura_motivo" maxlength="300" placeholder="Ex.: deixei na portaria"></div>`}
+      <div class="field" id="cpar-sem-w" style="display:none"><label>Motivo *</label><input class="input" name="sem_assinatura_motivo" maxlength="300" placeholder="Ex.: deixei na portaria"></div>`}
       <div class="field" style="margin:0">
         <label>${ehUber ? 'Foto dos balões no carro do Uber (recomendado)' : 'Foto da nota de papel assinada (opcional)'}</label>
         <input type="file" id="cpar-foto-inp" accept="image/*" capture="environment" style="display:none" onchange="selecionarFotoParada(this)">
@@ -4729,7 +4731,7 @@ async function confirmarParadaSub(id, f, ehSoDecoracao = false) {
   delete b.irma; delete b.sem_ass;
   if (f.recebedor) {
     if (f.sem_ass.checked) {
-      if (String(b.sem_assinatura_motivo || '').trim().length < 4) return toast('Escreva o que aconteceu.', 'err');
+      if (String(b.sem_assinatura_motivo || '').trim().length < 4) return toast('Informe o motivo.', 'err');
     } else {
       delete b.sem_assinatura_motivo;
       b.assinatura = imagemAssinatura();
@@ -4814,11 +4816,11 @@ function telaNotas() {
   const f = S.notasFiltro || 'resolver';
   const q = (S.notasBusca || '').trim().toLowerCase();
   const explica = {
-    resolver: 'O prazo acabou ou acaba hoje. Fale com o cliente e registre a resposta.',
-    vencendo: 'Hora de oferecer a próxima carga, antes de virar cobrança.',
-    encaminhado: 'Já tem retirada, pedido de prazo ou resposta do cliente a caminho.',
-    todas: 'Todo cilindro que está com cliente, do prazo mais antigo para o mais novo.',
-    sem_assinatura: 'Entregas que voltaram sem prova. Anexe a foto da nota ou escreva o motivo.',
+    resolver: 'Prazo vencido ou com vencimento hoje. Entre em contato e registre a resposta.',
+    vencendo: 'Ofereça a próxima carga antes do vencimento.',
+    encaminhado: 'Já tem retirada, pedido de prazo ou resposta do cliente em andamento.',
+    todas: 'Cilindros com clientes, do prazo mais antigo para o mais recente.',
+    sem_assinatura: 'Entregas sem comprovante. Anexe a foto da nota ou informe o motivo.',
   }[f];
   return `
     <div class="pills" style="margin-bottom:10px">${abas.map(([k, l, n]) => `<button class="${f === k ? 'on' : ''}" onclick="S.notasFiltro='${k}';render()">${l} (${n || 0})</button>`).join('')}</div>
@@ -4826,7 +4828,7 @@ function telaNotas() {
       <div class="sub" style="flex:1;min-width:220px;margin:0">${explica}</div>
       <div class="row" style="gap:6px;flex-wrap:wrap">
         ${f !== 'sem_assinatura' ? `<input class="input" style="width:230px;padding:7px 10px" placeholder="Cliente, cilindro ou pedido" value="${esc(S.notasBusca || '')}" oninput="S.notasBusca=this.value;document.getElementById('notas-l').innerHTML=renderNotas()">` : ''}
-        ${S.eu?.gestao || (d.estoque_lanca_antiga && ['estoque', 'operacao'].includes(S.eu?.funcao)) ? `<button class="btn sm" onclick="abrirNotaAntiga()">Passar nota da pasta</button>` : ''}
+        ${S.eu?.gestao || (d.estoque_lanca_antiga && ['estoque', 'operacao'].includes(S.eu?.funcao)) ? `<button class="btn sm" onclick="abrirNotaAntiga()">Lançar nota antiga</button>` : ''}
         ${S.eu?.gestao ? `<label class="row small" style="cursor:pointer"><input type="checkbox" ${d.estoque_lanca_antiga ? 'checked' : ''} onchange="liberarNotaAntiga(this.checked)"> Estoque pode lançar notas antigas</label>` : ''}
       </div>
     </div>
@@ -4850,7 +4852,7 @@ function renderNotas() {
   return lista.map((x) => {
     const prazo = x.dias == null ? 'Troca livre, sem prazo' : x.dias < 0 ? `Venceu há ${-x.dias} dia${x.dias === -1 ? '' : 's'}` : x.dias === 0 ? 'Vence hoje' : `Vence em ${x.dias} dia${x.dias === 1 ? '' : 's'}`;
     const cor = x.dias == null || x.dias > 3 ? 'ok' : x.dias < 0 ? 'err' : 'warn';
-    const enc = x.retirada ? `${x.retirada.tipo === 'troca' ? 'Troca' : 'Retirada'} ${x.retirada.os_numero || ''} · ${x.retirada.status === 'em_rota' ? 'motorista na rua' : x.retirada.status === 'frustrado' ? 'não atendida, reagendar' : dataBR(x.retirada.data)}` : x.renovacao ? `Renovação de ${x.renovacao.dias} dias esperando a gestão` : x.esperando ? `${x.esperando.resultado === 'vai_devolver' ? 'Vai trazer na loja' : 'Não respondeu'} · volta para a lista em ${dataBR(x.esperando.volta)}` : '';
+    const enc = x.retirada ? `${x.retirada.tipo === 'troca' ? 'Troca' : 'Retirada'} ${x.retirada.os_numero || ''} · ${x.retirada.status === 'em_rota' ? 'motorista na rua' : x.retirada.status === 'frustrado' ? 'não atendida, reagendar' : dataBR(x.retirada.data)}` : x.renovacao ? `Renovação de ${x.renovacao.dias} dias esperando a gestão` : x.esperando ? `${x.esperando.resultado === 'vai_devolver' ? 'Devolução na loja' : 'Não respondeu'} · retorna à lista em ${dataBR(x.esperando.volta)}` : '';
     return `<div class="item-row">
       <div style="flex:1;min-width:230px">
         <div class="row" style="gap:6px;flex-wrap:wrap"><b>${esc(x.cliente_nome)}</b><span class="badge ${cor}">${prazo}</span></div>
@@ -4859,10 +4861,10 @@ function renderNotas() {
       </div>
       <div class="row" style="gap:6px;flex-wrap:wrap">
         ${x.nota_id ? `<button class="btn sm ghost" onclick="verNotaAssinada(${x.nota_id})">Ver nota</button>` : `<button class="btn sm ghost" onclick="abrirAnexarNota(${x.comodato_id},'${escJs(x.cliente_nome)}')">Anexar nota</button>`}
-        ${!enc && x.dias != null ? (x.dias <= 3 ? `<button class="btn sm pri" onclick="resolverCliente(${x.cliente_id})">Resolver</button>` : `<button class="btn sm" onclick="retirarNota(${x.comodato_id})">Retirar antes</button>`) : ''}
+        ${!enc && x.dias != null ? (x.dias <= 3 ? `<button class="btn sm pri" onclick="resolverCliente(${x.cliente_id})">Resolver</button>` : `<button class="btn sm" onclick="retirarNota(${x.comodato_id})">Antecipar retirada</button>`) : ''}
       </div>
     </div>`;
-  }).join('') || `<div class="empty"><b>${q ? 'Nada encontrado' : f === 'resolver' ? 'Nenhuma nota vencida' : 'Nada aqui'}</b></div>`;
+  }).join('') || `<div class="empty"><b>${q ? 'Nada encontrado' : f === 'resolver' ? 'Nenhuma nota vencida' : 'Nenhum registro'}</b></div>`;
 }
 const notaItem = (comodatoId) => (S.notasData?.itens || []).find((x) => Number(x.comodato_id) === Number(comodatoId));
 async function retirarNota(comodatoId) {
@@ -4872,7 +4874,7 @@ async function retirarNota(comodatoId) {
     <form class="db" id="f-ret" onsubmit="event.preventDefault();confirmarRetirarNota(this)">
       ${[x, ...juntos].map((y) => `<label class="row" style="min-height:38px;cursor:pointer"><input type="checkbox" name="cil" value="${y.comodato_id}" checked> <span><b class="mono">${esc(y.codigo)}</b> · ${esc(y.tipo_nome)}</span></label>`).join('')}
       <div class="field" style="margin-top:10px"><label>Dia da retirada</label><input class="input" type="date" name="data" value="${hojeIso()}" min="${hojeIso()}" required></div>
-      <div class="field" style="margin:0"><label>Recado para o motorista (opcional)</label><input class="input" name="obs" placeholder="Ex.: ligar antes de chegar"></div>
+      <div class="field" style="margin:0"><label>Observação para o motorista (opcional)</label><input class="input" name="obs" placeholder="Ex.: ligar antes de chegar"></div>
     </form>
     <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-ret').requestSubmit()">Abrir retirada</button></div>`);
 }
@@ -4897,10 +4899,10 @@ function abrirRenovarNota(comodatoId) {
   const g = !!S.eu?.gestao;
   abrirModal(`<div class="dh"><div><h3>Renovar ${esc(x.codigo)}</h3><div class="small">${esc(x.cliente_nome)} · prazo ${dataBR(x.limite)}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <form class="db" id="f-ren" onsubmit="event.preventDefault();confirmarRenovarNota(${x.comodato_id},this)">
-      <div class="field"><label>Quantos dias a mais?</label><input class="input num" type="number" name="dias" min="1" max="60" value="${Math.min(60, Math.max(0, -x.dias) + 5)}" required></div>
+      <div class="field"><label>Dias de renovação</label><input class="input num" type="number" name="dias" min="1" max="60" value="${Math.min(60, Math.max(0, -x.dias) + 5)}" required></div>
       ${x.dias < 0 ? `<div class="small" style="margin:-6px 0 10px">Conta a partir do prazo antigo: ${-x.dias} dia(s) já vencidos mais 5 novos.</div>` : ''}
       <div class="field" style="margin:0"><label>Motivo</label><input class="input" name="motivo" minlength="4" required value="Cliente pediu mais prazo"></div>
-      ${g ? '' : `<div class="small" style="margin-top:10px">Vai para a gestão aprovar. Até lá, a diária continua correndo.</div>`}
+      ${g ? '' : `<div class="small" style="margin-top:10px">A renovação depende da aprovação da gestão. Até lá, a diária continua sendo cobrada.</div>`}
     </form>
     <div class="df"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="document.getElementById('f-ren').requestSubmit()">${g ? 'Renovar' : 'Pedir renovação'}</button></div>`);
 }
@@ -4948,7 +4950,7 @@ async function liberarNotaAntiga(liberado) {
 function abrirNotaAntiga() {
   const soltos = (S.gvData?.cilindros || []).filter((c) => c.localizacao === 'desconhecida' && (!c.propriedade || c.propriedade === 'play') && c.condicao_op !== 'baixado');
   abrirFormNota({
-    titulo: 'Passar nota da pasta', sub: `${soltos.length} cilindros ainda sem localização`, botao: 'Salvar',
+    titulo: 'Lançar nota antiga', sub: `${soltos.length} cilindros ainda sem localização`, botao: 'Salvar',
     corpo: `<div class="field"><label>Cliente *</label><select class="input" name="cliente_id" required><option value="">Escolha</option>${(S.clientesBase || []).slice().sort((a, b) => a.nome.localeCompare(b.nome)).map((c) => `<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select></div>
       <div class="field"><label>Cilindro *</label><input class="input mono" name="codigo" list="notas-cils" required autocomplete="off" placeholder="PB-0000 ou número gravado"><datalist id="notas-cils">${soltos.map((c) => `<option value="${esc(c.codigo)}">${esc([c.tipo_nome, c.numero_gravado].filter(Boolean).join(' · '))}</option>`).join('')}</datalist></div>
       <div class="grid g2" style="gap:8px"><div class="field"><label>Data da nota *</label><input class="input" type="date" name="data" max="${hojeIso()}" required></div><div class="field"><label>Nº da nota</label><input class="input mono" name="numero_nota" maxlength="40"></div></div>
@@ -10853,10 +10855,10 @@ function listaSeparar() {
 }
 function renderSeparar() {
   const x = window._sep, t = (S.tipos || []).find((y) => y.codigo === x.tam);
-  abrirModal(`<div class="dh"><div><h3>Separar cilindro · ${esc(x.num || '')}</h3><div class="small">${t ? `Pedido: ${esc(tipoLabel(t))}` : 'Toque no cilindro que vai'}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+  abrirModal(`<div class="dh"><div><h3>Separar cilindro · ${esc(x.num || '')}</h3><div class="small">${t ? `Pedido: ${esc(tipoLabel(t))}` : 'Selecione o cilindro'}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <div class="db">
       <div class="row" style="gap:8px;margin-bottom:10px"><input class="input" style="flex:1" aria-label="Código do cilindro" placeholder="Código do cilindro" value="${esc(x.q)}" oninput="_sep.q=this.value;document.getElementById('sep-l').innerHTML=listaSeparar()"><button type="button" class="btn" onclick="abrirLeitorQR((cod)=>confirmarSeparar(cod),{filtro:'saida'})">${IC.qr} Ler QR</button></div>
-      <label class="row" style="min-height:44px;cursor:pointer;gap:10px;margin-bottom:8px"><input type="checkbox" ${x.reg ? 'checked' : ''} onchange="_sep.reg=this.checked"> <span>Vai regulador junto <span class="small">(entra no contrato)</span></span></label>
+      <label class="row" style="min-height:44px;cursor:pointer;gap:10px;margin-bottom:8px"><input type="checkbox" ${x.reg ? 'checked' : ''} onchange="_sep.reg=this.checked"> <span>Inclui regulador <span class="small">(entra no contrato)</span></span></label>
       <div id="sep-l">${listaSeparar()}</div>
     </div>`);
 }
@@ -10881,15 +10883,15 @@ function mostrarContratoSaida(x) {
   const est = S.eu?.gestao || ['estoque', 'operacao'].includes(S.eu?.funcao), falta = x.faltam_separar || [];
   const ass = x.situacao === 'assinado';
   const corpo = {
-    sem_cilindro: `<div class="notice warn"><span><b>Falta separar o cilindro.</b> O contrato sai com o número dele.</span></div>`,
+    sem_cilindro: `<div class="notice warn"><span><b>Falta separar o cilindro.</b> O contrato é gerado com o número do cilindro.</span></div>`,
     falta_documento: `<div class="notice err"><span><b>O cliente está sem CPF ou CNPJ válido.</b> Corrija o cadastro para gerar o contrato.</span></div><button class="btn pri lg" style="width:100%;margin-top:12px" onclick="fecharModal();abrirCliente(${Number(x.cliente_id)})">Abrir cadastro</button>`,
     sem_contrato: `<div class="notice warn"><span><b>Contrato ainda não gerado.</b> Peça para o estoque ou vendas.</span></div>`,
     nao_precisa: `<div class="notice"><span>Esta saída não leva cilindro da Play.</span></div>`,
-    aguardando: c && `${falta.length ? `<div class="notice warn" style="margin-bottom:12px"><span><b>${falta.length === 1 ? 'Falta separar 1 cilindro' : `Faltam separar ${falta.length} cilindros`} deste pedido.</b> Separe antes de mandar, para o cliente assinar uma vez só.</span>${est ? `<button class="btn sm pri" onclick="separarCilindro(${falta[0].parada_id},'${escJs(falta[0].os_numero || '')}','${escJs(falta[0].tamanho || '')}')">Separar o próximo</button>` : ''}</div>` : ''}
-      <button class="btn ok lg" style="width:100%;min-height:52px;margin-bottom:8px" onclick="mandarContratoSaida()">${c.enviado_em ? 'Mandar de novo no WhatsApp' : 'Mandar no WhatsApp'}</button>
+    aguardando: c && `${falta.length ? `<div class="notice warn" style="margin-bottom:12px"><span><b>${falta.length === 1 ? 'Falta separar 1 cilindro' : `Faltam separar ${falta.length} cilindros`} deste pedido.</b> Separe todos antes de enviar, para o cliente assinar uma única vez.</span>${est ? `<button class="btn sm pri" onclick="separarCilindro(${falta[0].parada_id},'${escJs(falta[0].os_numero || '')}','${escJs(falta[0].tamanho || '')}')">Separar o próximo</button>` : ''}</div>` : ''}
+      <button class="btn ok lg" style="width:100%;min-height:52px;margin-bottom:8px" onclick="mandarContratoSaida()">${c.enviado_em ? 'Reenviar pelo WhatsApp' : 'Enviar pelo WhatsApp'}</button>
       <button class="btn lg" style="width:100%;min-height:52px;margin-bottom:12px" onclick="window.open('${escJs(link)}','_blank')">Assinar neste aparelho</button>
-      <div class="ctr-qr-box"><div class="qr-pad"><div id="ctr-qr-saida"></div></div><div style="flex:1;min-width:0"><b style="font-size:13px">Cliente na loja?</b><div class="small">Ele aponta a câmera e assina no próprio celular. Esta tela avisa na hora.</div></div></div>`,
-    assinado: c && `<div class="notice ok"><span><b>Assinado${c.assinado_em ? ` em ${dataBR(c.assinado_em)}` : ''}.</b> ${c.contrato_mae ? 'Este contrato cobre todos os cilindros do cliente.' : 'Pode sair.'}</span></div>`,
+      <div class="ctr-qr-box"><div class="qr-pad"><div id="ctr-qr-saida"></div></div><div style="flex:1;min-width:0"><b style="font-size:13px">Cliente na loja?</b><div class="small">O cliente lê o código com a câmera e assina no próprio celular. Esta tela atualiza em seguida.</div></div></div>`,
+    assinado: c && `<div class="notice ok"><span><b>Assinado${c.assinado_em ? ` em ${dataBR(c.assinado_em)}` : ''}.</b> ${c.contrato_mae ? 'Este contrato cobre todos os cilindros do cliente.' : 'Saída liberada.'}</span></div>`,
   }[x.situacao] || '';
   abrirModal(`<div class="dh"><div><h3>Contrato · ${esc(x.cliente_nome || '')}</h3><div class="small">${esc([x.os_numero, x.cilindro ? `cilindro ${x.cilindro}` : '', c?.codigo].filter(Boolean).join(' · '))}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <div class="db">${corpo}</div>
@@ -10899,7 +10901,7 @@ function mostrarContratoSaida(x) {
     iniciarPollAssinatura('main', async () => {
       const n = await api(`/api/logistica/${x.parada_id}/contrato`);
       if (n.situacao !== 'assinado') return;
-      pararPollAssinatura('main'); toast(`${x.cliente_nome} assinou. Pode sair.`, 'ok');
+      pararPollAssinatura('main'); toast(`${x.cliente_nome} assinou. Saída liberada.`, 'ok');
       mostrarContratoSaida(n); carregar(S.aba).catch(() => {});
     });
   }

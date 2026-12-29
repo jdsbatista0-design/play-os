@@ -103,7 +103,7 @@ test('Ciclo 8: UI possui auto-liberação de assinatura, links Maps/Waze e captu
   // 1) Auto-liberação de assinatura
   assert.ok(html.includes('function iniciarPollAssinatura('), 'Deve existir polling automático de assinatura');
   assert.ok(html.includes('function pararPollAssinatura('), 'Deve limpar timer ao fechar modal');
-  assert.ok(html.includes('assinou. Pode sair.'), 'A tela do contrato deve avisar quando o cliente assina');
+  assert.ok(html.includes('assinou. Saída liberada.'), 'A tela do contrato deve avisar quando o cliente assina');
 
   // 4) Links Maps e Waze
   assert.ok(html.includes('function montarEnderecoRota('), 'Deve montar endereço completo da parada');

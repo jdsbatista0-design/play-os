@@ -855,8 +855,8 @@ export async function centralHoje(env, u, q = null, opc = {}) {
   for (const c of (lote[12]?.results || [])) {
     addItem({
       id: `ctr-ass-${c.id}`, nivel: c.sai_em && c.sai_em <= hoje ? 'agora' : 'hoje', tipo: 'contrato_sem_assinar', dono_papel: 'vendas',
-      titulo: c.enviado_em ? `${c.cliente_nome} ainda não assinou o contrato` : `Mandar o contrato para ${c.cliente_nome}`, detalhe: `${c.codigo} · ${c.sai_em ? `entrega ${c.sai_em <= hoje ? 'hoje' : c.sai_em.split('-').reverse().join('/')}` : `criado em ${c.dia.split('-').reverse().join('/')}`} · sem assinatura o cilindro não sai`,
-      dias: Math.max(1, diasEntre(c.dia, hoje)), valor_reais: 0, acao: 'cobrar_assinatura', acao_label: c.enviado_em ? 'Mandar de novo' : 'Mandar', ref: { contrato_id: c.id, cliente_id: c.cliente_id },
+      titulo: c.enviado_em ? `${c.cliente_nome} ainda não assinou o contrato` : `Enviar o contrato para ${c.cliente_nome}`, detalhe: `${c.codigo} · ${c.sai_em ? `entrega ${c.sai_em <= hoje ? 'hoje' : c.sai_em.split('-').reverse().join('/')}` : `criado em ${c.dia.split('-').reverse().join('/')}`} · sem assinatura o cilindro não sai`,
+      dias: Math.max(1, diasEntre(c.dia, hoje)), valor_reais: 0, acao: 'cobrar_assinatura', acao_label: c.enviado_em ? 'Reenviar' : 'Enviar', ref: { contrato_id: c.id, cliente_id: c.cliente_id },
     });
   }
   const falado = new Map((lote[13]?.results || []).map((x) => [Number(x.cliente_id), x.dia]));
@@ -886,7 +886,7 @@ export async function centralHoje(env, u, q = null, opc = {}) {
   if (notasSemAssinatura) {
     addItem({
       id: 'notas-sem-assinatura', nivel: 'hoje', tipo: 'nota_sem_assinatura', dono_papel: 'coordenacao',
-      titulo: `${notasSemAssinatura} ${notasSemAssinatura === 1 ? 'entrega voltou' : 'entregas voltaram'} sem assinatura`,
+      titulo: `${notasSemAssinatura} ${notasSemAssinatura === 1 ? 'entrega' : 'entregas'} sem assinatura`,
       detalhe: 'Anexe a foto da nota assinada ou registre o motivo',
       dias: 1, valor_reais: 0, acao: 'abrir_notas', acao_label: 'Resolver', ref: { filtro: 'sem_assinatura' },
     });

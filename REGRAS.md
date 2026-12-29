@@ -150,3 +150,8 @@ Pedido do Jow: "pensa no negócio e como melhorar os fluxos, fluido, seguro e f�
 - Contrato não assinado que for excluído vira cancelado. Nada se apaga.
 - A minuta mais completa entra como modelo **não validado** e só vale depois que a gestão validar, com o aval do advogado.
 
+
+## 17. Palavras do sistema (29/12/2026)
+
+- Usar os nomes que a equipe já conhece: **Entrega, Troca, Retirada, Enchimento; Entrega Play, Loja (Balcão), Uber / App**. Não renomear sem o Jow pedir.
+- Linguagem profissional e direta. Sem gíria nem frase de conversa em botão, título ou aviso.

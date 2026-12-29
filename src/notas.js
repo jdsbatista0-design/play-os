@@ -218,15 +218,15 @@ export async function lancarNotaAntiga(env, u, b = {}) {
     env.DB.prepare(`UPDATE cilindros SET local = 'cliente', gas = 'cheio', localizacao = 'no_cliente', condicao_op = 'cheio', situacao_com = 'em_comodato', cliente_id = ?, ultima_mov_em = datetime('now') WHERE id = ? AND localizacao = 'desconhecida'`).bind(cl.id, cil.id),
     env.DB.prepare(`INSERT INTO comodatos (cilindro_id, cliente_id, entregue_em, dias_livres, diaria, regime, termo_token, entregue_por, obs)
       SELECT ?,?,?,?,0,'comodato',?,?,? WHERE NOT EXISTS (SELECT 1 FROM comodatos WHERE cilindro_id = ? AND status = 'aberto')`)
-      .bind(cil.id, cl.id, data, dias, token, u.id, `Nota antiga da pasta${limpo(b.numero_nota) ? ` · nota ${limpo(b.numero_nota)}` : ''} · sem diária`, cil.id),
+      .bind(cil.id, cl.id, data, dias, token, u.id, `Nota antiga${limpo(b.numero_nota) ? ` · nota ${limpo(b.numero_nota)}` : ''} · sem diária`, cil.id),
   ]);
   if (!upd.meta.changes || !ins.meta.changes) throw new Erro(409, `O cilindro ${cil.codigo} mudou de situação. Atualize a tela e tente de novo.`);
   const comodatoId = ins.meta.last_row_id;
   await env.DB.batch([
     env.DB.prepare(`INSERT INTO movimentos (cilindro_id, tipo, local_antes, local_depois, cliente_id, comodato_id, usuario_id, obs) VALUES (?,'entrega','conferir','cliente',?,?,?,?)`)
-      .bind(cil.id, cl.id, comodatoId, u.id, `Nota antiga de ${data} passada da pasta para o sistema`),
+      .bind(cil.id, cl.id, comodatoId, u.id, `Nota antiga de ${data} lançada no sistema`),
     env.DB.prepare(`INSERT INTO notas_assinadas (comodato_id, cliente_id, foto, status, registrado_por, resolucao) VALUES (?,?,?,'arquivada',?,?)`)
-      .bind(comodatoId, cl.id, foto, u.id, `Nota antiga da pasta${limpo(b.numero_nota) ? ` · nota ${limpo(b.numero_nota)}` : ''}`),
+      .bind(comodatoId, cl.id, foto, u.id, `Nota antiga${limpo(b.numero_nota) ? ` · nota ${limpo(b.numero_nota)}` : ''}`),
   ]);
   await registrar(env, u.id, 'nota_antiga_lancada', cil.codigo, `${cl.nome} · nota de ${data} · sem diária`);
   return { ok: true, comodato_id: comodatoId, codigo: cil.codigo };
