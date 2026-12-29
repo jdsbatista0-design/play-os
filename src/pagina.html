@@ -124,6 +124,7 @@ button,[onclick]{cursor:pointer}
 .gsearch-grp{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:6px 8px 3px}
 .gsearch-it{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;border:0;background:transparent;padding:9px 10px;border-radius:9px;text-align:left;font-size:13px;transition:.1s}
 .gsearch-it:hover{background:var(--bg)}
+.gsearch-it>span:first-child{min-width:0}.gsearch-it>.badge{flex-shrink:0;white-space:nowrap}
 
 .wrap{width:100%;max-width:1120px;margin:0 auto;padding:20px 22px 96px;flex:1}
 
@@ -664,6 +665,8 @@ details.more[open] > summary{margin-bottom:10px;padding-bottom:8px;border-bottom
   .cfg-stage{position:static}
 }
 @media (max-width:720px){
+  .item-row>div[style*="min-width:200px"],.item-row>div[style*="min-width:210px"],.item-row>div[style*="min-width:220px"]{flex:1 1 100%!important;min-width:0!important}
+  .between>.input[style*="min-width:200px"]{flex:1 1 100%!important}
   .cat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .cat-img-wrap{height:126px}
   .cat-cart-bar{bottom:72px;left:10px;right:10px;transform:none;justify-content:space-between}
@@ -997,7 +1000,7 @@ function pedirConfirmacao({ titulo, descricao = '', subtitulo = '', botao = 'Con
         <div class="dh"><h3>${esc(titulo)}</h3><button type="button" class="btn xs ghost" id="cf-x">Fechar</button></div>
         <div class="db">
           ${desc ? `<p class="sub" style="margin:0 0 10px;color:var(--ink-2)">${esc(desc)}</p>` : ''}
-          ${campo ? `<div class="field" style="margin:0"><label>${esc(campo.label)}</label><input class="input" id="cf-inp" ${campo.obrigatorio ? 'required' : ''} value="${esc(campo.valor || '')}" placeholder="${esc(campo.placeholder || '')}"></div>` : ''}
+          ${campo ? `<div class="field" style="margin:0"><label>${esc(campo.label)}</label><input class="input" id="cf-inp" ${campo.obrigatorio ? 'required' : ''} value="${esc(campo.valor || '')}" placeholder="${esc(campo.placeholder || '')}"></div>${campo.opcoes ? `<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">${campo.opcoes.map((t) => `<button type="button" class="btn sm" data-op="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}` : ''}
         </div>
         <div class="df"><button type="button" class="btn" id="cf-no">Cancelar</button><button type="submit" class="btn ${perigo ? 'danger-solid' : 'pri'}">${esc(botao)}</button></div>
       </form>
@@ -1006,7 +1009,8 @@ function pedirConfirmacao({ titulo, descricao = '', subtitulo = '', botao = 'Con
     document.getElementById('cf-x').onclick = () => fechar(null);
     document.getElementById('cf-no').onclick = () => fechar(null);
     document.getElementById('cf-form').onsubmit = (e) => { e.preventDefault(); fechar(campo ? document.getElementById('cf-inp').value.trim() : true); };
-    setTimeout(() => document.getElementById('cf-inp')?.focus(), 20);
+    root.querySelectorAll?.('[data-op]')?.forEach((b) => { b.onclick = () => { document.getElementById('cf-inp').value = b.dataset.op; root.querySelectorAll('[data-op]').forEach((x) => x.classList.toggle('pri', x === b)); }; });
+    if (!campo?.opcoes) setTimeout(() => document.getElementById('cf-inp')?.focus(), 20);
   });
 }
 function abrirWhatsApp(tel, msg, nome = '') {
@@ -1339,8 +1343,8 @@ function render() {
       : (!S.eu.gestao && S.eu.funcao === 'estoque') ? S.prodData.contadores.separacao
       : (S.prodData.contadores.separacao + S.prodData.contadores.montagem)
   ) : '';
-  const rotasQtd = (S.gvData?.paradas || []).filter((p) => p.status !== 'concluido' && p.status !== 'cancelado').length
-    || ((S.visao?.operacional?.esteira_aberta || 0) + (S.visao?.recolhimentos_contadores?.fora_esteira || 0));
+  const rotasQtd = (S.gvData?.paradas || []).filter((p) => p.status !== 'concluido' && p.status !== 'cancelado' && (!isMot || (p.modalidade || 'entrega_play') === 'entrega_play')).length
+    || (isMot ? 0 : (S.visao?.operacional?.esteira_aberta || 0) + (S.visao?.recolhimentos_contadores?.fora_esteira || 0));
   const cilsQtd = (S.cilData?.cilindros || []).filter((c) => c.condicao_op !== 'baixado').length || (S.visao?.patrimonial?.total_ativos || 0);
   const ctrAbertos = S.ctrDados?.contadores?.total_abertos || 0;
   const ctrPend = (S.ctrDados?.contadores?.atrasados || 0) + (S.diariasDados?.resumo?.pendentes_qtd || 0) + (S.ctrProrrogacoes || []).length;
@@ -1519,9 +1523,9 @@ function renderResultadosBusca(res, qTexto, modoModal = false) {
     return `<div class="small" style="padding:14px;text-align:center">Nenhum resultado para "${esc(qTexto)}"</div>`;
   }
   return `
-    ${ords.length ? `<div class="gsearch-grp">Pedidos &amp; Ordens de Serviço</div>${ords.map((o) => `<button class="gsearch-it" onclick="${limpar}${o.producao_id ? `S.prodBusca='${escJs(o.numero)}';ir('producao','esteira')` : `S.osBusca='${escJs(o.numero)}';ir('rotas','os')`}">
+    ${ords.length ? `<div class="gsearch-grp">Pedidos &amp; Ordens de Serviço</div>${ords.map((o) => `<button class="gsearch-it" onclick="${limpar}abrirOS(${Number(o.id)})">
       <span><b class="mono">${esc(o.numero)}</b>${o.pedido_gestor ? ` · Ped. <b class="mono">${esc(o.pedido_gestor)}</b>` : ''} · ${esc(o.cliente_nome || '')}${o.decoracao_resumo ? ` <span class="small">· 🎈 ${esc(o.decoracao_resumo)}</span>` : ''}</span>
-      <span class="badge ${o.status === 'concluida' ? 'ok' : o.status === 'cancelada' ? 'err' : o.status === 'em_rota' ? 'acc' : 'brand'}">${esc(o.status)}</span>
+      <span class="badge ${corSituacao(o)}">${esc(o.situacao?.etapa || osStatusLabel(o))}</span>
     </button>`).join('')}` : ''}
     ${orcs.length ? `<div class="gsearch-grp">Orçamentos</div>${orcs.map((s) => `<button class="gsearch-it" onclick="${limpar}ir('producao','orcamentos')">
       <span><b class="mono">${esc(s.codigo)}</b> · ${esc(s.titulo)}${s.cliente_nome ? ` <span class="small">· ${esc(s.cliente_nome)}</span>` : ''}</span>
@@ -2477,7 +2481,7 @@ async function concluirFluxo(acao) {
           },
         });
         loteOsId = loteOsId || criada.os_id;
-        if (tipoPar === 'entrega' || tipoPar === 'troca') primeiraSaida = primeiraSaida || { id: criada.id, num: criada.os_numero, tam };
+        if (tipoPar === 'entrega' || tipoPar === 'troca') primeiraSaida = primeiraSaida || { id: criada.id, num: criada.os_numero, os: criada.os_id, tam };
       }
       fecharModal();
       // Quem é do estoque já segue para separar; os outros mandam para a fila dele.
@@ -2485,7 +2489,11 @@ async function concluirFluxo(acao) {
         await carregar(S.aba);
         return primeiraSaida.tam ? separarCilindro(primeiraSaida.id, primeiraSaida.num, primeiraSaida.tam) : abrirContratoSaida(primeiraSaida.id);
       }
-      if (primeiraSaida) { toast(`${nParadas > 1 ? `${nParadas} OS abertas` : `${primeiraSaida.num} aberta`}. Agora é com o estoque.`, 'ok'); return carregar(S.aba); }
+      if (primeiraSaida) {
+        toast(`${nParadas > 1 ? `${nParadas} OS abertas` : `${primeiraSaida.num} aberta`}. Próxima etapa: estoque.`, 'ok');
+        await carregar(S.aba);
+        return nParadas > 1 || !primeiraSaida.os ? undefined : abrirOS(primeiraSaida.os);
+      }
       toast(`${nParadas} OS enviada(s) para a Expedição!`, 'ok');
       if (['vendas', 'comercial'].includes(S.eu?.funcao) && !S.eu?.gestao) await carregar(S.aba); else ir('rotas', 'dia');
       return;
@@ -2558,7 +2566,7 @@ function telaVisaoGeral() {
         return `<div class="item-row">
         <div style="flex:1;min-width:210px">
           <div class="row" style="gap:6px;flex-wrap:wrap">
-            <span class="badge ${nivel === 'agora' ? 'err' : nivel === 'hoje' ? 'warn' : 'brand'}">${esc(it.dono_nome)}</span>
+            ${S.eu?.gestao ? `<span class="badge ${nivel === 'agora' ? 'err' : nivel === 'hoje' ? 'warn' : 'brand'}">${esc(it.dono_nome)}</span>` : ''}
             <b>${esc(it.titulo)}</b>
           </div>
           <div class="small" style="margin-top:3px">${esc(it.detalhe)}</div>
@@ -2575,7 +2583,7 @@ function telaVisaoGeral() {
     <div class="central-hero ${cnt.agora ? 'urg' : ''}">${esc(c?.frase || 'Carregando resumo do dia...')}</div>
 
     ${S.eu?.gestao ? `<div class="kpi-strip" style="margin-bottom:14px">
-      <button class="kpi-cell" onclick="ir('rotas','os')">
+      <button class="kpi-cell" onclick="abrirAndamento()">
         <div class="kpi-l">Clientes esperando</div>
         <div class="kpi-v" style="color:${sig.clientes_esperando ? 'var(--err)' : 'var(--ok)'}">${sig.clientes_esperando || 0}</div>
         <div class="kpi-s">OS abertas fora do prazo</div>
@@ -2585,7 +2593,7 @@ function telaVisaoGeral() {
         <div class="kpi-v" style="color:${sig.fora_do_controle ? 'var(--err)' : 'var(--ok)'}">${sig.fora_do_controle || 0}</div>
         <div class="kpi-s">Vencidos, perdidos e caminhão</div>
       </button>
-      ${!isMot ? `<button class="kpi-cell" onclick="S.ctrSit='atrasado';ir('clientes','contratos')">
+      ${!isMot ? `<button class="kpi-cell" onclick="irDiarias()">
         <div class="kpi-l">Diárias a receber</div>
         <div class="kpi-v" style="color:${sig.diarias_a_receber ? 'var(--warn)' : 'var(--ok)'}">${brl(sig.diarias_a_receber || 0)}</div>
         <div class="kpi-s">Saldo em conta corrente</div>
@@ -2616,6 +2624,86 @@ function telaVisaoGeral() {
     </div>`;
 }
 
+// ---------- ONDE ESTÁ O PEDIDO: ficha da OS, lista em andamento e recebimento direto ----------
+const corSituacao = (o) => o.status === 'concluida' ? 'ok' : o.status === 'cancelada' ? 'err' : o.status === 'em_rota' || o.parada_status === 'em_rota' ? 'acc' : ['Aguardando assinatura', 'Não atendida', 'Parada na produção'].includes(o.situacao?.etapa) ? 'warn' : 'brand';
+const horaCurta = (t) => t ? new Date(`${String(t).replace(' ', 'T')}Z`).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+function linhasAndamento(itens, comCliente = true) {
+  return itens.map((o) => `<div class="item-row click" style="padding:10px 0;flex-wrap:nowrap" onclick="abrirOS(${Number(o.id)})">
+    <div style="min-width:0"><b>${comCliente ? esc(o.cliente_nome || 'Cliente') : `<span class="mono">${esc(o.numero)}</span>`}</b>
+      <div class="small">${esc([comCliente ? o.numero : '', o.pedido_gestor ? `pedido ${o.pedido_gestor}` : '', o.data_programada ? dataBR(o.data_programada) : ''].filter(Boolean).join(' · '))}</div>
+      ${o.situacao?.falta ? `<div class="small">${esc(o.situacao.papel_nome)}: ${esc(o.situacao.falta)}</div>` : ''}</div>
+    <span class="badge ${corSituacao(o)}" style="flex-shrink:0;white-space:nowrap">${esc(o.situacao?.etapa || '')}</span></div>`).join('');
+}
+async function abrirAndamento() {
+  let d; try { d = await api('/api/os/andamento'); } catch (e) { return toast(e.message, 'err'); }
+  window._andam = d.itens || [];
+  abrirModal(`<div class="dh"><div><h3>Pedidos em andamento</h3><div class="small">${_andam.length} ${_andam.length === 1 ? 'pedido aberto' : 'pedidos abertos'}, do mais antigo para o mais recente</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <div class="db"><input class="input" placeholder="Cliente, OS ou pedido" oninput="filtrarAndamento(this.value)" style="margin-bottom:6px"><div id="and-l">${linhasAndamento(_andam) || '<div class="empty"><b>Nenhum pedido em andamento</b></div>'}</div></div>`);
+}
+function filtrarAndamento(v) {
+  const n = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), q = n(v).trim();
+  document.getElementById('and-l').innerHTML = linhasAndamento(_andam.filter((o) => n(`${o.cliente_nome} ${o.numero} ${o.pedido_gestor || ''} ${o.situacao?.etapa || ''}`).includes(q))) || '<div class="empty"><b>Nenhum pedido encontrado</b></div>';
+}
+async function abrirOS(id) {
+  let d; try { d = await api(`/api/os/${Number(id)}`); } catch (e) { return toast(e.message, 'err'); }
+  const o = d.os, s = o.situacao, f = S.eu?.funcao, g = S.eu?.gestao, aberta = ['aberta', 'em_rota'].includes(o.status);
+  const est = g || ['estoque', 'operacao'].includes(f), semRota = !g && ['vendas', 'comercial', 'personalizacao', 'montagem'].includes(f);
+  const botao = !aberta ? '' : {
+    separar: est ? `<button class="btn pri lg" style="width:100%" onclick="separarCilindro(${Number(o.parada_id)},'${escJs(o.numero)}','${escJs(o.capacidade_solicitada || '')}')">Separar cilindro</button>` : '',
+    contrato: o.parada_id ? `<button class="btn pri lg" style="width:100%" onclick="abrirContratoSaida(${Number(o.parada_id)})">Abrir contrato para assinatura</button>` : '',
+    producao: `<button class="btn pri lg" style="width:100%" onclick="S.prodBusca='${escJs(o.numero)}';ir('producao','esteira')">Abrir na produção</button>`,
+    expedicao: semRota ? '' : `<button class="btn pri lg" style="width:100%" onclick="ir('rotas','dia')">Abrir na expedição</button>`,
+  }[s.acao] || '';
+  const recado = o.status === 'concluida' ? 'foi concluído' : { 'Em rota': 'saiu para entrega', 'Com o entregador do aplicativo': 'saiu para entrega', 'Pronta na loja': 'está pronto para retirada na loja', 'Aguardando assinatura': 'está separado e aguarda a assinatura do contrato', 'Retirada programada': 'está com a retirada programada' }[s.etapa] || 'está em preparação';
+  const dia = o.data_programada ? ` Data prevista: ${dataBR(o.data_programada)}${o.hora_programada ? ` às ${o.hora_programada}` : ''}.` : '';
+  const msg = `Olá ${o.cliente_nome || ''}! Aqui é da Play Balão. Seu pedido${o.pedido_gestor ? ` ${o.pedido_gestor}` : ''} ${recado}.${o.status === 'concluida' || s.etapa === 'Em rota' ? '' : dia}`;
+  abrirModal(`<div class="dh"><div><h3>${esc(o.numero)} · ${esc(o.cliente_nome || 'Cliente')}</h3><div class="small">${esc([rotaTipoInfo(o.tipo).nome, o.pedido_gestor ? `pedido ${o.pedido_gestor}` : '', o.data_programada ? `previsto ${dataBR(o.data_programada)}` : '', o.decoracao_resumo].filter(Boolean).join(' · '))}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <div class="db">
+      <div class="card" style="margin-bottom:14px"><span class="badge ${corSituacao(o)}">${esc(s.etapa)}</span>
+        ${s.falta ? `<div style="font-weight:700;font-size:16px;margin-top:8px">${esc(s.falta)}</div><div class="small">Responsável: ${esc(s.papel_nome)}</div>` : o.motivo_cancelamento ? `<div class="small" style="margin-top:6px">${esc(o.motivo_cancelamento)}</div>` : ''}
+        ${botao ? `<div style="margin-top:12px">${botao}</div>` : ''}</div>
+      ${d.passos.map((p) => `<div class="between" style="padding:9px 0;border-bottom:1px solid var(--line);align-items:center;flex-wrap:nowrap"><span style="${p.feito ? '' : 'color:var(--muted)'}"><b style="display:inline-block;width:22px;color:${p.feito ? 'var(--ok)' : 'var(--muted)'}">${p.feito ? '✓' : '○'}</b>${esc(p.nome)}${p.det ? ` <span class="small">· ${esc(p.det)}</span>` : ''}</span><span class="small" style="white-space:nowrap">${esc(horaCurta(p.em))}</span></div>`).join('')}
+      ${o.obs ? `<div class="small" style="margin-top:10px">Observação: ${esc(o.obs)}</div>` : ''}
+    </div>
+    <div class="df">${o.cliente_id ? `<button class="btn" onclick="abrirCliente(${Number(o.cliente_id)})">Ficha do cliente</button>` : ''}${o.telefone && o.status !== 'cancelada' ? `<button class="btn ok" onclick="abrirWhatsApp('${escJs(o.telefone)}','${escJs(msg)}','${escJs(o.cliente_nome || '')}')">Informar o cliente</button>` : ''}</div>`);
+}
+function irDiarias() {
+  S.ctrSit = 'atrasado'; ir('clientes', 'contratos');
+  let n = 0; const t = setInterval(() => { const el = document.getElementById('diarias-lista'); if (el && S.diariasDados) { clearInterval(t); el.scrollIntoView({ block: 'start' }); window.scrollBy(0, -70); } else if (++n > 25) clearInterval(t); }, 120);
+}
+// Cilindro que voltou no caminhão: só a leitura. O resto o sistema já sabe.
+async function receberMedir(codigo) {
+  if (!S.cilData?.cilindros?.length) { try { S.cilData = await api('/api/cilindros/matriz'); } catch (e) { return toast(e.message, 'err'); } }
+  // Parada ainda em rota: o cilindro está com o cliente até o motorista concluir. Não entra como "próximo".
+  const emRota = new Set(((await api('/api/logistica').catch(() => ({}))).paradas || []).filter((p) => p.status === 'em_rota').map((p) => p.cil_recolha_codigo));
+  const voltando = (S.cilData.cilindros || []).filter((c) => c.localizacao === 'em_transporte' && c.situacao_com === 'aguardando_retirada' && (c.codigo === codigo || !emRota.has(c.codigo)));
+  const c = voltando.find((x) => x.codigo === codigo);
+  if (!c) { toast(`${codigo} já foi recebido.`, 'ok'); return carregar(S.aba); }
+  window._rec = { c, chave: uuidIdem(), prox: voltando.find((x) => x.codigo !== codigo)?.codigo };
+  abrirModal(`<form onsubmit="salvarRecebimento(this);return false"><div class="dh"><div><h3>Receber ${esc(c.codigo)}</h3><div class="small">${esc(tipoLabel(c))}${c.cliente_nome ? ` · devolvido por ${esc(c.cliente_nome)}` : ''}</div></div><button type="button" class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <div class="db">
+      <div class="field"><label>Leitura do manômetro (bar) *</label><input class="input num" id="rec-bar" name="bar" type="number" inputmode="decimal" min="0" max="300" step="any" placeholder="0 se estiver vazio" style="font-size:22px;padding:14px"></div>
+      <label class="row" style="gap:10px;margin:12px 0;cursor:pointer"><input type="checkbox" name="avaria" style="width:20px;height:20px"> Cilindro com avaria</label>
+      <label class="row" style="gap:10px;margin:12px 0;cursor:pointer"><input type="checkbox" name="nao" style="width:20px;height:20px" onchange="document.getElementById('rec-mot').style.display=this.checked?'block':'none';document.getElementById('rec-bar').disabled=this.checked"> Não foi possível medir</label>
+      <div class="field" id="rec-mot" style="display:none"><label>Motivo *</label><input class="input" name="motivo" maxlength="200"></div>
+    </div>
+    <div class="df"><button type="button" class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri">${voltando.length > 1 ? 'Salvar e receber o próximo' : 'Salvar'}</button></div></form>`);
+  setTimeout(() => document.getElementById('rec-bar')?.focus(), 60);
+}
+async function salvarRecebimento(f) {
+  const { c, chave, prox } = window._rec, nao = f.nao.checked, bar = f.bar.value.trim(), motivo = f.motivo.value.trim();
+  if (!nao && bar === '') return toast('Informe a leitura em bar. Vazio é 0.', 'err');
+  if (nao && motivo.length < 4) return toast('Informe o motivo de não medir.', 'err');
+  const bt = f.querySelector('.btn.pri'); bt.disabled = true;
+  try {
+    await api('/api/operacoes/lote', { method: 'POST', body: { idempotency_key: chave, modo: 'retirada', cliente_id: c.cliente_id || undefined, cliente_nome: c.cliente_nome || undefined, saidas: [],
+      entradas: [{ codigo: c.codigo, tipo: c.tipo, bar: nao ? '' : Number(bar), nao_aferido: nao, motivo, condicao_op: f.avaria.checked ? 'bloqueado_inspecao' : '' }] } });
+    toast(`${c.codigo} recebido.`, 'ok');
+    S.cilData = await api('/api/cilindros/matriz').catch(() => S.cilData);
+    if (prox) { carregar(S.aba).catch(() => {}); return receberMedir(prox); }
+    fecharModal(); await carregar(S.aba);
+  } catch (e) { bt.disabled = false; toast(e.message, 'err'); }
+}
 async function filtrarCentralDono(papel) {
   S.centralDono = papel;
   try {
@@ -2629,11 +2717,11 @@ function atalhosDoDia() {
   const f = S.eu?.funcao;
   const nova = [`iniciarFluxo('entrega',{tem_gas:true,canal:'rota'})`, IC.out, 'Nova OS · Cilindro / Gás', 'pri'];
   const lista = ['vendas', 'comercial'].includes(f)
-    ? [nova, [`S.prodSub='orcamento';ir('producao','orcamento')`, IC.cat, 'Montar orçamento de balão', 'pri'], [`abrirModalNovoCliente()`, IC.cli, 'Novo cliente', '']]
+    ? [nova, [`S.prodSub='orcamento';ir('producao','orcamento')`, IC.cat, 'Montar orçamento de balão', 'pri'], [`abrirAndamento()`, IC.gv, 'Pedidos em andamento', '']]
     : ['estoque', 'operacao'].includes(f)
       ? [nova, [`abrirModalEncherPequenos()`, IC.cil, 'Encher cilindro', ''], [`abrirModalCargaFornecedor()`, IC.in, 'Chegou carga do fornecedor', '']]
       : f === 'coordenacao'
-        ? [nova, [`S.notasFiltro='todas';S.modoMotorista=false;ir('rotas','notas')`, IC.cil, 'Cilindros com clientes', ''], [`S.ctrSit='atrasado';ir('clientes','contratos')`, IC.cli, 'Diárias a cobrar', '']]
+        ? [nova, [`S.notasFiltro='todas';S.modoMotorista=false;ir('rotas','notas')`, IC.cil, 'Cilindros com clientes', ''], [`irDiarias()`, IC.cli, 'Diárias a cobrar', '']]
         : [];
   if (!lista.length) return '';
   return `<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:14px">${lista.map(([go, ic, t, c]) => `<button class="btn ${c}" onclick="${go}">${ic} ${t}</button>`).join('')}</div>`;
@@ -2697,6 +2785,7 @@ async function executarAcaoCentral(itemId) {
   const it = (S.centralData?.itens || []).find((x) => x.id === itemId);
   if (!it) return;
   const r = it.ref || {};
+  if (it.acao === 'abrir_os') return abrirOS(r.os_id);
   if (it.acao === 'abrir_rota') return ir('rotas', 'dia');
   if (it.acao === 'resolver_cliente') return resolverCliente(r.cliente_id);
   if (it.acao === 'separar_cilindro') return separarCilindro(r.parada_id, r.os_numero, r.tamanho);
@@ -2704,7 +2793,7 @@ async function executarAcaoCentral(itemId) {
   if (it.acao === 'cobrar_assinatura') return enviarCtr(r.contrato_id);
   if (it.acao === 'contato_venda') return contatoVenda(r);
   if (it.acao === 'abrir_notas') { S.notasFiltro = r.filtro || 'resolver'; S.modoMotorista = false; return ir('rotas', 'notas'); }
-  if (it.acao === 'receber_medir') return iniciarFluxo('retirada', { cilindro_retorno: r.codigo || it.cilindro_codigo });
+  if (it.acao === 'receber_medir') return receberMedir(r.codigo || it.cilindro_codigo);
   if (it.acao === 'conferir_manometro') return abrirModalLocalizar(r.codigo || it.cilindro_codigo);
   if (it.acao === 'carga_fornecedor') return abrirModalCargaFornecedor();
   if (it.acao === 'encher') {
@@ -2715,7 +2804,7 @@ async function executarAcaoCentral(itemId) {
   if (it.acao === 'abrir_contrato') return r.contrato_id ? abrirContrato(r.contrato_id) : ir('clientes', 'contratos');
   if (it.acao === 'agendar_retirada') return mandarRecolhimentoParaEsteira(r.cliente_id, r.codigo || it.cilindro_codigo, 'retirada');
   if (it.acao === 'abrir_caca') { if (r.aba_caca) S.cacaTab = r.aba_caca; return ir('cilindros', 'caca'); }
-  if (it.acao === 'ver_diarias') { S.ctrSit = 'atrasado'; return ir('clientes', 'contratos'); }
+  if (it.acao === 'ver_diarias') return irDiarias();
   if (it.acao === 'abrir_auditoria') return ir('gestao', 'auditoria');
   if (it.acao === 'decidir_prorrogacao') return decidirProrrogacaoRapida(r.pedido_id, it.titulo);
   if (it.acao === 'whatsapp') {
@@ -4596,7 +4685,7 @@ async function cancelarParadaRota(id, ref) {
   await mudarStatusParada(id, 'cancelado');
 }
 async function marcarOcorrencia(id) {
-  const m = await pedirConfirmacao({ titulo: 'Por que não foi atendida?', botao: 'Registrar ocorrência', campo: { label: 'Motivo (volta para Aguardando saída como Reagendar)', obrigatorio: true, placeholder: 'Ex.: Local fechado, cliente ausente' } });
+  const m = await pedirConfirmacao({ titulo: 'Por que não foi atendida?', botao: 'Registrar ocorrência', campo: { label: 'Motivo (volta para Aguardando saída como Reagendar)', obrigatorio: true, opcoes: ['Cliente ausente', 'Local fechado', 'Endereço não localizado', 'Cliente pediu outro dia', 'Cliente recusou'], placeholder: 'Toque em um motivo ou escreva' } });
   if (!m) return;
   try { await api(`/api/logistica/${id}`, { method: 'POST', body: { status: 'frustrado', ocorrencia: m } }); await carregar('rotas'); toast('Marcada como não atendida para reagendamento.', 'ok'); } catch (e) { toast(e.message, 'err'); }
 }
@@ -5007,7 +5096,7 @@ function renderRowsOS(itens) {
       </div>
       <div class="row" style="gap:6px">
         ${o.parada_id && o.tem_foto_comprovante ? `<button class="btn xs" onclick="verFotoParada(${o.parada_id})">Ver foto</button>` : ''}
-        ${o.parada_id && ['aberta', 'em_rota'].includes(o.status) ? `<button class="btn xs pri" onclick="ir('rotas','dia')">Ver na rota</button>` : ''}
+        <button class="btn xs pri" onclick="abrirOS(${Number(o.id)})">Abrir OS</button>
         ${(o.cilindros || [])[0] ? `<button class="btn xs ghost" onclick="abrirCilindro('${escJs(o.cilindros[0])}')">${esc(o.cilindros[0])}</button>` : ''}
       </div>
     </div>`;
@@ -5059,7 +5148,7 @@ function telaCacaCilindros() {
         <div class="kpi-v" style="color:${r.caminhao_qtd ? 'var(--warn)' : 'var(--ok)'}">${r.caminhao_qtd || 0}</div>
         <div class="kpi-s">Mais de 24h úteis em transporte</div>
       </button>
-      <button class="kpi-cell" onclick="S.ctrSit='atrasado';ir('clientes','contratos')">
+      <button class="kpi-cell" onclick="irDiarias()">
         <div class="kpi-l">Diárias pendentes</div>
         <div class="kpi-v" style="color:${r.diarias_pendentes_valor ? 'var(--warn)' : 'var(--ok)'}">${brl(r.diarias_pendentes_valor || 0)}</div>
         <div class="kpi-s">Saldo destes cilindros</div>
@@ -5119,7 +5208,7 @@ function telaCacaCilindros() {
         </div>
         <div class="row" style="gap:5px">
           ${c.direcao === 'voltando_sem_medir' && (S.eu?.gestao || ['estoque', 'operacao'].includes(S.eu?.funcao))
-            ? `<button class="btn xs pri" onclick="iniciarFluxo('retirada',{cilindro_retorno:'${escJs(c.codigo)}'})">Receber e medir</button>`
+            ? `<button class="btn xs pri" onclick="receberMedir('${escJs(c.codigo)}')">Receber e medir</button>`
             : `<button class="btn xs pri" onclick="ir('rotas','dia')">Abrir rota</button>`}
         </div>
       </div>`).join('') || `<div class="empty"><b>Nenhum cilindro parado no caminhão</b></div>`) : ''}
@@ -5271,7 +5360,7 @@ async function abrirCilindro(codigo, opts = {}) {
     else if (c.localizacao === 'em_conferencia' && podeEstoque) acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();abrirModalLocalizar('${escJs(c.codigo)}')">Conferir manômetro e classificar →</button>`;
     else if (bloqManut && podeEstoque) acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();abrirModalInspecao('${escJs(c.codigo)}')">Registrar inspeção / liberação →</button>`;
     else if (c.localizacao === 'no_fornecedor' && podeEstoque) acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();abrirModalCargaFornecedor('${escJs(c.codigo)}')">Confirmar retorno do fornecedor →</button>`;
-    else if (c.localizacao === 'em_transporte' && c.situacao_com === 'aguardando_retirada' && podeEstoque) acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();iniciarFluxo('retirada',{cilindro_retorno:'${escJs(c.codigo)}'})">Receber e medir manômetro →</button>`;
+    else if (c.localizacao === 'em_transporte' && c.situacao_com === 'aguardando_retirada' && podeEstoque) acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="receberMedir('${escJs(c.codigo)}')">Receber e medir</button>`;
     else if (c.localizacao === 'em_transporte' || c.situacao_com === 'reservado') acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();ir('rotas','dia')">Abrir Rotas do dia →</button>`;
     else if (ehCascoCliente && c.localizacao === 'na_play' && ['cheio', 'parcial'].includes(c.condicao_op) && podeCriarOS) acaoPrincipal = `<button class="btn pri lg" style="width:100%" onclick="fecharModal();iniciarFluxo('enchimento',{enchEtapa:'devolver',cliente_id:${Number(c.dono_cliente_id || 0)},cilindro_saida:'${escJs(c.codigo)}'})">Devolver casco cheio ao cliente →</button>`;
     else if (c.localizacao === 'na_play' && c.condicao_op === 'cheio' && podeCriarOS) acaoPrincipal = `<div class="grid ${podeEstoque ? 'g2' : ''}"><button class="btn pri lg" onclick="fecharModal();iniciarFluxo('entrega',{cilindro_saida:'${escJs(c.codigo)}'})">Entregar →</button>${podeEstoque ? `<button class="btn lg" onclick="fecharModal();abrirModalUsoInterno('${escJs(c.codigo)}')">Uso Interno</button>` : ''}</div>`;
@@ -5549,7 +5638,7 @@ function renderCliRows(arg = null) {
 
 async function abrirCliente(id) {
   try {
-    const d = await api(`/api/clientes-custodia/${id}`), c = d.cliente;
+    const [d, and] = await Promise.all([api(`/api/clientes-custodia/${id}`), api(`/api/os/andamento?cliente_id=${Number(id)}`).catch(() => ({ itens: [] }))]), c = d.cliente;
     abrirModal(`
       <div class="dh"><div><div class="row" style="gap:8px"><h3>${esc(c.nome)}</h3>${badgeRegimeCliente(c.regime_cilindros, true)}</div><div class="small">${esc(c.documento || 'Sem CPF/CNPJ')} · ${esc(c.whatsapp || c.telefone || 'Sem telefone')}${c.representante ? ' · Resp.: ' + esc(c.representante) : ''}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
       <div class="db">
@@ -5564,6 +5653,7 @@ async function abrirCliente(id) {
           <button class="btn sm" onclick="fecharModal();abrirNovoContrato(${c.id})">+ Contrato</button>
           <button class="btn sm ghost" onclick="abrirModalNovoCliente(${c.id})">Editar</button>
         </div>
+        ${(and.itens || []).length ? `<div class="small" style="font-weight:700;text-transform:uppercase;margin-bottom:6px">Pedidos em andamento (${and.itens.length})</div>${linhasAndamento(and.itens, false)}<div class="sep"></div>` : ''}
         <div class="small" style="font-weight:700;text-transform:uppercase;margin-bottom:6px">Cilindros em custódia (${(c.cilindros_lista || []).length})</div>
         ${(c.cilindros_lista || []).map((x) => `<div class="item-row click" style="padding:8px 0" onclick="abrirCilindro('${escJs(x.codigo)}',{sub:true})">
           <span><b class="mono">${esc(x.codigo)}</b> · ${esc(x.tipo_nome)} (${x.dias_posse}d)</span>
@@ -5783,7 +5873,7 @@ function telaContratosLista() {
           </div>
         </div>`).join('')}
       </div>` : ''}
-      <div style="margin-top:14px">
+      <div style="margin-top:14px" id="diarias-lista">
         <div class="between" style="margin-bottom:8px"><b>Diárias e cobranças de atraso</b><span class="small">Conta corrente por cilindro vencido</span></div>
         ${telaDiariasLista()}
       </div>

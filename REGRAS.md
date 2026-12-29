@@ -155,3 +155,10 @@ Pedido do Jow: "pensa no negócio e como melhorar os fluxos, fluido, seguro e f�
 
 - Usar os nomes que a equipe já conhece: **Entrega, Troca, Retirada, Enchimento; Entrega Play, Loja (Balcão), Uber / App**. Não renomear sem o Jow pedir.
 - Linguagem profissional e direta. Sem gíria nem frase de conversa em botão, título ou aviso.
+
+## 18. Onde está o pedido (29/12/2026)
+
+- Toda OS mostra **etapa, responsável e o que falta**, com a mesma regra na ficha, na busca, nos pedidos em andamento e na fila "Hoje" (`situacaoOS` em `src/os.js`).
+- OS fora do prazo cobra **quem está com a etapa parada**, não sempre o motorista. Atraso em personalização ou montagem vai para a coordenação.
+- Vendas acompanha os pedidos sem depender da expedição e informa o cliente com mensagem pronta.
+- Cilindro que voltou no caminhão: o estoque informa só a leitura. Cilindro de parada ainda em rota não é oferecido como próximo.

@@ -327,6 +327,8 @@ async function rotear(req, env) {
     ['POST', /^\/api\/os\/unificada$/, () => Cat.abrirOSUnificada(env, u, b, { origin: url.origin })],
 
     // 7. Indicadores de utilização dos ativos, OS/SLA, Caça-cilindros, Central Hoje, equipe e auditoria
+    ['GET', /^\/api\/os\/andamento$/, () => (!u.gestao && ['motorista', 'entrega'].includes(u.funcao) ? soGestao(u, () => null) : OS.pedidosEmAndamento(env, q))],
+    ['GET', /^\/api\/os\/(\d+)$/, (id) => (!u.gestao && ['motorista', 'entrega'].includes(u.funcao) ? soGestao(u, () => null) : OS.fichaOS(env, id))],
     ['GET', /^\/api\/os$/, () => OS.listarOS(env, u, q)],
     ['GET', /^\/api\/os\/indicadores$/, () => OS.indicadoresOS(env, u, q)],
     ['GET', /^\/api\/notas$/, () => Notas.listarNotas(env, u)],
@@ -451,6 +453,8 @@ async function buscarGlobal(env, u, q) {
           ORDER BY id DESC LIMIT 6
         `).bind(t, t, t, t).all().catch(() => ({ results: [] })),
   ]);
+  const sits = await OS.situacoesPorId(env, (ords.results || []).map((o) => Number(o.id)));
+  for (const o of (ords.results || [])) o.situacao = sits.get(Number(o.id));
   return {
     cilindros: cils.results || [],
     clientes: clis || [],

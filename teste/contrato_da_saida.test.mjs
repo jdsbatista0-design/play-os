@@ -177,3 +177,20 @@ test('Provas da assinatura: local, envio e abertura entram no código, ficam for
   await c.env.DB.prepare(`UPDATE contrato_assinaturas SET evidencias = replace(evidencias, '-25.48', '-23.55')`).run();
   assert.equal((await Ctr.conferirAssinaturas(c.env, ct.id))[0].integra, false, 'trocar o local aparece');
 });
+
+test('OS: a etapa e o responsável acompanham o pedido, e o atraso cobra quem está com a etapa parada', async () => {
+  const { fichaOS, pedidosEmAndamento } = await import('../src/os.js');
+  const c = await cenario(), p = await abrirOS(c), os = await linha(c, `SELECT os_id id FROM rotas_paradas WHERE id = ?`, p.id);
+  const s = async () => (await fichaOS(c.env, os.id)).os.situacao;
+  assert.equal((await s()).papel, 'estoque');
+  await c.env.DB.prepare(`UPDATE ordens_servico SET aberta_em = '2026-01-05 12:00:00' WHERE id = ?`).bind(os.id).run();
+  const atraso = async () => (await centralHoje(c.env, c.us.gestao)).itens.filter((i) => i.ref?.parada_id === p.id && ['os_atrasada', 'separar_cilindro'].includes(i.tipo));
+  let a = await atraso();
+  assert.equal(a.length, 1, 'uma linha só por pedido'); assert.equal(a[0].dono_papel, 'estoque');
+  const ct = (await separar(c, p.id, 0)).contrato_saida.contrato;
+  assert.equal((await s()).etapa, 'Aguardando assinatura'); assert.equal((await atraso())[0].dono_papel, 'vendas');
+  await assinar(c.env, ct.token, ACEITE);
+  assert.equal((await s()).etapa, 'Pronta para sair'); assert.equal((await atraso())[0].dono_papel, 'motorista');
+  assert.equal((await pedidosEmAndamento(c.env)).itens.length, 1);
+  assert.deepEqual((await fichaOS(c.env, os.id)).passos.map((x) => x.feito), [true, true, true, false, false]);
+});

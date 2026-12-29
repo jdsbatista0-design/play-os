@@ -2,6 +2,7 @@
 import { Erro, params } from './util.js';
 import { registrar, pode } from './acesso.js';
 import { voltaEm } from './notas.js';
+import { sqlContratoDaSaida } from './contratos.js';
 import {
   hojeBR, somarDias, diasEntre, num, round2,
   prazoComodato, contaCorrenteDiaria, horasUteisEntre, parseTsUtc, situacaoTeste,
@@ -161,6 +162,76 @@ export async function listarOS(env, u, q = null) {
     total: contRows.reduce((s, x) => s + (Number(x.n) || 0), 0),
   };
   return { itens, contadores: cont };
+}
+
+// Onde a OS está, com quem, e o que falta. Uma regra só para a ficha, a busca, a lista e a fila "Hoje".
+export function situacaoOS(o) {
+  const r = (etapa, papel, falta, acao = '') => ({ etapa, papel, papel_nome: ROTULO_PAPEL[papel] || '', falta, acao });
+  if (o.status === 'cancelada') return r('Cancelada', '', '');
+  if (o.status === 'concluida') return r(o.tipo === 'retirada' ? 'Retirada concluída' : 'Entregue', '', '');
+  const mod = o.modalidade || o.modalidade_expedicao || 'entrega_play';
+  if (o.parada_status === 'em_rota') return mod === 'uber_app' ? r('Com o entregador do aplicativo', 'coordenacao', 'Confirmar a entrega', 'expedicao') : r('Em rota', 'motorista', 'Concluir no cliente', 'expedicao');
+  const temGas = (o.escopo || 'gas') !== 'decoracao', sai = o.tipo !== 'retirada';
+  if (sai && temGas && !o.cil_entrega) return r('Em separação', 'estoque', 'Separar o cilindro', 'separar');
+  if (sai && o.producao_id) {
+    if (o.pendencia_motivo) return r('Parada na produção', 'vendas', o.pendencia_motivo, 'producao');
+    if (o.status_separacao !== 'concluido') return r('Em separação', 'estoque', 'Separar os itens do balão', 'producao');
+    if (!['nao_aplica', 'concluido'].includes(o.status_personalizacao)) return r('Na personalização', 'personalizacao', 'Concluir a personalização', 'producao');
+    if (o.status_montagem !== 'concluido') return r('Na montagem', 'montagem', 'Concluir a montagem', 'producao');
+  }
+  if (sai && temGas && (!o.cil_propriedade || o.cil_propriedade === 'play') && !o.contrato_assinado_em) return r('Aguardando assinatura', 'vendas', 'Cliente assinar o contrato', 'contrato');
+  if (o.parada_status === 'frustrado') return r('Não atendida', 'coordenacao', o.ocorrencia ? `Reagendar. Motivo: ${o.ocorrencia}` : 'Reagendar com o cliente', 'expedicao');
+  if (!sai) return r('Retirada programada', o.canal === 'balcao' ? 'estoque' : 'motorista', 'Retirar no cliente', 'expedicao');
+  if (mod === 'retirada_loja') return r('Pronta na loja', 'estoque', 'Cliente retirar no balcão', 'expedicao');
+  if (mod === 'uber_app') return r('Pronta para despacho', 'estoque', 'Despachar pelo aplicativo', 'expedicao');
+  return r('Pronta para sair', 'motorista', 'Iniciar a entrega', 'expedicao');
+}
+
+async function linhasOS(env, onde, vals = []) {
+  return (await env.DB.prepare(`
+    SELECT o.id, o.numero, o.tipo, o.canal, o.status, o.escopo, o.pedido_gestor, o.cliente_id, o.parada_id, o.aberta_em, o.concluida_em, o.cancelada_em, o.motivo_cancelamento,
+      o.modalidade_expedicao, o.decoracao_resumo, COALESCE(o.obs, rp.obs) obs, cl.nome cliente_nome, COALESCE(cl.whatsapp, cl.telefone) telefone, ua.nome aberta_por_nome, uc.nome concluida_por_nome,
+      rp.status parada_status, rp.modalidade, rp.data_programada, rp.hora_programada, rp.ocorrencia, rp.saiu_em, rp.capacidade_solicitada, rp.evidencia,
+      ce.codigo cil_entrega, ce.propriedade cil_propriedade, cr.codigo cil_retorno, ct.id contrato_id, ct.codigo contrato_codigo, ct.enviado_em contrato_enviado_em, ${sqlContratoDaSaida('rp')},
+      opd.id producao_id, opd.status_separacao, opd.status_personalizacao, opd.status_montagem, opd.pendencia_motivo, opd.separado_em, opd.personalizado_em, opd.montado_em
+    FROM ordens_servico o
+    LEFT JOIN clientes cl ON cl.id = o.cliente_id
+    LEFT JOIN usuarios ua ON ua.id = o.aberta_por LEFT JOIN usuarios uc ON uc.id = o.concluida_por
+    LEFT JOIN rotas_paradas rp ON rp.id = o.parada_id
+    LEFT JOIN cilindros ce ON ce.id = rp.cilindro_entrega_id LEFT JOIN cilindros cr ON cr.id = rp.cilindro_recolha_id
+    LEFT JOIN contratos ct ON ct.id = rp.contrato_id
+    LEFT JOIN os_producao opd ON opd.os_id = o.id
+    WHERE ${onde}
+  `).bind(...vals).all()).results.map((o) => ({ ...o, situacao: situacaoOS(o) }));
+}
+
+// Pedidos em andamento (todos, ou de um cliente), do mais antigo para o mais novo.
+export async function pedidosEmAndamento(env, q = null) {
+  const cli = Number(q?.get('cliente_id')) || 0;
+  return { itens: await linhasOS(env, `o.status IN ('aberta','em_rota') ${cli ? 'AND o.cliente_id = ?' : ''} ORDER BY COALESCE(rp.data_programada, substr(o.aberta_em,1,10)), o.id LIMIT 200`, cli ? [cli] : []) };
+}
+
+export async function situacoesPorId(env, ids) {
+  if (!ids.length) return new Map();
+  return new Map((await linhasOS(env, `o.id IN (${ids.map(() => '?').join(',')})`, ids)).map((o) => [Number(o.id), o.situacao]));
+}
+
+// Ficha da OS: a linha do tempo inteira do pedido.
+export async function fichaOS(env, id) {
+  const o = (await linhasOS(env, 'o.id = ?', [Number(id)]))[0];
+  if (!o) throw new Erro(404, 'Ordem de serviço não encontrada.');
+  const temGas = (o.escopo || 'gas') !== 'decoracao', sai = o.tipo !== 'retirada', fim = o.status === 'concluida';
+  const p = [{ nome: 'OS aberta', feito: true, em: o.aberta_em, det: o.aberta_por_nome || '' }];
+  if (sai && temGas) p.push({ nome: 'Cilindro separado', feito: !!o.cil_entrega || fim, det: o.cil_entrega || '' });
+  if (o.producao_id) {
+    p.push({ nome: 'Itens do balão separados', feito: o.status_separacao === 'concluido', em: o.separado_em });
+    if (o.status_personalizacao !== 'nao_aplica') p.push({ nome: 'Personalização', feito: o.status_personalizacao === 'concluido', em: o.personalizado_em });
+    p.push({ nome: 'Montagem', feito: o.status_montagem === 'concluido', em: o.montado_em });
+  }
+  if (sai && temGas && (!o.cil_propriedade || o.cil_propriedade === 'play') && (!fim || o.contrato_id)) p.push({ nome: 'Contrato assinado', feito: !!o.contrato_assinado_em, em: o.contrato_assinado_em, det: o.contrato_codigo || '' });
+  if (o.canal === 'rota' && (o.modalidade || o.modalidade_expedicao) !== 'retirada_loja') p.push({ nome: 'Saiu para a rota', feito: !!o.saiu_em || o.parada_status === 'em_rota' || fim, em: o.saiu_em });
+  p.push({ nome: sai ? 'Entregue ao cliente' : 'Cilindro retirado', feito: fim, em: o.concluida_em, det: fim ? (o.concluida_por_nome || '') : '' });
+  return { os: o, passos: p };
 }
 
 // ---------- 5.2 TMA E SLA EM HORAS ÚTEIS ----------
@@ -701,6 +772,8 @@ export async function centralHoje(env, u, q = null, opc = {}) {
     }
   }
 
+  const tempoUtil = (h) => (h >= 24 ? `${Math.floor(h / 24)} ${Math.floor(h / 24) === 1 ? 'dia útil' : 'dias úteis'}` : `${Math.max(1, Math.round(h))}h úteis`);
+  const sitAtrasadas = await situacoesPorId(env, (indOs.abertas_atrasadas || []).map((o) => Number(o.id)));
   const itens = [];
   const addItem = (it) => {
     itens.push({
@@ -711,18 +784,23 @@ export async function centralHoje(env, u, q = null, opc = {}) {
   };
 
   // ===== NÍVEL 1: AGORA =====
+  // Dono da OS atrasada: quem está com a etapa parada, não sempre o motorista. Produção não tem esta tela; a coordenação cobra.
+  const comDonoAtraso = new Set();
   for (const o of (indOs.abertas_atrasadas || [])) {
+    const sit = sitAtrasadas.get(Number(o.id));
+    const papel = ['personalizacao', 'montagem'].includes(sit?.papel) ? 'coordenacao' : (sit?.papel || 'motorista');
+    if (o.parada_id) comDonoAtraso.add(Number(o.parada_id));
     addItem({
       id: `os-atr-${o.id}`,
       nivel: 'agora',
       tipo: 'os_atrasada',
-      dono_papel: 'motorista',
+      dono_papel: papel,
       titulo: `${o.numero} fora do prazo para ${o.cliente_nome || 'cliente'}`,
-      detalhe: `${o.tipo} aberta há ${o.horas_uteis}h úteis (meta ${o.meta_horas}h)${o.pedido_gestor ? ` · pedido ${o.pedido_gestor}` : ''}`,
+      detalhe: `${sit?.etapa || 'Aberta'}: ${sit?.falta || 'verificar'} · aberta há ${tempoUtil(o.horas_uteis)}${o.pedido_gestor ? ` · pedido ${o.pedido_gestor}` : ''}`,
       dias: Math.ceil(o.horas_uteis / 24),
       valor_reais: 0,
-      acao: 'abrir_rota',
-      acao_label: 'Abrir rota',
+      acao: 'abrir_os',
+      acao_label: 'Abrir OS',
       ref: { os_id: o.id, parada_id: o.parada_id },
     });
   }
@@ -734,7 +812,7 @@ export async function centralHoje(env, u, q = null, opc = {}) {
       nivel: 'agora',
       tipo: 'parado_caminhao',
       dono_papel: voltando ? 'estoque' : 'motorista',
-      titulo: `${c.codigo} (${c.tipo_nome}) no caminhão há ${c.horas_uteis}h úteis`,
+      titulo: `${c.codigo} (${c.tipo_nome}) no caminhão há ${tempoUtil(c.horas_uteis)}`,
       detalhe: voltando
         ? `Voltando de ${c.cliente_nome || 'cliente'} sem medição${c.os_numero ? ` · ${c.os_numero}` : ''}`
         : `Indo para ${c.cliente_nome || 'cliente'} sem confirmação${c.os_numero ? ` · ${c.os_numero}` : ''}`,
@@ -812,7 +890,7 @@ export async function centralHoje(env, u, q = null, opc = {}) {
       titulo: mot ? `Retirar ${cods} de ${g.cliente_nome}`
         : g.papel === 'gestao' ? `${g.cliente_nome} não responde: ${g.contatos} contatos sem retorno`
           : `${g.cliente_nome}: ${g.itens.length === 1 ? 'cilindro vencido' : `${g.itens.length} cilindros vencidos`}`,
-      detalhe: `${cods} · até ${g.maxDias} dia(s) de atraso · diárias R$ ${g.saldo.toFixed(2).replace('.', ',')}`,
+      detalhe: `${cods} · até ${g.maxDias} ${g.maxDias === 1 ? 'dia' : 'dias'} de atraso · diárias R$ ${g.saldo.toFixed(2).replace('.', ',')}`,
       dias: g.maxDias,
       valor_reais: g.saldo,
       acao: mot ? 'abrir_rota' : 'resolver_cliente',
@@ -823,6 +901,7 @@ export async function centralHoje(env, u, q = null, opc = {}) {
 
   // Estoque: o que precisa sair separado
   for (const r of (lote[8]?.results || [])) {
+    if (comDonoAtraso.has(Number(r.id))) continue; // já está na fila como OS fora do prazo
     const ehHoje = !r.data_programada || r.data_programada <= hoje;
     addItem({
       id: `sep-${r.id}`, nivel: ehHoje ? 'agora' : 'hoje', tipo: 'separar_cilindro', dono_papel: 'estoque',
@@ -901,7 +980,7 @@ export async function centralHoje(env, u, q = null, opc = {}) {
       tipo: 'diaria_devolvido',
       dono_papel: 'coordenacao',
       titulo: `Cobrar diária de ${d.cliente_nome} (${d.cilindro_codigo})`,
-      detalhe: `Devolvido com ${d.cc.diasAtraso}d de atraso · saldo R$ ${d.cc.saldo.toFixed(2).replace('.', ',')}`,
+      detalhe: `Devolvido com ${d.cc.diasAtraso} ${d.cc.diasAtraso === 1 ? 'dia' : 'dias'} de atraso · saldo R$ ${d.cc.saldo.toFixed(2).replace('.', ',')}`,
       dias: d.cc.diasAtraso,
       valor_reais: d.cc.saldo,
       cilindro_codigo: d.cilindro_codigo,
@@ -921,12 +1000,12 @@ export async function centralHoje(env, u, q = null, opc = {}) {
         tipo: 'extraviado_cliente',
         dono_papel: 'gestao',
         titulo: `${p.codigo} extraviado com ${p.ultimo_cliente_nome}`,
-        detalhe: `Há ${p.dias_sem_noticia}d sem notícia${p.saldo_diarias > 0 ? ` · diárias até extravio: R$ ${p.saldo_diarias.toFixed(2).replace('.', ',')}` : ''} — decidir localizar ou cobrar reposição`,
+        detalhe: `${p.dias_sem_noticia > 0 ? `Sem notícia há ${p.dias_sem_noticia} ${p.dias_sem_noticia === 1 ? 'dia' : 'dias'}` : 'Registrado hoje'}${p.saldo_diarias > 0 ? ` · diárias até extravio: R$ ${p.saldo_diarias.toFixed(2).replace('.', ',')}` : ''} · decidir entre localizar e cobrar a reposição`,
         dias: p.dias_sem_noticia,
         valor_reais: p.saldo_diarias,
         cilindro_codigo: p.codigo,
         acao: 'abrir_caca',
-        acao_label: 'Abrir no Caça',
+        acao_label: 'Abrir Caça-cilindros',
         ref: { cilindro_id: p.cilindro_id, codigo: p.codigo, cliente_id: p.ultimo_cliente_id, aba_caca: 'perdidos' },
       });
     } else {
@@ -940,12 +1019,12 @@ export async function centralHoje(env, u, q = null, opc = {}) {
       nivel: 'hoje',
       tipo: 'perdidos_sem_cliente',
       dono_papel: 'estoque',
-      titulo: `${perdidosSemCliente.length} cilindro(s) sem localização e sem cliente`,
+      titulo: `${perdidosSemCliente.length} ${perdidosSemCliente.length === 1 ? 'cilindro' : 'cilindros'} sem localização e sem cliente`,
       detalhe: `Localizar no galpão ou conferir no inventário`,
       dias: perdidosSemCliente[0]?.dias_sem_noticia || 1,
       valor_reais: 0,
       acao: 'abrir_caca',
-      acao_label: 'Abrir no Caça',
+      acao_label: 'Abrir Caça-cilindros',
       ref: { aba_caca: 'perdidos' },
     });
   }
@@ -993,8 +1072,8 @@ export async function centralHoje(env, u, q = null, opc = {}) {
       nivel: 'hoje',
       tipo: 'acesso_bloqueado',
       dono_papel: 'gestao',
-      titulo: `${bloqueados.length} ação(ões) bloqueada(s) pelo sistema nos últimos 7 dias`,
-      detalhe: `Último: ${bloqueados[0].usuario_nome || 'Usuário'} em ${bloqueados[0].alvo || 'sistema'}`,
+      titulo: `${bloqueados.length} ${bloqueados.length === 1 ? 'tentativa bloqueada' : 'tentativas bloqueadas'} por falta de permissão em 7 dias`,
+      detalhe: `Última: ${bloqueados[0].usuario_nome || 'Usuário'}`,
       dias: 1,
       valor_reais: 0,
       acao: 'abrir_auditoria',
