@@ -1104,8 +1104,7 @@ export async function listarLogistica(env, u, q) {
       ce.codigo cil_entrega_codigo, ce.tipo cil_entrega_tipo,
       cr.codigo cil_recolha_codigo, cr.tipo cil_recolha_tipo,
       ct.codigo contrato_codigo, ct.status contrato_status, ct.token contrato_token, ce.propriedade cil_entrega_propriedade, r.regulador,
-      CASE WHEN ct.assinado_em IS NOT NULL AND ct.status NOT IN ('arquivado','cancelado') AND (r.status = 'concluido' OR (ct.data_devolucao >= date('now','-3 hours')
-        AND (ct.contrato_mae = 1 OR EXISTS (SELECT 1 FROM contrato_cilindros cc WHERE cc.contrato_id = ct.id AND cc.cilindro_id = r.cilindro_entrega_id AND cc.papel = 'ativo')))) THEN ct.assinado_em END contrato_assinado_em,
+      ${Ctr.sqlContratoDaSaida('r')},
       opd.id producao_id, opd.titulo producao_titulo, opd.instrucoes_montagem producao_briefing,
       opd.status_separacao, opd.status_personalizacao, opd.status_montagem, opd.precisa_personalizacao
     FROM rotas_paradas r

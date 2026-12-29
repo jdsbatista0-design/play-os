@@ -5,7 +5,7 @@ import pagina from './pagina.html';
 import qrcodeJs from './dab301aca62a102889f05980c3e91ace66a60192-qrcode.txt';
 import logoPng from './d6b0bbb8c3bf3018877f56d4aa5cfdbc05009cde-logo.png';
 import { garantirEsquema } from './esquema.js';
-import { garantirAdmin, entrar, sair, usuarioDaRequisicao, cookieSessao, cookieApagar, hashSenha, registrar, tokenAleatorio, FUNCOES } from './acesso.js';
+import { garantirAdmin, entrar, sair, usuarioDaRequisicao, cookieSessao, cookieApagar, hashSenha, registrar, tokenAleatorio, FUNCOES, pode } from './acesso.js';
 import * as Cil from './cilindros.js';
 import * as Ops from './operacoes.js';
 import * as Cli from './clientes_custodia.js';

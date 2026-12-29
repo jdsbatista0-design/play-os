@@ -130,3 +130,19 @@ Pedido do Jow: "pensa no negócio e como melhorar os fluxos, fluido, seguro e f�
 - 06/12/2026 — Decisões do Jow: (1) nenhuma migração altera a diária salva; (2) prazo termina em `recolhido_em` (dia da recolha); (3) ERP é o Gestor, nº do pedido obrigatório em entrega/troca (máx. 40 chars); (4) OS sequencial (`OS-00001`) para todo atendimento; (5) medir TMA e SLA de entrega/retirada em horas úteis (24h/48h); (6) criar Caça-cilindros; (7) tela inicial inteligente "Hoje" em 3 níveis com dono por item; (8) diária em conta corrente (`diarias_lancamentos`) e ambiente preview isolado (`DB_DEMO`).
 - Dez/2026 — Gestão do sistema detalhada em GESTAO.md (10 níveis).
 - Dez/2026 — Só cilindros e gás, sem decoração e sem Olist. 5 dias livres, R$ 30/dia, fim de semana passa para segunda. Gás medido no manômetro (bar). O gás que sobra é da Play. Tamanhos oficiais confirmados (0,5 · 1 · 1,5 · 2,2 · 2,8 · 5,3 · 7,8). Prorrogação, abono, data passada e encerramento com cilindro no cliente: só o Jow.
+
+## 16. Contrato do cilindro (29/12/2026, aguardando o Jow aprovar a publicação)
+
+- Quem abre a OS pede **tamanho e quantidade**. Quem escolhe o cilindro é o **estoque**, na separação.
+- Ao separar, o sistema gera o contrato com o código do cilindro, tamanho, série, regulador, valor de reposição, prazo e diária. Pedido com vários cilindros tem um contrato só.
+- Contrato só libera o cilindro **citado nele**. Contrato antigo, vencido ou de outro cilindro não serve. O contrato-mãe em vigor cobre todos. A regra vale para todos, inclusive a gestão, e fica no servidor.
+- Sem assinatura não sai em rota, não é entregue na loja nem despachado por Uber.
+- Trocou o cilindro antes de sair: o contrato anterior perde o efeito e nasce outro para assinar.
+- Para assinar: nome, CPF/CNPJ válido, desenho no quadro e leitura das orientações de segurança, que fazem parte do texto. Se o texto mudou depois que a página abriu, o cliente precisa ler de novo.
+- Cada assinatura fica guardada com o texto exato e um código de conferência. Não pode ser alterada nem apagada.
+- A diária cobrada é a do contrato assinado. O prazo nunca é menor que o do contrato.
+- Na entrega, quem recebe declara o que recebeu. Sem prova, inclusive no Uber, vira pendência da coordenação.
+- Valor de reposição do cilindro e do regulador: Central de Pricing, só a gestão.
+- Contrato não assinado que for excluído vira cancelado. Nada se apaga.
+- A minuta mais completa entra como modelo **não validado** e só vale depois que a gestão validar, com o aval do advogado.
+

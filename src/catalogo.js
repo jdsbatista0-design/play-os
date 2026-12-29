@@ -2112,57 +2112,29 @@ export async function abrirOSUnificada(env, u, b = {}, ctx = {}) {
   let gasResultado = null;
 
   if (temGas) {
-    if (canal === 'rota' || prepararNaProducao) {
-      const pRes = await Ops.criarParada(env, u, {
-        tipo: tipoGas,
-        escopo,
-        modalidade,
-        taxa_entrega: taxaEntrega,
-        aguardar_producao: Boolean(temDecoracao || prepararNaProducao),
-        cliente_id: clienteId,
-        pedido_gestor: pedidoGestor,
-        data_programada: dataEntrega,
-        hora_programada: horaEntrega,
-        motorista_id: b.motorista_id || null,
-        capacidade_solicitada: b.capacidade_solicitada || null,
-        cilindro_entrega: b.cilindro_entrega || b.cilindro_entrega_codigo || b.cilindro_entrega_id || null,
-        cilindro_recolha: b.cilindro_recolha || b.cilindro_recolha_codigo || b.cilindro_recolha_id || null,
-        contrato_id: b.contrato_id || null,
-        obs: limpo(b.obs),
-      });
-      gasResultado = pRes;
-      const primParada = Array.isArray(pRes?.paradas) ? pRes.paradas[0] : pRes;
-      paradaId = primParada?.id || null;
-      osId = primParada?.os_id || pRes?.os_id || null;
-      osNumero = primParada?.os_numero || pRes?.os_numero || null;
-    } else {
-      const cods = Array.isArray(b.cilindros_codigos) ? b.cilindros_codigos.filter(Boolean) : [];
-      if (cods.length) {
-        const lRes = await Ops.registrarOperacaoLote(env, u, {
-          tipo: tipoGas,
-          cliente_id: clienteId,
-          pedido_gestor: pedidoGestor,
-          cilindros: cods,
-          contrato_id: b.contrato_id || null,
-          obs: limpo(b.obs),
-        }, ctx);
-        gasResultado = lRes;
-        osId = lRes?.os?.id || lRes?.os_id || null;
-        osNumero = lRes?.os?.numero || lRes?.os_numero || null;
-      } else {
-        const osCriada = await OS.criarOS(env, {
-          tipo: tipoGas,
-          canal: 'balcao',
-          status: 'aberta',
-          cliente_id: clienteId,
-          pedido_gestor: pedidoGestor,
-          aberta_por: u.id,
-          obs: limpo(b.obs),
-        });
-        osId = osCriada.id;
-        osNumero = osCriada.numero;
-      }
-    }
+    // Gás sempre passa pela separação e pelo contrato, mesmo quando o cliente busca na loja.
+    const pRes = await Ops.criarParada(env, u, {
+      tipo: tipoGas,
+      escopo,
+      modalidade,
+      taxa_entrega: taxaEntrega,
+      aguardar_producao: Boolean(temDecoracao || prepararNaProducao),
+      cliente_id: clienteId,
+      pedido_gestor: pedidoGestor,
+      data_programada: dataEntrega,
+      hora_programada: horaEntrega,
+      motorista_id: b.motorista_id || null,
+      capacidade_solicitada: b.capacidade_solicitada || null,
+      cilindro_entrega: b.cilindro_entrega || b.cilindro_entrega_codigo || b.cilindro_entrega_id || null,
+      cilindro_recolha: b.cilindro_recolha || b.cilindro_recolha_codigo || b.cilindro_recolha_id || null,
+      contrato_id: b.contrato_id || null,
+      obs: limpo(b.obs),
+    });
+    gasResultado = pRes;
+    const primParada = Array.isArray(pRes?.paradas) ? pRes.paradas[0] : pRes;
+    paradaId = primParada?.id || null;
+    osId = primParada?.os_id || pRes?.os_id || null;
+    osNumero = primParada?.os_numero || pRes?.os_numero || null;
   } else {
     // Somente Balão Cheio / Decoração (entra em produção; ao concluir vai automaticamente p/ Expedição!)
     const osCriada = await OS.criarOS(env, {
@@ -2278,8 +2250,7 @@ export async function listarFilaProducao(env, u, q = null) {
       ce.codigo cilindro_codigo, ce.tipo cilindro_tipo, ce.numero_gravado cilindro_serie,
       ctip.nome cilindro_tipo_nome, ctip.m3 cilindro_m3,
       ct.codigo contrato_codigo, ct.status contrato_status,
-      CASE WHEN ct.assinado_em IS NOT NULL AND ct.status NOT IN ('arquivado','cancelado') AND (rp.status = 'concluido' OR (ct.data_devolucao >= date('now','-3 hours')
-        AND (ct.contrato_mae = 1 OR EXISTS (SELECT 1 FROM contrato_cilindros cc WHERE cc.contrato_id = ct.id AND cc.cilindro_id = rp.cilindro_entrega_id AND cc.papel = 'ativo')))) THEN ct.assinado_em END contrato_assinado_em,
+      ${Ctr.sqlContratoDaSaida('rp')},
       cm.altura_m modelo_altura_m, cm.largura_m modelo_largura_m
     FROM os_producao p
     JOIN ordens_servico o ON o.id = p.os_id

@@ -893,6 +893,10 @@ export async function buscarContratoAssinadoCliente(env, clienteId, contratoId =
   `).bind(Number(clienteId), naData, Number(cilindroId), Number(contratoId) || 0).first();
 }
 
+// O mesmo critério, para as listas: só mostra "assinado" quando o contrato vale para o cilindro separado.
+export const sqlContratoDaSaida = (r) => `CASE WHEN ct.assinado_em IS NOT NULL AND ct.status NOT IN ('arquivado','cancelado') AND (${r}.status = 'concluido' OR (ct.data_devolucao >= date('now','-3 hours')
+        AND (ct.contrato_mae = 1 OR EXISTS (SELECT 1 FROM contrato_cilindros cc WHERE cc.contrato_id = ct.id AND cc.cilindro_id = ${r}.cilindro_entrega_id AND cc.papel = 'ativo')))) THEN ct.assinado_em END contrato_assinado_em`;
+
 // Liga o contrato às saídas que ele cobre, e só a elas.
 async function ligarParadas(env, contratoId, clienteId, ehMae) {
   await env.DB.prepare(`
@@ -1019,6 +1023,8 @@ export async function conferirAssinaturas(env, contratoId) {
   const rows = (await env.DB.prepare(`SELECT * FROM contrato_assinaturas WHERE contrato_id = ? ORDER BY id DESC`).bind(Number(contratoId)).all()).results;
   return Promise.all(rows.map(async (a) => ({ ...a, integra: (await hashAssinatura({ ...a, codigo })) === a.hash })));
 }
+
+const horaBrasilia = (t) => new Date(`${String(t).replace(' ', 'T')}Z`).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
 
 function resumoDispositivo(ua) {
   const s = String(ua || '').trim();
@@ -1149,7 +1155,7 @@ export async function paginaPublica(env, token) {
         <div class="cert-grid">
           <div><span>Signatário</span><b>${esc(c.assinado_nome)}</b></div>
           <div><span>CPF / CNPJ</span><b>${esc(c.assinado_doc || '—')}</b></div>
-          <div><span>Data e hora (UTC)</span><b>${esc(c.assinado_em)}</b></div>
+          <div><span>Data e hora (Brasília)</span><b>${esc(horaBrasilia(c.assinado_em))}</b></div>
           <div><span>Endereço IP</span><b>${esc(c.assinado_ip || '—')}</b></div>
           <div><span>Dispositivo / Navegador</span><b>${esc(resumoDispositivo(c.assinado_ua))}</b></div>
           <div><span>Aceites obrigatórios</span><b>Cláusulas${c.aceite_entrega_tecnica ? ' + Manual e segurança ✓' : ' ✓'}</b></div>
@@ -1214,6 +1220,7 @@ export async function paginaPublica(env, token) {
     .kv{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:12px}.kv span{display:block;font-size:11px;color:#64748b;font-weight:700;text-transform:uppercase}.kv b{font-size:15px}
     .card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:16px;margin-bottom:14px}
     .itens{margin:0;padding-left:18px}.itens li{margin:6px 0}.itens span{color:#64748b;font-size:13px}.obs{font-size:12.5px;color:#475569}
+    @media(max-width:560px){table.chk-tbl th:nth-child(1),table.chk-tbl td:nth-child(1),table.chk-tbl th:nth-child(n+5),table.chk-tbl td:nth-child(n+5){display:none}}
     table.chk-tbl{width:100%;border-collapse:collapse;font-size:13.5px}
     table.chk-tbl th{text-align:left;font-size:11px;text-transform:uppercase;color:#64748b;padding:7px 8px;border-bottom:1.5px solid #e2e8f0}
     table.chk-tbl td{padding:8px;border-bottom:1px solid #f1f5f9;vertical-align:top}
