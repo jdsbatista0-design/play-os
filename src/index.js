@@ -15,6 +15,7 @@ import * as Usr from './usuarios.js';
 import * as Vnd from './vendas.js';
 import * as Tar from './tarefas.js';
 import * as Est from './estoque.js';
+import * as Crm from './crm.js';
 import * as OS from './os.js';
 import * as Decor from './decoracao.js';
 import * as Cat from './catalogo.js';
@@ -259,6 +260,16 @@ async function rotear(req, env) {
     ['GET', /^\/api\/vendas\/(\d+)\/repetir$/, (id) => Vnd.repetirVenda(env, u, id)],
     ['POST', /^\/api\/vendas\/(\d+)\/pagamentos$/, (id) => Vnd.adicionarPagamento(env, u, id, b)],
     ['POST', /^\/api\/pagamentos\/(\d+)$/, (id) => Vnd.confirmarPagamento(env, u, id, b)],
+    ['GET', /^\/api\/crm\/carteira$/, () => Crm.carteira(env, u, q)],
+    ['POST', /^\/api\/crm\/carteira\/(\d+)$/, (id) => Crm.atribuirCliente(env, u, id, b)],
+    ['GET', /^\/api\/crm\/funil$/, () => Crm.funil(env, u, q)],
+    ['POST', /^\/api\/crm\/oportunidades$/, () => Crm.criarOportunidade(env, u, b)],
+    ['GET', /^\/api\/crm\/oportunidades\/(\d+)$/, (id) => Crm.detalheOportunidade(env, u, id)],
+    ['POST', /^\/api\/crm\/oportunidades\/(\d+)$/, (id) => Crm.moverOportunidade(env, u, id, b)],
+    ['POST', /^\/api\/crm\/atividades$/, () => Crm.registrarAtividade(env, u, b)],
+    ['GET', /^\/api\/crm\/rotina$/, () => Crm.rotina(env, u)],
+    ['GET', /^\/api\/crm\/metas$/, () => Crm.progressoMetas(env, u, q)],
+    ['POST', /^\/api\/crm\/metas$/, () => Crm.salvarMeta(env, u, b)],
     ['GET', /^\/api\/estoque$/, () => Est.listarItens(env, u, q)],
     ['POST', /^\/api\/estoque\/itens$/, () => Est.salvarItem(env, u, null, b)],
     ['POST', /^\/api\/estoque\/itens\/(\d+)$/, (id) => Est.salvarItem(env, u, id, b)],

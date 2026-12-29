@@ -382,4 +382,16 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
   vm.runInContext(`S.estSub = 'inventario'; S.estInv = { id: 3, status: 'aberto', contados: 0, itens: [{ item_id: 1, sku: '231211', descricao: 'LILÁS', qtd_por_embalagem: 50 }] }; render();`, ctx);
   const invHtml = els.get('root').innerHTML;
   assert.ok(invHtml.includes('Contagem #3') && !invHtml.includes('saldo_sistema'), 'contagem cega na tela');
+  vm.runInContext(`
+    S.eu = { id: 99, nome: 'Karen', perfil: 'operacao', funcao: 'vendas', funcoes: ['vendas'], gestao: false, permissoes: ['crm', 'vendas_criar', 'vendas_ver'] };
+    S.aba = 'comercial'; S.crmSub = 'rotina';
+    S.crmRotina = { meta: { realizado: 500, valor: 1000, pct: 50, projecao: 900 }, followups: [{ id: 1, lead_nome: 'Buffet Sol', proxima_acao: 'Ligar' }], recompras: [{ id: 2, nome: 'Ana Eventos', frequencia_dias: 14, ultima_compra: '2027-01-01' }], orcamentos_sem_resposta: [], contratos_para_assinar: [], esfriando: [] };
+    render();
+  `, ctx);
+  const rotHtml = els.get('root').innerHTML;
+  assert.ok(rotHtml.includes('Hora de recomprar') && rotHtml.includes('Ana Eventos') && rotHtml.includes('Buffet Sol') && rotHtml.includes('50%'));
+  vm.runInContext(`S.crmSub = 'funil'; S.crmFunil = { desde: '2026-10-01', conversao_pct: 50, motivos_perda: { preco: 1 }, colunas: [{ etapa: 'novo_lead', quantidade: 1, valor: 0, oportunidades: [{ id: 1, lead_nome: 'Buffet Sol', proxima_acao: 'Ligar', proxima_acao_em: '2027-01-02', atrasada: true }] }] }; render();`, ctx);
+  assert.ok(els.get('root').innerHTML.includes('Novo lead') && els.get('root').innerHTML.includes('Preço 1'));
+  vm.runInContext(`S.crmSub = 'carteira'; S.crmCarteira = { total: 1, contagem: { esfriando: 1 }, clientes: [{ id: 2, nome: 'Ana', situacao: 'esfriando', valor_12m: 300 }] }; render();`, ctx);
+  assert.ok(els.get('root').innerHTML.includes('Esfriando') && els.get('root').innerHTML.includes('Assumir'));
 });

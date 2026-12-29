@@ -1159,7 +1159,7 @@ async function aplicarHash() {
   const padraoAba = isMot ? 'rotas' : (isSetorProd ? 'producao' : (isVendas ? 'catalogo' : 'inicio'));
   if (r0 === 'vendas' && ['nova', 'pedidos', 'aprovacoes'].includes(r1)) S.vendSub = r1;
   // Pedido único e Minha fila: abertos a quem tem a permissão, em qualquer função.
-  if ((aba === 'vendas' && (podePerm('vendas_criar') || podePerm('vendas_ver'))) || aba === 'fila' || (aba === 'estoque' && podePerm('estoque_materiais'))) {
+  if ((aba === 'vendas' && (podePerm('vendas_criar') || podePerm('vendas_ver'))) || aba === 'fila' || (aba === 'estoque' && podePerm('estoque_materiais')) || (aba === 'comercial' && podePerm('crm'))) {
     S.aba = aba; render(); await carregar(aba); return;
   }
   if (!['inicio', 'rotas', 'cilindros', 'clientes', 'catalogo', 'producao', 'gestao'].includes(aba)) aba = padraoAba;
@@ -1709,6 +1709,107 @@ async function fecharInvMateriais(id) {
   try { const r = await api(`/api/estoque/inventarios/${id}/fechar`, { method: 'POST', body: {} }); S.estInv = null; toast(r.divergencias ? `${r.divergencias} diferença(s) enviada(s) para a gestão aprovar.` : 'Contagem bateu com o sistema.', 'ok'); carregar('estoque'); } catch (e) { toast(e.message, 'err'); }
 }
 
+// ======================== COMERCIAL: ROTINA, CARTEIRA, FUNIL E METAS (29/12/2026) ========================
+const CRM_SIT = { hora_de_recomprar: ['Hora de recomprar', 'acc'], esfriando: ['Esfriando', 'warn'], em_dia: ['Em dia', 'ok'], primeira_compra: ['1ª compra', 'brand'], inativo: ['Inativo', 'err'], sem_compra: ['Sem compra', ''] };
+const CRM_ETAPA = { novo_lead: 'Novo lead', tentativa_contato: 'Tentando contato', contato_realizado: 'Contato feito', qualificado: 'Qualificado', orcamento_enviado: 'Orçamento enviado', negociacao: 'Negociação', ganha: 'Ganha', perdida: 'Perdida' };
+const CRM_CANAL = { ligacao: 'Ligação', whatsapp: 'WhatsApp', visita: 'Visita', email: 'E-mail', balcao: 'Balcão', outro: 'Outro' };
+const CRM_PERDA = { preco: 'Preço', prazo: 'Prazo', concorrencia: 'Concorrência', falta_produto: 'Falta de produto', sem_retorno: 'Sem retorno', desistencia: 'Desistência', outros: 'Outros' };
+
+function telaComercial() {
+  const sub = S.crmSub || 'rotina';
+  const tabs = `<div class="seg-bar" style="margin-bottom:12px">${[['rotina', 'Minha rotina'], ['carteira', 'Carteira'], ['funil', 'Funil'], ['metas', 'Metas']].map(([k, l]) => `<button class="${sub === k ? 'on' : ''}" onclick="S.crmSub='${k}';carregar('comercial')">${l}</button>`).join('')}</div>`;
+  if (sub === 'carteira') return tabs + telaCarteira();
+  if (sub === 'funil') return tabs + telaFunil();
+  if (sub === 'metas') return tabs + telaMetas();
+  return tabs + telaRotina();
+}
+function telaRotina() {
+  const r = S.crmRotina;
+  if (!r) return '<div class="card small">Carregando…</div>';
+  const bloco = (tit, itens, fn) => `<div class="card" style="margin-bottom:10px"><b>${tit} (${itens.length})</b>${itens.length ? itens.map(fn).join('') : '<div class="small">Nada aqui hoje.</div>'}</div>`;
+  const m = r.meta;
+  return `${m ? `<div class="card" style="margin-bottom:10px"><div class="between"><b>Meta do mês</b><span>${brl(m.realizado)} de ${brl(m.valor)} · <b>${m.pct}%</b></span></div><div style="height:8px;background:var(--subtle);border-radius:5px;margin-top:6px"><div style="height:8px;width:${Math.min(100, m.pct)}%;background:var(--brand);border-radius:5px"></div></div>${m.projecao != null ? `<div class="small" style="margin-top:4px">No ritmo de hoje, fecha o mês em ${brl(m.projecao)}.</div>` : ''}</div>` : ''}
+    ${bloco('Retornos para hoje', r.followups, (o) => `<div class="between" style="padding:5px 0;border-bottom:1px solid var(--line)"><span>${esc(o.cliente_nome || o.lead_nome)} · ${esc(o.proxima_acao || '')}</span><button class="btn xs" onclick="modalAtividade(null,${o.id})">Registrar contato</button></div>`)}
+    ${bloco('Hora de recomprar', r.recompras, (c) => `<div class="between" style="padding:5px 0;border-bottom:1px solid var(--line)"><span>${esc(c.nome)} · compra a cada ~${c.frequencia_dias} dias · última ${dataBR(c.ultima_compra)}</span><div class="row" style="gap:4px"><button class="btn xs" onclick="modalAtividade(${c.id})">Contato</button><button class="btn xs pri" onclick="nvNovo();S.nv.cliente={id:${c.id},nome:'${escJs(c.nome)}'};ir('vendas','nova');nvEscolherCliente(${c.id})">Vender</button></div></div>`)}
+    ${bloco('Orçamentos sem resposta', r.orcamentos_sem_resposta, (v) => `<div class="between" style="padding:5px 0;border-bottom:1px solid var(--line)"><span>${esc(v.numero)} · ${esc(v.cliente_nome)} · ${brl(v.total)}</span><button class="btn xs" onclick="abrirPedido(${v.id})">Abrir</button></div>`)}
+    ${bloco('Contratos para o cliente assinar', r.contratos_para_assinar, (t) => `<div class="small" style="padding:4px 0">${esc(t.cliente_nome)} · ${esc(t.titulo)}</div>`)}
+    ${r.esfriando.length ? bloco('Clientes esfriando', r.esfriando, (c) => `<div class="between" style="padding:5px 0;border-bottom:1px solid var(--line)"><span>${esc(c.nome)} · ${c.dias_desde_ultima} dias sem comprar</span><button class="btn xs" onclick="modalAtividade(${c.id})">Contato</button></div>`) : ''}`;
+}
+function telaCarteira() {
+  const d = S.crmCarteira || { clientes: [], contagem: {} };
+  const f = S.crmSit || '';
+  return `<div class="card"><div class="row" style="gap:5px;flex-wrap:wrap;margin-bottom:8px">
+      <button class="btn xs ${!f ? 'pri' : 'ghost'}" onclick="S.crmSit='';carregar('comercial')">Todos (${d.total || 0})</button>
+      ${Object.entries(CRM_SIT).map(([k, [l]]) => d.contagem[k] ? `<button class="btn xs ${f === k ? 'pri' : 'ghost'}" onclick="S.crmSit='${k}';carregar('comercial')">${l} (${d.contagem[k]})</button>` : '').join('')}</div>
+    ${d.clientes.length ? `<table class="price-tbl" style="width:100%"><thead><tr><th>Cliente</th><th>Situação</th><th>Última</th><th>Próxima prevista</th><th style="text-align:right">12 meses</th><th></th></tr></thead><tbody>
+      ${d.clientes.map((c) => `<tr><td><b>${esc(c.nome)}</b><div class="small">${esc(c.vendedor_nome || 'sem vendedora')}${c.bairro ? ' · ' + esc(c.bairro) : ''}</div></td><td><span class="badge ${CRM_SIT[c.situacao]?.[1] || ''}">${CRM_SIT[c.situacao]?.[0] || c.situacao}</span></td><td>${dataBR(c.ultima_compra)}</td><td>${dataBR(c.previsao)}</td><td style="text-align:right">${brl(c.valor_12m)}</td>
+        <td><div class="row" style="gap:4px;justify-content:flex-end">${!c.vendedor_id ? `<button class="btn xs" onclick="assumirCliente(${c.id})">Assumir</button>` : ''}<button class="btn xs ghost" onclick="modalAtividade(${c.id})">Contato</button></div></td></tr>`).join('')}
+    </tbody></table>` : '<div class="small">Nenhum cliente.</div>'}</div>`;
+}
+async function assumirCliente(id) {
+  try { await api('/api/crm/carteira/' + id, { method: 'POST', body: {} }); toast('Cliente na sua carteira.', 'ok'); carregar('comercial'); } catch (e) { toast(e.message, 'err'); }
+}
+function telaFunil() {
+  const f = S.crmFunil;
+  if (!f) return '<div class="card small">Carregando…</div>';
+  return `<div class="between" style="margin-bottom:8px"><span class="small">Conversão (ganhas ÷ encerradas, desde ${dataBR(f.desde)}): <b>${f.conversao_pct ?? '—'}%</b>${Object.keys(f.motivos_perda || {}).length ? ' · perdas: ' + Object.entries(f.motivos_perda).map(([k, n]) => `${CRM_PERDA[k] || k} ${n}`).join(', ') : ''}</span><button class="btn sm pri" onclick="modalOportunidade()">+ Oportunidade</button></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px">${f.colunas.map((c) => `<div class="card" style="padding:8px"><div class="between"><b style="font-size:13px">${CRM_ETAPA[c.etapa]}</b><span class="small">${c.quantidade}${c.valor ? ' · ' + brl(c.valor) : ''}</span></div>
+      ${c.oportunidades.slice(0, 30).map((o) => `<div style="padding:6px;margin-top:6px;border:1px solid var(--line);border-radius:8px;cursor:pointer" onclick="modalOportunidade(${o.id})"><b style="font-size:13px">${esc(o.cliente_nome || o.lead_nome)}</b><div class="small" style="${o.atrasada ? 'color:var(--err);font-weight:600' : ''}">${esc(o.proxima_acao || '')}${o.proxima_acao_em ? ' · ' + dataBR(o.proxima_acao_em) : ''}</div></div>`).join('')}</div>`).join('')}</div>`;
+}
+async function modalOportunidade(id = null) {
+  let o = null;
+  if (id) { try { o = await api('/api/crm/oportunidades/' + id); } catch (e) { return toast(e.message, 'err'); } }
+  abrirModal(`<div class="dh"><h3>${o ? esc(o.cliente_nome || o.lead_nome) : 'Nova oportunidade'}</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" onsubmit="event.preventDefault();salvarOportunidade(${id || 'null'},this)">
+      ${o ? '' : `<div class="grid g2" style="gap:8px"><div class="field"><label>Cliente da base</label><select class="input" name="cliente_id"><option value="">— novo contato —</option>${(S.clientesBase || []).map((c) => `<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select></div>
+        <div class="field"><label>Nome do contato</label><input class="input" name="lead_nome"></div><div class="field"><label>Telefone</label><input class="input" name="lead_telefone"></div><div class="field"><label>Origem</label><input class="input" name="lead_origem" placeholder="Instagram, indicação…"></div></div>`}
+      <div class="grid g2" style="gap:8px"><div class="field"><label>Etapa</label><select class="input" name="etapa" onchange="document.getElementById('op-perda').style.display=this.value==='perdida'?'':'none'">${Object.entries(CRM_ETAPA).filter(([k]) => o || !['ganha', 'perdida'].includes(k)).map(([k, l]) => `<option value="${k}" ${o?.etapa === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="field"><label>Valor estimado</label><input class="input" name="valor_estimado" type="number" step="0.01" value="${o?.valor_estimado ?? ''}"></div>
+        <div class="field"><label>Próxima ação *</label><input class="input" name="proxima_acao" value="${esc(o?.proxima_acao || '')}"></div><div class="field"><label>Quando *</label><input class="input" name="proxima_acao_em" type="date" value="${esc(String(o?.proxima_acao_em || '').slice(0, 10))}"></div>
+        <div class="field" id="op-perda" style="display:none"><label>Motivo da perda</label><select class="input" name="motivo_perda"><option value="">—</option>${Object.entries(CRM_PERDA).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div></div>
+      <button class="btn sm pri">Salvar</button>
+      ${o ? `<div style="margin-top:10px"><b>Contatos</b> <button type="button" class="btn xs" onclick="modalAtividade(${o.cliente_id || 'null'},${o.id})">+ Registrar</button>${(o.atividades || []).map((a) => `<div class="small" style="padding:3px 0">${esc(String(a.em).slice(0, 16))} · ${CRM_CANAL[a.canal] || a.canal} · ${esc(a.resultado || '')} · ${esc(a.usuario_nome || '')}</div>`).join('')}</div>` : ''}
+    </form>`);
+}
+async function salvarOportunidade(id, f) {
+  const b = Object.fromEntries([...new FormData(f).entries()].filter(([, v]) => v !== ''));
+  try { await api(id ? '/api/crm/oportunidades/' + id : '/api/crm/oportunidades', { method: 'POST', body: b }); fecharModal(); toast('Salvo.', 'ok'); carregar('comercial'); } catch (e) { toast(e.message, 'err'); }
+}
+function modalAtividade(clienteId = null, opId = null) {
+  abrirModal(`<div class="dh"><h3>Registrar contato</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" onsubmit="event.preventDefault();salvarAtividade(${clienteId || 'null'},${opId || 'null'},this)">
+      <div class="field"><label>Como foi</label><select class="input" name="canal">${Object.entries(CRM_CANAL).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
+      <div class="field"><label>O que ficou combinado</label><input class="input" name="resultado" required></div>
+      <div class="field"><label>Retornar em</label><input class="input" name="retorno_em" type="date"></div>
+      <button class="btn sm pri">Salvar</button></form>`);
+}
+async function salvarAtividade(clienteId, opId, f) {
+  const b = Object.fromEntries([...new FormData(f).entries()].filter(([, v]) => v !== ''));
+  if (clienteId) b.cliente_id = clienteId; if (opId) b.oportunidade_id = opId;
+  try { await api('/api/crm/atividades', { method: 'POST', body: b }); fecharModal(); toast('Contato registrado.', 'ok'); carregar('comercial'); } catch (e) { toast(e.message, 'err'); }
+}
+function telaMetas() {
+  const m = S.crmMetas || { metas: [] };
+  const gest = S.eu?.gestao;
+  return `<div class="card"><div class="between" style="margin-bottom:8px"><b>Metas de ${esc(m.mes || '')}</b>${gest ? `<button class="btn xs pri" onclick="modalMeta()">+ Meta</button>` : ''}</div>
+    ${m.metas.length ? m.metas.map((x) => `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="between"><span>${esc(x.usuario_nome || 'Empresa')} · ${esc(x.categoria)}</span><span>${x.categoria === 'pedidos' || x.categoria === 'novos_clientes' ? `${x.realizado} de ${x.valor}` : `${brl(x.realizado)} de ${brl(x.valor)}`} · <b>${x.pct}%</b></span></div>
+      <div style="height:6px;background:var(--subtle);border-radius:4px;margin-top:4px"><div style="height:6px;width:${Math.min(100, x.pct)}%;background:var(--brand);border-radius:4px"></div></div></div>`).join('') : '<div class="small">Nenhuma meta para este mês.</div>'}
+    <div class="small" style="margin-top:8px">Conta só pedidos fechados no Play OS.</div></div>`;
+}
+function modalMeta() {
+  const users = (Array.isArray(S.cfgUsers) ? S.cfgUsers : (S.cfgUsers?.usuarios || [])).filter((u) => u.ativo);
+  abrirModal(`<div class="dh"><h3>Meta</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" onsubmit="event.preventDefault();salvarMetaUI(this)"><div class="grid g2" style="gap:8px">
+      <div class="field"><label>Mês</label><input class="input" name="mes" type="month" value="${esc(S.crmMetas?.mes || '')}" required></div>
+      <div class="field"><label>Pessoa</label><select class="input" name="usuario_id"><option value="">Empresa toda</option>${users.map((u) => `<option value="${u.id}">${esc(u.nome)}</option>`).join('')}</select></div>
+      <div class="field"><label>O quê</label><select class="input" name="categoria"><option value="total">Faturamento total</option><option value="gas">Gás</option><option value="decoracao">Decoração e balões</option><option value="produtos">Produtos</option><option value="pedidos">Nº de pedidos</option><option value="novos_clientes">Clientes novos</option></select></div>
+      <div class="field"><label>Meta</label><input class="input" name="valor" type="number" step="0.01" required></div></div><button class="btn sm pri">Salvar</button></form>`);
+}
+async function salvarMetaUI(f) {
+  const b = Object.fromEntries([...new FormData(f).entries()].filter(([, v]) => v !== ''));
+  try { await api('/api/crm/metas', { method: 'POST', body: b }); fecharModal(); carregar('comercial'); } catch (e) { toast(e.message, 'err'); }
+}
+
 async function boot() {
   try {
     const b = await api('/api/boot');
@@ -1785,6 +1886,12 @@ async function carregar(aba) {
       if (vl.status === 'fulfilled' && vl.value) S.vendLista = vl.value;
       if (ap.status === 'fulfilled' && ap.value) { S.aprovLista = ap.value; S.aprovPend = podePerm('aprovar') ? (ap.value.itens || []).filter((a) => a.status === 'pendente').length : (ap.value.itens || []).filter((a) => a.status === 'esclarecimento').length; }
       if (cl.status === 'fulfilled' && cl.value) S.clientesBase = cl.value;
+    } else if (aba === 'comercial') {
+      const sub = S.crmSub || 'rotina';
+      if (sub === 'rotina') S.crmRotina = await api('/api/crm/rotina');
+      else if (sub === 'carteira') S.crmCarteira = await api('/api/crm/carteira' + (S.crmSit ? '?situacao=' + S.crmSit : ''));
+      else if (sub === 'funil') { S.crmFunil = await api('/api/crm/funil'); if (!(S.clientesBase || []).length) S.clientesBase = await api('/api/clientes'); }
+      else if (sub === 'metas') { S.crmMetas = await api('/api/crm/metas'); if (S.eu?.gestao && !S.cfgUsers) { try { S.cfgUsers = await api('/api/usuarios'); } catch {} } }
     } else if (aba === 'estoque') {
       if (S.estSub === 'inventario') {
         S.estInvLista = await api('/api/estoque/inventarios');
@@ -1909,6 +2016,10 @@ function render() {
       ],
     },
     {
+      id: 'comercial', label: 'Comercial', ic: IC.cli, show: podePerm('crm'), badge: (S.crmRotina?.followups?.length || 0) + (S.crmRotina?.recompras?.length || 0) || '',
+      subs: [],
+    },
+    {
       id: 'estoque', label: 'Estoque', ic: IC.cat, show: podePerm('estoque_materiais'), badge: S.estData?.abaixo_minimo || '',
       subs: [],
     },
@@ -1966,6 +2077,7 @@ function render() {
     else if (S.aba === 'vendas') corpo = telaVendas();
     else if (S.aba === 'fila') corpo = telaMinhaFila();
     else if (S.aba === 'estoque') corpo = telaEstoque();
+    else if (S.aba === 'comercial') corpo = telaComercial();
   } catch (err) {
     console.error('Erro ao renderizar aba:', S.aba, err);
     corpo = `<div class="card"><b>Não foi possível exibir esta tela</b><p class="sub">${esc(err?.message || 'Erro inesperado')}</p><button class="btn sm pri" onclick="carregar(S.aba)">Tentar novamente</button></div>`;
