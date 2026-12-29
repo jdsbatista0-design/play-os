@@ -1,5 +1,5 @@
 // Fase 4 da reestruturação (29/12/2026): estoque local de materiais, inventário cego e custo realizado.
-// Cenários do briefing: 24–27 (pacote × unidade, reserva, baixa, perda), 37 (cancelamento), 39 (inventário cego).
+// Cenários do briefing (item 24): 21, 26, 27 e 37, mais o controle por pacote e unidade (13.1) e a reserva e baixa.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prepararEquipe, ENDERECO } from './_ambiente.mjs';
@@ -37,7 +37,7 @@ test('Catálogo vira estoque local com saldo zero; só a gestão importa e defin
   assert.equal(lista.itens[0].custo_unit, undefined, 'estoque não vê custo');
 });
 
-test('24–26: entrada em pacotes, pedido reserva, separação baixa e calcula custo e margem realizados', async () => {
+test('13.1: entrada em pacotes, pedido reserva, separação baixa e calcula custo e margem realizados', async () => {
   const { env, jow, karen, alvaro, cli, item } = await base();
   await Est.salvarItem(env, jow, item.id, { custo_unit: 0.4, estoque_minimo: 30 });
   const ent = await Est.movimentar(env, alvaro, { tipo: 'entrada', item_id: item.id, pacotes: 2, idempotency_key: 'nf-1' });
@@ -73,7 +73,7 @@ test('24–26: entrada em pacotes, pedido reserva, separação baixa e calcula c
   assert.equal(ext.movimentos[0].custo_unit, undefined);
 });
 
-test('37: cancelar antes da separação devolve a reserva; consumo sem saldo é barrado', async () => {
+test('21 e 37: cancelar antes da separação devolve a reserva; consumo sem saldo é barrado', async () => {
   const { env, jow, karen, alvaro, cli, item } = await base();
   await Est.movimentar(env, alvaro, { tipo: 'entrada', item_id: item.id, pacotes: 1 });
   const v = await Vnd.criarVenda(env, karen, { cliente_id: cli.id, chave_idempotencia: chave(), itens: [{ tipo: 'produto', referencia: LATEX_PCT, quantidade: 20, unidade: 'un' }] });
@@ -90,7 +90,7 @@ test('37: cancelar antes da separação devolve a reserva; consumo sem saldo é 
   await assert.rejects(() => Est.estornar(env, jow, mv.movimento_id, { motivo: 'De novo' }), /já foi estornado/);
 });
 
-test('39: inventário cego — quem conta não vê o sistema; diferença só ajusta com aprovação da gestão', async () => {
+test('26–27: inventário cego — quem conta não vê o sistema; diferença só ajusta com aprovação da gestão', async () => {
   const { env, jow, alvaro, item } = await base();
   await Est.movimentar(env, alvaro, { tipo: 'entrada', item_id: item.id, pacotes: 2 });
   const inv = await Est.abrirInventario(env, alvaro, { item_ids: [item.id] });

@@ -281,6 +281,8 @@ async function exigirContratoAssinado(env, t) {
 async function aposConcluir(env, u, t, det) {
   // Separação: o material sai do estoque local e entra no custo realizado do pedido.
   if (t.setor === 'separacao' && t.venda_id) await (await import('./estoque.js')).baixarSeparacao(env, u, t.venda_id, t.id);
+  if (t.setor === 'estoque' && det?.motivo === 'cancelamento' && t.venda_id) await (await import('./estoque.js')).devolverSeparacao(env, u, t.venda_id, t.id);
+  if (t.setor === 'estoque' && det?.retoma_tarefa_id && det?.estoque_item_id) await (await import('./estoque.js')).entregarReposicao(env, u, t, det);
   if (t.setor === 'estoque' && det?.retoma_tarefa_id) {
     await env.DB.prepare(`UPDATE tarefas SET status = 'pendente', aguardando_motivo = NULL, atualizado_em = datetime('now') WHERE id = ? AND status = 'aguardando'`).bind(det.retoma_tarefa_id).run();
   }
@@ -359,8 +361,19 @@ export async function liberarExpedicao(env, u, tarefa) {
 
 // Chamado pela rota (atualizar/concluir parada): a tarefa de expedição acompanha o motorista.
 export async function sincronizarParada(env, u, paradaId) {
-  const p = await env.DB.prepare(`SELECT id, tarefa_id, venda_id, status, ocorrencia FROM rotas_paradas WHERE id = ?`).bind(paradaId).first();
+  const p = await env.DB.prepare(`SELECT id, tarefa_id, venda_id, status, ocorrencia, data_programada, hora_programada FROM rotas_paradas WHERE id = ?`).bind(paradaId).first();
   if (!p?.tarefa_id) return null;
+  // Reagendou na rota: a data de entrega do pedido acompanha, para o pedido não aparecer como atrasado.
+  if (p.status === 'reagendado' && p.venda_id && p.data_programada) {
+    const v = await env.DB.prepare(`SELECT entrega_data FROM vendas WHERE id = ?`).bind(p.venda_id).first();
+    if (v && v.entrega_data !== p.data_programada) {
+      await env.DB.batch([
+        env.DB.prepare(`UPDATE vendas SET entrega_data = ?, entrega_hora = COALESCE(?, entrega_hora), atualizado_em = datetime('now') WHERE id = ?`).bind(p.data_programada, p.hora_programada || null, p.venda_id),
+        env.DB.prepare(`INSERT INTO venda_eventos (venda_id, dimensao, acao, de, para, detalhe, usuario_id) VALUES (?, 'logistica', 'reagendado', ?, ?, ?, ?)`)
+          .bind(p.venda_id, v.entrega_data, p.data_programada, p.ocorrencia || null, u?.id || null),
+      ]);
+    }
+  }
   const t = await env.DB.prepare(`SELECT * FROM tarefas WHERE id = ?`).bind(p.tarefa_id).first();
   if (!t || ['concluida', 'cancelada'].includes(t.status)) return null;
   const todas = (await env.DB.prepare(`SELECT status FROM rotas_paradas WHERE tarefa_id = ? AND status <> 'cancelado'`).bind(t.id).all()).results || [];
@@ -369,6 +382,7 @@ export async function sincronizarParada(env, u, paradaId) {
   if (todas.length && todas.every((x) => x.status === 'concluido')) novo = 'concluida';
   else if (todas.some((x) => x.status === 'frustrado')) { novo = 'aguardando'; motivo = p.ocorrencia || 'Entrega frustrada'; }
   else if (todas.some((x) => x.status === 'em_rota')) { novo = 'em_andamento'; motivo = null; }
+  else if (todas.some((x) => x.status === 'reagendado')) { novo = 'pendente'; motivo = null; }
   else if (todas.every((x) => x.status === 'aguardando_producao')) novo = t.status;
   else if (t.status === 'aguardando') { novo = 'pendente'; motivo = null; }
   if (novo === t.status && motivo === t.aguardando_motivo) return t.status;
@@ -409,6 +423,33 @@ export async function contratoAssinado(env, clienteId) {
 // Quem está produzindo e percebe falta ou perda pede reposição ao estoque em um toque.
 // A tarefa atual fica "aguardando material" e volta sozinha quando o estoque entregar.
 // Perda com item do estoque local vira UM registro de perda; acima do limite pede aprovação da gestão.
+// Materiais que a pessoa da tarefa pode escolher ao pedir reposição ou devolver sobra: primeiro os do pedido,
+// depois a busca no estoque local. Só nome, SKU e unidade (sem custo nem saldo).
+export async function materiaisDaTarefa(env, u, id, q = new URLSearchParams()) {
+  const t = await carregar(env, id);
+  if (!podeAgir(u, t)) throw new Erro(403, 'Esta tarefa não é da sua função.');
+  const doPedido = t.venda_id ? ((await env.DB.prepare(`
+    SELECT DISTINCT e.id, e.sku, e.descricao, e.unidade_consumo FROM venda_itens vi JOIN estoque_itens e ON e.sku = vi.referencia AND e.ativo = 1
+    WHERE vi.venda_id = ? AND vi.status = 'ativo' ORDER BY e.descricao`).bind(t.venda_id).all()).results || []) : [];
+  const termo = limpo(q.get('q'));
+  const busca = termo && termo.length >= 2 ? ((await env.DB.prepare(`
+    SELECT id, sku, descricao, unidade_consumo FROM estoque_itens WHERE ativo = 1 AND (descricao LIKE ? OR sku LIKE ? OR COALESCE(cor,'') LIKE ?) ORDER BY descricao LIMIT 15`)
+    .bind(`%${termo}%`, `%${termo}%`, `%${termo}%`).all()).results || []) : [];
+  return { do_pedido: doPedido, busca };
+}
+
+// Devolver sobra utilizável (montagem/personalização): volta ao estoque local e sai do custo do pedido.
+export async function devolverSobra(env, u, id, b = {}) {
+  const t = await carregar(env, id);
+  if (!podeAgir(u, t)) throw new Erro(403, 'Esta tarefa não é da sua função.');
+  const r = await (await import('./estoque.js')).devolverSobra(env, u, t, b);
+  if (t.venda_id) {
+    await env.DB.prepare(`INSERT INTO venda_eventos (venda_id, dimensao, acao, detalhe, usuario_id) VALUES (?, 'producao', 'sobra_devolvida', ?, ?)`)
+      .bind(t.venda_id, `${num(b.quantidade)} un do material #${Number(b.estoque_item_id)}`, u.id).run();
+  }
+  return { ok: true, movimento_id: r?.id || r?.movimento_id || null, duplicado: !!r?.duplicado };
+}
+
 export async function solicitarMaterial(env, u, id, b = {}) {
   const t = await carregar(env, id);
   if (!podeAgir(u, t)) throw new Erro(403, 'Esta tarefa não é da sua função.');

@@ -1561,6 +1561,7 @@ function cardTarefa(t, coord) {
     if (t.status === 'aguardando') b.push(`<button class="btn xs" onclick="acaoTarefa(${t.id},'retomar')">Retomar</button>`);
     if (['pendente', 'em_andamento', 'pausada'].includes(t.status) && !(t.setor === 'expedicao' && t.paradas_na_rota)) b.push(`<button class="btn xs pri" onclick="concluirTarefa(${t.id})">Concluir</button>`);
     if (['pendente', 'em_andamento', 'pausada', 'aguardando'].includes(t.status) && ['separacao', 'personalizacao', 'montagem', 'conferencia'].includes(t.setor)) b.push(`<button class="btn xs" onclick="modalSolicitarMaterial(${t.id})">Solicitar material</button>`);
+    if (['em_andamento', 'pausada', 'concluida'].includes(t.status) && ['personalizacao', 'montagem'].includes(t.setor)) b.push(`<button class="btn xs ghost" onclick="modalDevolverSobra(${t.id})">Devolver sobra</button>`);
     if (['pendente', 'em_andamento', 'pausada'].includes(t.status)) b.push(`<button class="btn xs ghost" onclick="aguardarTarefa(${t.id})">Problema</button>`);
   }
   if (coord && !['concluida', 'cancelada'].includes(t.status)) b.push(`<button class="btn xs ghost" onclick="modalDistribuir(${t.id})">Distribuir</button>`);
@@ -1592,10 +1593,28 @@ function aguardarTarefa(id) {
   if (!motivo || motivo.trim().length < 3) return;
   return acaoTarefa(id, 'aguardar', { motivo });
 }
-function modalSolicitarMaterial(id) {
+async function carregarMateriaisTarefa(id, termo = '') {
+  try { return await api(`/api/tarefas/${id}/materiais${termo ? '?q=' + encodeURIComponent(termo) : ''}`); } catch { return { do_pedido: [], busca: [] }; }
+}
+function opcoesMateriais(m) {
+  const lista = [...(m.do_pedido || []), ...(m.busca || []).filter((x) => !(m.do_pedido || []).some((y) => y.id === x.id))];
+  return lista.map((x) => `<option value="${x.id}">${esc(x.descricao)}${x.sku ? ' · ' + esc(x.sku) : ''}</option>`).join('');
+}
+async function buscarMaterialTarefa(id, termo) {
+  clearTimeout(S._matTimer);
+  S._matTimer = setTimeout(async () => {
+    const m = await carregarMateriaisTarefa(id, termo);
+    const sel = document.getElementById('mat-sel');
+    if (sel) sel.innerHTML = `<option value="">— escolha —</option>${opcoesMateriais(m)}<option value="outro">Outro (escrever)</option>`;
+  }, 250);
+}
+async function modalSolicitarMaterial(id) {
+  const m = await carregarMateriaisTarefa(id);
   abrirModal(`<div class="dh"><div><h3>Solicitar material</h3><div class="small">O estoque recebe na fila dele. Sua tarefa espera e volta sozinha quando chegar.</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <form class="db" onsubmit="event.preventDefault();enviarSolicitacaoMaterial(${id},this)">
-      <div class="field"><label>Material *</label><input class="input" name="material" required placeholder="Ex.: Vinil dourado, balão 11&quot; branco"></div>
+      <div class="field"><label>Procurar material</label><input class="input" placeholder="Nome, cor ou SKU" oninput="buscarMaterialTarefa(${id},this.value)"></div>
+      <div class="field"><label>Material *</label><select class="input" id="mat-sel" name="estoque_item_id" onchange="document.getElementById('mat-livre').style.display=this.value==='outro'?'':'none'"><option value="">— escolha —</option>${opcoesMateriais(m)}<option value="outro">Outro (escrever)</option></select></div>
+      <div class="field" id="mat-livre" style="display:none"><label>Qual material</label><input class="input" name="material" placeholder="Ex.: Vinil dourado"></div>
       <div class="grid g2" style="gap:8px"><div class="field"><label>Quantidade *</label><input class="input" name="quantidade" type="number" min="0.01" step="0.01" required></div>
       <div class="field"><label>Motivo</label><select class="input" name="motivo"><option value="falta">Faltou</option><option value="perda">Perdi / estourou</option><option value="defeito">Veio com defeito</option></select></div></div>
       <div class="field"><label>Observação</label><input class="input" name="obs"></div>
@@ -1603,7 +1622,22 @@ function modalSolicitarMaterial(id) {
 }
 async function enviarSolicitacaoMaterial(id, f) {
   const b = Object.fromEntries(new FormData(f).entries());
+  if (!b.estoque_item_id || b.estoque_item_id === 'outro') delete b.estoque_item_id;
+  if (!b.estoque_item_id && !String(b.material || '').trim()) return toast('Escolha ou escreva o material.', 'err');
   try { const r = await api(`/api/tarefas/${id}/material`, { method: 'POST', body: b }); fecharModal(); toast(r.perda?.aprovacao_id ? 'Pedido enviado. A perda passou do limite e foi para a gestão.' : 'Pedido enviado ao estoque.', 'ok'); await carregar('fila'); } catch (e) { toast(e.message, 'err'); }
+}
+async function modalDevolverSobra(id) {
+  const m = await carregarMateriaisTarefa(id);
+  abrirModal(`<div class="dh"><div><h3>Devolver sobra</h3><div class="small">Material que não foi usado e pode voltar para o estoque.</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" onsubmit="event.preventDefault();enviarSobra(${id},this)">
+      <div class="field"><label>Procurar material</label><input class="input" placeholder="Nome, cor ou SKU" oninput="buscarMaterialTarefa(${id},this.value)"></div>
+      <div class="field"><label>Material *</label><select class="input" id="mat-sel" name="estoque_item_id" required><option value="">— escolha —</option>${opcoesMateriais(m)}</select></div>
+      <div class="field"><label>Quantidade *</label><input class="input" name="quantidade" type="number" min="0.01" step="0.01" required></div>
+      <input type="hidden" name="idempotency_key" value="${novaChave()}"><button class="btn sm pri">Devolver ao estoque</button></form>`);
+}
+async function enviarSobra(id, f) {
+  const b = Object.fromEntries(new FormData(f).entries());
+  try { await api(`/api/tarefas/${id}/devolver`, { method: 'POST', body: b }); fecharModal(); toast('Sobra devolvida ao estoque.', 'ok'); await carregar('fila'); } catch (e) { toast(e.message, 'err'); }
 }
 async function modalDistribuir(id) {
   if (!S.cfgUsers && S.eu?.gestao) { try { S.cfgUsers = await api('/api/usuarios'); } catch {} }
@@ -1774,8 +1808,42 @@ async function modalOportunidade(id = null) {
         <div class="field"><label>Próxima ação *</label><input class="input" name="proxima_acao" value="${esc(o?.proxima_acao || '')}"></div><div class="field"><label>Quando *</label><input class="input" name="proxima_acao_em" type="date" value="${esc(String(o?.proxima_acao_em || '').slice(0, 10))}"></div>
         <div class="field" id="op-perda" style="display:none"><label>Motivo da perda</label><select class="input" name="motivo_perda"><option value="">—</option>${Object.entries(CRM_PERDA).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div></div>
       <button class="btn sm pri">Salvar</button>
+      ${o && !o.cliente_id ? `<button type="button" class="btn sm" style="margin-left:6px" onclick="modalConverterLead(${o.id})">Cadastrar como cliente</button>` : ''}
       ${o ? `<div style="margin-top:10px"><b>Contatos</b> <button type="button" class="btn xs" onclick="modalAtividade(${o.cliente_id || 'null'},${o.id})">+ Registrar</button>${(o.atividades || []).map((a) => `<div class="small" style="padding:3px 0">${esc(String(a.em).slice(0, 16))} · ${CRM_CANAL[a.canal] || a.canal} · ${esc(a.resultado || '')} · ${esc(a.usuario_nome || '')}</div>`).join('')}</div>` : ''}
     </form>`);
+}
+async function modalConverterLead(opId) {
+  let o;
+  try { o = await api('/api/crm/oportunidades/' + opId); } catch (e) { return toast(e.message, 'err'); }
+  abrirModal(`<div class="dh"><h3>Cadastrar como cliente</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" onsubmit="event.preventDefault();converterLead(${Number(opId)},this)">
+      <div class="small" style="margin-bottom:8px">Nome e telefone vêm do contato. O histórico da negociação continua no cliente.</div>
+      <div class="grid g2" style="gap:8px">
+        <div class="field"><label>Nome ou razão social *</label><input class="input" name="nome" required value="${esc(o.lead_nome || '')}"></div>
+        <div class="field"><label>WhatsApp</label><input class="input" name="whatsapp" value="${esc(o.lead_telefone || '')}"></div>
+        <div class="field"><label>CPF ou CNPJ</label><input class="input" name="documento"></div>
+        <div class="field"><label>E-mail</label><input class="input" name="email" type="email"></div>
+        <div class="field"><label>Rua</label><input class="input" name="rua"></div>
+        <div class="field"><label>Número</label><input class="input" name="numero"></div>
+        <div class="field"><label>Bairro</label><input class="input" name="bairro"></div>
+        <div class="field"><label>Cidade</label><input class="input" name="cidade" value="Curitiba"></div>
+        <div class="field"><label>CEP</label><input class="input" name="cep"></div>
+        <div class="field"><label>Estado</label><input class="input" name="estado" value="PR"></div>
+        <input type="hidden" name="pais" value="Brasil">
+      </div>
+      <button class="btn sm pri">Cadastrar cliente</button>
+    </form>`);
+}
+async function converterLead(opId, f, ignorar = false) {
+  const b = Object.fromEntries([...new FormData(f).entries()].filter(([, v]) => v !== ''));
+  if (ignorar) b.ignorar_duplicidade = true;
+  try {
+    const r = await api(`/api/crm/oportunidades/${opId}/converter`, { method: 'POST', body: b });
+    fecharModal(); toast(`${r.cliente?.nome || 'Cliente'} cadastrado.`, 'ok'); carregar('comercial');
+  } catch (e) {
+    if (/Possível cliente duplicado/.test(e.message) && confirm(e.message + '\n\nCadastrar mesmo assim?')) return converterLead(opId, f, true);
+    toast(e.message, 'err');
+  }
 }
 async function salvarOportunidade(id, f) {
   const b = Object.fromEntries([...new FormData(f).entries()].filter(([, v]) => v !== ''));

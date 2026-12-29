@@ -243,9 +243,41 @@ export async function liberarReservaVenda(env, u, vendaId) {
   }
 }
 
+// Pedido cancelado depois da separação: quando o estoque conclui a tarefa "Devolver ao estoque", o que foi
+// separado volta ao saldo uma vez só. Se algo foi usado ou estragou, o estoque registra a perda à parte.
+export async function devolverSeparacao(env, u, vendaId, tarefaId) {
+  const movs = (await env.DB.prepare(`SELECT * FROM estoque_movimentos WHERE venda_id = ? AND tipo IN ('separacao','consumo') AND chave_idempotencia LIKE 'sep-%'`).bind(vendaId).all()).results || [];
+  let un = 0;
+  for (const m of movs) {
+    const r = await movimentar(env, u, { tipo: 'devolucao_interna', item_id: m.item_id, unidades: Math.abs(Number(m.unidades)), venda_id: vendaId, tarefa_id: tarefaId, motivo: 'Pedido cancelado: material separado voltou', idempotency_key: `dev-${m.chave_idempotencia}` }, { interno: true });
+    if (!r.duplicado) un += Math.abs(Number(m.unidades));
+  }
+  await atualizarCustoRealizado(env, vendaId);
+  return { unidades: round2(un) };
+}
+
+// Reposição entregue (Solicitar material): o material extra sai do estoque para a produção e entra no custo do pedido.
+export async function entregarReposicao(env, u, tarefa, det) {
+  if (!det?.estoque_item_id || !(Number(det.quantidade) > 0)) return null;
+  const r = await movimentar(env, u, { tipo: 'transferencia_producao', item_id: det.estoque_item_id, unidades: Number(det.quantidade), venda_id: tarefa.venda_id || null, tarefa_id: tarefa.id, motivo: `Reposição para ${det.setor_origem || 'produção'} (${det.motivo || 'falta'})`, idempotency_key: `rep-${tarefa.id}` }, { interno: true, permitirNegativo: true });
+  if (tarefa.venda_id) await atualizarCustoRealizado(env, tarefa.venda_id);
+  return r;
+}
+
+// Sobra utilizável que a produção devolve (cenário 25): volta ao saldo e abate do custo do pedido.
+export async function devolverSobra(env, u, tarefa, b = {}) {
+  const item = await env.DB.prepare(`SELECT * FROM estoque_itens WHERE id = ?`).bind(Number(b.estoque_item_id) || -1).first();
+  if (!item) throw new Erro(404, 'Escolha o material que está devolvendo.');
+  const qtd = round2(num(b.quantidade));
+  if (!(qtd > 0)) throw new Erro(400, 'Informe a quantidade devolvida.');
+  const r = await movimentar(env, u, { tipo: 'devolucao_interna', item_id: item.id, unidades: qtd, venda_id: tarefa.venda_id || null, tarefa_id: tarefa.id, motivo: limpo(b.obs) || 'Sobra utilizável devolvida pela produção', idempotency_key: limpo(b.idempotency_key) ? `sobra-${b.idempotency_key}` : null }, { interno: true });
+  if (tarefa.venda_id) await atualizarCustoRealizado(env, tarefa.venda_id);
+  return r;
+}
+
 // Custo realizado = materiais que saíram (separação/consumo) + perdas ligadas ao pedido + gás estimado dos cilindros.
 export async function atualizarCustoRealizado(env, vendaId) {
-  const mat = await env.DB.prepare(`SELECT COALESCE(SUM(-unidades * COALESCE(custo_unit,0)),0) c FROM estoque_movimentos WHERE venda_id = ? AND tipo IN ('separacao','consumo','perda','transferencia_producao','estorno')`).bind(vendaId).first('c');
+  const mat = await env.DB.prepare(`SELECT COALESCE(SUM(-unidades * COALESCE(custo_unit,0)),0) c FROM estoque_movimentos WHERE venda_id = ? AND tipo IN ('separacao','consumo','perda','transferencia_producao','estorno','devolucao_interna')`).bind(vendaId).first('c');
   const prev = await env.DB.prepare(`SELECT COALESCE(SUM(custo_previsto),0) c FROM venda_itens WHERE venda_id = ? AND status = 'ativo' AND tipo IN ('gas','personalizacao','entrega','montagem','servico','decoracao')`).bind(vendaId).first('c');
   const total = round2(Number(mat || 0) + Number(prev || 0));
   await env.DB.prepare(`UPDATE vendas SET custo_realizado = ?, atualizado_em = datetime('now') WHERE id = ?`).bind(total, vendaId).run();

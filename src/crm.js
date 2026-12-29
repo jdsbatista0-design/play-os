@@ -185,6 +185,24 @@ export async function moverOportunidade(env, u, id, b = {}) {
   return detalheOportunidade(env, u, o.id);
 }
 
+// Lead vira cliente sem redigitar (briefing 8.4 e cenário 42): nome e telefone vêm do lead; o cadastro único
+// continua barrando CPF repetido e avisando telefone parecido. A oportunidade passa a apontar para o cliente.
+export async function converterLead(env, u, id, b = {}) {
+  exigirCrm(u);
+  const o = await carregarOp(env, u, id);
+  if (o.cliente_id) throw new Erro(409, 'Esta oportunidade já é de um cliente cadastrado.');
+  const { salvarClienteCustodia } = await import('./clientes_custodia.js');
+  const dados = { ...b, nome: limpo(b.nome) || o.lead_nome, whatsapp: limpo(b.whatsapp) || o.lead_telefone };
+  const cli = await salvarClienteCustodia(env, u, null, dados);
+  await env.DB.batch([
+    env.DB.prepare(`UPDATE crm_oportunidades SET cliente_id = ?, atualizado_em = datetime('now') WHERE id = ? AND cliente_id IS NULL`).bind(cli.id, o.id),
+    env.DB.prepare(`UPDATE clientes SET vendedor_id = COALESCE(vendedor_id, ?), origem = COALESCE(origem, ?) WHERE id = ?`).bind(o.vendedor_id || u.id, o.lead_origem || null, cli.id),
+  ]);
+  await registrar(env, u.id, 'lead_convertido', `op #${o.id}`, `cliente #${cli.id}`);
+  const cliente = await env.DB.prepare(`SELECT id, nome, whatsapp FROM clientes WHERE id = ?`).bind(cli.id).first();
+  return { cliente, oportunidade: await detalheOportunidade(env, u, o.id) };
+}
+
 export async function funil(env, u, q = new URLSearchParams()) {
   exigirCrm(u);
   const where = [];

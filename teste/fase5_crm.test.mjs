@@ -1,5 +1,5 @@
 // Fase 5 da reestruturação (29/12/2026): carteira, funil, recompra, rotina e metas.
-// Cenários do briefing: 31–33 (recompra, carteira, rotina), 41–42 (funil com próxima ação, metas).
+// Cenário do briefing (item 24): 41 (recompra), mais carteira, funil, rotina e metas (itens 8.1 a 8.6).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prepararEquipe, ENDERECO } from './_ambiente.mjs';
@@ -28,7 +28,7 @@ async function compraEm(env, u, clienteId, dias) {
   return v;
 }
 
-test('Recompra pela frequência real (mediana dos intervalos)', () => {
+test('41: recompra pela frequência real (mediana dos intervalos)', () => {
   const p = { recompra_antecedencia_dias: 3, recompra_esfriando_fator: 1.5, recompra_inativo_dias: 90 };
   const hoje = '2027-03-01';
   const c = (ds) => ds.map((d) => ({ d, valor: 100 }));
@@ -42,7 +42,7 @@ test('Recompra pela frequência real (mediana dos intervalos)', () => {
   assert.equal(Crm.calcularRecompra(c(['2026-10-01', '2026-10-15']), p, hoje).situacao, 'inativo');
 });
 
-test('31–33: carteira é da vendedora; ela assume cliente sem dono, não o de outra; rotina mostra recompra e orçamento parado', async () => {
+test('Carteira e rotina (8.1 e 8.6): carteira é da vendedora; ela assume cliente sem dono, não o de outra; rotina mostra recompra e orçamento parado', async () => {
   const { env, jow, karen, dani, ana, bia } = await base();
   await Crm.atribuirCliente(env, karen, ana.id);
   await assert.rejects(() => Crm.atribuirCliente(env, dani, ana.id), /outra vendedora/);
@@ -62,7 +62,7 @@ test('31–33: carteira é da vendedora; ela assume cliente sem dono, não o de 
   assert.equal(rot.orcamentos_sem_resposta[0].numero, orc.numero);
 });
 
-test('41: funil exige próxima ação; lead repetido é barrado; perda pede motivo; venda fechada vira ganha', async () => {
+test('Funil (8.3): exige próxima ação; lead repetido é barrado; perda pede motivo; venda fechada vira ganha', async () => {
   const { env, karen, dani, ana } = await base();
   await assert.rejects(() => Crm.criarOportunidade(env, karen, { lead_nome: 'Buffet Sol', lead_telefone: '41 98888-7777' }), /próxima ação/);
   const amanha = somarDias(hojeBR(), 1);
@@ -82,7 +82,7 @@ test('41: funil exige próxima ação; lead repetido é barrado; perda pede moti
   assert.equal((await Crm.funil(env, karen)).conversao_pct, 50);
 });
 
-test('42: metas só a gestão define; progresso vem dos pedidos confirmados, com projeção', async () => {
+test('Metas (8.6): só a gestão define; progresso vem dos pedidos confirmados, com projeção', async () => {
   const { env, jow, karen, ana } = await base();
   const mes = hojeBR().slice(0, 7);
   await assert.rejects(() => Crm.salvarMeta(env, karen, { mes, valor: 1000 }), /gestão/);

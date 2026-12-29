@@ -1,6 +1,6 @@
 // Fase 3 da reestruturação (29/12/2026): o pedido vira trabalho por setor.
-// Cenários do briefing: 13–15 (setores certos), 21–25 (fila, dependências, solicitar material, perda),
-// 34–37 (separação com cilindro físico, expedição na rota e no balcão, contrato destravando a entrega).
+// Cenários do briefing (item 24): 06, 08, 13, 14, 22, 24, 34, 36 e 37 — setores certos, dependências,
+// solicitar material, perda, cilindro físico na separação, expedição na rota e no balcão, contrato destravando a saída.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prepararEquipe, ENDERECO } from './_ambiente.mjs';
@@ -26,7 +26,7 @@ async function base() {
 const daVenda = (v, setor) => v.tarefas.find((t) => t.setor === setor);
 const fila = async (env, u, extra = '') => (await Tar.listarFila(env, u, new URLSearchParams(extra))).tarefas;
 
-test('34–36: balcão com gás em comodato — separação escolhe o cilindro, contrato assinado destrava a saída', async () => {
+test('08 e 14: balcão com gás em comodato — separação escolhe o cilindro, contrato assinado destrava a saída', async () => {
   const { env, karen, alvaro, matheus, jow, cli, novoCil } = await base();
   const g1 = await novoCil('G');
   const t1 = await novoCil('T');
@@ -82,7 +82,7 @@ test('34–36: balcão com gás em comodato — separação escolhe o cilindro, 
   assert.ok(os >= 1, 'a OS do balcão fica ligada ao pedido');
 });
 
-test('13–15, 21–23, 37: entrega na rua — personalização, solicitar material, montagem e motorista na rota', async () => {
+test('06, 13, 24, 34, 36 e 37: entrega na rua — personalização, solicitar material, montagem e motorista na rota', async () => {
   const { env, karen, alvaro, matheus, josue, wagner, cli } = await base();
   const v = await Vnd.criarVenda(env, karen, {
     cliente_id: cli.id, chave_idempotencia: chave(),
@@ -145,7 +145,7 @@ test('13–15, 21–23, 37: entrega na rua — personalização, solicitar mater
   assert.equal(vd.status_producao, 'pronto');
 });
 
-test('24–25: perda registrada uma vez; acima do limite pede aprovação; custo não aparece para a produção', async () => {
+test('24: perda registrada uma vez; acima do limite pede aprovação; custo não aparece para a produção', async () => {
   const { env, karen, alvaro, matheus, cli } = await base();
   const it = await env.DB.prepare(`INSERT INTO estoque_itens (sku, descricao, unidade_consumo, saldo_unidades, custo_unit) VALUES ('VIN-DOU', 'Vinil dourado (m)', 'm', 20, 30)`).run();
   const v = await Vnd.criarVenda(env, karen, {
@@ -184,7 +184,7 @@ test('Distribuir: coordenação atribui a quem tem a função; vendedora não di
   assert.ok((await fila(env, alzira)).some((t) => t.id === mont.id), 'coordenação enxerga todas as filas');
 });
 
-test('Cancelar pedido depois da separação devolve o cilindro reservado', async () => {
+test('22: cancelar pedido depois da separação devolve o cilindro reservado', async () => {
   const { env, karen, alvaro, jow, cli, novoCil } = await base();
   const g1 = await novoCil('G');
   const v = await Vnd.criarVenda(env, karen, { cliente_id: cli.id, chave_idempotencia: chave(), itens: [{ tipo: 'gas', capacidade: 'G', modalidade_gas: 'comodato', quantidade: 1 }] });
