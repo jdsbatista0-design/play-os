@@ -919,6 +919,28 @@ function abrirSubModal(html, opts = {}) {
   const bg = document.getElementById('sub-bg');
   if (bg) bg.onclick = () => { pararQR(); fecharSubModal(); };
 }
+// O app fica aberto o dia todo: confere se há versão nova. Parado e sem janela aberta, troca sozinho; em uso, avisa.
+const VERSAO_TELA = '__VERSAO_TELA__';
+let _ultimoToque = Date.now(), _ultimaChecagem = Date.now();
+async function conferirVersao() {
+  _ultimaChecagem = Date.now();
+  try {
+    const v = (await (await fetch('/versao', { cache: 'no-store' })).json()).versao;
+    if (!v || v === VERSAO_TELA) return;
+    if (!temModalAberto() && !temSubModalAberto() && Date.now() - _ultimoToque > 600000) { location.reload(); return; }
+    if (document.getElementById('nova-versao')) return;
+    const b = document.createElement('button');
+    b.id = 'nova-versao'; b.type = 'button'; b.className = 'btn pri lg'; b.textContent = 'Versão nova do Play OS · Atualizar';
+    b.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:99999;box-shadow:0 8px 24px rgba(0,0,0,.28);white-space:nowrap';
+    b.onclick = () => location.reload();
+    document.body.appendChild(b);
+  } catch {}
+}
+if (typeof window !== 'undefined' && window.addEventListener && typeof setInterval === 'function') {
+  ['pointerdown', 'keydown'].forEach((t) => window.addEventListener(t, () => { _ultimoToque = Date.now(); }, { passive: true }));
+  document.addEventListener?.('visibilitychange', () => { if (!document.hidden && Date.now() - _ultimaChecagem > 60000) conferirVersao(); });
+  const _tv = setInterval(() => { if (!document.hidden) conferirVersao(); }, 300000); _tv?.unref?.();
+}
 let _pollAssTimer = null;
 let _pollAssCamada = null;
 function pararPollAssinatura(camada = null) {
@@ -6016,6 +6038,16 @@ function renderContratoCriado(ctr, cli, cilsSel = []) {
   }
 }
 
+async function verProvasAssinatura(id) {
+  try {
+    const d = await api(`/api/contratos/${id}/provas`);
+    abrirModal(`<div class="dh"><div><h3>Provas da assinatura</h3><div class="small">Dado pessoal do cliente. Use só para cobrança ou defesa do contrato.</div></div><button class="btn xs ghost" onclick="fecharSubModal()">Fechar</button></div>
+      <div class="db">${d.assinaturas.map((a) => { const e = a.evidencias, l = e?.localizacao; return `<div class="card" style="margin-bottom:12px">
+        <div class="notice ${a.integra ? 'ok' : 'err'}" style="margin-bottom:10px"><span><b>${esc(a.nome)}</b> · ${a.integra ? 'nada foi alterado desde a assinatura' : 'o registro não confere com o código de integridade'}</span></div>
+        ${/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(a.foto || '') ? `<img src="${a.foto}" alt="Foto de quem assinou" style="width:100%;max-height:420px;object-fit:contain;border-radius:10px;background:#f1f5f9">` : '<div class="small">Assinatura anterior à exigência de foto.</div>'}
+        ${e ? `<div class="small" style="margin-top:8px;line-height:1.7">Local: ${l ? `<a href="https://www.google.com/maps?q=${Number(l.lat)},${Number(l.lng)}" target="_blank" rel="noopener">ver no mapa</a> (margem de ${Number(l.precisao_m)} m)` : 'o cliente não autorizou'}<br>Telefone do cadastro: ${esc(e.telefone || '—')}${e.aparelho_da_equipe ? `<br>Assinado no aparelho de ${esc(e.aparelho_da_equipe)}` : ''}</div>` : ''}</div>`; }).join('') || '<div class="small">Nenhuma assinatura registrada.</div>'}</div>`, { sub: true });
+  } catch (e) { toast(e.message, 'err'); }
+}
 async function abrirContrato(id, opts = {}) {
   try {
     const d = await api(`/api/contratos/${id}`), c = d.contrato, cils = d.cilindros || [];
@@ -6029,7 +6061,7 @@ async function abrirContrato(id, opts = {}) {
                 <div><b>Assinado eletronicamente</b> por ${esc(c.assinado_nome)} em ${dataBR(c.assinado_em)}</div>
                 <div class="small" style="margin-top:3px">IP ${esc(c.assinado_ip || '—')}${c.assinado_hash ? ` · SHA-256 <span class="mono">${esc(c.assinado_hash.slice(0, 16))}…</span>` : ''}</div>
               </div>
-              <button class="btn xs" onclick="window.open('/contrato/${escJs(c.token)}','_blank')">PDF / Certificado</button>
+              <div class="row" style="gap:6px">${S.eu?.gestao ? `<button class="btn xs" onclick="verProvasAssinatura(${c.id})">Foto e local</button>` : ''}<button class="btn xs" onclick="window.open('/contrato/${escJs(c.token)}','_blank')">PDF / Certificado</button></div>
             </div>`
           : `<div class="notice warn"><span><b>Aguardando assinatura do cliente</b> · Devolução ${dataBR(c.data_devolucao)}</span>
               <div class="row">
@@ -6041,7 +6073,7 @@ async function abrirContrato(id, opts = {}) {
               <div class="qr-pad"><div id="ctr-qr-ficha"></div></div>
               <div style="flex:1;min-width:0">
                 <div style="font-weight:700;font-size:13px;margin-bottom:2px">QR Code para o cliente assinar no celular</div>
-                <div class="small" style="line-height:1.4">No balcão, peça para o cliente escanear com o próprio celular (grava IP, aparelho e hash SHA-256).</div>
+                <div class="small" style="line-height:1.4">No balcão, peça para o cliente escanear com o próprio celular (grava foto com documento, local, IP e aparelho).</div>
               </div>
             </div>` : ''}`}
 

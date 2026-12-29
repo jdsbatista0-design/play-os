@@ -1,7 +1,7 @@
 // Esquema do banco D1 do Play OS — v20 (Gestão à Vista, Controle Real de Gás e Blindagem de Custódia).
 // 100% independente de ERP/Olist · Migrações estritamente aditivas (nunca apaga tabelas ou dados existentes).
 
-const VERSAO = '38';
+const VERSAO = '39';
 
 const SQL = `
 CREATE TABLE IF NOT EXISTS meta (chave TEXT PRIMARY KEY, valor TEXT);
@@ -862,6 +862,9 @@ export async function garantirEsquema(env) {
       assinado_em TEXT NOT NULL
     )
   `).run();
+  // Provas de quem assinou: entram no código de integridade; a foto só a gestão vê.
+  await addCols('contrato_assinaturas', [['foto', 'TEXT'], ['evidencias', 'TEXT']]);
+  await addCols('contratos', [['aberto_em', 'TEXT']]);
   await db.prepare(`CREATE INDEX IF NOT EXISTS ctr_ass_ctr ON contrato_assinaturas(contrato_id)`).run();
   await db.prepare(`CREATE TRIGGER IF NOT EXISTS ctr_ass_imut_upd BEFORE UPDATE ON contrato_assinaturas BEGIN SELECT RAISE(ABORT, 'Assinatura de contrato e imutavel'); END`).run();
   await db.prepare(`CREATE TRIGGER IF NOT EXISTS ctr_ass_imut_del BEFORE DELETE ON contrato_assinaturas BEGIN SELECT RAISE(ABORT, 'Assinatura de contrato e imutavel'); END`).run();

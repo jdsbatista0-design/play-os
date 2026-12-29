@@ -68,10 +68,22 @@ export default {
   },
 };
 
+// Muda a cada publicação que altera a tela; o app aberto compara e se atualiza sozinho.
+let _versaoTela = null, _tela = null;
+function tela() {
+  if (_tela) return _tela;
+  let h = 2166136261;
+  for (let i = 0; i < pagina.length; i++) h = Math.imul(h ^ pagina.charCodeAt(i), 16777619);
+  _versaoTela = (h >>> 0).toString(36);
+  _tela = pagina.replace('__VERSAO_TELA__', _versaoTela);
+  return _tela;
+}
+
 function estatico(req) {
   if (req.method !== 'GET') return null;
   const c = new URL(req.url).pathname;
-  if (c === '/' || c === '/index.html') return new Response(pagina, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...seguranca() } });
+  if (c === '/' || c === '/index.html') return new Response(tela(), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...seguranca() } });
+  if (c === '/versao') { tela(); return json({ versao: _versaoTela }); }
   if (c === '/qrcode.js') return new Response(qrcodeJs, { headers: { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=604800' } });
   if (c === '/logo.png') return new Response(logoPng, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=604800' } });
   if (c === '/manifest.webmanifest') return new Response(MANIFEST, { headers: { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'public, max-age=86400' } });
@@ -96,12 +108,13 @@ async function rotear(req, env) {
   // Contrato eletrônico público de comodato/locação de cilindro
   m = caminho.match(/^\/contrato\/([a-f0-9]{32})$/);
   if (m && metodo === 'GET') {
-    const html = await Ctr.paginaPublica(env, m[1]);
+    if (!await usuarioDaRequisicao(env, req)) await Ctr.marcarAbertura(env, m[1], ip, req.headers.get('User-Agent') || '');
+    const html = await Ctr.paginaPublica(env, m[1], url.origin);
     return new Response(html || 'Contrato não encontrado.', { status: html ? 200 : 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', ...seguranca() } });
   }
   if (m && metodo === 'POST') {
     exigirCabecalho(req);
-    return json(await Ctr.aceitarPublico(env, m[1], await corpo(req), ip, req.headers.get('User-Agent') || ''));
+    return json(await Ctr.aceitarPublico(env, m[1], await corpo(req), ip, req.headers.get('User-Agent') || '', await usuarioDaRequisicao(env, req)));
   }
 
   // Orçamento comercial público de decoração com balões (/orcamento/:token)
@@ -253,6 +266,7 @@ async function rotear(req, env) {
     ['GET', /^\/api\/contratos\/modelos$/, () => Ctr.listarModelos(env)],
     ['POST', /^\/api\/contratos\/modelos$/, () => Ctr.salvarModelo(env, u, b)],
     ['POST', /^\/api\/contratos\/modelos\/(\d+)\/validar$/, (id) => Ctr.validarModeloJuridico(env, u, id)],
+    ['GET', /^\/api\/contratos\/(\d+)\/provas$/, (id) => soGestao(u, () => Ctr.evidencias(env, u, id))],
     ['GET', /^\/api\/contratos\/(\d+)$/, (id) => Ctr.detalhe(env, u, id)],
     ['POST', /^\/api\/contratos\/(\d+)\/enviar$/, (id) => so(u, CLIENTES, () => Ctr.enviar(env, u, id, b, url.origin))],
     ['POST', /^\/api\/contratos\/(\d+)\/renovar$/, (id) => so(u, ESTOQUE, () => Ctr.renovar(env, u, id, b, url.origin))],
