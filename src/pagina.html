@@ -1159,7 +1159,7 @@ async function aplicarHash() {
   const padraoAba = isMot ? 'rotas' : (isSetorProd ? 'producao' : (isVendas ? 'catalogo' : 'inicio'));
   if (r0 === 'vendas' && ['nova', 'pedidos', 'aprovacoes'].includes(r1)) S.vendSub = r1;
   // Pedido único e Minha fila: abertos a quem tem a permissão, em qualquer função.
-  if ((aba === 'vendas' && (podePerm('vendas_criar') || podePerm('vendas_ver'))) || aba === 'fila') {
+  if ((aba === 'vendas' && (podePerm('vendas_criar') || podePerm('vendas_ver'))) || aba === 'fila' || (aba === 'estoque' && podePerm('estoque_materiais'))) {
     S.aba = aba; render(); await carregar(aba); return;
   }
   if (!['inicio', 'rotas', 'cilindros', 'clientes', 'catalogo', 'producao', 'gestao'].includes(aba)) aba = padraoAba;
@@ -1615,6 +1615,100 @@ async function enviarDistribuir(id, f) {
   try { await api(`/api/tarefas/${id}/distribuir`, { method: 'POST', body: b }); fecharModal(); toast('Distribuída.', 'ok'); await carregar('fila'); } catch (e) { toast(e.message, 'err'); }
 }
 
+// ======================== ESTOQUE LOCAL DE MATERIAIS (29/12/2026) ========================
+function telaEstoque() {
+  const d = S.estData || { itens: [] };
+  const sub = S.estSub || 'saldos';
+  const tabs = `<div class="seg-bar" style="margin-bottom:12px"><button class="${sub === 'saldos' ? 'on' : ''}" onclick="S.estSub='saldos';carregar('estoque')">Saldos</button><button class="${sub === 'inventario' ? 'on' : ''}" onclick="S.estSub='inventario';carregar('estoque')">Contagem (inventário cego)</button></div>`;
+  if (sub === 'inventario') return tabs + telaInventarioMateriais();
+  return tabs + `<div class="card">
+    <div class="card" style="padding:7px 10px;margin-bottom:10px;background:#f8fafc;font-size:12.5px">ℹ️ ${esc(d.aviso || 'Saldo local, não sincronizado com ERP.')} ${d.abaixo_minimo ? `· <b style="color:var(--err)">${d.abaixo_minimo} abaixo do mínimo</b>` : ''}</div>
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">
+      <input class="input" style="max-width:260px;padding:6px 9px" placeholder="Código, descrição, cor ou local" value="${esc(S.estBusca || '')}" onkeydown="if(event.key==='Enter'){S.estBusca=this.value;carregar('estoque')}">
+      <button class="btn xs ${S.estMin ? 'pri' : 'ghost'}" onclick="S.estMin=!S.estMin;carregar('estoque')">Abaixo do mínimo</button>
+      <button class="btn xs" onclick="modalItemEstoque()">+ Material</button>
+      ${S.eu?.gestao && !d.total ? `<button class="btn xs pri" onclick="importarEstoqueCatalogo()">Criar a partir do catálogo</button>` : ''}
+    </div>
+    ${d.itens.length ? `<table class="price-tbl" style="width:100%"><thead><tr><th>Material</th><th>Local</th><th style="text-align:right">Saldo</th><th style="text-align:right">Reservado</th><th style="text-align:right">Disponível</th><th></th></tr></thead><tbody>
+      ${d.itens.map((i) => `<tr><td><b class="mono">${esc(i.sku)}</b> ${esc(i.descricao)}${i.abaixo_minimo ? ' <span class="badge err">abaixo do mínimo</span>' : ''}</td><td>${esc(i.localizacao || '—')}</td>
+        <td style="text-align:right">${i.saldo_unidades} ${esc(i.unidade_consumo)}${i.pacotes_fechados != null ? `<div class="small">${i.pacotes_fechados} pct + ${i.unidades_avulsas} un</div>` : ''}</td>
+        <td style="text-align:right">${i.reservado_unidades || 0}</td><td style="text-align:right"><b>${i.disponivel_unidades}</b></td>
+        <td><div class="row" style="gap:4px;justify-content:flex-end"><button class="btn xs" onclick="modalMovEstoque(${i.id},'entrada')">Entrada</button><button class="btn xs ghost" onclick="modalMovEstoque(${i.id},'consumo')">Saída</button><button class="btn xs ghost" onclick="verExtratoEstoque(${i.id})">Extrato</button></div></td></tr>`).join('')}
+    </tbody></table>${d.tem_mais ? '<div class="small" style="margin-top:6px">Mostrando os primeiros. Refine a busca.</div>' : ''}` : `<div class="small">${d.total ? 'Nada encontrado.' : 'Nenhum material cadastrado ainda.'}</div>`}
+  </div>`;
+}
+function estItem(id) { return (S.estData?.itens || []).find((x) => x.id === id) || {}; }
+function modalMovEstoque(id, tipo) {
+  const i = estItem(id);
+  const emb = Number(i.qtd_por_embalagem) || 1;
+  abrirModal(`<div class="dh"><div><h3>${tipo === 'entrada' ? 'Entrada' : 'Saída'} · ${esc(i.descricao || '')}</h3><div class="small">Saldo atual: ${i.saldo_unidades ?? '—'} ${esc(i.unidade_consumo || 'un')}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" onsubmit="event.preventDefault();enviarMovEstoque(${id},this)">
+      ${tipo === 'entrada' ? '' : `<div class="field"><label>Tipo</label><select class="input" name="tipo"><option value="consumo">Uso / consumo</option><option value="transferencia_producao">Para a produção</option></select></div>`}
+      <input type="hidden" name="tipo_base" value="${tipo}">
+      <div class="grid g2" style="gap:8px">${emb > 1 ? `<div class="field"><label>Pacotes fechados (${emb} un)</label><input class="input" name="pacotes" type="number" min="0" step="1"></div>` : ''}
+      <div class="field"><label>Unidades avulsas</label><input class="input" name="unidades" type="number" min="0" step="0.01"></div></div>
+      ${tipo === 'entrada' && S.eu?.gestao ? `<div class="field"><label>Custo por unidade (opcional)</label><input class="input" name="custo_unit" type="number" min="0" step="0.0001"></div>` : ''}
+      <div class="field"><label>${tipo === 'entrada' ? 'Nota / origem' : 'Para que foi *'}</label><input class="input" name="${tipo === 'entrada' ? 'origem' : 'motivo'}" ${tipo === 'entrada' ? '' : 'required'}></div>
+      <input type="hidden" name="idempotency_key" value="${novaChave()}"><button class="btn sm pri">Salvar</button></form>`);
+}
+async function enviarMovEstoque(id, f) {
+  const b = Object.fromEntries([...new FormData(f).entries()].filter(([, v]) => v !== ''));
+  b.tipo = b.tipo || b.tipo_base; delete b.tipo_base; b.item_id = id;
+  try { await api('/api/estoque/movimentos', { method: 'POST', body: b }); fecharModal(); toast('Lançado.', 'ok'); carregar('estoque'); } catch (e) { toast(e.message, 'err'); }
+}
+async function verExtratoEstoque(id) {
+  try {
+    const r = await api(`/api/estoque/itens/${id}/extrato`);
+    const i = estItem(id);
+    abrirModal(`<div class="dh"><h3>Extrato · ${esc(i.descricao || '')}</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div><div class="db">
+      ${(r.movimentos || []).map((m) => `<div class="between small" style="padding:4px 0;border-bottom:1px solid var(--line)"><span>${esc(String(m.em).slice(0, 16))} · ${esc(m.tipo)}${m.venda_numero ? ` · ${esc(m.venda_numero)}` : ''}${m.motivo ? ` · ${esc(m.motivo)}` : ''} · ${esc(m.usuario_nome || '')}</span><b>${m.unidades > 0 ? '+' : ''}${m.unidades}</b>${S.eu?.gestao && m.tipo !== 'estorno' ? `<button class="btn xs ghost" onclick="estornarMovEstoque(${m.id},${id})">Estornar</button>` : ''}</div>`).join('') || '<div class="small">Sem movimentos.</div>'}</div>`, { wide: true });
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function estornarMovEstoque(mid, iid) {
+  const motivo = prompt('Motivo do estorno:'); if (!motivo || motivo.trim().length < 4) return;
+  try { await api(`/api/estoque/movimentos/${mid}/estornar`, { method: 'POST', body: { motivo } }); toast('Estornado.', 'ok'); await carregar('estoque'); verExtratoEstoque(iid); } catch (e) { toast(e.message, 'err'); }
+}
+function modalItemEstoque() {
+  abrirModal(`<div class="dh"><h3>Novo material</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" onsubmit="event.preventDefault();salvarItemEstoque(this)"><div class="grid g2" style="gap:8px">
+      <div class="field"><label>Código (SKU) *</label><input class="input mono" name="sku" required></div><div class="field"><label>Descrição *</label><input class="input" name="descricao" required></div>
+      <div class="field"><label>Unidade de uso</label><input class="input" name="unidade_consumo" placeholder="un, m, rolo"></div><div class="field"><label>Unidades por pacote</label><input class="input" name="qtd_por_embalagem" type="number" min="1"></div>
+      <div class="field"><label>Local</label><input class="input" name="localizacao" placeholder="Ex.: H-07"></div><div class="field"><label>Estoque mínimo</label><input class="input" name="estoque_minimo" type="number" min="0"></div>
+      ${S.eu?.gestao ? '<div class="field"><label>Custo por unidade</label><input class="input" name="custo_unit" type="number" min="0" step="0.0001"></div>' : ''}
+    </div><button class="btn sm pri">Salvar</button></form>`);
+}
+async function salvarItemEstoque(f) {
+  const b = Object.fromEntries([...new FormData(f).entries()].filter(([, v]) => v !== ''));
+  try { await api('/api/estoque/itens', { method: 'POST', body: b }); fecharModal(); toast('Material cadastrado.', 'ok'); carregar('estoque'); } catch (e) { toast(e.message, 'err'); }
+}
+async function importarEstoqueCatalogo() {
+  try { const r = await api('/api/estoque/importar-catalogo', { method: 'POST', body: {} }); toast(`${r.criados} materiais criados com saldo zero. Faça a contagem para lançar o saldo real.`, 'ok'); carregar('estoque'); } catch (e) { toast(e.message, 'err'); }
+}
+function telaInventarioMateriais() {
+  const inv = S.estInv;
+  const lista = S.estInvLista?.inventarios || [];
+  if (inv && inv.status === 'aberto') {
+    return `<div class="card"><div class="between"><b>Contagem #${inv.id} · ${inv.contados}/${inv.itens.length} contados</b><button class="btn sm pri" onclick="fecharInvMateriais(${inv.id})">Terminar contagem</button></div>
+      <div class="small" style="margin:4px 0 10px">Conte o que está na prateleira. O sistema não mostra o saldo até a contagem terminar.</div>
+      ${inv.itens.map((i) => `<div class="between" style="padding:6px 0;border-bottom:1px solid var(--line);gap:8px"><div><b class="mono">${esc(i.sku)}</b> ${esc(i.descricao)}<div class="small">${esc(i.localizacao || '')}${i.contado != null ? ` · contado: <b>${i.contado}</b>` : ''}</div></div>
+        <div class="row" style="gap:4px">${Number(i.qtd_por_embalagem) > 1 ? `<input class="input" style="width:70px;padding:5px" type="number" min="0" placeholder="pct" id="ic-p-${i.item_id}">` : ''}<input class="input" style="width:80px;padding:5px" type="number" min="0" step="0.01" placeholder="un" id="ic-u-${i.item_id}"><button class="btn xs" onclick="contarInvMateriais(${inv.id},${i.item_id},${Number(i.qtd_por_embalagem) || 1})">OK</button></div></div>`).join('')}</div>`;
+  }
+  return `<div class="card"><div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px"><input class="input" style="max-width:180px;padding:6px 9px" id="inv-loc" placeholder="Local (ex.: H)"><button class="btn sm pri" onclick="abrirInvMateriais()">Começar contagem</button></div>
+    ${lista.map((x) => `<div class="between small" style="padding:4px 0;border-bottom:1px solid var(--line)"><span>#${x.id} · ${esc(String(x.criado_em).slice(0, 10))} · ${x.itens} materiais · ${esc(x.responsavel_nome || '')}</span><span class="badge ${x.status === 'aprovado' ? 'ok' : x.status === 'contado' ? 'acc' : ''}">${x.status === 'contado' ? 'aguardando gestão' : esc(x.status)}</span></div>`).join('') || '<div class="small">Nenhuma contagem ainda.</div>'}</div>`;
+}
+async function abrirInvMateriais() {
+  try { S.estInv = await api('/api/estoque/inventarios', { method: 'POST', body: { localizacao: document.getElementById('inv-loc')?.value || undefined } }); render(); } catch (e) { toast(e.message, 'err'); }
+}
+async function contarInvMateriais(invId, itemId, emb) {
+  const p = document.getElementById('ic-p-' + itemId)?.value;
+  const u = document.getElementById('ic-u-' + itemId)?.value;
+  if ((p === undefined || p === '') && (u === undefined || u === '')) return toast('Informe a quantidade.', 'err');
+  try { S.estInv = await api(`/api/estoque/inventarios/${invId}/contar`, { method: 'POST', body: { item_id: itemId, pacotes: p || 0, unidades: u || 0, qtd_por_embalagem: emb } }); render(); } catch (e) { toast(e.message, 'err'); }
+}
+async function fecharInvMateriais(id) {
+  try { const r = await api(`/api/estoque/inventarios/${id}/fechar`, { method: 'POST', body: {} }); S.estInv = null; toast(r.divergencias ? `${r.divergencias} diferença(s) enviada(s) para a gestão aprovar.` : 'Contagem bateu com o sistema.', 'ok'); carregar('estoque'); } catch (e) { toast(e.message, 'err'); }
+}
+
 async function boot() {
   try {
     const b = await api('/api/boot');
@@ -1691,6 +1785,17 @@ async function carregar(aba) {
       if (vl.status === 'fulfilled' && vl.value) S.vendLista = vl.value;
       if (ap.status === 'fulfilled' && ap.value) { S.aprovLista = ap.value; S.aprovPend = podePerm('aprovar') ? (ap.value.itens || []).filter((a) => a.status === 'pendente').length : (ap.value.itens || []).filter((a) => a.status === 'esclarecimento').length; }
       if (cl.status === 'fulfilled' && cl.value) S.clientesBase = cl.value;
+    } else if (aba === 'estoque') {
+      if (S.estSub === 'inventario') {
+        S.estInvLista = await api('/api/estoque/inventarios');
+        const aberto = (S.estInvLista.inventarios || []).find((x) => x.status === 'aberto');
+        S.estInv = aberto ? await api('/api/estoque/inventarios/' + aberto.id) : null;
+      } else {
+        const qs = new URLSearchParams();
+        if (S.estBusca) qs.set('q', S.estBusca);
+        if (S.estMin) qs.set('abaixo_minimo', '1');
+        S.estData = await api('/api/estoque?' + qs.toString());
+      }
     } else if (aba === 'fila') {
       S.filaData = await api('/api/tarefas' + (S.filaVer && S.filaVer !== 'abertas' ? '?status=' + S.filaVer : ''));
     } else if (aba === 'catalogo') {
@@ -1804,6 +1909,10 @@ function render() {
       ],
     },
     {
+      id: 'estoque', label: 'Estoque', ic: IC.cat, show: podePerm('estoque_materiais'), badge: S.estData?.abaixo_minimo || '',
+      subs: [],
+    },
+    {
       id: 'producao', label: isSetorProd ? 'Minha Fila' : 'Produção', ic: IC.prod, show: podeProducao, badge: prodPend || '',
       subs: [],
     },
@@ -1856,6 +1965,7 @@ function render() {
     else if (S.aba === 'gestao') corpo = telaConfiguracoes();
     else if (S.aba === 'vendas') corpo = telaVendas();
     else if (S.aba === 'fila') corpo = telaMinhaFila();
+    else if (S.aba === 'estoque') corpo = telaEstoque();
   } catch (err) {
     console.error('Erro ao renderizar aba:', S.aba, err);
     corpo = `<div class="card"><b>Não foi possível exibir esta tela</b><p class="sub">${esc(err?.message || 'Erro inesperado')}</p><button class="btn sm pri" onclick="carregar(S.aba)">Tentar novamente</button></div>`;

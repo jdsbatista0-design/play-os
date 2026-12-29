@@ -408,6 +408,12 @@ export async function confirmarVenda(env, u, id, opc = {}) {
   stmts.push(env.DB.prepare(`UPDATE crm_oportunidades SET etapa = 'ganha', venda_id = ?, atualizado_em = datetime('now') WHERE etapa NOT IN ('ganha','perdida') AND (venda_id = ? OR (cliente_id = ? AND id = (SELECT MAX(id) FROM crm_oportunidades WHERE cliente_id = ? AND etapa NOT IN ('ganha','perdida'))))`)
     .bind(v.id, v.id, v.cliente_id, v.cliente_id));
   await env.DB.batch(stmts);
+  // Reserva no estoque local o que o pedido usa. Falta não trava a venda: fica avisado no pedido.
+  const { faltas } = await (await import('./estoque.js')).reservarVenda(env, u, v.id);
+  if (faltas.length) {
+    await env.DB.prepare(`INSERT INTO venda_eventos (venda_id, dimensao, acao, detalhe, usuario_id) VALUES (?, 'producao', 'falta_estoque', ?, ?)`)
+      .bind(v.id, `Saldo local insuficiente: ${faltas.join(', ')}`, u.id).run();
+  }
   await recalcularStatus(env, v.id);
   await registrar(env, u.id, 'pedido_confirmado', numero, `${cliente?.nome || ''} · total ${Number(v.total).toFixed(2)}`);
   return detalheVenda(env, u, v.id);
@@ -702,6 +708,7 @@ async function executarCancelamento(env, u, v, ts, motivo) {
   }
   await env.DB.batch(stmts);
   await (await import('./tarefas.js')).liberarReservasVenda(env, v.id);
+  await (await import('./estoque.js')).liberarReservaVenda(env, u, v.id);
   await registrar(env, u.id, 'pedido_cancelado', v.numero, motivo);
 }
 
@@ -760,6 +767,9 @@ const EXECUTORES = {
     await env.DB.prepare(`UPDATE vendas SET total = ?, desconto_total = ?, atualizado_em = datetime('now') WHERE id = ?`).bind(round2(tot.t), round2(tot.d), it.venda_id).run();
     const pend = await env.DB.prepare(`SELECT COUNT(*) n FROM aprovacoes WHERE venda_id = ? AND status IN ('pendente','esclarecimento') AND id <> ?`).bind(it.venda_id, a.id).first('n');
     if (aprovada && !pend && sol.confirmar_apos) return { confirmar: it.venda_id };
+  },
+  async divergencia_inventario(env, u, a, aprovada) {
+    await (await import('./estoque.js')).aplicarAprovacaoInventario(env, u, a, aprovada);
   },
   async cancelamento(env, u, a, aprovada) {
     if (!aprovada) return;

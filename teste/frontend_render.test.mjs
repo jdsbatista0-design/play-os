@@ -372,4 +372,14 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
   assert.ok(filaHtml.includes('Separar pedido') && filaHtml.includes('Iniciar') && filaHtml.includes('Solicitar material') && filaHtml.includes('Lia 5 anos'));
   vm.runInContext(`concluirTarefa(1);`, ctx);
   assert.ok(els.get('modal-root').innerHTML.includes('Escolher os cilindros'), 'concluir separação com gás pede o cilindro físico');
+  vm.runInContext(`
+    S.eu = { id: 7, nome: 'Álvaro', perfil: 'operacao', funcao: 'estoque', funcoes: ['estoque'], gestao: false, permissoes: ['estoque_materiais'] };
+    S.aba = 'estoque'; S.estSub = 'saldos'; S.estData = { aviso: 'Saldo local do Play OS, não sincronizado com ERP.', total: 1, abaixo_minimo: 1, itens: [{ id: 1, sku: '231211', descricao: 'LILÁS', unidade_consumo: 'un', qtd_por_embalagem: 50, saldo_unidades: 60, reservado_unidades: 10, disponivel_unidades: 50, pacotes_fechados: 1, unidades_avulsas: 10, abaixo_minimo: true }] };
+    render();
+  `, ctx);
+  const estHtml = els.get('root').innerHTML;
+  assert.ok(estHtml.includes('não sincronizado com ERP') && estHtml.includes('1 pct + 10 un') && estHtml.includes('abaixo do mínimo'));
+  vm.runInContext(`S.estSub = 'inventario'; S.estInv = { id: 3, status: 'aberto', contados: 0, itens: [{ item_id: 1, sku: '231211', descricao: 'LILÁS', qtd_por_embalagem: 50 }] }; render();`, ctx);
+  const invHtml = els.get('root').innerHTML;
+  assert.ok(invHtml.includes('Contagem #3') && !invHtml.includes('saldo_sistema'), 'contagem cega na tela');
 });

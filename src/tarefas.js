@@ -279,6 +279,8 @@ async function exigirContratoAssinado(env, t) {
 // Depois de concluir: destrava quem dependia desta etapa, retoma tarefas que esperavam este material
 // e atualiza os status do pedido.
 async function aposConcluir(env, u, t, det) {
+  // Separação: o material sai do estoque local e entra no custo realizado do pedido.
+  if (t.setor === 'separacao' && t.venda_id) await (await import('./estoque.js')).baixarSeparacao(env, u, t.venda_id, t.id);
   if (t.setor === 'estoque' && det?.retoma_tarefa_id) {
     await env.DB.prepare(`UPDATE tarefas SET status = 'pendente', aguardando_motivo = NULL, atualizado_em = datetime('now') WHERE id = ? AND status = 'aguardando'`).bind(det.retoma_tarefa_id).run();
   }

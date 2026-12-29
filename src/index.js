@@ -14,6 +14,7 @@ import * as Ctr from './contratos.js';
 import * as Usr from './usuarios.js';
 import * as Vnd from './vendas.js';
 import * as Tar from './tarefas.js';
+import * as Est from './estoque.js';
 import * as OS from './os.js';
 import * as Decor from './decoracao.js';
 import * as Cat from './catalogo.js';
@@ -258,6 +259,18 @@ async function rotear(req, env) {
     ['GET', /^\/api\/vendas\/(\d+)\/repetir$/, (id) => Vnd.repetirVenda(env, u, id)],
     ['POST', /^\/api\/vendas\/(\d+)\/pagamentos$/, (id) => Vnd.adicionarPagamento(env, u, id, b)],
     ['POST', /^\/api\/pagamentos\/(\d+)$/, (id) => Vnd.confirmarPagamento(env, u, id, b)],
+    ['GET', /^\/api\/estoque$/, () => Est.listarItens(env, u, q)],
+    ['POST', /^\/api\/estoque\/itens$/, () => Est.salvarItem(env, u, null, b)],
+    ['POST', /^\/api\/estoque\/itens\/(\d+)$/, (id) => Est.salvarItem(env, u, id, b)],
+    ['GET', /^\/api\/estoque\/itens\/(\d+)\/extrato$/, (id) => Est.extrato(env, u, id, q)],
+    ['POST', /^\/api\/estoque\/importar-catalogo$/, () => Est.importarDoCatalogo(env, u)],
+    ['POST', /^\/api\/estoque\/movimentos$/, () => Est.movimentar(env, u, b)],
+    ['POST', /^\/api\/estoque\/movimentos\/(\d+)\/estornar$/, (id) => Est.estornar(env, u, id, b)],
+    ['GET', /^\/api\/estoque\/inventarios$/, () => Est.listarInventarios(env, u)],
+    ['POST', /^\/api\/estoque\/inventarios$/, () => Est.abrirInventario(env, u, b)],
+    ['GET', /^\/api\/estoque\/inventarios\/(\d+)$/, (id) => Est.detalheInventario(env, u, id)],
+    ['POST', /^\/api\/estoque\/inventarios\/(\d+)\/contar$/, (id) => Est.contar(env, u, id, b)],
+    ['POST', /^\/api\/estoque\/inventarios\/(\d+)\/fechar$/, (id) => Est.fecharInventario(env, u, id)],
     ['GET', /^\/api\/tarefas$/, () => Tar.listarFila(env, u, q)],
     ['GET', /^\/api\/tarefas\/(\d+)$/, (id) => Tar.detalheTarefa(env, u, id)],
     ['POST', /^\/api\/tarefas\/(\d+)\/acao$/, (id) => Tar.agir(env, u, id, b)],
