@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 460" role="img" aria-label="BALÃO NÚMERO 3 METALIZADO 40&quot; PRETO">
+<defs><linearGradient id="gNUM40PRE3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6B6B6B"/><stop offset=".55" stop-color="#2B2B2B"/><stop offset="1" stop-color="#000000"/></linearGradient></defs>
+<rect width="400" height="460" fill="#ffffff"/>
+<text x="200" y="330" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="340" fill="url(#gNUM40PRE3)" stroke="#000000" stroke-width="6" paint-order="stroke">3</text>
+<path d="M200 352 C 196 380, 206 400, 198 440" stroke="#9AA4AE" stroke-width="2" fill="none"/>
+<text x="200" y="452" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#6E7882">Ilustração · 40&quot; Preto</text>
+</svg>

@@ -339,7 +339,7 @@ test('U4: importação de clientes aceita homônimos com CPF diferente e classif
   assert.equal(imp.importados, 2, 'homônimos com CPF diferente devem ambos ser importados');
   const rows = (await env.DB.prepare(`SELECT nome, tipo, documento_limpo FROM clientes WHERE nome = 'João Silva Homonimo'`).all()).results;
   assert.equal(rows.length, 2);
-  assert.ok(rows.every((r) => r.tipo === 'pessoa_fisica'), 'clientes com CPF devem ser classificados como pessoa_fisica');
+  assert.ok(rows.every((r) => r.tipo === 'consumidor'), 'clientes com CPF devem ser classificados como consumidor (a produção só aceita decoradora, consumidor, revenda ou empresa)');
 });
 
 test('U5: contrato novo sem tipo sai por padrão como comodato de cilindro (nunca estrutura/decoração) e modelos excluem decoração', async () => {

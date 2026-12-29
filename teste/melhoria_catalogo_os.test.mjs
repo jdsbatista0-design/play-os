@@ -94,7 +94,7 @@ test('Etapa 2: Catálogo Digital (1.435 SKUs, 62 esgotados, filtros combinados, 
   const { env, uGestao, uVendas, uEstoque } = await prepararBase();
 
   const todosG = await Cat.listarProdutos(env, uGestao, new URLSearchParams('limit=20'));
-  assert.equal(todosG.total_disponiveis + todosG.total_esgotados, 1435, 'Catálogo deve ter 1.435 SKUs únicos');
+  assert.equal(todosG.total_disponiveis + todosG.total_esgotados, 1573, 'Catálogo deve ter 1.573 SKUs únicos (1.435 + 138 Números & Letras)');
   assert.equal(todosG.total_esgotados, 62, 'Deve importar os 62 itens marcados ESGOTADO');
 
   // Vendas não vê esgotados por padrão
@@ -395,7 +395,8 @@ test('Frontend: renderização completa de Catálogo, Pricing, 88 Fontes, Estúd
 
   // Valida drag-and-drop do Kanban da Produção (coluna_destino) e 4 botões operacionais em Produção (fora do Hoje e fora de Rotas)
   assert.ok(htmlProdK.includes('ondrop="pkDrop(event,\'separacao\')"') && htmlProdK.includes('ondrop="pkDrop(event,\'prontos\')"'), 'Kanban de Produção deve suportar drag-and-drop nas 4 colunas');
-  assert.ok(htmlProdK.includes('Nova OS (Entrega / Troca)') && htmlProdK.includes('Carga White Martins') && htmlProdK.includes('Encher cilindro'), 'Produção deve concentrar os 4 botões operacionais e abertura de Nova OS');
+  // 27/12/2026 (versão publicada): Carga White Martins e Encher cilindro saíram da Produção e ficam em Cilindros.
+  assert.ok(htmlProdK.includes('Nova OS · Pedido de Cliente'), 'Produção abre a Nova OS de pedido de cliente');
 
   vm.runInContext(`S.eu=__d.uGestao;S.aba='inicio';render();`, ctx);
   const htmlHoje = els.get('root').innerHTML;

@@ -73,7 +73,7 @@ test('Auditoria 1: Integridade física 100% dos assets (260 decorações + 1.435
   assert.equal(checkedDec, 260);
 
   // 1.435 produtos: arquivo físico existe quando foto_url definido, zero marca Butterfly, preços não-negativos
-  assert.equal(PRODUTOS_INICIAL.length, 1435);
+  assert.equal(PRODUTOS_INICIAL.length, 1573); // 1.435 + 138 Números & Letras (alteração local publicada em 27/12)
   let fotosProdOk = 0;
   for (const p of PRODUTOS_INICIAL) {
     assert.ok(!/butterfly/i.test(String(p.marca || '')), `Marca Butterfly em produto ${p.codigo}`);

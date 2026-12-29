@@ -211,7 +211,8 @@ test('Ciclo 3.5: Etapas da rota e status de OS claros para quem gera e quem entr
   assert.ok(html.includes('1. Fila de Saída'), 'Etapa 1 deve se chamar 1. Fila de Saída');
   assert.ok(html.includes('2. Em Rota · Na Rua'), 'Etapa 2 deve se chamar 2. Em Rota · Na Rua');
   assert.ok(html.includes('3. Concluídas'), 'Etapa 3 deve se chamar 3. Concluídas');
-  assert.ok(html.includes('Sugestões de coleta · sem OS ainda'), 'Sugestões sem OS devem ficar visualmente separadas das OS na fila');
+  // 27/12/2026 (versão publicada): as sugestões de coleta sem OS saíram da fila da Expedição; a fila mostra só OS.
+  assert.ok(!html.includes('Sugestões de coleta · sem OS ainda'), 'A fila da Expedição mostra só OS');
   assert.ok(html.includes('Confirmar entrega ✓') && html.includes('Confirmar coleta ✓') && html.includes('Confirmar troca ✓'), 'Ações de conclusão devem especificar entrega, coleta ou troca');
   assert.ok(html.includes('Entregue ✓') && html.includes('Recolhido ✓') && html.includes('Trocado ✓'), 'Status concluído deve deixar explícito se foi entregue, recolhido ou trocado');
   assert.ok(!html.includes("operacao: 'Operação', entrega: 'Motorista'"), 'Chave entrega em LBL não deve ser sobrescrita por Motorista');

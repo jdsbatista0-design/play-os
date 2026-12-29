@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 460" role="img" aria-label="BALÃO LETRA L METALIZADO 40&quot; DOURADO">
+<defs><linearGradient id="gLET40DOUL" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F7E08A"/><stop offset=".55" stop-color="#D4A62A"/><stop offset="1" stop-color="#8A6510"/></linearGradient></defs>
+<rect width="400" height="460" fill="#ffffff"/>
+<text x="200" y="330" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="340" fill="url(#gLET40DOUL)" stroke="#8A6510" stroke-width="6" paint-order="stroke">L</text>
+<path d="M200 352 C 196 380, 206 400, 198 440" stroke="#9AA4AE" stroke-width="2" fill="none"/>
+<text x="200" y="452" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#6E7882">Ilustração · 40&quot; Dourado</text>
+</svg>
