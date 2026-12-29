@@ -95,7 +95,7 @@ Este arquivo é a fonte de verdade do sistema. Toda mudança no Play OS precisa 
 - **Caça-cilindros:** lista operacional de vencidos (ordenado por dias e m³), perdidos (desconhecidos/extraviados com último cliente) e parados no caminhão (> 24h úteis em transporte), com registro validado de tentativas de cobrança/contato (`canal` + `resultado`).
 - **Tela inicial "Hoje" (`GET /api/central`):** frase orientadora, 4 sinais clicáveis e uma lista única em 3 níveis (**Agora · Hoje · Prevenir**), filtrada por dono (cada pessoa vê só o seu; gestão vê tudo + contagem e filtro por dono).
 
-## 14. Notas assinadas e prazos (28/12/2026) — **AGUARDANDO O JOW APROVAR A PUBLICAÇÃO**
+## 14. Notas assinadas e prazos (28/12/2026) — Jow aprovou publicar em 29/12/2026, 12:14
 
 Pedido do Jow: melhorar o fluxo da abertura da OS até a pasta de notas (Wagner → cliente assina → Alzira → Álvaro arquiva → vencidos para renovar ou retirar).
 
@@ -107,7 +107,7 @@ Pedido do Jow: melhorar o fluxo da abertura da OS até a pasta de notas (Wagner 
 - **Entrega de gás sem cilindro separado não sai** pela tela.
 - **Nota antiga da pasta (Jow, 28/12/2026: "sim"):** o estoque lança enquanto a gestão deixar liberado (chave em Notas e prazos). Só cilindro sem localização. Entra **sem diária**.
 
-## 15. Fila do dia por função (28/12/2026) — **AGUARDANDO O JOW APROVAR A PUBLICAÇÃO**
+## 15. Fila do dia por função (28/12/2026) — Jow aprovou publicar em 29/12/2026, 12:14
 
 Pedido do Jow: "pensa no negócio e como melhorar os fluxos, fluido, seguro e fácil de gerir, para todos da equipe".
 
