@@ -213,13 +213,13 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
     if (S.aba !== 'gestao' || S.cfgSub !== 'auditoria') throw new Error('atalho legado config/auditoria falhou');
   `, ctx);
 
-  // Valida campo obrigatório pedido_gestor em Entrega/Troca (borda vermelha) e dispensado em Retirada
+  // 29/12/2026: nº do Gestor é referência OPCIONAL em Entrega/Troca (aparece, sem trava) e some na Retirada
   vm.runInContext(`
     _W = { modo: 'entrega', cliente_id: 1, cliente_nome: 'Cliente Teste', pedido_gestor: '', erroPedido: '', buscaCli: '', buscaEnt: '', capEnt: '', buscaSai: '', capSai: '', entradas: [], saidas: [{ codigo: 'PB-0002', tipo: 'T', tipo_nome: 'T', m3: 7.8, gas_aferido_m3: 7.8 }], novoCliAberto: false, provFormAberto: false, salvando: false };
-    concluirFluxo('agora');
+    renderFluxo();
   `, ctx);
   const modalEntSemPed = els.get('modal-root').innerHTML;
-  assert.ok(modalEntSemPed.includes('Nº do pedido no Gestor') && modalEntSemPed.includes('err-inp'), 'entrega sem pedido no Gestor deve travar com borda vermelha');
+  assert.ok(modalEntSemPed.includes('Nº do pedido no Gestor (opcional)') && !/id="fl-ped-gestor" class="[^"]*err-inp/.test(modalEntSemPed), 'entrega mostra o nº do Gestor como campo opcional, sem trava');
 
   vm.runInContext(`
     _W = { modo: 'retirada', cliente_id: 1, cliente_nome: 'Cliente Teste', pedido_gestor: '', erroPedido: '', buscaCli: '', buscaEnt: '', capEnt: '', buscaSai: '', capSai: '', entradas: [], saidas: [], novoCliAberto: false, provFormAberto: false, salvando: false };

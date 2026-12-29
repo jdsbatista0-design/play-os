@@ -1,3 +1,4 @@
+import { validarPedidoGestor } from '../src/regras.js';
 // Testes TDD — Seções 5.1 (OS + Pedido Gestor), 5.2 (TMA/SLA), 5.3 (Caça-cilindros) e 5.4 (Central Hoje).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -62,16 +63,15 @@ async function setup() {
   return { env, jow, alvaro, wagner, alzira, karen, dani, cli, ctr: ctr.contrato };
 }
 
-test('5.1 OS e pedido do Gestor: obrigatório em entrega/troca (máx 40), dispensado em retirada; lote troca = 1 OS; duplo clique não duplica OS', async () => {
+test('5.1 OS e pedido do Gestor: referência opcional (máx 40); lote troca = 1 OS; duplo clique não duplica OS', async () => {
   const { env, jow, alvaro, wagner, karen, cli } = await setup();
   const c1 = (await Cil.criar(env, jow, { tipo: 'G', condicao_op: 'cheio', motivo: 'Inicial' })).criados[0];
   const c2 = (await Cil.criar(env, jow, { tipo: 'G', condicao_op: 'cheio', motivo: 'Inicial' })).criados[0];
   const c3 = (await Cil.criar(env, jow, { tipo: 'G', condicao_op: 'cheio', motivo: 'Inicial' })).criados[0];
 
-  // Entrega sem pedido_gestor falha; > 40 chars falha
-  await assert.rejects(() => Ops.registrarOperacao(env, alvaro, {
-    idempotency_key: 'os-sem-ped', tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c1,
-  }), /Gestor/i);
+  // 29/12/2026: o nº do Gestor deixou de ser obrigatório (o Play OS numera os próprios pedidos);
+  // continua aceito como referência, com no máximo 40 caracteres.
+  assert.deepEqual(validarPedidoGestor('', true), { ok: true, valor: null });
   await assert.rejects(() => Ops.registrarOperacao(env, alvaro, {
     idempotency_key: 'os-ped-longo', tipo: 'entrega', cliente_id: cli.id, cilindro_saida: c1,
     pedido_gestor: '12345678901234567890123456789012345678901',
@@ -108,10 +108,12 @@ test('5.1 OS e pedido do Gestor: obrigatório em entrega/troca (máx 40), dispen
   const qtdOsPosTroca = await env.DB.prepare(`SELECT count(*) n FROM ordens_servico`).first('n');
   assert.equal(qtdOsPosTroca, 2, 'Troca em lote deve abrir 1 OS só');
 
-  // Rota: criarParada sem pedido em entrega falha; retirada não exige pedido
-  await assert.rejects(() => Ops.criarParada(env, karen, {
-    tipo: 'entrega', cliente_id: cli.id, cilindro_entrega: c3,
-  }), /Gestor/i);
+  // Rota: desde 29/12/2026 a entrega também abre sem nº do Gestor (referência opcional)
+  const c4 = (await Cil.criar(env, jow, { tipo: 'G', condicao_op: 'cheio', motivo: 'Inicial' })).criados[0];
+  const parSemPed = await Ops.criarParada(env, karen, {
+    tipo: 'entrega', cliente_id: cli.id, cilindro_entrega: c4,
+  });
+  assert.ok(parSemPed.os_id, 'Entrega na rota abre OS mesmo sem nº do Gestor');
 
   const parEnt = await Ops.criarParada(env, karen, {
     tipo: 'entrega', cliente_id: cli.id, cilindro_entrega: c3, pedido_gestor: '48003',

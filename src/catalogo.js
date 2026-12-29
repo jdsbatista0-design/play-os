@@ -2017,8 +2017,7 @@ export async function abrirOSUnificada(env, u, b = {}, ctx = {}) {
 
   const clienteId = b.cliente_id ? Number(b.cliente_id) : null;
   if (!clienteId) throw new Erro(400, 'Selecione o cliente.');
-  const pedidoGestor = limpo(b.pedido_gestor);
-  if (!pedidoGestor) throw new Erro(400, 'Informe o nº do pedido no Gestor.');
+  const pedidoGestor = limpo(b.pedido_gestor); // referência opcional desde 29/12/2026
 
   // Checklist obrigatório na passagem Vendedor -> Álvaro (evita pedido incompleto travando o estoque)
   const exigirChecklist = Boolean(b.checklist_vendedor || (!u?.gestao && ['vendas', 'comercial'].includes(u?.funcao)));
@@ -2034,10 +2033,10 @@ export async function abrirOSUnificada(env, u, b = {}, ctx = {}) {
   }
 
   // Trava anti-duplicidade: 1 pedido do Gestor = 1 única OS ativa (nunca duplica por clique duplo ou reenvio)
-  const osDupPed = await env.DB.prepare(`
+  const osDupPed = pedidoGestor ? await env.DB.prepare(`
     SELECT id, numero FROM ordens_servico
     WHERE cliente_id = ? AND upper(COALESCE(pedido_gestor,'')) = upper(?) AND status NOT IN ('concluida','cancelada') LIMIT 1
-  `).bind(clienteId, pedidoGestor).first();
+  `).bind(clienteId, pedidoGestor).first() : null;
   if (osDupPed) {
     throw new Erro(409, `O pedido do Gestor "${pedidoGestor}" já gerou a ${osDupPed.numero} (em andamento). Acompanhe a OS existente em vez de duplicar.`);
   }

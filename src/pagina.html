@@ -2021,7 +2021,7 @@ function renderFluxo() {
 
   const blocoPedidoECanal = `
     ${exigePed ? `<div>
-      <div class="os-sec-h"><label style="${w.erroPedido ? 'color:var(--err)' : ''}">Nº do pedido no Gestor *</label></div>
+      <div class="os-sec-h"><label style="${w.erroPedido ? 'color:var(--err)' : ''}">Nº do pedido no Gestor (opcional)</label></div>
       <input id="fl-ped-gestor" class="input mono ${w.erroPedido ? 'err-inp' : ''}" maxlength="40" placeholder="Ex.: 48219" value="${esc(w.pedido_gestor || '')}" oninput="_W.pedido_gestor=this.value;if(_W.erroPedido&&this.value.trim()){_W.erroPedido='';this.classList.remove('err-inp');const e=document.getElementById('fl-ped-err');if(e)e.textContent='';}atualizarRodapeFluxo()">
       <div id="fl-ped-err" class="small" style="color:var(--err);font-weight:600;margin-top:3px">${esc(w.erroPedido || '')}</div>
     </div>` : ''}
@@ -2277,7 +2277,7 @@ function renderFluxo() {
 
   abrirModal(`
     <div class="dh">
-      <div><h3>Nova Ordem de Serviço · ${titModo}</h3><div class="small">Atendimento completo vinculado ao pedido do Gestor — no balcão ou na rota</div></div>
+      <div><h3>Nova Ordem de Serviço · ${titModo}</h3><div class="small">Atendimento completo no balcão ou na rota (nº do Gestor opcional)</div></div>
       <button class="btn xs ghost" onclick="fecharModal()">Fechar</button>
     </div>
     <div class="db">
@@ -2409,15 +2409,9 @@ async function concluirFluxo(acao) {
   const temDec = Boolean(w.tem_decoracao);
   const modoEf = w.modo === 'enchimento' ? ((w.enchEtapa || 'receber') === 'devolver' ? 'entrega' : 'retirada') : w.modo;
   if ((temDec || modoEf === 'entrega' || modoEf === 'troca' || w.modo === 'enchimento' || acao === 'rota') && !w.cliente_id) return toast('Selecione o cliente.', 'err');
-  const exigePedido = temDec || modoEf === 'entrega' || modoEf === 'troca';
   const ped = String(w.pedido_gestor || '').trim();
-  if (exigePedido && !ped) {
-    w.erroPedido = 'Informe o nº do pedido no Gestor para liberar a saída.';
-    renderFluxo();
-    setTimeout(() => document.getElementById('fl-ped-gestor')?.focus(), 20);
-    return toast(w.erroPedido, 'err');
-  }
-  if (exigePedido && ped.length > 40) {
+  // 29/12/2026: nº do Gestor é só referência opcional (o Play OS numera seus pedidos)
+  if (ped.length > 40) {
     w.erroPedido = 'O nº do pedido no Gestor pode ter no máximo 40 caracteres.';
     renderFluxo();
     return toast(w.erroPedido, 'err');
@@ -2518,7 +2512,7 @@ async function concluirFluxo(acao) {
         regime: (modoEf === 'entrega' || modoEf === 'troca') && w.modo !== 'enchimento' ? w.regime : undefined,
         cliente_id: w.cliente_id || undefined,
         cliente_nome: w.cliente_nome || undefined,
-        pedido_gestor: exigePedido ? ped : undefined,
+        pedido_gestor: ped || undefined,
         entradas: w.entradas,
         saidas: w.saidas,
       },
@@ -4637,7 +4631,7 @@ function abrirConcluirParada(id) {
       </div>
       ${p.producao_briefing ? `<div class="card" style="padding:8px 11px;margin-bottom:10px;background:#fffdf7;border-color:#fde68a;font-size:13px;color:#92400e">🎯 <b>Experiência do cliente:</b> ${esc(p.producao_briefing)}</div>` : ''}
       ${navLinks ? `<div class="between" style="margin-bottom:10px;padding:7px 10px;border-radius:9px;background:#f8fafc;border:1px solid var(--line)"><span class="small" style="min-width:0">${esc(montarEnderecoRota(p))}</span><div class="row" style="gap:4px;flex-shrink:0">${navLinks}</div></div>` : ''}
-      ${faltaPedido ? `<div class="field"><label style="color:var(--err)">Nº do pedido no Gestor *</label><input class="input mono err-inp" name="pedido_gestor" maxlength="40" required placeholder="Informe o nº do pedido no Gestor"></div>` : (p.pedido_gestor ? `<div class="small" style="margin-bottom:8px">Pedido no Gestor: <b class="mono">${esc(p.pedido_gestor)}</b></div>` : '')}
+      ${faltaPedido ? `<div class="field"><label>Nº do pedido no Gestor (opcional)</label><input class="input mono" name="pedido_gestor" maxlength="40" placeholder="Referência externa, se houver"></div>` : (p.pedido_gestor ? `<div class="small" style="margin-bottom:8px">Pedido no Gestor: <b class="mono">${esc(p.pedido_gestor)}</b></div>` : '')}
       ${!ehSoDecoracao && ['entrega', 'troca'].includes(p.tipo) ? `<div class="field"><label>Cilindro entregue *</label><select class="input" name="cilindro_entrega" required>
         <option value="">Selecione...</option>
         ${p.cil_entrega_codigo && !prontos.some((x) => x.codigo === p.cil_entrega_codigo) ? `<option value="${esc(p.cil_entrega_codigo)}" selected>${esc(p.cil_entrega_codigo)}</option>` : ''}
@@ -9929,7 +9923,7 @@ async function abrirModalEfetivarProducao(orc) {
         <div class="small" style="margin-top:4px;color:#0c4a6e">Fluxo automático: <b>Vendedor → Álvaro (Separação/Cilindro) → Matheus (Personalização) → Josué (Montagem) → Wagner (Expedição)</b></div>
       </div>
       <div class="grid g2" style="gap:10px">
-        <div class="field"><label>Nº do Pedido no Gestor *</label><input class="input mono" name="pedido_gestor" required placeholder="Ex.: G-5240" autofocus></div>
+        <div class="field"><label>Nº do Pedido no Gestor (opcional)</label><input class="input mono" name="pedido_gestor" maxlength="40" placeholder="Ex.: G-5240"></div>
         <div class="field"><label>Cliente *</label>
           <select class="input" name="cliente_id" required>
             <option value="">Selecione o cliente...</option>
@@ -10706,7 +10700,7 @@ function telaProducao() {
       </div>` : ''}
       <div class="small" style="margin-bottom:8px;color:var(--muted)">
         ${isVendas
-          ? '🚀 <b>Fluxo Vendedor → Álvaro:</b> monte o orçamento e clique em <b>Enviar p/ Álvaro</b> com o checklist completo (nº Gestor, data/hora, modalidade e briefing).'
+          ? '🚀 <b>Fluxo Vendedor → Álvaro:</b> monte o orçamento e clique em <b>Enviar p/ Álvaro</b> com o checklist completo (data/hora, modalidade e briefing; nº Gestor só se houver).'
           : '💡 <b>Fluxo Oficial da Equipe:</b> <b>Vendedores</b> (0) → <b>Álvaro</b> (1. Separação & Cilindro) → <b>Matheus</b> (2. Personalização) → <b>Josué</b> (3. Montagem) → <b>Wagner</b> (4. Expedição com trava de cilindro + contrato).'}
       </div>
       <div class="prod-kanban cols5">

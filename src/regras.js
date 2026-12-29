@@ -131,13 +131,11 @@ export function contaCorrenteDiaria(k, hoje = hojeBR()) {
   };
 }
 
-// Valida nº do pedido no Gestor (ERP atual; máx. 40 caracteres).
-export function validarPedidoGestor(valor, obrigatorio = false) {
+// Nº do pedido no Gestor: desde 29/12/2026 é só referência OPCIONAL (o Play OS numera os próprios pedidos).
+// O parâmetro `obrigatorio` é mantido por compatibilidade e não bloqueia mais nada. Máx. 40 caracteres.
+export function validarPedidoGestor(valor, _obrigatorio = false) {
   const s = String(valor ?? '').trim();
-  if (!s) {
-    if (obrigatorio) return { ok: false, erro: 'Informe o nº do pedido no Gestor para liberar a saída.' };
-    return { ok: true, valor: null };
-  }
+  if (!s) return { ok: true, valor: null };
   if (s.length > 40) return { ok: false, erro: 'O nº do pedido no Gestor pode ter no máximo 40 caracteres.' };
   return { ok: true, valor: s };
 }
