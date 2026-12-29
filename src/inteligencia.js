@@ -7,6 +7,7 @@
 
 import { Erro, params } from './util.js';
 import { pode } from './acesso.js';
+import { sqlContratoDaSaida } from './contratos.js';
 import { hojeBR, num, round2, situacaoTeste, diasEntre, somarDias, prazoComodato, contaCorrenteDiaria, SQL_FILTRO_COMODATOS_PENDENTES } from './regras.js';
 import {
   derivarEstado3D, proximaAcaoCilindro, calcularMatrizCapacidades,
@@ -162,8 +163,12 @@ export async function gestaoVista(env, u, q) {
         CASE WHEN p.foto_comprovante IS NOT NULL AND p.foto_comprovante != '' THEN 1 ELSE 0 END tem_foto_comprovante,
         ce.codigo cil_entrega_codigo, ce.tipo cil_entrega_tipo,
         cr.codigo cil_recolha_codigo, cr.tipo cil_recolha_tipo,
-        mot.nome motorista_nome
+        mot.nome motorista_nome,
+        ce.propriedade cil_entrega_propriedade, ct.codigo contrato_codigo, ${sqlContratoDaSaida('p')},
+        (SELECT n.id FROM notas_assinadas n WHERE n.parada_id = p.id) nota_id,
+        (SELECT n.status FROM notas_assinadas n WHERE n.parada_id = p.id) nota_status
       FROM rotas_paradas p
+      LEFT JOIN contratos ct ON ct.id = p.contrato_id
       JOIN clientes cl ON cl.id = p.cliente_id
       LEFT JOIN ordens_servico o ON o.id = p.os_id
       LEFT JOIN cilindros ce ON ce.id = p.cilindro_entrega_id
@@ -1073,7 +1078,7 @@ export async function filaDoDia(env, u, q = null) {
       SELECT r.id, r.tipo, r.status, r.prioridade, r.data_programada, r.endereco, r.bairro, r.obs,
         cl.nome cliente_nome, cl.whatsapp cliente_whatsapp,
         ce.codigo cil_entrega_codigo, cr.codigo cil_recolha_codigo,
-        ct.assinado_em contrato_assinado_em
+        ${sqlContratoDaSaida('r')}
       FROM rotas_paradas r
       JOIN clientes cl ON cl.id = r.cliente_id
       LEFT JOIN cilindros ce ON ce.id = r.cilindro_entrega_id

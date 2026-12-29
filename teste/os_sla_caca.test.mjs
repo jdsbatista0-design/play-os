@@ -7,9 +7,9 @@ import { garantirEsquema } from '../src/esquema.js';
 import { permissoesEfetivas } from '../src/acesso.js';
 import { hojeBR, somarDias } from '../src/regras.js';
 import * as Cil from '../src/cilindros.js';
-import * as Ops from '../src/operacoes.js';
+import { Ops } from './apoio/contrato.mjs';
 import * as Cli from '../src/clientes_custodia.js';
-import * as Ctr from '../src/contratos.js';
+import { Ctr } from './apoio/contrato.mjs';
 import * as OS from '../src/os.js';
 
 function criarEnvMemoria() {
@@ -218,6 +218,9 @@ test('5.3 e 5.4 Caça-cilindros + Central Hoje: níveis, donos, validação de t
   await OS.registrarTentativaCaca(env, alzira, {
     cliente_id: cli.id, comodato_id: eVenc.comodato_id, canal: 'whatsapp', resultado: 'sem_resposta', obs: 'Mandei msg 10h',
   });
+
+  // 28/12/2026: quem foi contatado hoje sai da fila e volta no próximo dia útil; aqui o contato foi há 5 dias
+  await env.DB.prepare(`UPDATE caca_tentativas SET em = datetime('now','-5 days')`).run();
 
   const caca = await OS.cacaCilindros(env, alzira, new URLSearchParams());
   assert.equal(caca.vencidos.length, 1);

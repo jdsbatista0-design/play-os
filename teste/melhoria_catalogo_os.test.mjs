@@ -8,9 +8,9 @@ import { permissoesEfetivas } from '../src/acesso.js';
 import * as Cat from '../src/catalogo.js';
 import * as Cil from '../src/cilindros.js';
 import * as Cli from '../src/clientes_custodia.js';
-import * as Ctr from '../src/contratos.js';
+import { Ctr } from './apoio/contrato.mjs';
 import * as OS from '../src/os.js';
-import * as Ops from '../src/operacoes.js';
+import { Ops } from './apoio/contrato.mjs';
 
 function criarEnvMemoria(extra = {}) {
   const raw = new DatabaseSync(':memory:');
@@ -90,12 +90,16 @@ test('Etapa 1: Central de Pricing, 88 Fontes, Sustentação, cascata de preço e
   assert.ok(sust.latex.length > 0 && sust.microfoil.length > 0 && sust.bubbles.length > 0);
 });
 
-test('Etapa 2: Catálogo Digital (1.435 SKUs, 62 esgotados, filtros combinados, toggle esgotado, modelos e vitrine pública)', async () => {
+test('Etapa 2: Catálogo Digital (1.573 SKUs incl. Números & Letras, 62 esgotados, filtros combinados, toggle esgotado, modelos e vitrine pública)', async () => {
   const { env, uGestao, uVendas, uEstoque } = await prepararBase();
 
   const todosG = await Cat.listarProdutos(env, uGestao, new URLSearchParams('limit=20'));
   assert.equal(todosG.total_disponiveis + todosG.total_esgotados, 1573, 'Catálogo deve ter 1.573 SKUs únicos (1.435 + 138 Números & Letras)');
   assert.equal(todosG.total_esgotados, 62, 'Deve importar os 62 itens marcados ESGOTADO');
+  const numLet = await Cat.listarProdutos(env, uGestao, new URLSearchParams('categoria=numero_letra&limit=10'));
+  assert.equal(numLet.total, 138, 'Deve listar 138 SKUs de Números e Letras');
+  const acess = await Cat.listarProdutos(env, uGestao, new URLSearchParams('categoria=acessorio&limit=30'));
+  assert.ok(acess.itens.every((x) => x.preco_ar == null && x.preco_gas == null), 'Acessórios/descartáveis nunca podem ter preço Com Ar ou Com Gás');
 
   // Vendas não vê esgotados por padrão
   const visVendas = await Cat.listarProdutos(env, uVendas, new URLSearchParams('disponibilidade=todos&limit=50'));
@@ -369,7 +373,8 @@ test('Frontend: renderização completa de Catálogo, Pricing, 88 Fontes, Estúd
   vm.runInContext(`S.eu = __d.uVendas; S.aba = 'catalogo'; S.catSub = 'produtos'; render();`, ctx);
   const htmlVendas = els.get('root').innerHTML;
   assert.ok(htmlVendas.includes('Catálogo') && htmlVendas.includes('Produção') && htmlVendas.includes('Clientes'));
-  assert.ok(!htmlVendas.includes('>Hoje<') && !htmlVendas.includes('>Cilindros<') && !htmlVendas.includes('>Expedição<'), 'Vendas não deve ver abas operacionais fora do seu trilho');
+  assert.ok(htmlVendas.includes('>Hoje<'), 'Vendas começa pela fila do dia (28/12/2026)');
+  assert.ok(!htmlVendas.includes('>Cilindros<') && !htmlVendas.includes('>Expedição<'), 'Vendas não deve ver abas operacionais fora do seu trilho');
 
   vm.runInContext(`S.eu = __d.uMontagem; S.aba = 'producao'; S.prodSetor = 'montagem'; render();`, ctx);
   const htmlMont = els.get('root').innerHTML;
@@ -393,10 +398,10 @@ test('Frontend: renderização completa de Catálogo, Pricing, 88 Fontes, Estúd
   const iGasE = htmlExport.indexOf('Com Gás \'');
   assert.ok(iVazE > 0 && iArE > iVazE && iGasE > iArE, 'Catálogo exportável deve exibir preços na ordem Vazio -> Com Ar -> Com Gás');
 
-  // Valida drag-and-drop do Kanban da Produção (coluna_destino) e 4 botões operacionais em Produção (fora do Hoje e fora de Rotas)
+  // Valida drag-and-drop do Kanban da Produção e os 3 botões focados em pedidos/orçamentos (Carga WM, Encher e Identificar ficam em Cilindros)
   assert.ok(htmlProdK.includes('ondrop="pkDrop(event,\'separacao\')"') && htmlProdK.includes('ondrop="pkDrop(event,\'prontos\')"'), 'Kanban de Produção deve suportar drag-and-drop nas 4 colunas');
-  // 27/12/2026 (versão publicada): Carga White Martins e Encher cilindro saíram da Produção e ficam em Cilindros.
-  assert.ok(htmlProdK.includes('Nova OS · Pedido de Cliente'), 'Produção abre a Nova OS de pedido de cliente');
+  assert.ok(htmlProdK.includes('Nova OS · Cilindro / Gás') && htmlProdK.includes('Nova OS · Balão / Decoração') && htmlProdK.includes('Nova OS · Retirada de Cilindro') && htmlProdK.includes('Montar Orçamento (Balão Cheio)'), 'Produção deve concentrar abertura de OS e Montar Orçamento');
+  assert.ok(!htmlProdK.includes('Carga White Martins'), 'Carga White Martins deve ficar em Cilindros, não em Produção');
 
   vm.runInContext(`S.eu=__d.uGestao;S.aba='inicio';render();`, ctx);
   const htmlHoje = els.get('root').innerHTML;
@@ -459,4 +464,35 @@ test('Frontend: renderização completa de Catálogo, Pricing, 88 Fontes, Estúd
   // Concluir despacho para Uber sem cilindro (só balão cheio) deve funcionar perfeitamente
   const concUber = await Ops.concluirParada(env, uGestao, parUber.id, { entregador_app: 'Carlos · Onix Prata ABC-1D23', evidencia: 'Enviado no porta-malas' });
   assert.equal(concUber.ok, true, 'Despacho de balões para Uber/App sem cilindro deve concluir normalmente');
+
+  // Valida lançamento manual de medidas (Altura / Largura) pelo vendedor sem alterar preços
+  const rVend = await env.DB.prepare(`INSERT INTO usuarios (nome, email, senha_hash, sal, perfil, funcao) VALUES ('Vendedor Balcão','vend@play.test','x','y','operacao','vendas')`).run();
+  const uVendedor = { id: rVend.meta.last_row_id, nome: 'Vendedor Balcão', funcao: 'vendas', perfil: 'operacao', gestao: false };
+  const uMotorista = { id: rVend.meta.last_row_id, nome: 'Wagner Motorista', funcao: 'motorista', perfil: 'operacao', gestao: false };
+
+  const dec013Antes = await Cat.detalheModelo(env, uVendedor, 'DEC-013');
+  assert.equal(dec013Antes.altura_m, null, 'DEC-013 não deve ter altura inventada');
+  assert.equal(dec013Antes.largura_m, null, 'DEC-013 não deve ter largura inventada');
+  assert.equal(dec013Antes.dimensoes_label, null, 'DEC-013 sem medidas deve ter dimensoes_label null');
+
+  const dec001Atual = await Cat.detalheModelo(env, uVendedor, 'DEC-001');
+  assert.equal(dec001Atual.altura_m, 2.3, 'DEC-001 deve carregar altura inicial cadastrada (2,30 m)');
+  assert.equal(dec001Atual.largura_m, null, 'DEC-001 não deve inventar largura');
+
+  // Vendedor lança altura e largura manualmente (aceitando vírgula)
+  const dec013Depois = await Cat.salvarDimensoesModelo(env, uVendedor, 'DEC-013', { altura_m: '1,85', largura_m: '1,10' });
+  assert.equal(dec013Depois.altura_m, 1.85);
+  assert.equal(dec013Depois.largura_m, 1.1);
+  assert.equal(dec013Depois.dimensoes_label, '1,85 m alt × 1,10 m larg');
+  assert.equal(dec013Depois.preco_venda, dec013Antes.preco_venda, 'Lançar medidas não pode alterar preço');
+
+  // Vendedor pode limpar medidas deixando em branco
+  const dec013Limpo = await Cat.salvarDimensoesModelo(env, uVendedor, 'DEC-013', { altura_m: '', largura_m: '' });
+  assert.equal(dec013Limpo.altura_m, null);
+  assert.equal(dec013Limpo.largura_m, null);
+
+  // Valida rejeição de medida inválida e de perfil sem permissão de catálogo
+  await assert.rejects(() => Cat.salvarDimensoesModelo(env, uVendedor, 'DEC-013', { altura_m: '-1' }), /inválida/i);
+  await assert.rejects(() => Cat.salvarDimensoesModelo(env, uMotorista, 'DEC-013', { altura_m: '1.50' }), /Sem permissão/i);
+  assert.ok(html.includes('salvarDimensoesModeloRapido(') && html.includes('name="altura_m"') && html.includes('name="largura_m"'), 'UI deve exibir campos manuais de altura e largura para o vendedor');
 });

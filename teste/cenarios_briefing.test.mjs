@@ -11,6 +11,7 @@ import * as Vnd from '../src/vendas.js';
 import * as Tar from '../src/tarefas.js';
 import * as Est from '../src/estoque.js';
 import * as Crm from '../src/crm.js';
+import { Ops as OpsComContrato } from './apoio/contrato.mjs';
 
 const METALIZADO = '131445';
 let seq = 0;
@@ -139,7 +140,7 @@ test('28–30: cilindro que volta com residual, vazio (zero medido) e não medid
   await env.DB.prepare(`UPDATE cilindro_tipos SET bar_cheio = 200`).run();
   const sai = async () => {
     const cod = (await Cil.criar(env, jow, { tipo: 'T', condicao_op: 'cheio', validade_teste: '2030-01-01', motivo: 'Inicial' })).criados[0];
-    await Ops.registrarOperacao(env, jow, { idempotency_key: chave(), tipo: 'entrega', cliente_id: cli.id, cilindro_saida: cod });
+    await OpsComContrato.registrarOperacao(env, jow, { idempotency_key: chave(), tipo: 'entrega', cliente_id: cli.id, cilindro_saida: cod }); // apoio: cobre o cilindro com contrato assinado
     return cod;
   };
   const gas = async (cod) => (await env.DB.prepare(`SELECT gas_m3, condicao_op FROM cilindros WHERE codigo = ?`).bind(cod).first());

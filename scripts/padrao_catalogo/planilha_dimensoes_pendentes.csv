@@ -1,0 +1,261 @@
+﻿codigo;categoria;nome;tema;foto_atual;altura_m;largura_m;observacao_medidas
+DEC-001;painel;"Painel Unicórnio Happy Birthday";"Contos de Fadas / Fantasia";/catalogo/decoracoes/DEC-001.jpg;2.3;;Altura extraida da descricao (2,3 m, 1,35 m) - falta largura
+DEC-002;centro_mesa;"Arranjo de Mesa Doces · Happy Birthday";"Aniversário / Geral";/catalogo/decoracoes/DEC-002.jpg;0.75;;Altura extraida da descricao (0,75 m) - falta largura
+DEC-003;arco;"Arco Desconstruído com Número";"Aniversário / Geral";/catalogo/decoracoes/DEC-003.jpg;2.6;;Altura extraida da descricao (2,6 m, 1,20 m) - falta largura
+DEC-004;arranjo;"Arranjo Dia das Mães · Bubble e Corações";"Dia das Mães";/catalogo/decoracoes/DEC-004.jpg;1.90;;Altura extraida da descricao (1,90 m) - falta largura
+DEC-005;buque;"Buquê Flutuante 7 Corações Rose Gold";"Romântico / Love";/catalogo/decoracoes/DEC-005.jpg;1.30;;Altura extraida da descricao (1,30 m) - falta largura
+DEC-006;centro_mesa;"Arranjo de Mesa Coração Floral · Happy Mothers Day";"Dia das Mães";/catalogo/decoracoes/DEC-006.jpg;0.70;;Altura extraida da descricao (0,70 m) - falta largura
+DEC-008;arranjo;"Arranjo Coração Rosa · Happy Mothers com Laço";"Dia das Mães";/catalogo/decoracoes/DEC-008.jpg;0.80;;Altura extraida da descricao (0,80 m) - falta largura
+DEC-009;centro_mesa;"Arranjo de Mesa Bolha · Feliz Dia das Mães";"Dia das Mães";/catalogo/decoracoes/DEC-009.jpg;0.85;;Altura extraida da descricao (0,85 m) - falta largura
+DEC-010;centro_mesa;"Arranjo de Mesa Bubble · Love You Mom com Corações";"Dia das Mães";/catalogo/decoracoes/DEC-010.jpg;0.90;;Altura extraida da descricao (0,90 m) - falta largura
+DEC-011;painel;"Painel Ripado Duplo com Guirlanda Orgânica";"Aniversário / Geral";/catalogo/decoracoes/DEC-011.jpg;2.30;;Altura extraida da descricao (2,30 m) - falta largura
+DEC-012;arranjo;"Kit Decoração de Páscoa · Coelhinho com 3 Cubos";"Páscoa";/catalogo/decoracoes/DEC-012.jpg;1.45;;Altura extraida da descricao (1,45 m) - falta largura
+DEC-013;arranjo;"Arranjo Especial Play Balão #1";"Aniversário / Geral";/catalogo/decoracoes/REALD-001.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-014;arranjo;"Arranjo Especial Play Balão #2";"Aniversário / Geral";/catalogo/decoracoes/REALD-002.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-015;buque;"Buquê de Aniversário #1";"Aniversário / Geral";/catalogo/decoracoes/REALD-003.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-016;buque;"Buquê de Aniversário #2";"Aniversário / Geral";/catalogo/decoracoes/REALD-004.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-017;buque;"Buquê de Aniversário #3";"Aniversário / Geral";/catalogo/decoracoes/REALD-005.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-018;buque;"Buquê de Aniversário #4";"Aniversário / Geral";/catalogo/decoracoes/REALD-006.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-019;buque;"Buquê de Aniversário #5";"Aniversário / Geral";/catalogo/decoracoes/REALD-007.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-020;buque;"Buquê de Aniversário #6";"Aniversário / Geral";/catalogo/decoracoes/REALD-008.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-021;buque;"Buquê de Aniversário #7";"Aniversário / Geral";/catalogo/decoracoes/REALD-009.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-022;buque;"Buquê de Aniversário #8";"Aniversário / Geral";/catalogo/decoracoes/REALD-010.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-023;buque;"Buquê de Aniversário #9";"Aniversário / Geral";/catalogo/decoracoes/REALD-011.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-024;buque;"Buquê de Aniversário #10";"Aniversário / Geral";/catalogo/decoracoes/REALD-012.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-025;buque;"Buquê de Aniversário #11";"Aniversário / Geral";/catalogo/decoracoes/REALD-013.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-026;buque;"Buquê de Aniversário #12";"Aniversário / Geral";/catalogo/decoracoes/REALD-014.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-027;buque;"Buquê de Aniversário #13";"Aniversário / Geral";/catalogo/decoracoes/REALD-016.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-028;buque;"Buquê de Aniversário #14";"Aniversário / Geral";/catalogo/decoracoes/REALD-017.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-029;buque;"Buquê de Aniversário #15";"Aniversário / Geral";/catalogo/decoracoes/REALD-018.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-030;buque;"Buquê de Aniversário #16";"Aniversário / Geral";/catalogo/decoracoes/REALD-019.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-031;buque;"Buquê de Aniversário #17";"Aniversário / Geral";/catalogo/decoracoes/REALD-020.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-032;buque;"Buquê de Aniversário #18";"Aniversário / Geral";/catalogo/decoracoes/REALD-021.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-033;buque;"Buquê de Aniversário #19";"Aniversário / Geral";/catalogo/decoracoes/REALD-022.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-034;buque;"Buquê de Aniversário #20";"Aniversário / Geral";/catalogo/decoracoes/REALD-024.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-035;buque;"Buquê de Aniversário #21";"Aniversário / Geral";/catalogo/decoracoes/REALD-025.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-036;buque;"Buquê de Aniversário #22";"Aniversário / Geral";/catalogo/decoracoes/REALD-026.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-037;buque;"Buquê de Aniversário #23";"Aniversário / Geral";/catalogo/decoracoes/REALD-027.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-038;buque;"Buquê de Aniversário #24";"Aniversário / Geral";/catalogo/decoracoes/REALD-028.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-039;buque;"Buquê de Aniversário #25";"Aniversário / Geral";/catalogo/decoracoes/REALD-029.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-040;buque;"Buquê de Aniversário #26";"Aniversário / Geral";/catalogo/decoracoes/REALD-030.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-041;buque;"Buquê de Aniversário · Frozen";"Aniversário / Geral";/catalogo/decoracoes/REALD-031.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-042;centro_mesa;"Arranjo na Vareta · Aniversário #1";"Aniversário / Geral";/catalogo/decoracoes/REALD-033.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-043;centro_mesa;"Arranjo na Vareta · Aniversário #2";"Aniversário / Geral";/catalogo/decoracoes/REALD-034.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-044;centro_mesa;"Arranjo na Vareta · Aniversário #3";"Aniversário / Geral";/catalogo/decoracoes/REALD-035.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-045;centro_mesa;"Arranjo na Vareta · Aniversário #4";"Aniversário / Geral";/catalogo/decoracoes/REALD-036.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-046;centro_mesa;"Arranjo na Vareta · Aniversário #5";"Aniversário / Geral";/catalogo/decoracoes/REALD-037.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-047;buque;"Buquê de Aniversário #28";"Aniversário / Geral";/catalogo/decoracoes/REALD-038.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-048;buque;"Buquê de Aniversário #29";"Aniversário / Geral";/catalogo/decoracoes/REALD-039.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-049;buque;"Buquê de Aniversário #30";"Aniversário / Geral";/catalogo/decoracoes/REALD-040.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-050;buque;"Buquê de Aniversário #31";"Aniversário / Geral";/catalogo/decoracoes/REALD-041.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-051;buque;"Buquê de Aniversário #32";"Aniversário / Geral";/catalogo/decoracoes/REALD-042.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-052;buque;"Buquê de Aniversário #33";"Aniversário / Geral";/catalogo/decoracoes/REALD-043.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-053;buque;"Buquê de Aniversário #34";"Aniversário / Geral";/catalogo/decoracoes/REALD-044.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-054;arranjo;"Decoração Ano Novo / Réveillon #1";"Ano Novo / Réveillon";/catalogo/decoracoes/REALD-045.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-055;arranjo;"Decoração Ano Novo / Réveillon #2";"Ano Novo / Réveillon";/catalogo/decoracoes/REALD-048.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-056;arranjo;"Decoração Ano Novo / Réveillon #3";"Ano Novo / Réveillon";/catalogo/decoracoes/REALD-049.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-057;arranjo;"Decoração Ano Novo / Réveillon #4";"Ano Novo / Réveillon";/catalogo/decoracoes/REALD-050.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-058;arranjo;"Decoração Ano Novo / Réveillon #5";"Ano Novo / Réveillon";/catalogo/decoracoes/REALD-051.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-059;arranjo;"Decoração Ano Novo / Réveillon #6";"Ano Novo / Réveillon";/catalogo/decoracoes/REALD-052.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-060;arranjo;"Decoração Ano Novo / Réveillon #7";"Ano Novo / Réveillon";/catalogo/decoracoes/REALD-053.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-061;arranjo;"Decoração Ano Novo / Réveillon #8";"Ano Novo / Réveillon";/catalogo/decoracoes/REALD-054.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-062;arranjo;"Decoração Ano Novo / Réveillon #9";"Ano Novo / Réveillon";/catalogo/decoracoes/REALD-055.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-063;arco;"Arco / Coluna de Balões #1";"Aniversário / Geral";/catalogo/decoracoes/REALD-057.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-064;arco;"Arco / Coluna de Balões #2";"Aniversário / Geral";/catalogo/decoracoes/REALD-058.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-065;arco;"Arco / Coluna de Balões #3";"Aniversário / Geral";/catalogo/decoracoes/REALD-059.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-066;arranjo;"Arranjo Especial Play Balão · Arranjo Tigre Mesa";"Aniversário / Geral";/catalogo/decoracoes/REALD-060.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-067;centro_mesa;"Arranjo de Mesa Personalizado #1";"Aniversário / Geral";/catalogo/decoracoes/REALD-061.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-068;centro_mesa;"Arranjo de Mesa Personalizado #2";"Aniversário / Geral";/catalogo/decoracoes/REALD-062.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-069;centro_mesa;"Arranjo de Mesa Personalizado #3";"Aniversário / Geral";/catalogo/decoracoes/REALD-063.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-070;centro_mesa;"Arranjo de Mesa Personalizado #4";"Aniversário / Geral";/catalogo/decoracoes/REALD-064.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-071;centro_mesa;"Arranjo de Mesa Personalizado #5";"Aniversário / Geral";/catalogo/decoracoes/REALD-065.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-072;centro_mesa;"Arranjo de Mesa Personalizado #6";"Aniversário / Geral";/catalogo/decoracoes/REALD-066.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-073;centro_mesa;"Arranjo de Mesa Personalizado #7";"Aniversário / Geral";/catalogo/decoracoes/REALD-067.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-074;centro_mesa;"Arranjo de Mesa Personalizado #8";"Aniversário / Geral";/catalogo/decoracoes/REALD-068.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-075;centro_mesa;"Arranjo de Mesa Personalizado #9";"Aniversário / Geral";/catalogo/decoracoes/REALD-069.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-076;buque;"Arranjo Astronauta / Espaço #1";"Espaço / Astronauta";/catalogo/decoracoes/REALD-071.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-077;buque;"Arranjo Astronauta / Espaço #2";"Espaço / Astronauta";/catalogo/decoracoes/REALD-072.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-078;buque;"Arranjo Astronauta / Espaço #3";"Espaço / Astronauta";/catalogo/decoracoes/REALD-073.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-079;buque;"Arranjo Astronauta / Espaço #4";"Espaço / Astronauta";/catalogo/decoracoes/REALD-074.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-080;buque;"Arranjo Astronauta / Espaço #5";"Espaço / Astronauta";/catalogo/decoracoes/REALD-075.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-081;buque;"Arranjo Astronauta / Espaço · Inspiração";"Espaço / Astronauta";/catalogo/decoracoes/REALD-076.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-082;buque;"Arranjo Astronauta / Espaço · Inspiração";"Espaço / Astronauta";/catalogo/decoracoes/REALD-077.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-083;escultura;"Balão Presente Personalizado #1";"Presente / Surpresa";/catalogo/decoracoes/REALD-078.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-084;escultura;"Balão Presente Personalizado #2";"Presente / Surpresa";/catalogo/decoracoes/REALD-079.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-085;escultura;"Balão Presente Personalizado #3";"Presente / Surpresa";/catalogo/decoracoes/REALD-080.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-086;arranjo;"Decoração Fundo do Mar #1";"Fundo do Mar";/catalogo/decoracoes/REALD-081.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-087;buque;"Arranjo Balões Disney #1";"Disney / Personagens";/catalogo/decoracoes/REALD-082.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-088;buque;"Arranjo Balões Disney #2";"Disney / Personagens";/catalogo/decoracoes/REALD-083.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-089;arranjo;"Arranjo Stitch Disney #1";"Disney / Personagens";/catalogo/decoracoes/REALD-085.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-090;arranjo;"Arranjo Tio Patinhas #1";"Disney / Personagens";/catalogo/decoracoes/REALD-086.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-091;buque;"Arranjo Balões Disney #3";"Disney / Personagens";/catalogo/decoracoes/REALD-088.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-092;buque;"Arranjo Balões Disney #4";"Disney / Personagens";/catalogo/decoracoes/REALD-089.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-093;buque;"Arranjo Balões Disney #5";"Disney / Personagens";/catalogo/decoracoes/REALD-090.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-094;buque;"Arranjo Balões Disney #6";"Disney / Personagens";/catalogo/decoracoes/REALD-091.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-095;buque;"Arranjo Balões Disney #7";"Disney / Personagens";/catalogo/decoracoes/REALD-092.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-096;buque;"Arranjo Balões Disney #8";"Disney / Personagens";/catalogo/decoracoes/REALD-093.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-097;buque;"Arranjo Balões Disney #9";"Disney / Personagens";/catalogo/decoracoes/REALD-094.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-098;buque;"Arranjo Balões Disney #10";"Disney / Personagens";/catalogo/decoracoes/REALD-095.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-099;buque;"Arranjo Balões Disney #11";"Disney / Personagens";/catalogo/decoracoes/REALD-097.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-100;buque;"Arranjo Balões Disney #12";"Disney / Personagens";/catalogo/decoracoes/REALD-098.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-101;buque;"Arranjo Balões Disney #13";"Disney / Personagens";/catalogo/decoracoes/REALD-099.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-102;buque;"Arranjo Balões Disney #14";"Disney / Personagens";/catalogo/decoracoes/REALD-100.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-103;buque;"Arranjo Balões Disney #15";"Disney / Personagens";/catalogo/decoracoes/REALD-101.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-104;arranjo;"Arranjo Bebê / Maternidade #1";"Bebê / Maternidade";/catalogo/decoracoes/REALD-102.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-105;arranjo;"Arranjo Bebê / Maternidade #2";"Bebê / Maternidade";/catalogo/decoracoes/REALD-103.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-106;arranjo;"Arranjo Bebê / Maternidade #3";"Bebê / Maternidade";/catalogo/decoracoes/REALD-104.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-107;arranjo;"Arranjo Bebê / Maternidade #4";"Bebê / Maternidade";/catalogo/decoracoes/REALD-105.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-108;arranjo;"Arranjo Bebê / Maternidade #5";"Bebê / Maternidade";/catalogo/decoracoes/REALD-107.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-109;arranjo;"Arranjo Bebê / Maternidade #6";"Bebê / Maternidade";/catalogo/decoracoes/REALD-108.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-110;arranjo;"Arranjo Especial Play Balão · Borboletas";"Aniversário / Geral";/catalogo/decoracoes/REALD-109.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-111;arranjo;"Decoração Carnaval #1";"Carnaval";/catalogo/decoracoes/REALD-110.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-112;arranjo;"Decoração Carnaval #2";"Carnaval";/catalogo/decoracoes/REALD-111.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-113;arranjo;"Decoração Carnaval #3";"Carnaval";/catalogo/decoracoes/REALD-113.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-114;arranjo;"Decoração Carnaval · Balão Pavão";"Carnaval";/catalogo/decoracoes/REALD-116.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-115;arranjo;"Decoração Carnaval #5";"Carnaval";/catalogo/decoracoes/REALD-117.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-116;arranjo;"Arranjo Especial Play Balão · Carteiro";"Aniversário / Geral";/catalogo/decoracoes/REALD-118.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-117;arranjo;"Decoração Copa do Mundo #1";"Copa do Mundo / Futebol";/catalogo/decoracoes/REALD-119.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-118;arranjo;"Decoração Copa do Mundo #2";"Copa do Mundo / Futebol";/catalogo/decoracoes/REALD-120.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-119;arranjo;"Decoração Copa do Mundo #3";"Copa do Mundo / Futebol";/catalogo/decoracoes/REALD-121.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-120;arranjo;"Arranjo Especial Play Balão #6";"Aniversário / Geral";/catalogo/decoracoes/REALD-123.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-121;painel;"Decoração Completa com Painel #1";"Aniversário / Geral";/catalogo/decoracoes/REALD-130.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-122;arranjo;"Arranjo Dia das Mães #1";"Dia das Mães";/catalogo/decoracoes/REALD-131.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-123;arranjo;"Arranjo Dia das Mães #2";"Dia das Mães";/catalogo/decoracoes/REALD-132.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-124;arranjo;"Arranjo Dia das Mães #3";"Dia das Mães";/catalogo/decoracoes/REALD-133.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-125;arranjo;"Arranjo Dia das Mães #4";"Dia das Mães";/catalogo/decoracoes/REALD-135.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-126;arranjo;"Arranjo Dia das Mães #5";"Dia das Mães";/catalogo/decoracoes/REALD-136.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-127;arranjo;"Arranjo Dia das Mães #6";"Dia das Mães";/catalogo/decoracoes/REALD-137.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-128;arranjo;"Arranjo Dia das Mulheres #1";"Dia das Mulheres";/catalogo/decoracoes/REALD-138.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-129;arranjo;"Arranjo Dia das Mulheres #2";"Dia das Mulheres";/catalogo/decoracoes/REALD-140.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-130;arranjo;"Arranjo Dia das Mulheres #3";"Dia das Mulheres";/catalogo/decoracoes/REALD-141.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-131;arranjo;"Arranjo Dia das Mulheres #4";"Dia das Mulheres";/catalogo/decoracoes/REALD-142.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-132;arranjo;"Decoração St. Patricks Day #1";"São Patrício";/catalogo/decoracoes/REALD-143.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-133;arranjo;"Decoração St. Patricks Day #2";"São Patrício";/catalogo/decoracoes/REALD-144.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-134;arranjo;"Decoração St. Patricks Day #3";"São Patrício";/catalogo/decoracoes/REALD-145.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-135;arranjo;"Arranjo Dia dos Namorados #1";"Dia dos Namorados";/catalogo/decoracoes/REALD-146.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-136;arranjo;"Arranjo Dia dos Namorados #2";"Dia dos Namorados";/catalogo/decoracoes/REALD-147.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-137;arranjo;"Arranjo Dia dos Namorados #3";"Dia dos Namorados";/catalogo/decoracoes/REALD-148.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-138;arranjo;"Arranjo Dia dos Namorados #4";"Dia dos Namorados";/catalogo/decoracoes/REALD-149.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-139;arranjo;"Arranjo Dia dos Namorados · Dia Dos Namorados 3";"Dia dos Namorados";/catalogo/decoracoes/REALD-151.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-140;arranjo;"Arranjo Dia dos Namorados · Dia Dos Namorados 4";"Dia dos Namorados";/catalogo/decoracoes/REALD-152.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-141;arranjo;"Arranjo Dia dos Namorados · Dia Dos Namorados 9";"Dia dos Namorados";/catalogo/decoracoes/REALD-154.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-142;arranjo;"Arranjo Dia dos Namorados #8";"Dia dos Namorados";/catalogo/decoracoes/REALD-156.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-143;arranjo;"Arranjo Dia dos Namorados #9";"Dia dos Namorados";/catalogo/decoracoes/REALD-157.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-144;arranjo;"Arranjo Dia dos Namorados #10";"Dia dos Namorados";/catalogo/decoracoes/REALD-158.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-145;arranjo;"Arranjo Dia dos Namorados #11";"Dia dos Namorados";/catalogo/decoracoes/REALD-159.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-146;escultura;"Arranjo Placa Polaroid · Namorados #1";"Dia dos Namorados";/catalogo/decoracoes/REALD-160.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-147;arranjo;"Arranjo Dia dos Namorados #12";"Dia dos Namorados";/catalogo/decoracoes/REALD-162.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-148;arranjo;"Arranjo Dia dos Namorados #13";"Dia dos Namorados";/catalogo/decoracoes/REALD-163.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-149;arranjo;"Arranjo Dia dos Namorados #14";"Dia dos Namorados";/catalogo/decoracoes/REALD-164.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-150;arranjo;"Arranjo Dia dos Namorados #15";"Dia dos Namorados";/catalogo/decoracoes/REALD-166.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-151;arranjo;"Arranjo Dia dos Pais #1";"Dia dos Pais";/catalogo/decoracoes/REALD-167.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-152;arco;"Decoração Corporativa / Empresarial #1";"Corporativo / Empresarial";/catalogo/decoracoes/REALD-169.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-153;arco;"Decoração Corporativa / Empresarial #2";"Corporativo / Empresarial";/catalogo/decoracoes/REALD-170.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-154;arranjo;"Arranjo Enfermagem / Saúde #1";"Profissões / Saúde";/catalogo/decoracoes/REALD-171.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-155;escultura;"Escultura de Balões #1";"Escultura / Especial";/catalogo/decoracoes/REALD-172.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-156;escultura;"Escultura de Balões · Escultura Lápis";"Escultura / Especial";/catalogo/decoracoes/REALD-173.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-157;escultura;"Escultura de Balões #3";"Escultura / Especial";/catalogo/decoracoes/REALD-174.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-158;buque;"Arranjo Formatura #1";"Formatura";/catalogo/decoracoes/REALD-175.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-159;buque;"Arranjo Formatura #2";"Formatura";/catalogo/decoracoes/REALD-176.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-160;buque;"Arranjo Formatura #3";"Formatura";/catalogo/decoracoes/REALD-177.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-161;buque;"Arranjo Formatura #4";"Formatura";/catalogo/decoracoes/REALD-178.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-162;buque;"Arranjo Formatura #5";"Formatura";/catalogo/decoracoes/REALD-179.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-163;buque;"Arranjo Formatura #6";"Formatura";/catalogo/decoracoes/REALD-180.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-164;arranjo;"Arranjo Gratidão #1";"Gratidão / Agradecimento";/catalogo/decoracoes/REALD-181.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-165;arranjo;"Decoração Halloween #1";"Halloween";/catalogo/decoracoes/REALD-182.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-166;arranjo;"Decoração Halloween #2";"Halloween";/catalogo/decoracoes/REALD-183.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-167;arranjo;"Arranjo Especial Play Balão · Lua e Estrelas";"Aniversário / Geral";/catalogo/decoracoes/REALD-185.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-168;arranjo;"Arranjo Especial Play Balão · Lua e Estrelas";"Aniversário / Geral";/catalogo/decoracoes/REALD-186.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-169;buque;"Maxi Buquê com Número e Bubble #1";"Aniversário / Geral";/catalogo/decoracoes/REALD-187.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-170;buque;"Maxi Buquê com Número e Bubble · Fada";"Aniversário / Geral";/catalogo/decoracoes/REALD-188.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-171;buque;"Maxi Buquê com Número e Bubble · Frutas";"Aniversário / Geral";/catalogo/decoracoes/REALD-189.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-172;buque;"Maxi Buquê com Número e Bubble · Tropical";"Aniversário / Geral";/catalogo/decoracoes/REALD-190.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-173;buque;"Maxi Buquê com Número e Bubble #5";"Aniversário / Geral";/catalogo/decoracoes/REALD-191.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-174;buque;"Maxi Buquê com Número e Bubble #6";"Aniversário / Geral";/catalogo/decoracoes/REALD-192.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-175;buque;"Maxi Buquê com Número e Bubble #7";"Aniversário / Geral";/catalogo/decoracoes/REALD-193.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-176;arranjo;"Decoração de Natal #1";"Natal";/catalogo/decoracoes/REALD-194.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-177;arranjo;"Decoração de Natal #2";"Natal";/catalogo/decoracoes/REALD-195.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-178;arranjo;"Decoração de Natal #3";"Natal";/catalogo/decoracoes/REALD-196.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-179;arranjo;"Decoração de Natal #4";"Natal";/catalogo/decoracoes/REALD-198.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-180;arranjo;"Decoração de Natal #5";"Natal";/catalogo/decoracoes/REALD-199.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-181;arranjo;"Decoração de Natal #6";"Natal";/catalogo/decoracoes/REALD-200.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-182;arranjo;"Decoração de Natal #7";"Natal";/catalogo/decoracoes/REALD-201.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-183;arranjo;"Decoração de Natal #8";"Natal";/catalogo/decoracoes/REALD-202.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-184;arranjo;"Decoração de Natal #9";"Natal";/catalogo/decoracoes/REALD-203.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-185;arranjo;"Decoração de Natal #10";"Natal";/catalogo/decoracoes/REALD-204.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-186;arranjo;"Decoração de Natal #11";"Natal";/catalogo/decoracoes/REALD-205.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-187;arranjo;"Decoração de Natal #12";"Natal";/catalogo/decoracoes/REALD-206.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-188;arranjo;"Decoração de Natal #13";"Natal";/catalogo/decoracoes/REALD-207.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-189;arranjo;"Decoração de Natal #14";"Natal";/catalogo/decoracoes/REALD-208.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-190;arranjo;"Decoração de Natal #15";"Natal";/catalogo/decoracoes/REALD-209.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-191;arranjo;"Decoração de Natal #16";"Natal";/catalogo/decoracoes/REALD-212.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-192;arranjo;"Decoração de Natal #17";"Natal";/catalogo/decoracoes/REALD-213.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-193;arco;"Decoração Novembro Azul #1";"Campanhas / Corporativo";/catalogo/decoracoes/REALD-214.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-194;arco;"Decoração Novembro Azul #2";"Campanhas / Corporativo";/catalogo/decoracoes/REALD-215.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-195;arco;"Decoração Outubro Rosa #1";"Campanhas / Corporativo";/catalogo/decoracoes/REALD-216.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-196;arranjo;"Arranjo de Páscoa #1";"Páscoa";/catalogo/decoracoes/REALD-217.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-197;arranjo;"Arranjo de Páscoa #2";"Páscoa";/catalogo/decoracoes/REALD-218.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-198;arranjo;"Arranjo de Páscoa #3";"Páscoa";/catalogo/decoracoes/REALD-219.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-199;arranjo;"Arranjo de Páscoa #4";"Páscoa";/catalogo/decoracoes/REALD-220.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-200;arranjo;"Arranjo de Páscoa #5";"Páscoa";/catalogo/decoracoes/REALD-221.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-201;arranjo;"Arranjo de Páscoa #6";"Páscoa";/catalogo/decoracoes/REALD-222.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-202;arranjo;"Arranjo de Páscoa #7";"Páscoa";/catalogo/decoracoes/REALD-223.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-203;arranjo;"Arranjo de Páscoa #8";"Páscoa";/catalogo/decoracoes/REALD-224.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-204;arranjo;"Arranjo de Páscoa #9";"Páscoa";/catalogo/decoracoes/REALD-225.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-205;arranjo;"Arranjo de Páscoa #10";"Páscoa";/catalogo/decoracoes/REALD-226.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-206;arranjo;"Arranjo de Páscoa #11";"Páscoa";/catalogo/decoracoes/REALD-228.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-207;arranjo;"Arranjo de Páscoa #12";"Páscoa";/catalogo/decoracoes/REALD-229.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-208;arranjo;"Arranjo de Páscoa #13";"Páscoa";/catalogo/decoracoes/REALD-232.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-209;arranjo;"Arranjo de Páscoa #14";"Páscoa";/catalogo/decoracoes/REALD-233.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-210;arranjo;"Arranjo de Páscoa #15";"Páscoa";/catalogo/decoracoes/REALD-234.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-211;painel;"Kit Pegue e Monte Play Balão #1";"Pegue e Monte";/catalogo/decoracoes/REALD-235.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-212;painel;"Kit Pegue e Monte Play Balão #2";"Pegue e Monte";/catalogo/decoracoes/REALD-236.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-213;painel;"Kit Pegue e Monte Play Balão #3";"Pegue e Monte";/catalogo/decoracoes/REALD-237.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-214;painel;"Kit Pegue e Monte Play Balão #4";"Pegue e Monte";/catalogo/decoracoes/REALD-238.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-215;buque;"Bubble / Bolha Personalizado #1";"Personalizados";/catalogo/decoracoes/REALD-239.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-216;buque;"Bubble / Bolha Personalizado #2";"Personalizados";/catalogo/decoracoes/REALD-240.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-217;buque;"Bubble / Bolha Personalizado #3";"Personalizados";/catalogo/decoracoes/REALD-241.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-218;buque;"Bubble / Bolha Personalizado #4";"Personalizados";/catalogo/decoracoes/REALD-242.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-219;buque;"Bubble / Bolha Personalizado #5";"Personalizados";/catalogo/decoracoes/REALD-243.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-220;buque;"Bubble / Bolha Personalizado #6";"Personalizados";/catalogo/decoracoes/REALD-244.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-221;buque;"Bubble / Bolha Personalizado · Amstel";"Personalizados";/catalogo/decoracoes/REALD-245.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-222;buque;"Bubble / Bolha Personalizado · Bubble Personalizado Curitiba";"Personalizados";/catalogo/decoracoes/REALD-246.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-223;buque;"Bubble / Bolha Personalizado #9";"Personalizados";/catalogo/decoracoes/REALD-247.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-224;buque;"Bubble / Bolha Personalizado · Cinderela";"Personalizados";/catalogo/decoracoes/REALD-248.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-225;buque;"Bubble / Bolha Personalizado #11";"Personalizados";/catalogo/decoracoes/REALD-249.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-226;buque;"Bubble / Bolha Personalizado · Filme Encanto";"Personalizados";/catalogo/decoracoes/REALD-250.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-227;buque;"Bubble / Bolha Personalizado · Série Heartstopper";"Personalizados";/catalogo/decoracoes/REALD-251.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-228;buque;"Bubble / Bolha Personalizado · Snoopy";"Personalizados";/catalogo/decoracoes/REALD-252.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-229;buque;"Bubble / Bolha Personalizado · Stranger Things";"Personalizados";/catalogo/decoracoes/REALD-253.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-230;buque;"Bubble / Bolha Personalizado #16";"Personalizados";/catalogo/decoracoes/REALD-256.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-231;arranjo;"Arranjo Pets (Gato / Cachorro) #1";"Pets / Animais";/catalogo/decoracoes/REALD-257.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-232;arranjo;"Arranjo Pets (Gato / Cachorro) #2";"Pets / Animais";/catalogo/decoracoes/REALD-258.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-233;arranjo;"Arranjo Especial Play Balão · Pokemóm";"Aniversário / Geral";/catalogo/decoracoes/REALD-260.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-234;arranjo;"Arranjo Especial Play Balão #10";"Aniversário / Geral";/catalogo/decoracoes/REALD-261.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-235;arranjo;"Arranjo Especial Play Balão #11";"Aniversário / Geral";/catalogo/decoracoes/REALD-262.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-236;arranjo;"Arranjo Especial Play Balão #12";"Aniversário / Geral";/catalogo/decoracoes/REALD-263.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-237;arranjo;"Arranjo Especial Play Balão #13";"Aniversário / Geral";/catalogo/decoracoes/REALD-264.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-238;arranjo;"Arranjo Especial Play Balão #14";"Aniversário / Geral";/catalogo/decoracoes/REALD-265.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-239;arranjo;"Arranjo Especial Play Balão #15";"Aniversário / Geral";/catalogo/decoracoes/REALD-267.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-240;arranjo;"Arranjo Especial Play Balão #16";"Aniversário / Geral";/catalogo/decoracoes/REALD-268.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-241;arranjo;"Arranjo Especial Play Balão #17";"Aniversário / Geral";/catalogo/decoracoes/REALD-269.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-242;arranjo;"Arranjo Religioso / Batizado #1";"Religioso / Batizado";/catalogo/decoracoes/REALD-270.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-243;arranjo;"Arranjo Religioso / Batizado #2";"Religioso / Batizado";/catalogo/decoracoes/REALD-271.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-244;arranjo;"Arranjo Religioso / Batizado #3";"Religioso / Batizado";/catalogo/decoracoes/REALD-272.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-245;arranjo;"Arranjo Religioso / Batizado #4";"Religioso / Batizado";/catalogo/decoracoes/REALD-273.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-246;arranjo;"Arranjo Religioso / Batizado #5";"Religioso / Batizado";/catalogo/decoracoes/REALD-274.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-247;caixa_revelacao;"Balão / Kit Chá Revelação #1";"Chá Revelação";/catalogo/decoracoes/REALD-275.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-248;caixa_revelacao;"Balão / Kit Chá Revelação #2";"Chá Revelação";/catalogo/decoracoes/REALD-276.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-249;caixa_revelacao;"Balão / Kit Chá Revelação #3";"Chá Revelação";/catalogo/decoracoes/REALD-277.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-250;caixa_revelacao;"Balão / Kit Chá Revelação #4";"Chá Revelação";/catalogo/decoracoes/REALD-278.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-251;caixa_revelacao;"Balão / Kit Chá Revelação #5";"Chá Revelação";/catalogo/decoracoes/REALD-279.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-252;caixa_revelacao;"Balão / Kit Chá Revelação #6";"Chá Revelação";/catalogo/decoracoes/REALD-280.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-253;caixa_revelacao;"Balão / Kit Chá Revelação #7";"Chá Revelação";/catalogo/decoracoes/REALD-281.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-254;caixa_revelacao;"Balão / Kit Chá Revelação #8";"Chá Revelação";/catalogo/decoracoes/REALD-282.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-255;arco;"Decoração Setembro Amarelo · Setembro Amarelo";"Campanhas / Corporativo";/catalogo/decoracoes/REALD-283.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-256;arco;"Decoração Setembro Amarelo · Setembro Amarelo";"Campanhas / Corporativo";/catalogo/decoracoes/REALD-284.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-257;arranjo;"Arranjo Planeta Terra #1";"Corporativo / Temático";/catalogo/decoracoes/REALD-286.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-258;arco;"Decoração Tropical #1";"Tropical / Verão";/catalogo/decoracoes/REALD-287.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-259;arranjo;"Arranjo Unicórnio / Jardim #1";"Contos de Fadas / Fantasia";/catalogo/decoracoes/REALD-289.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-260;arranjo;"Arranjo Unicórnio / Jardim #2";"Contos de Fadas / Fantasia";/catalogo/decoracoes/REALD-290.jpg;;;SEM DIMENSOES CADASTRADAS
+DEC-261;arranjo;"Arranjo Unicórnio / Jardim #3";"Contos de Fadas / Fantasia";/catalogo/decoracoes/REALD-291.jpg;;;SEM DIMENSOES CADASTRADAS

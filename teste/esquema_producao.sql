@@ -1,4 +1,4 @@
--- Esquema do banco D1 de produção do Play OS (v37), copiado em 29/12/2026: só a estrutura, sem dados. Usado por teste/com_esquema_producao.mjs (npm run test:producao).
+-- Esquema do banco D1 de produção do Play OS (v39), copiado em 29/12/2026 às 17:40 só por leitura: só a estrutura, sem dados. Usado por teste/com_esquema_producao.mjs (npm run test:producao).
 
 CREATE TABLE auditoria (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -215,6 +215,19 @@ CREATE TABLE comodatos (
   obs TEXT
 , termo_texto TEXT, diaria_status TEXT NOT NULL DEFAULT 'aberta', diaria_cobrada_em TEXT, diaria_paga_em TEXT, diaria_abonada_em TEXT, diaria_abonada_por INTEGER, diaria_abono_motivo TEXT, diaria_valor_pago REAL NOT NULL DEFAULT 0, recolhido_em TEXT, diaria_abonada_valor REAL NOT NULL DEFAULT 0, regime TEXT NOT NULL DEFAULT 'comodato');
 
+CREATE TABLE contrato_assinaturas (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      contrato_id INTEGER NOT NULL,
+      texto TEXT NOT NULL,
+      nome TEXT NOT NULL,
+      documento TEXT NOT NULL,
+      ip TEXT,
+      dispositivo TEXT,
+      assinatura_img TEXT NOT NULL,
+      hash TEXT NOT NULL,
+      assinado_em TEXT NOT NULL
+    , evidencias TEXT);
+
 CREATE TABLE contrato_cilindros (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   contrato_id INTEGER NOT NULL REFERENCES contratos(id) ON DELETE CASCADE,
@@ -290,7 +303,7 @@ CREATE TABLE contratos (
   arquivado_por INTEGER REFERENCES usuarios(id),
   criado_em TEXT NOT NULL DEFAULT (datetime('now')),
   atualizado_em TEXT NOT NULL DEFAULT (datetime('now'))
-, arquivado_em TEXT, arquivado_motivo TEXT, contrato_mae INTEGER NOT NULL DEFAULT 0, aceite_entrega_tecnica INTEGER NOT NULL DEFAULT 0, assinado_hash TEXT);
+, arquivado_em TEXT, arquivado_motivo TEXT, contrato_mae INTEGER NOT NULL DEFAULT 0, aceite_entrega_tecnica INTEGER NOT NULL DEFAULT 0, assinado_hash TEXT, aberto_em TEXT);
 
 CREATE TABLE cotacoes (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -614,6 +627,25 @@ CREATE TABLE movimentos (
   em TEXT NOT NULL DEFAULT (datetime('now'))
 , categoria_mov TEXT NOT NULL DEFAULT 'fisica', gas_m3_antes REAL, gas_m3_depois REAL);
 
+CREATE TABLE notas_assinadas (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      parada_id INTEGER UNIQUE REFERENCES rotas_paradas(id),
+      os_id INTEGER REFERENCES ordens_servico(id),
+      comodato_id INTEGER REFERENCES comodatos(id),
+      cliente_id INTEGER REFERENCES clientes(id),
+      recebedor TEXT,
+      assinatura TEXT,
+      foto TEXT,
+      status TEXT NOT NULL DEFAULT 'arquivada' CHECK (status IN ('arquivada','pendente')),
+      pendencia TEXT,
+      resolucao TEXT,
+      declaracao TEXT,
+      registrado_por INTEGER REFERENCES usuarios(id),
+      registrado_em TEXT NOT NULL DEFAULT (datetime('now')),
+      resolvido_por INTEGER REFERENCES usuarios(id),
+      resolvido_em TEXT
+    );
+
 CREATE TABLE olist_produtos (
       olist_id TEXT PRIMARY KEY, codigo TEXT, nome TEXT, preco REAL, custo REAL, unidade TEXT, situacao TEXT, tipo_variacao TEXT);
 
@@ -838,7 +870,7 @@ CREATE TABLE rotas_paradas (
   concluido_por INTEGER REFERENCES usuarios(id),
   criado_em TEXT NOT NULL DEFAULT (datetime('now')),
   concluido_em TEXT
-, os_id INTEGER, pedido_gestor TEXT, saiu_em TEXT, foto_comprovante TEXT, modalidade TEXT NOT NULL DEFAULT 'entrega_play', taxa_entrega REAL DEFAULT 0, entregador_app TEXT, hora_programada TEXT, ordem_rota INTEGER NOT NULL DEFAULT 0);
+, os_id INTEGER, pedido_gestor TEXT, saiu_em TEXT, foto_comprovante TEXT, modalidade TEXT NOT NULL DEFAULT 'entrega_play', taxa_entrega REAL DEFAULT 0, entregador_app TEXT, hora_programada TEXT, ordem_rota INTEGER NOT NULL DEFAULT 0, regulador INTEGER NOT NULL DEFAULT 1);
 
 CREATE TABLE saida_itens (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -929,6 +961,8 @@ CREATE INDEX contratos_cliente ON contratos(cliente_id);
 CREATE INDEX contratos_status ON contratos(status, data_devolucao);
 
 CREATE INDEX cotacoes_status ON cotacoes(status, ativo);
+
+CREATE INDEX ctr_ass_ctr ON contrato_assinaturas(contrato_id);
 
 CREATE INDEX ctr_cil_cil ON contrato_cilindros(cilindro_id, papel);
 
@@ -1034,6 +1068,10 @@ CREATE UNIQUE INDEX materiais_olist ON materiais(olist_id);
 
 CREATE INDEX movimentos_cilindro ON movimentos(cilindro_id, id);
 
+CREATE INDEX notas_comodato ON notas_assinadas(comodato_id);
+
+CREATE INDEX notas_status ON notas_assinadas(status);
+
 CREATE INDEX olist_produtos_codigo ON olist_produtos(codigo);
 
 CREATE INDEX os_cliente_idx ON ordens_servico(cliente_id, id);
@@ -1062,6 +1100,10 @@ CREATE INDEX saidas_status ON saidas(status, data_prevista);
 
 CREATE UNIQUE INDEX usuarios_convite ON usuarios(convite);
 
+CREATE TRIGGER ctr_ass_imut_del BEFORE DELETE ON contrato_assinaturas BEGIN SELECT RAISE(ABORT, 'Assinatura de contrato e imutavel'); END;
+
+CREATE TRIGGER ctr_ass_imut_upd BEFORE UPDATE ON contrato_assinaturas BEGIN SELECT RAISE(ABORT, 'Assinatura de contrato e imutavel'); END;
+
 CREATE TRIGGER movimentos_imutavel_del BEFORE DELETE ON movimentos
   BEGIN SELECT RAISE(ABORT, 'Historico de movimentos e imutavel'); END;
 
@@ -1072,4 +1114,3 @@ CREATE TRIGGER movimentos_sem_delete BEFORE DELETE ON movimentos
 
 CREATE TRIGGER movimentos_sem_update BEFORE UPDATE ON movimentos
   BEGIN SELECT RAISE(ABORT, 'movimentos não podem ser alterados'); END;
-

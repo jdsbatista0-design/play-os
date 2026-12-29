@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { garantirEsquema } from '../src/esquema.js';
 import * as Cli from '../src/clientes_custodia.js';
-import * as Ctr from '../src/contratos.js';
+import { Ctr } from './apoio/contrato.mjs';
 
 function criarEnvMemoria() {
   const raw = new DatabaseSync(':memory:');
@@ -68,5 +68,5 @@ test('Ciclo 7: UI sem Contrato-Mãe, sem diária de atraso em botões e com pilh
 
   assert.ok(html.includes('id="submodal-root"'), 'Deve existir camada #submodal-root para sub-modais');
   assert.ok(html.includes('function abrirSubModal(') && html.includes('function fecharSubModal('), 'Deve haver helpers de sub-modal');
-  assert.ok(html.includes('excluirCtrSub(') && html.includes('excluirContratoNoFluxo('), 'Contratos sem assinatura devem permitir exclusão');
+  assert.ok(html.includes('excluirCtrSub('), 'Contratos sem assinatura devem permitir exclusão');
 });

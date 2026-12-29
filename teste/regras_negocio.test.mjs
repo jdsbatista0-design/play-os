@@ -9,9 +9,9 @@ import * as R from '../src/regras.js';
 import { garantirEsquema } from '../src/esquema.js';
 import { params, limparCacheParams } from '../src/util.js';
 import * as Cil from '../src/cilindros.js';
-import * as Ops from '../src/operacoes.js';
+import { Ops } from './apoio/contrato.mjs';
 import * as Cli from '../src/clientes_custodia.js';
-import * as Ctr from '../src/contratos.js';
+import { Ctr } from './apoio/contrato.mjs';
 
 // ---------- Banco D1 em memória (mesmo adaptador de integracao.test.mjs) ----------
 function criarEnvMemoria() {

@@ -2,10 +2,10 @@
 
 Arquivo vivo: atualizado ao fim de cada etapa para retomar o trabalho sem precisar explicar o contexto.
 
-- Ramo de trabalho: `reestruturacao/v6` (GitHub). Base: commit 626887f = código exato do Worker publicado em 27/12/2026.
-- Produção: **intocada**. Publicar = deploy do Worker + migração do D1 v37 → v38. Só com o sim do Jow.
+- Ramo de trabalho: `reestruturacao/v6` (GitHub). Base: commit 626887f (publicado em 27/12/2026), já juntado com o `main` publicado em 29/12 (131ad2c).
+- Produção: **intocada**. Publicar = deploy do Worker + migração do D1 v39 → v40. Só com o sim do Jow.
 - Banco de produção: só leituras (SELECT) nesta etapa.
-- Testes: `npm test` roda tudo duas vezes — no esquema do código e no esquema real do D1 (`teste/esquema_producao.sql`). Hoje: 148/148 nas duas.
+- Testes: `npm test` roda tudo duas vezes — no esquema do código e no esquema real do D1 (`teste/esquema_producao.sql`). Hoje: 177/177 nas duas (o esquema de produção é uma cópia só da estrutura, sem dados).
 
 ## Entregáveis (briefing, item 26)
 
@@ -61,7 +61,7 @@ Legenda: ✅ feito · 🟡 parcial (ver PENDENCIAS.md) · ⏳ a fazer · ⛔ dep
 - 🟡 Indicadores de produtividade e logística além da central
 
 ### Fase 7 — Revisão final ✅
-- ✅ 45 cenários do briefing com teste (mapa em TESTES.md); 148/148 nos dois esquemas
+- ✅ 45 cenários do briefing com teste (mapa em TESTES.md); 177/177 nos dois esquemas
 - ✅ Índices, busca por SQL (sem carregar a base toda), menu responsivo com barra no celular
 - ✅ Documentação e entregáveis
 
@@ -84,4 +84,5 @@ Ver `PENDENCIAS.md` (itens 1 a 8).
 - 29/12/2026: auditoria concluída; diagnóstico e plano escritos.
 - 29/12/2026: Fases 1 e 2 concluídas no ramo; 125 testes.
 - 29/12/2026: Fases 3 a 6 concluídas; 140 testes.
-- 29/12/2026: Fase 7 (11 módulos, busca, Hoje, índices, cenários restantes, documentação); 148 testes. Pronto para revisão e publicação.
+- 29/12/2026: Fase 7 (11 módulos, busca, Hoje, índices, cenários restantes, documentação); 148 testes.
+- 29/12/2026 17:40: juntadas as 93 mudanças publicadas no mesmo dia (contrato por cilindro, notas assinadas, ficha da OS, assinatura com prova). Valeram as regras novas do main; nº do Gestor continua opcional, como pede o briefing. 177 testes nos dois esquemas. Mudanças pelo outro caminho pausadas até a publicação.

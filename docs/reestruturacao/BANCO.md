@@ -1,10 +1,10 @@
-# Estrutura do banco (D1) — versão 38
+# Estrutura do banco (D1) — versão 40
 
-Migração **só aditiva**: `CREATE TABLE IF NOT EXISTS` e `ADD COLUMN`. Nenhuma tabela é apagada, nenhum dado é reescrito. Roda sozinha no primeiro acesso depois do deploy (`src/esquema.js` → `migrarV38` em `src/esquema_v38.js`) e marca `meta.versao = 38`.
+Migração **só aditiva**: `CREATE TABLE IF NOT EXISTS` e `ADD COLUMN`. Nenhuma tabela é apagada, nenhum dado é reescrito. Roda sozinha no primeiro acesso depois do deploy (`src/esquema.js` → `migrarV38` em `src/esquema_v38.js`) e marca `meta.versao = 40`. A produção está na 39 (publicada em 29/12 com notas assinadas e contrato por cilindro); a 40 é a 39 mais as tabelas da reestruturação.
 
-## Tabelas que já existiam (v37, preservadas)
+## Tabelas que já existiam (v39, preservadas)
 
-meta, parametros, usuarios, sessoes, tentativas, clientes, cilindro_tipos, cilindros, comodatos, prorrogacoes, movimentos, cilindro_operacoes, cilindro_inspecoes, rotas_paradas, inventario_sessoes, inventario_itens, contratos, contrato_cilindros, contrato_eventos, contrato_modelos, auditoria, decor_insumos, decor_cotacoes, decor_cotacao_itens, pricing_itens, catalogo_produtos, catalogo_modelos, catalogo_fontes, catalogo_selecoes, os_producao, diarias_lancamentos, ordens_servico, caca_tentativas, cilindros_provisorios, prorrogacao_pedidos. A tabela `pedidos` do Olist que existe em produção também fica como está.
+meta, parametros, usuarios, sessoes, tentativas, clientes, cilindro_tipos, cilindros, comodatos, prorrogacoes, movimentos, cilindro_operacoes, cilindro_inspecoes, rotas_paradas, inventario_sessoes, inventario_itens, contratos, contrato_cilindros, contrato_eventos, contrato_modelos, auditoria, decor_insumos, decor_cotacoes, decor_cotacao_itens, pricing_itens, catalogo_produtos, catalogo_modelos, catalogo_fontes, catalogo_selecoes, os_producao, diarias_lancamentos, ordens_servico, caca_tentativas, cilindros_provisorios, prorrogacao_pedidos, notas_assinadas, contrato_assinaturas e as demais da v39. A tabela `pedidos` do Olist que existe em produção também fica como está.
 
 ## Tabelas novas
 

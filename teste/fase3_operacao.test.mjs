@@ -10,6 +10,7 @@ import * as Cil from '../src/cilindros.js';
 import * as Ops from '../src/operacoes.js';
 import * as Vnd from '../src/vendas.js';
 import * as Tar from '../src/tarefas.js';
+import { assinar } from './apoio/contrato.mjs';
 
 const METALIZADO = '131445';
 let seq = 0;
@@ -65,7 +66,7 @@ test('08 e 14: balcão com gás em comodato — separação escolhe o cilindro, 
   await assert.rejects(() => Tar.agir(env, karen, ctrT.id, { acao: 'concluir' }), /não foi assinado/);
   assert.equal((await Tar.detalheTarefa(env, alvaro, exp.id)).status, 'bloqueada');
   const ctr = await Ctr.criar(env, jow, { tipo: 'contrato_mae', cliente_id: cli.id });
-  await Ctr.aceitarPublico(env, ctr.contrato.token, { nome: 'Maria Festa', aceito: true, aceite_entrega_tecnica: true }, '127.0.0.1');
+  await assinar(env, ctr.contrato.token, { nome: 'Maria Festa', aceito: true, aceite_entrega_tecnica: true });
   assert.equal((await Tar.detalheTarefa(env, karen, ctrT.id)).status, 'concluida');
   assert.equal((await Tar.detalheTarefa(env, alvaro, exp.id)).status, 'pendente', 'saída liberada');
 

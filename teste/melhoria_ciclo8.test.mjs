@@ -5,8 +5,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { garantirEsquema } from '../src/esquema.js';
 import * as Cil from '../src/cilindros.js';
 import * as Cli from '../src/clientes_custodia.js';
-import * as Ctr from '../src/contratos.js';
-import * as Ops from '../src/operacoes.js';
+import { Ctr } from './apoio/contrato.mjs';
+import { Ops } from './apoio/contrato.mjs';
 import * as Intel from '../src/inteligencia.js';
 import * as OS from '../src/os.js';
 
@@ -103,7 +103,7 @@ test('Ciclo 8: UI possui auto-liberação de assinatura, links Maps/Waze e captu
   // 1) Auto-liberação de assinatura
   assert.ok(html.includes('function iniciarPollAssinatura('), 'Deve existir polling automático de assinatura');
   assert.ok(html.includes('function pararPollAssinatura('), 'Deve limpar timer ao fechar modal');
-  assert.ok(html.includes('libera automático'), 'Nova OS deve indicar que assinatura libera automaticamente');
+  assert.ok(html.includes('assinou. Saída liberada.'), 'A tela do contrato deve avisar quando o cliente assina');
 
   // 4) Links Maps e Waze
   assert.ok(html.includes('function montarEnderecoRota('), 'Deve montar endereço completo da parada');

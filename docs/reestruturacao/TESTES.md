@@ -1,13 +1,13 @@
 # Resultado dos testes
 
-Rodado em 29/12/2026 no ramo `reestruturacao/v6`, em banco isolado em memória (nada toca produção).
+Rodado em 29/12/2026 depois de juntar as 93 mudanças publicadas no mesmo dia, no ramo `reestruturacao/v6`, em banco isolado em memória (nada toca produção).
 
-`npm test` roda a suíte duas vezes: no esquema criado pelo código e no **esquema real do D1 de produção** (v37, `teste/esquema_producao.sql`) migrado para a v38.
+`npm test` roda a suíte duas vezes: no esquema criado pelo código e numa **cópia vazia da estrutura do D1 de produção** (v39, copiada só por leitura em 29/12 às 17:40, `teste/esquema_producao.sql`) migrada para a v40. Nada é gravado na produção.
 
 | Rodada | Testes | Passaram | Falharam |
 |---|---|---|---|
-| Esquema do código | 148 | 148 | 0 |
-| Esquema real de produção | 148 | 148 | 0 |
+| Esquema do código | 177 | 177 | 0 |
+| Esquema real de produção | 177 | 177 | 0 |
 
 Linha de base no código publicado (commit 626887f), antes de qualquer mudança: 97 testes, 92 passando e 5 falhando; as 5 falhas eram defeitos reais, corrigidos na Fase 1. Nenhum teste antigo foi apagado. Três asserções antigas foram reescritas porque a regra mudou por pedido do briefing (não para esconder erro): número do Gestor passou a ser opcional (2 asserções) e a ordem do menu passou a ser a dos 11 módulos (1 asserção).
 

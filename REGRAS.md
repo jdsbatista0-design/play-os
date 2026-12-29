@@ -95,6 +95,31 @@ Este arquivo é a fonte de verdade do sistema. Toda mudança no Play OS precisa 
 - **Caça-cilindros:** lista operacional de vencidos (ordenado por dias e m³), perdidos (desconhecidos/extraviados com último cliente) e parados no caminhão (> 24h úteis em transporte), com registro validado de tentativas de cobrança/contato (`canal` + `resultado`).
 - **Tela inicial "Hoje" (`GET /api/central`):** frase orientadora, 4 sinais clicáveis e uma lista única em 3 níveis (**Agora · Hoje · Prevenir**), filtrada por dono (cada pessoa vê só o seu; gestão vê tudo + contagem e filtro por dono).
 
+## 14. Notas assinadas e prazos (28/12/2026) — Jow aprovou publicar em 29/12/2026, 12:14
+
+Pedido do Jow: melhorar o fluxo da abertura da OS até a pasta de notas (Wagner → cliente assina → Alzira → Álvaro arquiva → vencidos para renovar ou retirar).
+
+- **A nota se arquiva sozinha.** O motorista só confirma com o nome de quem recebeu e a assinatura na tela (ou a foto da nota de papel assinada).
+- **Sem assinatura não trava a rua.** O motorista escreve o que aconteceu, a entrega fecha e a pendência vai para a coordenação, que arquiva com foto ou motivo.
+- **Um pedido, uma assinatura.** Itens do mesmo pedido na rua fecham juntos.
+- **Pedido com vários cilindros** abre uma OS por cilindro no mesmo lançamento. Digitar o mesmo pedido de novo continua barrado.
+- **Notas e prazos (Expedição):** vencidas, vencem em 3 dias, encaminhadas, todas com cliente e sem assinatura. Em cada uma: renovar ou retirar. Prorrogar continua só com a gestão; os outros pedem. Um pedido de renovação por cilindro de cada vez.
+- **Entrega de gás sem cilindro separado não sai** pela tela.
+- **Nota antiga da pasta (Jow, 28/12/2026: "sim"):** o estoque lança enquanto a gestão deixar liberado (chave em Notas e prazos). Só cilindro sem localização. Entra **sem diária**.
+
+## 15. Fila do dia por função (28/12/2026) — Jow aprovou publicar em 29/12/2026, 12:14
+
+Pedido do Jow: "pensa no negócio e como melhorar os fluxos, fluido, seguro e fácil de gerir, para todos da equipe".
+
+- **Vencimento é hora de vender.** Antes de vencer, a vendedora oferece a próxima carga. Depois de vencer, a coordenação resolve. O estoque não liga para cliente: separa, enche, recebe e mede.
+- **Uma tela para a conversa (Resolver):** quer gás cheio (troca), pode buscar, vai trazer na loja, quer mais prazo, não respondeu. Cada resposta já faz o próximo passo.
+- **O caso some e volta sozinho:** não respondeu volta no próximo dia útil; vai trazer, em 2 dias úteis. Com 3 contatos sem resposta, sobe para a gestão.
+- **Vendas:** começa em Hoje e abre OS de gás por tamanho. Recebe contrato sem assinar, orçamento sem resposta (1 a 15 dias), pedido devolvido e cliente que passou do ritmo de compra (5 por dia, os de maior volume).
+- **Estoque:** recebe na fila o cilindro a separar e o balão a separar.
+- **Motorista:** sai com todas as prontas em um toque. O servidor barra entrega de gás sem cilindro separado.
+- **Gestão:** Hoje abre em "Só eu decido"; a equipe fica nos filtros.
+- **Diária: R$ 100 (Jow, 28/12/2026).** Diária e dias livres se mudam só na Central de Pricing. Valor novo vale para entrega nova; a que está na rua mantém a combinada. A mudança fica na auditoria com antes e depois.
+
 ---
 
 ### Histórico de decisões
@@ -105,3 +130,35 @@ Este arquivo é a fonte de verdade do sistema. Toda mudança no Play OS precisa 
 - 06/12/2026 — Decisões do Jow: (1) nenhuma migração altera a diária salva; (2) prazo termina em `recolhido_em` (dia da recolha); (3) ERP é o Gestor, nº do pedido obrigatório em entrega/troca (máx. 40 chars); (4) OS sequencial (`OS-00001`) para todo atendimento; (5) medir TMA e SLA de entrega/retirada em horas úteis (24h/48h); (6) criar Caça-cilindros; (7) tela inicial inteligente "Hoje" em 3 níveis com dono por item; (8) diária em conta corrente (`diarias_lancamentos`) e ambiente preview isolado (`DB_DEMO`).
 - Dez/2026 — Gestão do sistema detalhada em GESTAO.md (10 níveis).
 - Dez/2026 — Só cilindros e gás, sem decoração e sem Olist. 5 dias livres, R$ 30/dia, fim de semana passa para segunda. Gás medido no manômetro (bar). O gás que sobra é da Play. Tamanhos oficiais confirmados (0,5 · 1 · 1,5 · 2,2 · 2,8 · 5,3 · 7,8). Prorrogação, abono, data passada e encerramento com cilindro no cliente: só o Jow.
+
+## 16. Contrato do cilindro (Jow aprovou publicar em 29/12/2026, 12:14; registros da assinatura, 14:47)
+
+- Quem abre a OS pede **tamanho e quantidade**. Quem escolhe o cilindro é o **estoque**, na separação.
+- Ao separar, o sistema gera o contrato com o código do cilindro, tamanho, série, regulador, valor de reposição, prazo e diária. Pedido com vários cilindros tem um contrato só.
+- Contrato só libera o cilindro **citado nele**. Contrato antigo, vencido ou de outro cilindro não serve. O contrato-mãe em vigor cobre todos. A regra vale para todos, inclusive a gestão, e fica no servidor.
+- Sem assinatura não sai em rota, não é entregue na loja nem despachado por Uber.
+- Trocou o cilindro antes de sair: o contrato anterior perde o efeito e nasce outro para assinar.
+- Para assinar: nome, CPF/CNPJ válido, desenho no quadro e leitura das orientações de segurança, que fazem parte do texto. Se o texto mudou depois que a página abriu, o cliente precisa ler de novo.
+- O cliente aceita de forma expressa assinar por meio eletrônico. A localização é pedida, mas ele pode negar (fica registrado). O sistema guarda ainda envio, abertura, telefone do cadastro e, se for no aparelho da equipe, quem estava logado. **Não se pede foto do rosto com documento** (Jow, 29/12/2026).
+- Esses registros entram no código de conferência. Só a gestão vê a localização, e cada consulta fica no histórico.
+- Próximo passo, ainda não feito: ligar um provedor externo de assinatura por trás, sem mudar o trabalho da equipe.
+- Reposição do cilindro não devolvido: **R$ 2.500** (Jow, 29/12/2026).
+- Cada assinatura fica guardada com o texto exato e um código de conferência. Não pode ser alterada nem apagada.
+- A diária cobrada é a do contrato assinado. O prazo nunca é menor que o do contrato.
+- Na entrega, quem recebe declara o que recebeu. Sem prova, inclusive no Uber, vira pendência da coordenação.
+- Valor de reposição do cilindro e do regulador: Central de Pricing, só a gestão.
+- Contrato não assinado que for excluído vira cancelado. Nada se apaga.
+- A minuta mais completa entra como modelo **não validado** e só vale depois que a gestão validar, com o aval do advogado.
+
+
+## 17. Palavras do sistema (29/12/2026)
+
+- Usar os nomes que a equipe já conhece: **Entrega, Troca, Retirada, Enchimento; Entrega Play, Loja (Balcão), Uber / App**. Não renomear sem o Jow pedir.
+- Linguagem profissional e direta. Sem gíria nem frase de conversa em botão, título ou aviso.
+
+## 18. Onde está o pedido (Jow aprovou publicar em 29/12/2026, 15:38)
+
+- Toda OS mostra **etapa, responsável e o que falta**, com a mesma regra na ficha, na busca, nos pedidos em andamento e na fila "Hoje" (`situacaoOS` em `src/os.js`).
+- OS fora do prazo cobra **quem está com a etapa parada**, não sempre o motorista. Atraso em personalização ou montagem vai para a coordenação.
+- Vendas acompanha os pedidos sem depender da expedição e informa o cliente com mensagem pronta.
+- Cilindro que voltou no caminhão: o estoque informa só a leitura. Cilindro de parada ainda em rota não é oferecido como próximo.

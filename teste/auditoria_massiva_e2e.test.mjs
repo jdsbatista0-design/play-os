@@ -11,7 +11,7 @@ import { abrirEnvSqlite } from '../scripts/demo_gerar.mjs';
 import { garantirEsquema } from '../src/esquema.js';
 import { permissoesEfetivas, hashSenha, entrar, cookieSessao } from '../src/acesso.js';
 import * as Cat from '../src/catalogo.js';
-import * as Ops from '../src/operacoes.js';
+import { Ops } from './apoio/contrato.mjs';
 import { PRODUTOS_INICIAL, MODELOS_INICIAL, FONTES_INICIAL, PRICING_INICIAL } from '../src/catalogo_dados.js';
 
 registerHooks({
@@ -73,7 +73,7 @@ test('Auditoria 1: Integridade física 100% dos assets (260 decorações + 1.435
   assert.equal(checkedDec, 260);
 
   // 1.435 produtos: arquivo físico existe quando foto_url definido, zero marca Butterfly, preços não-negativos
-  assert.equal(PRODUTOS_INICIAL.length, 1573); // 1.435 + 138 Números & Letras (alteração local publicada em 27/12)
+  assert.equal(PRODUTOS_INICIAL.length, 1573);
   let fotosProdOk = 0;
   for (const p of PRODUTOS_INICIAL) {
     assert.ok(!/butterfly/i.test(String(p.marca || '')), `Marca Butterfly em produto ${p.codigo}`);
@@ -393,7 +393,7 @@ test('Auditoria 4: Fluxos E2E reais com estado (Catálogo → ORC → Produção
   const rPubCtr = await apiCall('GET', `/contrato/${ctr1.json.contrato.token}`, null, null);
   assert.equal(rPubCtr.status, 200);
   const rAss = await apiCall('POST', `/contrato/${ctr1.json.contrato.token}`, {
-    nome: "Cris D'Avila", documento: '11222333000181', aceito: true,
+    nome: "Cris D'Avila", documento: '11222333000181', aceito: true, versao: rPubCtr.text.match(/versao: '([a-f0-9]{64})'/)[1],
     assinatura_img: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
     aceite_entrega_tecnica: true,
   }, null);
@@ -680,4 +680,92 @@ test('Auditoria 6: Roteirizador Inteligente Curitiba/RMC (otimização de ordem 
   assert.equal(rExpSel.status, 200);
   const htmlExpSel = await rExpSel.text();
   assert.ok(htmlExpSel.includes('Seleção Personalizada para Você') && htmlExpSel.includes('232713') && htmlExpSel.includes('DEC-001') && htmlExpSel.includes('DEC-006'), 'Catálogo exportável deve exibir exatamente os itens selecionados');
+});
+
+test('Auditoria 7: Motor de Pricing conectado (Famílias, Reajuste por Margem R$ 0,50, Lote, Parâmetros, SKUs vinculados, Orçamento com tipo pricing e RBAC)', async () => {
+  const { DB } = criarEnvMemoria();
+  const env = { DB, ASSETS: { fetch: async () => new Response('ok') } };
+  await garantirEsquema(env);
+  const { hash: sHash, sal: sSal } = await hashSenha('prc12345');
+  await DB.prepare(`INSERT INTO usuarios (nome, email, senha_hash, sal, funcao, perfil, ativo) VALUES (?,?,?,?,?,?,1)`).bind('Gestor', 'ges@prc.local', sHash, sSal, 'admin', 'gestao').run();
+  await DB.prepare(`INSERT INTO usuarios (nome, email, senha_hash, sal, funcao, perfil, ativo) VALUES (?,?,?,?,?,?,1)`).bind('Vendas', 'ven@prc.local', sHash, sSal, 'vendas', 'operacao').run();
+  const ckGes = cookieSessao((await entrar(env, 'ges@prc.local', 'prc12345', '127.0.0.1')).token, new Request('https://play-os.test/')).split(';')[0];
+  const ckVen = cookieSessao((await entrar(env, 'ven@prc.local', 'prc12345', '127.0.0.1')).token, new Request('https://play-os.test/')).split(';')[0];
+
+  const req = async (method, urlPath, cookie, body = null) => {
+    const headers = { cookie };
+    if (body) { headers['content-type'] = 'application/json'; headers['X-PB'] = '1'; }
+    const res = await worker.fetch(new Request(`https://play-os.test${urlPath}`, { method, headers, body: body ? JSON.stringify(body) : undefined }), env, {});
+    return { status: res.status, json: await res.json().catch(() => null) };
+  };
+
+  // 1) Gestão vê famílias, custos, margens e qtd_produtos; Vendas vê preços mas NUNCA vê custos/margens
+  const rGes = await req('GET', '/api/pricing?familia=latex', ckGes);
+  assert.equal(rGes.status, 200);
+  assert.ok(rGes.json.familias?.latex && rGes.json.itens.length >= 20, 'Família látex deve agrupar latex_unitario + latex_duplo');
+  assert.ok(rGes.json.itens.some((x) => x.qtd_produtos > 0), 'Regras de látex devem informar quantos SKUs do Catálogo controlam');
+  assert.ok(rGes.json.custo_m3 > 0 && rGes.json.itens.some((x) => x.custo_unit != null), 'Gestão deve ver custo_m3 e custos');
+
+  const rVen = await req('GET', '/api/pricing', ckVen);
+  assert.equal(rVen.status, 200);
+  assert.equal(rVen.json.custo_m3, undefined, 'Vendas NUNCA pode ver custo_m3');
+  assert.ok(rVen.json.itens.every((x) => x.custo_unit === undefined && x.margem_gas_pct === undefined), 'Vendas NUNCA pode ver custos ou margens');
+  const rVenBloq = await req('POST', '/api/pricing/reajustar', ckVen, { modo: 'por_percentual', percentual: 10, simular: true });
+  assert.equal(rVenBloq.status, 403, 'Vendas NÃO pode reajustar Pricing');
+
+  // 2) Atualizar parâmetros do motor (custo_m3 + custo_insumo_balao)
+  const rPar = await req('POST', '/api/pricing/parametros', ckGes, { custo_m3: 180, custo_insumo_balao: 0.5 });
+  assert.equal(rPar.status, 200);
+  const rPosPar = await req('GET', '/api/pricing?familia=latex', ckGes);
+  assert.equal(rPosPar.json.custo_m3, 180);
+  assert.equal(rPosPar.json.custo_insumo_balao, 0.5);
+
+  // 3) Simular reajuste por Margem Alvo 75% com arredondamento R$ 0,50 (sem gravar) e depois aplicar
+  const rSim = await req('POST', '/api/pricing/reajustar', ckGes, {
+    modo: 'por_margem', familia: 'latex', campos: ['preco_gas'], margem_alvo: 75, arredondamento: '0.50', apenas_abaixo: true, simular: true,
+  });
+  assert.equal(rSim.status, 200);
+  assert.ok(rSim.json.simular === true && rSim.json.total_alterados > 0, 'Simulação deve listar itens abaixo de 75% de margem');
+  for (const a of rSim.json.alteracoes) {
+    if (a.depois.preco_gas >= 2) {
+      assert.equal(Math.round((a.depois.preco_gas * 2) % 1), 0, `Preço ${a.depois.preco_gas} deve ser múltiplo de R$ 0,50`);
+    }
+  }
+  const rApl = await req('POST', '/api/pricing/reajustar', ckGes, {
+    modo: 'por_margem', familia: 'latex', campos: ['preco_gas'], margem_alvo: 75, arredondamento: '0.50', apenas_abaixo: true, simular: false,
+  });
+  assert.equal(rApl.status, 200);
+  assert.equal(rApl.json.total_alterados, rSim.json.total_alterados);
+
+  // 4) Salvar em lote (1 chamada para múltiplas linhas)
+  const alvo1 = rPosPar.json.itens[0];
+  const rLote = await req('POST', '/api/pricing/lote', ckGes, {
+    itens: [{ id: alvo1.id, qtd_pacote: 50, custo_pacote: 20, preco_vazio: 1.0, preco_ar: 2.5, preco_gas: alvo1.preco_gas }],
+  });
+  assert.equal(rLote.status, 200);
+  assert.equal(rLote.json.atualizados, 1);
+
+  // 5) Listar produtos vinculados a uma regra de Pricing e sincronizar overrides
+  const regraComSku = rGes.json.itens.find((x) => x.qtd_produtos > 0);
+  const rSkus = await req('GET', `/api/pricing/${encodeURIComponent(regraComSku.codigo)}/produtos`, ckGes);
+  assert.equal(rSkus.status, 200);
+  assert.ok(rSkus.json.total > 0, 'Deve retornar produtos do Catálogo ligados à regra');
+  const rSync = await req('POST', `/api/pricing/${encodeURIComponent(regraComSku.codigo)}/produtos/sincronizar`, ckGes, { limpar_ar: true, limpar_gas: true });
+  assert.equal(rSync.status, 200);
+
+  // 6) Criar Orçamento conectando Produto + Base (tipo: 'pricing') + Arco (tipo: 'pricing') + Personalização
+  const rOrc = await req('POST', '/api/catalogo/selecoes', ckVen, {
+    titulo: 'Buquê Completo Conectado',
+    cliente_nome: 'Maria Festa',
+    valor_personalizacao: 31.1,
+    itens: [
+      { tipo: 'produto', codigo: '232713', qtd: 2, modo: 'gas' },
+      { tipo: 'pricing', codigo: 'BASE-05-LISO', qtd: 1, modo: 'ar' },
+      { tipo: 'pricing', codigo: 'ARCO-ORG-M-NAC', qtd: 2, modo: 'ar' },
+    ],
+  });
+  assert.equal(rOrc.status, 200, `Falha orçamento conectado: ${JSON.stringify(rOrc.json)}`);
+  assert.equal(rOrc.json.itens.length, 3);
+  assert.ok(rOrc.json.itens.some((i) => i.tipo === 'pricing' && i.codigo === 'BASE-05-LISO' && i.subtotal === 26), 'Base do Pricing deve somar R$ 26,00 reais no orçamento');
+  assert.ok(rOrc.json.valor_total > 180, 'Total do orçamento deve somar balões + base + arco + personalização');
 });

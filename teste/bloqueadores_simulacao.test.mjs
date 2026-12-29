@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { garantirEsquema } from '../src/esquema.js';
 import * as Cil from '../src/cilindros.js';
-import * as Ops from '../src/operacoes.js';
+import { Ops } from './apoio/contrato.mjs';
+import * as OpsReal from '../src/operacoes.js';
 import * as Cli from '../src/clientes_custodia.js';
-import * as Ctr from '../src/contratos.js';
+import { Ctr } from './apoio/contrato.mjs';
 import * as Intel from '../src/inteligencia.js';
 
 function criarEnvMemoria() {
@@ -145,27 +146,22 @@ test('B3 e C8: provisório sem etiqueta e não medido regulariza com bar ou moti
   assert.equal(cil2.gas_m3, null);
 });
 
-test('B4: não permite agendar entrega/troca na rota sem contrato assinado; após assinatura, agenda e vincula contrato', async () => {
+test('B4: a OS abre sem contrato, o contrato nasce do cilindro separado e a saída espera a assinatura', async () => {
   const cliSemCtr = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Cliente Rota B4', documento: '71428793860', whatsapp: '41999990005', ...END });
   const c = await Cil.criar(env, jow, { tipo: 'T', quantidade: 1, condicao_op: 'cheio', validade_teste: '2030-01-01' });
   const cod = c.criados[0];
 
-  // Sem contrato assinado: Alzira NÃO pode agendar entrega na rota
-  await assert.rejects(() => Ops.criarParada(env, alzira, {
-    tipo: 'entrega', cliente_id: cliSemCtr.id, cilindro_entrega: cod, data_programada: '2026-12-10', pedido_gestor: 'PED-B4-1',
-  }), /contrato assinado/i);
-
-  // Gera e assina o contrato do cliente
-  const ctr = await Ctr.criar(env, alzira, { tipo: 'cilindro', cliente_id: cliSemCtr.id, cliente_nome: 'Cliente Rota B4' });
-  await Ctr.aceitarPublico(env, ctr.contrato.token, { nome: 'Cliente Rota B4', aceito: true, aceite_entrega_tecnica: true }, '127.0.0.1', 'TestUA');
-
-  // Agora agenda normalmente e já vincula o contrato assinado
   const parada = await Ops.criarParada(env, alzira, {
     tipo: 'entrega', cliente_id: cliSemCtr.id, cilindro_entrega: cod, data_programada: '2026-12-10', pedido_gestor: 'PED-B4-2',
   });
   assert.ok(parada.id > 0);
   const pRow = await env.DB.prepare(`SELECT contrato_id FROM rotas_paradas WHERE id = ?`).bind(parada.id).first();
-  assert.equal(pRow.contrato_id, ctr.contrato.id);
+  const s = await Ctr.contratoDaSaida(env, alzira, parada.id);
+  assert.equal(s.situacao, 'aguardando');
+  assert.equal(pRow.contrato_id, s.contrato.id);
+  await assert.rejects(() => OpsReal.atualizarParada(env, jow, parada.id, { status: 'em_rota' }), /assinar o contrato/i);
+  await Ctr.aceitarPublico(env, s.contrato.token, { nome: 'Cliente Rota B4', aceito: true, aceite_entrega_tecnica: true }, '127.0.0.1', 'TestUA');
+  await OpsReal.atualizarParada(env, jow, parada.id, { status: 'em_rota' });
 });
 
 test('D1: Diárias a cobrar lista atrasos com WhatsApp pronto, permite marcar cobrado/pago e trava abono só para gestão', async () => {

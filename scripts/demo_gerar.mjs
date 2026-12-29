@@ -8,6 +8,7 @@ import { hojeBR, somarDias } from '../src/regras.js';
 import * as Cli from '../src/clientes_custodia.js';
 import * as Cil from '../src/cilindros.js';
 import * as Ctr from '../src/contratos.js';
+import { assinar } from '../teste/apoio/contrato.mjs';
 import * as Ops from '../src/operacoes.js';
 import * as OS from '../src/os.js';
 import * as Decor from '../src/decoracao.js';
@@ -103,31 +104,31 @@ export async function gerarDemo30Dias(dbPath = path.resolve('.wrangler/demo-30d.
 
   // 2) 14 clientes claramente fictícios com contrato-mãe assinado (exceto 1 sem assinatura para testar alerta)
   const nomesClientes = [
-    ['Buffet Estrela Demo Ltda', 'Batel'],
-    ['Decoradora Arco-Íris Demo', 'Água Verde'],
-    ['Eventos Pinheiros Demo', 'Bigorrilho'],
-    ['Casa de Festas Sol Demo', 'Cabral'],
-    ['Espaço Kids Alegria Demo', 'Juvevê'],
-    ['Ateliê Balões Curitiba Demo', 'Mercês'],
-    ['Lojista Centro Festas Demo', 'Centro'],
-    ['Studio Cenografia Demo', 'Batel'],
-    ['Salão Jardim Real Demo', 'Santa Felicidade'],
-    ['Buffet Infantil Nuvem Demo', 'Portão'],
-    ['Produtora Palco Sul Demo', 'Rebouças'],
-    ['Floricultura & Balões Demo', 'Batel'],
-    ['Cliente Festa Ana Demo', 'Bacacheri'],
-    ['Cliente Evento Pedro Demo', 'Ecoville'],
+    ['Buffet Estrela Demo Ltda', 'Batel', 'Avenida do Batel', '1230', '80420-090'],
+    ['Decoradora Arco-Íris Demo', 'Água Verde', 'Avenida República Argentina', '1505', '80620-010'],
+    ['Eventos Pinheiros Demo', 'Bigorrilho', 'Rua Padre Anchieta', '2050', '80730-000'],
+    ['Casa de Festas Sol Demo', 'Cabral', 'Avenida Paraná', '650', '80035-130'],
+    ['Espaço Kids Alegria Demo', 'Juvevê', 'Rua Augusto Stresser', '890', '80030-340'],
+    ['Ateliê Balões Curitiba Demo', 'Mercês', 'Rua Manoel Ribas', '1120', '80810-000'],
+    ['Lojista Centro Festas Demo', 'Centro', 'Rua XV de Novembro', '620', '80020-310'],
+    ['Studio Cenografia Demo', 'Batel', 'Avenida Vicente Machado', '1420', '80420-011'],
+    ['Salão Jardim Real Demo', 'Santa Felicidade', 'Avenida Manoel Ribas', '5480', '82020-000'],
+    ['Buffet Infantil Nuvem Demo', 'Portão', 'Avenida Presidente Kennedy', '3120', '80610-010'],
+    ['Produtora Palco Sul Demo', 'Rebouças', 'Avenida Sete de Setembro', '2775', '80230-010'],
+    ['Floricultura & Balões Demo', 'Batel', 'Rua Coronel Dulcídio', '510', '80420-170'],
+    ['Cliente Festa Ana Demo', 'Bacacheri', 'Avenida Prefeito Erasto Gaertner', '940', '82510-160'],
+    ['Cliente Evento Pedro Demo', 'Ecoville', 'Rua Professor Pedro Viriato Parigot de Souza', '2850', '81200-100'],
   ];
   const clientes = [];
   for (let i = 0; i < nomesClientes.length; i++) {
-    const [nome, bairro] = nomesClientes[i];
+    const [nome, bairro, rua, numero, cep] = nomesClientes[i];
     const cli = await Cli.salvarClienteCustodia(env, jow, null, {
       nome,
       documento: cpfFicticio(100 + i),
       whatsapp: `4190000${String(1000 + i)}`,
-      rua: 'Rua Fictícia Demo',
-      numero: String(100 + i * 10),
-      cep: `80230-${String(100 + i).padStart(3, '0')}`,
+      rua,
+      numero,
+      cep,
       bairro,
       cidade: 'Curitiba',
       estado: 'PR',
@@ -140,7 +141,7 @@ export async function gerarDemo30Dias(dbPath = path.resolve('.wrangler/demo-30d.
       cliente_nome: nome,
     });
     if (i !== 13) {
-      await Ctr.aceitarPublico(env, ctr.contrato.token, {
+      await assinar(env, ctr.contrato.token, {
         nome, aceito: true, aceite_entrega_tecnica: true,
       }, '127.0.0.1', 'DemoSeed');
     }

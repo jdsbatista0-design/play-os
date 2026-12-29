@@ -1,7 +1,7 @@
 // Módulo unificado: Central de Pricing, Catálogo Digital (1.323 SKUs + 178 receitas reais + 88 fontes),
 // OS Unificada (Gás + Balão Cheio/Decoração) e Filas de Produção por Setor (Kanban).
 
-import { Erro, limparCacheParams } from './util.js';
+import { Erro, params, limparCacheParams } from './util.js';
 import { pode, registrar, tokenAleatorio, temFuncao } from './acesso.js';
 import { num, round2 } from './regras.js';
 import {
@@ -13,6 +13,7 @@ import {
 } from './catalogo_dados.js';
 import * as OS from './os.js';
 import * as Ops from './operacoes.js';
+import * as Ctr from './contratos.js';
 
 export const FAMILIAS_PRICING = {
   latex: { nome: '🎈 Látex', grupos: ['latex_unitario', 'latex_duplo'] },
@@ -570,22 +571,28 @@ export async function salvarParametrosPricing(env, u, b = {}) {
     if (!(v >= 0 && v < 500)) throw new Erro(400, 'Informe um custo de insumo padrão válido (R$/un).');
     ops.push(env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES ('custo_insumo_balao', ?)`).bind(String(round2(v))));
   }
-  // Diária de cilindro em evento (decisão 28/12/2026: editável no Pricing). Vale para entregas e contratos
-  // NOVOS; comodato e contrato já abertos guardam a diária do dia em que foram feitos.
+  const antes = await params(env, { forcar: true });
+  for (const [k, nome] of [['reposicao_cilindro', 'do cilindro'], ['reposicao_regulador', 'do regulador']]) {
+    if (b[k] === undefined) continue;
+    const v = num(b[k]);
+    if (b[k] === '' || b[k] === null || !(v >= 0 && v <= 100000)) throw new Erro(400, `Informe um valor de reposição ${nome} válido (R$).`);
+    ops.push(env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES (?, ?)`).bind(k, String(round2(v))));
+  }
   if (b.diaria !== undefined) {
     const v = num(b.diaria);
-    if (!(v >= 0 && v < 10000)) throw new Erro(400, 'Informe uma diária válida (R$ por cilindro por dia).');
+    if (b.diaria === '' || b.diaria === null || !(v >= 0 && v <= 10000)) throw new Erro(400, 'Informe uma diária válida (R$).');
     ops.push(env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES ('diaria', ?)`).bind(String(round2(v))));
   }
   if (b.dias_livres !== undefined) {
-    const v = Math.round(num(b.dias_livres));
-    if (!(v >= 0 && v <= 60)) throw new Erro(400, 'Dias livres deve ficar entre 0 e 60.');
+    const v = Number(b.dias_livres);
+    if (b.dias_livres === '' || b.dias_livres === null || !Number.isInteger(v) || v < 0 || v > 60) throw new Erro(400, 'Informe os dias livres (0 a 60).');
     ops.push(env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES ('dias_livres', ?)`).bind(String(v)));
   }
   if (!ops.length) throw new Erro(400, 'Nenhum parâmetro informado.');
   await env.DB.batch(ops);
-  limparCacheParams(env); // sem isto a diária nova só valia depois de 15 s
-  await registrar(env, u.id, 'pricing_parametros', 'motor', JSON.stringify(b));
+  limparCacheParams(env);
+  const mudou = Object.keys(b).filter((k) => ['custo_m3', 'custo_insumo_balao', 'diaria', 'dias_livres', 'reposicao_cilindro', 'reposicao_regulador'].includes(k) && String(antes[k] ?? '') !== String(b[k])).map((k) => `${k}: ${antes[k] ?? '—'} → ${b[k]}`);
+  await registrar(env, u.id, 'pricing_parametros', 'motor', mudou.join(' · ') || 'sem mudança');
   return { ok: true };
 }
 
@@ -2051,6 +2058,7 @@ export async function abrirOSUnificada(env, u, b = {}, ctx = {}) {
     }
   }
 
+
   const modalidade = ['entrega_play', 'retirada_loja', 'uber_app'].includes(b.modalidade_expedicao || b.modalidade)
     ? (b.modalidade_expedicao || b.modalidade)
     : (b.canal === 'rota' ? 'entrega_play' : 'retirada_loja');
@@ -2108,61 +2116,29 @@ export async function abrirOSUnificada(env, u, b = {}, ctx = {}) {
   let gasResultado = null;
 
   if (temGas) {
-    if (canal === 'rota' || prepararNaProducao) {
-      const pRes = await Ops.criarParada(env, u, {
-        tipo: tipoGas,
-        escopo,
-        modalidade,
-        taxa_entrega: taxaEntrega,
-        aguardar_producao: Boolean(temDecoracao || prepararNaProducao),
-        cliente_id: clienteId,
-        pedido_gestor: pedidoGestor,
-        data_programada: dataEntrega,
-        hora_programada: horaEntrega,
-        motorista_id: b.motorista_id || null,
-        capacidade_solicitada: b.capacidade_solicitada || null,
-        cilindro_entrega: b.cilindro_entrega || b.cilindro_entrega_codigo || b.cilindro_entrega_id || null,
-        cilindro_recolha: b.cilindro_recolha || b.cilindro_recolha_codigo || b.cilindro_recolha_id || null,
-        contrato_id: b.contrato_id || null,
-        obs: limpo(b.obs),
-      });
-      gasResultado = pRes;
-      const primParada = Array.isArray(pRes?.paradas) ? pRes.paradas[0] : pRes;
-      paradaId = primParada?.id || null;
-      osId = primParada?.os_id || pRes?.os_id || null;
-      osNumero = primParada?.os_numero || pRes?.os_numero || null;
-    } else {
-      const cods = Array.isArray(b.cilindros_codigos) ? b.cilindros_codigos.filter(Boolean) : [];
-      if (cods.length) {
-        // Correção 29/12/2026: a chamada usava campos que registrarOperacaoLote não lê (tipo/cilindros) e
-        // devolvia sempre 400 "Modo de operação inválido." no balcão com cilindro escolhido.
-        const lRes = await Ops.registrarOperacaoLote(env, u, {
-          modo: tipoGas,
-          cliente_id: clienteId,
-          pedido_gestor: pedidoGestor,
-          saidas: tipoGas === 'retirada' ? [] : cods.map((codigo) => ({ codigo })),
-          entradas: Array.isArray(b.entradas) ? b.entradas : (tipoGas === 'retirada' ? cods.map((codigo) => ({ codigo })) : []),
-          contrato_id: b.contrato_id || null,
-          obs: limpo(b.obs),
-          idempotency_key: b.idempotency_key || null,
-        }, ctx);
-        gasResultado = lRes;
-        osId = lRes?.os?.id || lRes?.os_id || null;
-        osNumero = lRes?.os?.numero || lRes?.os_numero || null;
-      } else {
-        const osCriada = await OS.criarOS(env, {
-          tipo: tipoGas,
-          canal: 'balcao',
-          status: 'aberta',
-          cliente_id: clienteId,
-          pedido_gestor: pedidoGestor,
-          aberta_por: u.id,
-          obs: limpo(b.obs),
-        });
-        osId = osCriada.id;
-        osNumero = osCriada.numero;
-      }
-    }
+    // Gás sempre passa pela separação e pelo contrato, mesmo quando o cliente busca na loja.
+    const pRes = await Ops.criarParada(env, u, {
+      tipo: tipoGas,
+      escopo,
+      modalidade,
+      taxa_entrega: taxaEntrega,
+      aguardar_producao: Boolean(temDecoracao || prepararNaProducao),
+      cliente_id: clienteId,
+      pedido_gestor: pedidoGestor,
+      data_programada: dataEntrega,
+      hora_programada: horaEntrega,
+      motorista_id: b.motorista_id || null,
+      capacidade_solicitada: b.capacidade_solicitada || null,
+      cilindro_entrega: b.cilindro_entrega || b.cilindro_entrega_codigo || b.cilindro_entrega_id || null,
+      cilindro_recolha: b.cilindro_recolha || b.cilindro_recolha_codigo || b.cilindro_recolha_id || null,
+      contrato_id: b.contrato_id || null,
+      obs: limpo(b.obs),
+    });
+    gasResultado = pRes;
+    const primParada = Array.isArray(pRes?.paradas) ? pRes.paradas[0] : pRes;
+    paradaId = primParada?.id || null;
+    osId = primParada?.os_id || pRes?.os_id || null;
+    osNumero = primParada?.os_numero || pRes?.os_numero || null;
   } else {
     // Somente Balão Cheio / Decoração (entra em produção; ao concluir vai automaticamente p/ Expedição!)
     const osCriada = await OS.criarOS(env, {
@@ -2277,7 +2253,8 @@ export async function listarFilaProducao(env, u, q = null) {
       rp.endereco parada_endereco, rp.bairro parada_bairro, rp.municipio parada_municipio, rp.entregador_app,
       ce.codigo cilindro_codigo, ce.tipo cilindro_tipo, ce.numero_gravado cilindro_serie,
       ctip.nome cilindro_tipo_nome, ctip.m3 cilindro_m3,
-      ct.codigo contrato_codigo, ct.status contrato_status, ct.assinado_em contrato_assinado_em,
+      ct.codigo contrato_codigo, ct.status contrato_status,
+      ${Ctr.sqlContratoDaSaida('rp')},
       cm.altura_m modelo_altura_m, cm.largura_m modelo_largura_m
     FROM os_producao p
     JOIN ordens_servico o ON o.id = p.os_id
@@ -2398,19 +2375,7 @@ async function verificarTravaWagner(env, os, parada) {
     motivos.push('Falta vincular cilindro cheio (Álvaro)');
   }
 
-  let contratoAssinadoId = null;
-  if (parada?.contrato_id) {
-    const cEsp = await env.DB.prepare(`SELECT id FROM contratos WHERE id = ? AND status NOT IN ('arquivado','cancelado') AND assinado_em IS NOT NULL`).bind(parada.contrato_id).first();
-    if (cEsp) contratoAssinadoId = cEsp.id;
-  }
-  if (!contratoAssinadoId && os.cliente_id) {
-    const cCli = await env.DB.prepare(`
-      SELECT id FROM contratos
-      WHERE cliente_id = ? AND status NOT IN ('arquivado','cancelado') AND assinado_em IS NOT NULL
-      ORDER BY contrato_mae DESC, id DESC LIMIT 1
-    `).bind(os.cliente_id).first();
-    if (cCli) contratoAssinadoId = cCli.id;
-  }
+  const contratoAssinadoId = (await Ctr.buscarContratoAssinadoCliente(env, os.cliente_id, parada?.contrato_id, parada?.cilindro_entrega_id))?.id || null;
   if (!contratoAssinadoId) {
     motivos.push('Falta contrato assinado pelo cliente');
   }
