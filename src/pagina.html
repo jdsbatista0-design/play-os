@@ -1279,8 +1279,43 @@ function nvPassoCliente() {
       <div class="small">${(r.ultimos_pedidos || []).length ? `Última compra: <b>${dataBR(r.ultimos_pedidos[0].criado_em)}</b> · ` : 'Primeira compra · '}${r.contrato_assinado ? '✅ contrato assinado' : '⚠️ sem contrato assinado (gás em comodato gera a tarefa de contrato)'}${r.cilindros_em_posse ? ` · ${r.cilindros_em_posse} cilindro(s) com o cliente` : ''}</div>
       ${(r.pendencias || []).map((x) => `<div class="small" style="color:var(--err);font-weight:600">${esc(x)}</div>`).join('')}
       ${(r.ultimos_pedidos || []).length ? `<div class="small" style="margin-top:4px">Repetir: ${r.ultimos_pedidos.slice(0, 3).map((p) => `<button class="btn xs ghost" onclick="nvRepetir(${p.id})">${esc(p.numero)}</button>`).join(' ')}</div>` : ''}
+      ${blocoCredito(r)}
     </div>` : ''}
     ${nvNav(false)}`;
+}
+function blocoCredito(r) {
+  const c = r.credito; if (!c) return '';
+  const cor = c.bloqueado ? 'var(--err)' : c.limite > 0 ? 'var(--ok)' : 'var(--muted)';
+  return `<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line)">
+    <div class="small" style="color:${cor};font-weight:700">${c.bloqueado ? 'Crédito bloqueado' : c.nivel === 'a_vista' ? 'Compra à vista' : `Crédito: ${brl(c.disponivel)} disponível de ${brl(c.limite)} · até ${c.dias} dias`}</div>
+    ${c.motivos.length ? `<div class="small">${c.motivos.map(esc).join(' · ')}</div>` : ''}
+    ${c.cilindros ? `<div class="small">${c.cilindros} cilindro(s) com o cliente · ${brl(c.valor_cilindros)} em reposição</div>` : ''}
+    <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><span class="small">Tabela <b>${r.cliente.tabela === 'especial' ? 'Especial' : 'Final'}</b>${r.cliente.tabela_validade ? ` até ${dataBR(r.cliente.tabela_validade)}` : ''}</span>
+      ${r.cliente.tabela !== 'especial' ? `<button class="btn xs" onclick="modalTabelaEspecial(${r.cliente.id})">Pedir tabela especial</button>` : ''}
+      ${S.eu?.gestao ? `<button class="btn xs" onclick="modalCredito(${r.cliente.id})">Definir crédito</button>` : ''}</div></div>`;
+}
+async function modalTabelaEspecial(id) {
+  let g; try { g = await api('/api/comercial/regras'); } catch (e) { return toast(e.message, 'err'); }
+  abrirModal(`<div class="dh"><h3>Tabela especial (lojista ou decorador)</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" onsubmit="event.preventDefault();enviarTabelaEspecial(${id},this)">
+      <div class="small" style="margin-bottom:8px">Basta o CNPJ do ramo ou as 3 notas de compra. Sem eles, informe duas das outras comprovações.</div>
+      ${Object.entries(g.provas).map(([k, x]) => `<div class="field"><label>${esc(x.nome)}</label><input class="input" name="${k}" maxlength="500" placeholder="${{ cnpj_ramo: 'Atividade do CNPJ', notas: 'Números e datas das 3 notas', fachada: 'Onde a foto está guardada', rede: 'Link ou @ do perfil', comprovante: 'Número e data do comprovante' }[k] || ''}"></div>`).join('')}
+      <button class="btn pri">Enviar para aprovação</button></form>`);
+}
+async function enviarTabelaEspecial(id, f) {
+  const provas = [...new FormData(f)].filter(([, v]) => String(v).trim()).map(([tipo, ref]) => ({ tipo, ref }));
+  try { await api('/api/comercial/tabela-especial/' + id, { method: 'POST', body: { provas } }); fecharModal(); toast('Pedido enviado para a gestão.', 'ok'); } catch (e) { toast(e.message, 'err'); }
+}
+function modalCredito(id) {
+  const c = S.nv?.resumoCli?.credito || {};
+  abrirModal(`<div class="dh"><h3>Crédito do cliente</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" onsubmit="event.preventDefault();salvarCredito(${id},{limite:this.limite.value,dias:this.dias.value})">
+      <div class="small" style="margin-bottom:8px">${c.compras_pagas ?? 0} compras pagas no período · média de ${brl(c.media_mensal || 0)} por mês. O bloqueio por atraso ou diária continua valendo.</div>
+      <div class="grid g2" style="gap:8px"><div class="field"><label>Limite (R$)</label><input class="input" name="limite" type="number" min="0" step="0.01" required value="${c.limite || ''}"></div><div class="field"><label>Prazo (dias)</label><input class="input" name="dias" type="number" min="0" max="180" required value="${c.dias || 28}"></div></div>
+      <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn pri">Salvar</button><button type="button" class="btn ghost" onclick="salvarCredito(${id},{automatico:true})">Usar a regra automática</button></div></form>`);
+}
+async function salvarCredito(id, body) {
+  try { await api('/api/comercial/credito/' + id, { method: 'POST', body }); fecharModal(); toast('Crédito atualizado.', 'ok'); if (S.nv?.cliente?.id === id) nvEscolherCliente(id); } catch (e) { toast(e.message, 'err'); }
 }
 async function carregarClientesBase() { try { S.clientesBase = await api('/api/clientes'); } catch {} }
 async function nvEscolherCliente(id) {
@@ -1310,7 +1345,8 @@ function nvPassoItens() {
   if (ab === 'gas') {
     add = `<div class="grid g2" style="gap:8px">
       <div class="field"><label>Capacidade</label><select class="input" id="nv-cap">${tipos.map((t) => `<option value="${esc(t.codigo)}">${esc(t.nome || t.codigo)} · ${String(t.m3).replace('.', ',')} m³</option>`).join('')}</select></div>
-      <div class="field"><label>Como o cliente usa</label><select class="input" id="nv-mod">${Object.entries(NV_MODAL_GAS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
+      <div class="field"><label>Como o cliente usa</label><select class="input" id="nv-mod" onchange="document.getElementById('nv-pz-c').style.display=this.value==='comodato'?'':'none'">${Object.entries(NV_MODAL_GAS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
+      <div class="field" id="nv-pz-c"><label>Prazo do comodato</label><select class="input" id="nv-pz"><option value="padrao">${Number(S.ref?.dias_livres ?? 5)} dias</option><option value="longo">${Number(S.ref?.prazo_longo_dias ?? 30)} dias</option></select></div>
       <div class="field"><label>Quantidade</label><input class="input" id="nv-qtd" type="number" min="1" value="1"></div>
       <div class="field" style="align-self:end"><button class="btn sm pri" onclick="nvAddGas()">+ Adicionar gás</button></div>
     </div><div class="small">Você vende a capacidade. O estoque escolhe o cilindro na separação.</div>`;
@@ -1318,9 +1354,9 @@ function nvPassoItens() {
     add = `<div class="row" style="gap:6px"><input class="input" id="nv-busca" placeholder="${ab === 'decoracao' ? 'Buscar modelo (código, nome, tema)' : 'Buscar produto (código, nome, cor, tamanho)'}" value="${esc(nv.busca)}" onkeydown="if(event.key==='Enter')nvBuscar()"><button class="btn sm" onclick="nvBuscar()">Buscar</button></div>
       <div style="margin-top:8px;max-height:320px;overflow:auto">${(nv.achados || []).map((p, idx) => ab === 'decoracao'
         ? `<div class="between" style="padding:6px 0;border-bottom:1px solid var(--line)"><div><b class="mono">${esc(p.codigo)}</b> ${esc(p.titulo)}<div class="small">${esc(p.subtitulo || '')}</div></div><button class="btn xs pri" onclick="nvAddDecor(${idx})">+ Adicionar</button></div>`
-        : `<div class="between" style="padding:6px 0;border-bottom:1px solid var(--line);gap:8px"><div style="min-width:0"><b class="mono">${esc(p.codigo)}</b> ${esc(p.nome)}<div class="small">${p.pacote_qtd ? `Pacote ${p.pacote_qtd} un · ` : ''}${p.preco_vazio ? `vazio ${brl(p.preco_vazio)} · ` : ''}${p.preco_ar ? `com ar ${brl(p.preco_ar)} · ` : ''}${p.preco_gas ? `com gás ${brl(p.preco_gas)}` : ''}${p.esgotado ? ' · <b style="color:var(--err)">esgotado</b>' : ''}</div></div>
+        : `<div class="between" style="padding:6px 0;border-bottom:1px solid var(--line);gap:8px"><div style="min-width:0"><b class="mono">${esc(p.codigo)}</b> ${esc(p.nome)}<div class="small">${p.pacote_qtd ? `Pacote ${p.pacote_qtd} un · ` : ''}${[p.preco_vazio && `${p.da_lista ? '' : 'vazio '}${brl(p.preco_vazio)}`, p.preco_ar && `com ar ${brl(p.preco_ar)}`, p.preco_gas && `com gás ${brl(p.preco_gas)}`].filter(Boolean).join(' · ')}${p.esgotado ? ' · <b style="color:var(--err)">esgotado</b>' : ''}${p.saldo != null ? ` · <b style="color:${p.saldo > 0 ? 'var(--ok)' : 'var(--err)'}">estoque ${p.saldo}</b>` : ''}</div></div>
             <div class="row" style="gap:4px;flex-shrink:0"><input class="input" style="width:64px;padding:5px" type="number" min="1" value="1" id="nv-q-${idx}">
-            <select class="input" style="width:auto;padding:5px" id="nv-m-${idx}">${p.pacote_qtd ? `<option value="pct">Pacote fechado</option><option value="un">Unidade vazia</option>` : (p.preco_vazio ? '<option value="un">Vazio</option>' : '')}${p.preco_ar ? '<option value="ar">Cheio com ar</option>' : ''}${p.preco_gas ? '<option value="gas">Cheio com gás</option>' : ''}</select>
+            <select class="input" style="width:auto;padding:5px" id="nv-m-${idx}">${p.pacote_qtd ? `<option value="pct">Pacote fechado</option><option value="un">Unidade vazia</option>` : (p.preco_vazio ? `<option value="un">${p.da_lista ? 'Unidade' : 'Vazio'}</option>` : '')}${p.preco_ar ? '<option value="ar">Cheio com ar</option>' : ''}${p.preco_gas ? '<option value="gas">Cheio com gás</option>' : ''}</select>
             <button class="btn xs pri" onclick="nvAddProduto(${idx})">+</button></div></div>`).join('') || '<div class="small">Busque acima.</div>'}</div>`;
   } else {
     const servs = (S.nvServicos || []);
@@ -1339,7 +1375,8 @@ function nvAddGas() {
   const mod = document.getElementById('nv-mod').value;
   const q = Math.max(1, parseInt(document.getElementById('nv-qtd').value, 10) || 1);
   const t = (S.tipos || []).find((x) => x.codigo === cap);
-  S.nv.itens.push({ tipo: 'gas', capacidade: cap, modalidade_gas: mod, quantidade: q, _desc: `Gás ${t?.nome || cap} (${NV_MODAL_GAS[mod]})` });
+  const pz = mod === 'comodato' ? document.getElementById('nv-pz').value : undefined;
+  S.nv.itens.push({ tipo: 'gas', capacidade: cap, modalidade_gas: mod, prazo: pz, quantidade: q, _desc: `Gás ${t?.nome || cap} (${NV_MODAL_GAS[mod]}${pz ? ` ${pz === 'longo' ? Number(S.ref?.prazo_longo_dias ?? 30) : Number(S.ref?.dias_livres ?? 5)} dias` : ''})` });
   S.nv.sim = null; render();
 }
 async function nvBuscar() {
@@ -1350,8 +1387,9 @@ async function nvBuscar() {
       const r = await api('/api/catalogo/buscar-os?q=' + encodeURIComponent(termo));
       S.nv.achados = (r.itens || []).filter((x) => x.tipo_ref === 'modelo');
     } else {
-      const r = await api('/api/catalogo/produtos?limit=30&q=' + encodeURIComponent(termo));
-      S.nv.achados = r.itens || [];
+      const [r, g] = await Promise.all([api('/api/catalogo/produtos?limit=30&q=' + encodeURIComponent(termo)), api('/api/produtos/buscar?limite=60&q=' + encodeURIComponent(termo))]);
+      const saldo = new Map(g.itens.map((x) => [x.codigo, x.saldo])), noCatalogo = new Set((r.itens || []).map((x) => x.codigo));
+      S.nv.achados = [...(r.itens || []).map((x) => ({ ...x, saldo: saldo.get(x.codigo) })), ...g.itens.filter((x) => !noCatalogo.has(x.codigo) && x.preco > 0).map((x) => ({ codigo: x.codigo, nome: x.nome, preco_vazio: x.preco, saldo: x.saldo, da_lista: true }))];
     }
   } catch (e) { toast(e.message, 'err'); }
   render();
@@ -1432,12 +1470,12 @@ function nvPassoPagamento() {
 }
 
 function nvItensPayload() {
-  return S.nv.itens.map(({ _desc, preco_unit, total, ...i }) => i);
+  return S.nv.itens.map(({ _desc, _preco, preco_unit, total, ...i }) => i);
 }
 async function nvSimular() {
   try {
     S.nv.sim = await api('/api/vendas/simular', { method: 'POST', body: { cliente_id: S.nv.cliente.id, itens: nvItensPayload() } });
-  } catch (e) { S.nv.sim = null; toast(e.message, 'err'); }
+  } catch (e) { S.nv.sim = null; S.nv.passo = 5; const u = S.nv.itens.find((x) => x.acrescimo_pct); if (u) { delete u.acrescimo_pct; delete u._preco; } toast(e.message, 'err'); }
   render();
 }
 function nvPassoRevisao() {
@@ -1445,16 +1483,29 @@ function nvPassoRevisao() {
   if (!sim) { setTimeout(nvSimular, 0); return '<div class="small">Calculando preços…</div>'; }
   const pend = sim.pendencias_desconto || [];
   return `<h3 style="margin:0 0 8px">Revisão</h3>
-    <table class="price-tbl" style="width:100%"><thead><tr><th>Item</th><th>Qtd</th><th>Unit.</th><th>Desconto %</th><th style="text-align:right">Total</th></tr></thead><tbody>
-    ${sim.itens.map((i, idx) => `<tr><td>${esc(i.descricao)}</td><td>${i.quantidade}${i.unidade === 'pct' ? ' pct' : ''}</td><td>${brl(i.preco_unit)}</td>
-      <td><input class="input" style="width:70px;padding:4px" type="number" min="0" max="100" step="0.5" value="${S.nv.itens[idx]?.desconto_pct || ''}" onchange="S.nv.itens[${idx}].desconto_pct=this.value||undefined;S.nv.sim=null;render()"></td>
-      <td style="text-align:right">${brl(i.total)}${i.desconto_solicitado > i.desconto ? '<div class="small" style="color:var(--warn)">desconto aguardando aprovação</div>' : ''}</td></tr>`).join('')}
-    </tbody></table>
+    ${sim.itens.map((i, idx) => `<div style="padding:10px 0;border-bottom:1px solid var(--line)">
+      <div class="between" style="gap:10px;align-items:flex-start"><b style="min-width:0">${esc(i.descricao)}</b><b style="white-space:nowrap">${brl(i.total)}</b></div>
+      <div class="row" style="gap:8px;margin-top:5px;flex-wrap:wrap;align-items:center"><span class="small">${i.quantidade} ${i.unidade === 'pct' ? 'pct' : 'un'} · tabela ${brl(i.preco_tabela_unit)}</span>
+        <label class="small" for="nv-pr-${idx}">Preço negociado</label><input class="input" id="nv-pr-${idx}" style="width:96px;padding:5px" type="number" min="0" step="0.01" value="${nvPrecoNegociado(i, idx).toFixed(2)}" onchange="nvNegociar(${idx},this.value,${i.preco_tabela_unit})"></div>
+      ${i.flex_ref_unit != null ? `<div class="small" style="margin-top:3px">Mínimo ${brl(i.flex_min_unit)}${i.flex ? ` · FLEX <b style="color:${i.flex > 0 ? 'var(--ok)' : 'var(--err)'}">${i.flex > 0 ? '+' : ''}${brl(i.flex)}</b>` : ''}</div>` : ''}
+      ${i.desconto_solicitado > i.desconto ? '<div class="small" style="color:var(--warn);font-weight:600">Desconto aguardando aprovação</div>' : ''}</div>`).join('')}
     <div class="between" style="margin-top:8px"><span class="small">Tabela ${S.nv.cliente?.tabela === 'especial' ? 'Especial' : 'Final'}${sim.alcada_pct != null ? ` · seu desconto livre vai até ${sim.alcada_pct}%` : ''}</span><b style="font-size:18px">${brl(sim.total)}</b></div>
-    ${pend.length ? `<div class="card" style="margin-top:8px;padding:8px 10px;background:#fffbeb;border-color:#fde68a;font-size:13px">${pend.length} desconto(s) acima da sua alçada vão para a gestão aprovar. O pedido é confirmado assim que ela decidir.
+    ${sim.flex ? `<div class="card" style="margin-top:8px;padding:8px 10px;font-size:13px">Seu FLEX: saldo <b>${brl(sim.flex.saldo)}</b> · este pedido <b style="color:${sim.flex.deste_pedido < 0 ? 'var(--err)' : 'var(--ok)'}">${sim.flex.deste_pedido > 0 ? '+' : ''}${brl(sim.flex.deste_pedido)}</b>${sim.flex.deste_pedido > 0 && sim.flex.so_apos_pagamento ? ' (libera quando o cliente pagar)' : ` · fica em <b>${brl(sim.flex.saldo_depois)}</b>`}</div>` : ''}
+    ${pend.length ? `<div class="card" style="margin-top:8px;padding:8px 10px;background:#fffbeb;border-color:#fde68a;font-size:13px">${pend.map((x) => `<div><b>${esc(x.descricao)}</b>: ${esc(x.motivo || 'acima da sua alçada')}</div>`).join('')}Vai para a gestão aprovar. O pedido é confirmado assim que ela decidir.
       <input class="input" style="margin-top:6px" placeholder="Justificativa para a gestão" value="${esc(S.nv.justificativa || '')}" oninput="S.nv.justificativa=this.value"></div>` : ''}
     <div class="between" style="margin-top:14px;gap:8px;flex-wrap:wrap"><button class="btn sm ghost" onclick="S.nv.passo--;render()">← Voltar</button>
       <div class="row" style="gap:6px"><button class="btn sm" onclick="nvFinalizar(true)">Salvar como orçamento</button><button class="btn sm pri" onclick="nvFinalizar(false)">Fechar pedido</button></div></div>`;
+}
+function nvPrecoNegociado(i, idx) {
+  const it = S.nv.itens[idx] || {};
+  return it._preco ?? Number(i.preco_unit);
+}
+// A tela manda o percentual; quem calcula o preço final é o servidor.
+function nvNegociar(idx, valor, tabela) {
+  const v = Number(valor), it = S.nv.itens[idx];
+  delete it.desconto_pct; delete it.acrescimo_pct; delete it._preco;
+  if (valor !== '' && v >= 0 && tabela > 0 && Math.abs(v - tabela) > 0.004) { it._preco = v; if (v < tabela) it.desconto_pct = (1 - v / tabela) * 100; else it.acrescimo_pct = (v / tabela - 1) * 100; }
+  S.nv.sim = null; render();
 }
 async function nvFinalizar(comoOrcamento) {
   if (S.nv.salvando) return;
@@ -1511,7 +1562,7 @@ async function abrirPedido(id) {
       <div class="grid g2" style="gap:8px;grid-template-columns:repeat(5,1fr)">${st('comercial', 'Comercial')}${st('financeiro', 'Financeiro')}${st('fiscal', 'Fiscal')}${st('producao', 'Produção')}${st('logistica', 'Entrega')}</div>
       <div style="margin-top:10px">${v.itens.map((i) => `<div class="between" style="padding:4px 0;border-bottom:1px solid var(--line)"><span>${esc(i.descricao)} × ${i.quantidade}${i.config?.texto ? ` · “${esc(i.config.texto)}”` : ''}</span><span>${brl(i.total)}</span></div>`).join('')}
         <div class="between" style="margin-top:6px"><span>${v.margem_prevista != null ? `Margem prevista ${v.margem_prevista}%` : (v.custo_incompleto ? 'Margem: ficha técnica incompleta' : '')}</span><b>${brl(v.total)}</b></div></div>
-      ${v.pagamentos.length ? `<div style="margin-top:10px"><b>Pagamentos</b>${v.pagamentos.map((p) => `<div class="between small" style="padding:3px 0">${esc(NV_FORMAS[p.forma] || p.forma)} · ${esc(p.tipo)} · ${brl(p.valor)} · <b>${esc(p.status)}</b>${podeConf && p.status === 'previsto' ? `<button class="btn xs" onclick="confirmarPagamentoVenda(${p.id},${v.id})">Confirmar recebimento</button>` : ''}</div>`).join('')}</div>` : ''}
+      ${v.pagamentos.length ? `<div style="margin-top:10px"><b>Pagamentos</b>${v.pagamentos.map((p) => `<div class="between small" style="padding:3px 0">${esc(NV_FORMAS[p.forma] || p.forma)} · ${esc(p.tipo)} · ${brl(p.valor)} · <b>${esc(p.status)}</b>${podeConf && p.status === 'previsto' ? `<button class="btn xs" onclick="confirmarPagamentoVenda(${p.id},${v.id})">Confirmar recebimento</button>` : ''}${p.status === 'previsto' && podePerm('vendas_criar') ? `<button class="btn xs ghost" onclick="modalTrocarPagamento(${p.id},${v.id},'${p.forma}','${p.vencimento || ''}')">Alterar</button>` : ''}</div>`).join('')}</div>` : ''}
       ${v.tarefas.length ? `<div style="margin-top:10px"><b>Andamento</b>${v.tarefas.map((t) => `<div class="small" style="padding:2px 0">${esc(SETOR_LBL[t.setor] || t.setor)} · <span class="badge ${TAREFA_ST[t.status]?.[1] || ''}">${TAREFA_ST[t.status]?.[0] || t.status}</span>${t.aguardando_motivo ? ` · ${esc(t.aguardando_motivo)}` : ''}${t.responsavel_nome ? ` · ${esc(t.responsavel_nome)}` : ''}</div>`).join('')}</div>` : ''}
       <details style="margin-top:10px"><summary class="small">Linha do tempo (${v.eventos.length})</summary>${v.eventos.map((e) => `<div class="small" style="padding:2px 0">${esc(String(e.em).slice(0, 16))} · ${esc(e.usuario_nome || 'sistema')} · ${esc(e.acao)}${e.para ? ` → ${esc(e.para)}` : ''}${e.detalhe ? ` · ${esc(e.detalhe)}` : ''}</div>`).join('')}</details>
       <div class="row" style="gap:6px;margin-top:12px;flex-wrap:wrap">
@@ -1529,6 +1580,14 @@ async function cancelarPedido(id) {
   if (!motivo || motivo.trim().length < 4) return;
   try { const r = await api(`/api/vendas/${id}/cancelar`, { method: 'POST', body: { motivo } }); toast(r.aguardando_aprovacao ? 'Cancelamento enviado para a gestão aprovar.' : 'Pedido cancelado.', 'ok'); abrirPedido(id); } catch (e) { toast(e.message, 'err'); }
 }
+function modalTrocarPagamento(pid, vid, forma, venc) {
+  abrirModal(`<div class="dh"><h3>Alterar pagamento combinado</h3><button class="btn xs ghost" onclick="abrirPedido(${vid})">Voltar</button></div>
+    <form class="db" onsubmit="event.preventDefault();trocarPagamento(${pid},${vid},this)"><div class="grid g2" style="gap:8px"><div class="field"><label>Forma</label><select class="input" name="forma">${Object.entries(NV_FORMAS).map(([k, l]) => `<option value="${k}" ${k === forma ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div class="field"><label>Vencimento</label><input class="input" type="date" name="vencimento" value="${esc(venc)}"></div></div><button class="btn pri">Salvar</button></form>`);
+}
+async function trocarPagamento(pid, vid, f) {
+  try { await api(`/api/pagamentos/${pid}/trocar`, { method: 'POST', body: { forma: f.forma.value, vencimento: f.vencimento.value } }); toast('Pagamento alterado.', 'ok'); abrirPedido(vid); } catch (e) { toast(e.message, 'err'); }
+}
 async function confirmarPagamentoVenda(pid, vid) {
   try { await api('/api/pagamentos/' + pid, { method: 'POST', body: { acao: 'confirmar' } }); toast('Recebimento confirmado.', 'ok'); abrirPedido(vid); } catch (e) { toast(e.message, 'err'); }
 }
@@ -1539,7 +1598,7 @@ function telaAprovacoes() {
   const lista = S.aprovLista?.itens || [];
   const decide = podePerm('aprovar');
   return `<div class="card">${lista.length ? lista.map((a) => `<div style="padding:10px 0;border-bottom:1px solid var(--line)">
-      <div class="between"><b>${esc(APROV_LBL[a.tipo] || a.tipo)}${a.venda_numero ? ` · ${esc(a.venda_numero)}` : ''}</b><span class="badge ${a.status === 'pendente' ? 'acc' : a.status === 'aprovada' ? 'ok' : ''}">${esc(a.status)}</span></div>
+      <div class="between"><b>${esc(a.solicitado?.acao === 'tabela_especial' ? 'Tabela especial' : a.solicitado?.acao === 'fechar_pedido' ? 'Fechar pedido fora da regra' : APROV_LBL[a.tipo] || a.tipo)}${a.venda_numero ? ` · ${esc(a.venda_numero)}` : ''}</b><span class="badge ${a.status === 'pendente' ? 'acc' : a.status === 'aprovada' ? 'ok' : ''}">${esc(a.status)}</span></div>
       <div class="small">${esc(a.cliente_nome || '')}${a.impacto_valor != null ? ` · impacto ${brl(a.impacto_valor)}` : ''} · pedido por ${esc(a.solicitante_nome || '')}</div>
       <div style="margin-top:2px">${esc(a.motivo || '')}</div>${a.decisao_obs ? `<div class="small">Resposta: ${esc(a.decisao_obs)}</div>` : ''}
       ${decide && ['pendente', 'esclarecimento'].includes(a.status) ? `<div class="row" style="gap:6px;margin-top:6px"><button class="btn xs pri" onclick="decidirAprov('${a.id}','aprovar')">Aprovar</button>${a.origem === 'contrato' ? '' : `<button class="btn xs" onclick="decidirAprov('${a.id}','esclarecer')">Pedir explicação</button>`}<button class="btn xs ghost err" onclick="decidirAprov('${a.id}','recusar')">Recusar</button></div>` : ''}
@@ -1784,10 +1843,12 @@ const CRM_PERDA = { preco: 'Preço', prazo: 'Prazo', concorrencia: 'Concorrênci
 
 function telaComercial() {
   const sub = S.crmSub || 'rotina';
-  const tabs = `<div class="seg-bar" style="margin-bottom:12px">${[['rotina', 'Minha rotina'], ['carteira', 'Carteira'], ['funil', 'Funil'], ['metas', 'Metas']].map(([k, l]) => `<button class="${sub === k ? 'on' : ''}" onclick="S.crmSub='${k}';carregar('comercial')">${l}</button>`).join('')}</div>`;
+  const tabs = `<div class="seg-bar" style="margin-bottom:12px">${[['rotina', 'Minha rotina'], ['resultado', S.eu?.gestao ? 'Comissão e FLEX' : 'Meu resultado'], ['indicadores', 'Indicadores'], ['carteira', 'Carteira'], ['funil', 'Funil'], ['metas', 'Metas']].map(([k, l]) => `<button class="${sub === k ? 'on' : ''}" onclick="S.crmSub='${k}';carregar('comercial')">${l}</button>`).join('')}</div>`;
   if (sub === 'carteira') return tabs + telaCarteira();
   if (sub === 'funil') return tabs + telaFunil();
   if (sub === 'metas') return tabs + telaMetas();
+  if (sub === 'resultado') return tabs + telaResultado();
+  if (sub === 'indicadores') return tabs + telaIndicadoresCarteira();
   return tabs + telaRotina();
 }
 function telaRotina() {
@@ -1797,10 +1858,50 @@ function telaRotina() {
   const m = r.meta;
   return `${m ? `<div class="card" style="margin-bottom:10px"><div class="between"><b>Meta do mês</b><span>${brl(m.realizado)} de ${brl(m.valor)} · <b>${m.pct}%</b></span></div><div style="height:8px;background:var(--subtle);border-radius:5px;margin-top:6px"><div style="height:8px;width:${Math.min(100, m.pct)}%;background:var(--brand);border-radius:5px"></div></div>${m.projecao != null ? `<div class="small" style="margin-top:4px">No ritmo de hoje, fecha o mês em ${brl(m.projecao)}.</div>` : ''}</div>` : ''}
     ${bloco('Retornos para hoje', r.followups, (o) => `<div class="between" style="padding:5px 0;border-bottom:1px solid var(--line)"><span>${esc(o.cliente_nome || o.lead_nome)} · ${esc(o.proxima_acao || '')}</span><button class="btn xs" onclick="modalAtividade(null,${o.id})">Registrar contato</button></div>`)}
-    ${bloco('Hora de recomprar', r.recompras, (c) => `<div class="between" style="padding:5px 0;border-bottom:1px solid var(--line)"><span>${esc(c.nome)} · compra a cada ~${c.frequencia_dias} dias · última ${dataBR(c.ultima_compra)}</span><div class="row" style="gap:4px"><button class="btn xs" onclick="modalAtividade(${c.id})">Contato</button><button class="btn xs pri" onclick="nvNovo();S.nv.cliente={id:${c.id},nome:'${escJs(c.nome)}'};ir('vendas','nova');nvEscolherCliente(${c.id})">Vender</button></div></div>`)}
+    ${bloco('Hora de recomprar', r.recompras, (c) => `<div class="between" style="padding:5px 0;border-bottom:1px solid var(--line)"><span>${esc(c.nome)} · compra a cada ~${c.frequencia_dias} dias · última ${dataBR(c.ultima_compra)}</span><div class="row" style="gap:4px"><button class="btn xs" onclick="msgRecompra(${c.id})">WhatsApp</button><button class="btn xs" onclick="modalAtividade(${c.id})">Contato</button><button class="btn xs pri" onclick="nvNovo();S.nv.cliente={id:${c.id},nome:'${escJs(c.nome)}'};ir('vendas','nova');nvEscolherCliente(${c.id})">Vender</button></div></div>`)}
     ${bloco('Orçamentos sem resposta', r.orcamentos_sem_resposta, (v) => `<div class="between" style="padding:5px 0;border-bottom:1px solid var(--line)"><span>${esc(v.numero)} · ${esc(v.cliente_nome)} · ${brl(v.total)}</span><button class="btn xs" onclick="abrirPedido(${v.id})">Abrir</button></div>`)}
     ${bloco('Contratos para o cliente assinar', r.contratos_para_assinar, (t) => `<div class="small" style="padding:4px 0">${esc(t.cliente_nome)} · ${esc(t.titulo)}</div>`)}
     ${r.esfriando.length ? bloco('Clientes esfriando', r.esfriando, (c) => `<div class="between" style="padding:5px 0;border-bottom:1px solid var(--line)"><span>${esc(c.nome)} · ${c.dias_desde_ultima} dias sem comprar</span><button class="btn xs" onclick="modalAtividade(${c.id})">Contato</button></div>`) : ''}`;
+}
+function telaResultado() {
+  const d = S.comCart; if (!d) return '<div class="card small">Carregando…</div>';
+  const n = (l, v, sub = '') => `<div class="kpi-cell"><div class="kpi-l">${l}</div><div class="kpi-v" style="font-size:19px">${v}</div>${sub ? `<div class="kpi-s">${sub}</div>` : ''}</div>`;
+  return `<div class="row" style="margin-bottom:10px;gap:8px"><label class="small" for="com-mes">Mês</label><input id="com-mes" class="input" style="width:auto" type="month" value="${d.mes}" onchange="S.comMes=this.value;carregar('comercial')"></div>
+    ${d.itens.length ? d.itens.map((p) => { const pr = p.proxima_faixa, base = pr ? Math.min(100, p.faturamento / pr.de * 100) : 100; return `<div class="card" style="margin-bottom:10px">
+      <div class="between" style="margin-bottom:8px"><b>${esc(p.nome)}</b><div class="row" style="gap:6px"><button class="btn xs" onclick="modalExtratoFlex(${p.vendedor_id},'${escJs(p.nome)}')">Extrato FLEX</button>${S.eu?.gestao ? `<button class="btn xs ghost" onclick="modalAjusteFlex(${p.vendedor_id},'${escJs(p.nome)}')">Ajustar</button>` : ''}</div></div>
+      <div class="kpi-strip">${n('Faturamento', brl(p.faturamento), `${p.pedidos} pedido(s) · ${brl(p.recebido)} recebido`)}${n(`Comissão ${String(p.comissao_pct).replace('.', ',')}%`, brl(p.comissao_prevista), `${brl(p.comissao_recebida)} sobre o recebido`)}${n('FLEX disponível', `<span style="color:${p.flex.saldo < 0 ? 'var(--err)' : 'inherit'}">${brl(p.flex.saldo)}</span>`, `${p.flex.pendente ? `${brl(p.flex.pendente)} aguardando pagamento` : ''}${p.flex.vence_em_15_dias ? ` · ${brl(p.flex.vence_em_15_dias)} vence em 15 dias` : ''}`)}${n('Desconto médio', `${String(p.desconto_medio_pct).replace('.', ',')}%`, `FLEX gerado ${brl(p.flex.gerado)} · usado ${brl(p.flex.usado)}`)}</div>
+      <div style="height:8px;background:var(--subtle);border-radius:5px;margin-top:10px"><div style="height:8px;width:${base}%;background:var(--brand);border-radius:5px"></div></div>
+      <div class="small" style="margin-top:4px">${pr ? `Próxima meta: ${brl(pr.de)} (${String(pr.pct).replace('.', ',')}%). Faltam <b>${brl(pr.falta)}</b>.` : 'Faixa máxima de comissão atingida.'}</div></div>`; }).join('') : '<div class="card small">Nenhuma vendedora ativa.</div>'}
+    <div class="small">Conta os pedidos fechados no Play OS. O FLEX vale ${d.validade_dias} dias e não vira dinheiro.</div>`;
+}
+async function modalExtratoFlex(id, nome) {
+  let d; try { d = await api('/api/comercial/extrato?vendedor_id=' + id); } catch (e) { return toast(e.message, 'err'); }
+  const st = { pendente: 'aguardando pagamento', liberado: '', cancelado: 'estornado' };
+  abrirModal(`<div class="dh"><div><h3>Extrato FLEX · ${esc(nome)}</h3><div class="small">Saldo ${brl(d.saldo.saldo)} · vencido ${brl(d.saldo.vencido)}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <div class="db">${d.itens.length ? d.itens.map((m) => `<div class="between" style="padding:6px 0;border-bottom:1px solid var(--line);gap:8px;${m.status === 'cancelado' ? 'opacity:.55' : ''}"><div><b>${dataBR(m.data)}</b> ${esc(m.venda_numero || 'Ajuste')}${m.cliente_nome ? ` · ${esc(m.cliente_nome)}` : ''}<div class="small">${esc(m.detalhe || '')}${m.autor && m.tipo === 'ajuste' ? ` · por ${esc(m.autor)}` : ''}${st[m.status] ? ` · ${st[m.status]}` : ''}${m.expira_em && m.status === 'liberado' ? ` · vale até ${dataBR(m.expira_em)}` : ''}</div></div><b style="white-space:nowrap;color:${m.valor < 0 ? 'var(--err)' : 'var(--ok)'}">${m.valor > 0 ? '+' : ''}${brl(m.valor)}</b></div>`).join('') : '<div class="small">Nenhum lançamento ainda.</div>'}</div>`);
+}
+function modalAjusteFlex(id, nome) {
+  abrirModal(`<div class="dh"><h3>Ajustar FLEX · ${esc(nome)}</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" onsubmit="event.preventDefault();salvarAjusteFlex(${id},this)"><div class="field"><label>Valor (negativo para retirar)</label><input class="input" name="valor" type="number" step="0.01" required></div><div class="field"><label>Motivo</label><input class="input" name="motivo" required minlength="4" maxlength="200"></div><button class="btn pri">Lançar no extrato</button></form>`);
+}
+async function salvarAjusteFlex(id, f) {
+  try { await api('/api/comercial/ajuste', { method: 'POST', body: { vendedor_id: id, valor: f.valor.value, motivo: f.motivo.value } }); fecharModal(); toast('Lançado.', 'ok'); carregar('comercial'); } catch (e) { toast(e.message, 'err'); }
+}
+function telaIndicadoresCarteira() {
+  const d = S.comInd; if (!d) return '<div class="card small">Carregando…</div>';
+  const n = (l, v, sub = '') => `<div class="kpi-cell"><div class="kpi-l">${l}</div><div class="kpi-v" style="font-size:19px">${v}</div><div class="kpi-s">${sub}</div></div>`;
+  const pct = (v) => v == null ? '—' : `${String(v).replace('.', ',')}%`;
+  return `<div class="kpi-strip" style="margin-bottom:10px">${n('Base ativa', d.base_ativa, 'compraram em 90 dias')}${n('Compraram no mês', d.positivados_mes, 'clientes diferentes')}${n('Compra média', brl(d.compra_media_mensal), 'por cliente ativo, por mês')}${n('Ticket médio', brl(d.ticket_medio), 'por pedido')}${n('Perda de clientes', pct(d.perda_pct), 'compravam e pararam há 90 dias')}${n('Novos recorrentes', d.novos_recorrentes, '2 ou mais compras em 90 dias')}</div>
+    <div class="card" style="margin-bottom:10px"><b>Mix de produtos (90 dias)</b>${d.mix.length ? d.mix.map((m) => `<div style="margin-top:7px"><div class="between small"><span>${esc(m.nome)}</span><span>${brl(m.valor)} · <b>${pct(m.pct)}</b></span></div><div style="height:6px;background:var(--subtle);border-radius:4px"><div style="height:6px;width:${Math.min(100, m.pct)}%;background:var(--brand);border-radius:4px"></div></div></div>`).join('') : '<div class="small">Sem vendas no período.</div>'}</div>
+    <div class="card" style="margin-bottom:10px;overflow-x:auto"><b>Curva de clientes</b> <span class="small">A = 80% do faturamento · ${d.em_queda} em queda de 30% ou mais</span>${d.clientes.length ? `<table class="price-tbl" style="width:100%;margin-top:6px"><thead><tr><th>Cliente</th><th>Curva</th><th style="text-align:right">Por mês</th><th style="text-align:right">Variação</th>${d.clientes[0].margem_pct !== undefined ? '<th style="text-align:right">Margem</th>' : ''}</tr></thead><tbody>${d.clientes.map((c) => `<tr><td><b>${esc(c.nome)}</b>${c.so_gas ? '<div class="small">compra só gás: oferecer balões</div>' : ''}</td><td>${c.classe}</td><td style="text-align:right">${brl(c.compra_mensal)}</td><td style="text-align:right;${c.variacao_pct <= -30 && c.variacao_pct != null ? 'color:var(--err);font-weight:700' : ''}">${pct(c.variacao_pct)}</td>${c.margem_pct !== undefined ? `<td style="text-align:right">${pct(c.margem_pct)}</td>` : ''}</tr>`).join('')}</tbody></table>` : '<div class="small">Sem vendas no período.</div>'}</div>
+    ${d.perdidos.length ? `<div class="card"><b>Para recuperar</b>${d.perdidos.map((c) => `<div class="between" style="padding:5px 0;border-bottom:1px solid var(--line)"><span>${esc(c.nome)} · comprava ${brl(c.comprava_mes)}/mês · última ${dataBR(c.ultima)}</span><button class="btn xs" onclick="modalAtividade(${c.id})">Contato</button></div>`).join('')}</div>` : ''}`;
+}
+function msgRecompra(id) {
+  const c = (S.crmRotina?.recompras || []).find((x) => x.id === id); if (!c) return;
+  const tel = String(c.whatsapp || c.telefone || '').replace(/\D/g, '');
+  if (!tel) return toast('Cliente sem WhatsApp no cadastro.', 'err');
+  const t = `Oi, ${String(c.nome).split(' ')[0]}! Tudo bem? Aqui é a ${String(S.eu?.nome || '').split(' ')[0]}, da Play Balão. Pela sua média de compra, seu gás deve estar perto de acabar. Estamos organizando as entregas da semana. Quer que eu já reserve o seu?`;
+  window.open('https://wa.me/' + (tel.length <= 11 ? '55' + tel : tel) + '?text=' + encodeURIComponent(t));
 }
 function telaCarteira() {
   const d = S.crmCarteira || { clientes: [], contagem: {} };
@@ -2021,6 +2122,8 @@ async function carregar(aba) {
       if (sub === 'rotina') S.crmRotina = await api('/api/crm/rotina');
       else if (sub === 'carteira') S.crmCarteira = await api('/api/crm/carteira' + (S.crmSit ? '?situacao=' + S.crmSit : ''));
       else if (sub === 'funil') { S.crmFunil = await api('/api/crm/funil'); if (!(S.clientesBase || []).length) S.clientesBase = await api('/api/clientes'); }
+      else if (sub === 'resultado') S.comCart = await api('/api/comercial/carteira' + (S.comMes ? '?mes=' + S.comMes : ''));
+      else if (sub === 'indicadores') S.comInd = await api('/api/comercial/indicadores');
       else if (sub === 'metas') { S.crmMetas = await api('/api/crm/metas'); if (S.eu?.gestao && !S.cfgUsers) { try { S.cfgUsers = await api('/api/usuarios'); } catch {} } }
     } else if (aba === 'estoque') {
       if (S.estSub === 'inventario') {
@@ -9931,6 +10034,7 @@ function renderCatPricing() {
         <div class="sub">Tudo conectado ao vivo: alterou aqui, atualiza automaticamente o Catálogo (${res.total_produtos || 1435} produtos), as ${res.total_decoracoes || 260} Decorações e o Montar Orçamento</div>
       </div>
       ${podeEd ? `<div class="row" style="gap:6px;flex-wrap:wrap">
+        ${S.eu?.gestao ? `<button class="btn sm" onclick="modalRegrasComerciais()">Regras comerciais</button><button class="btn sm" onclick="modalReajusteProdutos()">Reajustar produtos</button>` : ''}
         <button class="btn sm acc" onclick="abrirModalReajustePricing()">📊 Reajustar em Lote (Margem / %)</button>
         <button class="btn sm pri" onclick="abrirNovoPricing()">+ Novo item</button>
       </div>` : ''}
@@ -10122,6 +10226,71 @@ async function salvarRegrasCilindroPricing() {
     await api('/api/pricing/parametros', { method: 'POST', body: { diaria: Number(diaria), dias_livres: Number(dias), prazo_longo_dias: Number(longo), reposicao_cilindro: Number(repc), reposicao_regulador: Number(repr) } });
     S.ref = (await api('/api/boot')).ref; toast('Diária atualizada.', 'ok'); render();
   } catch (e) { toast(e.message, 'err'); }
+}
+async function modalRegrasComerciais() {
+  let g; try { g = await api('/api/comercial/regras'); } catch (e) { return toast(e.message, 'err'); }
+  const num = (n, v, l, extra = '') => `<div class="field"><label>${l}</label><input class="input" type="number" step="0.01" min="0" required name="${n}" value="${v}" ${extra}></div>`;
+  const chk = (n, v, l) => `<label class="row small" style="gap:6px;margin:4px 0"><input type="checkbox" name="${n}" ${v ? 'checked' : ''}> ${l}</label>`;
+  const f = g.flex, c = g.credito;
+  abrirModal(`<div class="dh"><h3>Regras comerciais</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <form class="db" id="rg-form" onsubmit="event.preventDefault();salvarRegrasComerciais(this)">
+      <h4 style="margin:0 0 6px">FLEX: conta corrente da vendedora</h4>
+      ${chk('f_ligado', f.ligado, 'FLEX em uso')}${chk('f_pago', f.credito_apos_pagamento, 'O crédito só libera quando o cliente paga')}
+      <div class="grid g2" style="gap:8px">${num('f_validade', f.validade_dias, 'Validade do saldo (dias)')}${num('f_margem', f.margem_minima_pct, 'Margem mínima sobre o custo (%)')}${num('f_acresc', f.acrescimo_max_pct, 'Acréscimo máximo sobre a tabela (%)')}</div>
+      <div style="overflow-x:auto"><table class="price-tbl" style="width:100%"><thead><tr><th>Categoria</th><th>FLEX gerado %</th><th>Desconto máx. %</th><th>Tabela especial %</th></tr></thead><tbody>${Object.entries(g.categorias).map(([k, l]) => `<tr><td>${esc(l)}</td>${['gera', 'max', 'especial'].map((x) => `<td>${k === 'gas' && x === 'especial' ? '<span class="small">preço próprio</span>' : `<input class="input" style="width:72px;padding:4px" type="number" step="0.5" min="0" max="60" aria-label="${esc(l)} ${x}" name="c_${k}_${x}" value="${f.categorias[k]?.[x] ?? 0}">`}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <h4 style="margin:16px 0 6px">Comissão por faturamento do mês</h4>
+      <div id="rg-fx">${g.comissao.faixas.map(linhaFaixa).join('')}</div><button type="button" class="btn xs" onclick="document.getElementById('rg-fx').insertAdjacentHTML('beforeend',linhaFaixa({de:'',pct:''}))">+ Faixa</button>
+      <h4 style="margin:16px 0 6px">Crédito do cliente</h4>
+      <div class="grid g2" style="gap:8px">${num('k_min', c.min_compras, 'Compras pagas para liberar prazo')}${num('k_janela', c.janela_meses, 'Período analisado (meses)')}${num('k_fator', c.fator_limite, 'Limite = média mensal ×')}${num('k_rec', c.dias_recorrente, 'Prazo do cliente recorrente (dias)')}${num('k_emp', c.dias_empresa, 'Prazo sugerido para empresa ou revenda (dias)')}</div>
+      ${chk('k_atraso', c.bloqueia_atraso, 'Pagamento em atraso bloqueia novas compras a prazo')}${chk('k_diaria', c.bloqueia_diaria, 'Diária de cilindro em aberto bloqueia compras a prazo')}
+      <button class="btn pri" style="margin-top:10px">Salvar regras</button></form>`, { wide: true });
+}
+function linhaFaixa(x) {
+  return `<div class="row fx" style="gap:6px;margin-bottom:6px"><span class="small">A partir de R$</span><input class="input fx-de" style="width:120px" type="number" min="0" step="0.01" aria-label="Faturamento" value="${x.de}"><input class="input fx-pct" style="width:80px" type="number" min="0" max="50" step="0.01" aria-label="Comissão %" value="${x.pct}"><span class="small">%</span><button type="button" class="btn xs ghost" onclick="this.parentElement.remove()">Tirar</button></div>`;
+}
+async function salvarRegrasComerciais(f) {
+  const d = new FormData(f), v = (k) => d.get(k), categorias = {};
+  for (const [k, x] of d) { const m = k.match(/^c_(.+)_(gera|max|especial)$/); if (m) (categorias[m[1]] ||= {})[m[2]] = x; }
+  const body = { flex: { ligado: d.has('f_ligado'), credito_apos_pagamento: d.has('f_pago'), validade_dias: v('f_validade'), margem_minima_pct: v('f_margem'), acrescimo_max_pct: v('f_acresc'), categorias },
+    comissao: { faixas: [...f.querySelectorAll('.fx')].map((l) => ({ de: l.querySelector('.fx-de').value, pct: l.querySelector('.fx-pct').value })) },
+    credito: { min_compras: v('k_min'), janela_meses: v('k_janela'), fator_limite: v('k_fator'), dias_recorrente: v('k_rec'), dias_empresa: v('k_emp'), bloqueia_atraso: d.has('k_atraso'), bloqueia_diaria: d.has('k_diaria') } };
+  try { await api('/api/comercial/regras', { method: 'POST', body }); fecharModal(); toast('Regras salvas. Valem para os próximos pedidos.', 'ok'); } catch (e) { toast(e.message, 'err'); }
+}
+async function modalReajusteProdutos() {
+  let h = { itens: [] }; try { h = await api('/api/produtos/reajustes'); } catch {}
+  const cats = { '': 'Todas', latex: 'Látex', metalizado: 'Metalizados', bubble: 'Bubble e bolhas', balao: 'Outros balões', acessorio: 'Acessórios', servico: 'Locação e serviços' };
+  abrirModal(`<div class="dh"><h3>Reajustar produtos</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+    <div class="db"><form id="rj-form" oninput="S.rjPrevia=null;document.getElementById('rj-res').innerHTML=''" onsubmit="event.preventDefault();previaReajusteProdutos()">
+      <div class="grid g2" style="gap:8px"><div class="field"><label>Palavras no nome, código ou marca</label><input class="input" name="q" placeholder="Ex.: metalizado 17 CTI"></div>
+      <div class="field"><label>Categoria</label><select class="input" name="categoria">${Object.entries(cats).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
+      <div class="field"><label>Só margem abaixo de (%)</label><input class="input" name="margem_abaixo" type="number" min="1" max="90"></div>
+      <div class="field"><label>Reajuste</label><select class="input" name="tipo"><option value="pct">Percentual sobre o preço</option><option value="margem">Chegar a esta margem</option><option value="valor">Somar em reais</option></select></div>
+      <div class="field"><label>Valor</label><input class="input" name="valor" type="number" step="0.01" required></div>
+      <div class="field"><label>Arredondar</label><select class="input" name="arredondar"><option value="">Centavos exatos</option><option value="10">Para cima, de 10 em 10 centavos</option><option value="90">Terminar em ,90</option></select></div></div>
+      <label class="row small" style="gap:6px;margin-bottom:8px"><input type="checkbox" name="com_saldo"> Só produtos com estoque</label>
+      <button class="btn pri">Ver antes e depois</button></form>
+      <div id="rj-res"></div>
+      ${h.itens.length ? `<details style="margin-top:14px"><summary class="small">Últimos reajustes (${h.itens.length})</summary>${h.itens.map((x) => `<div class="between small" style="padding:5px 0;border-bottom:1px solid var(--line)"><span>${dataBR(x.criado_em)} · ${esc(x.motivo)} · ${x.quantidade} produtos · ${esc(x.autor || '')}</span>${x.desfeito_em ? 'desfeito' : `<button class="btn xs" onclick="desfazerReajusteProdutos(${x.id})">Desfazer</button>`}</div>`).join('')}</details>` : ''}</div>`, { wide: true });
+}
+function corpoReajuste() {
+  const d = new FormData(document.getElementById('rj-form'));
+  return { filtro: { q: d.get('q'), categoria: d.get('categoria'), margem_abaixo: d.get('margem_abaixo'), com_saldo: d.has('com_saldo') }, ajuste: { tipo: d.get('tipo'), valor: d.get('valor'), arredondar: d.get('arredondar'), so_aumentar: d.get('tipo') === 'margem' } };
+}
+async function previaReajusteProdutos() {
+  const alvo = document.getElementById('rj-res');
+  try {
+    const r = S.rjPrevia = await api('/api/produtos/reajuste/previa', { method: 'POST', body: corpoReajuste() });
+    const fora = [[r.fora.sem_preco, 'sem preço'], [r.fora.sem_custo, 'sem custo'], [r.fora.abaixo_custo, 'ficariam abaixo do custo'], [r.fora.sem_mudanca, 'sem mudança']].filter(([n]) => n).map(([n, l]) => `${n} ${l}`).join(' · ');
+    alvo.innerHTML = `<div class="card" style="margin-top:12px"><b>${r.quantidade} produto(s) mudam de preço</b><div class="small">${fora ? `Ficam de fora: ${fora}. ` : ''}Estoque a preço de venda: ${brl(r.estoque_antes)} → ${brl(r.estoque_depois)}</div>
+      ${r.itens.length ? `<div style="max-height:260px;overflow:auto;margin:8px 0"><table class="price-tbl" style="width:100%"><thead><tr><th>Produto</th><th style="text-align:right">Antes</th><th style="text-align:right">Depois</th><th style="text-align:right">Margem</th></tr></thead><tbody>${r.itens.map((i) => `<tr><td>${esc(i.nome)}<div class="small mono">${esc(i.codigo)}</div></td><td style="text-align:right">${brl(i.antes)}</td><td style="text-align:right"><b>${brl(i.depois)}</b></td><td style="text-align:right">${i.margem_antes ?? '—'}% → ${i.margem_depois ?? '—'}%</td></tr>`).join('')}</tbody></table></div>${r.quantidade > r.itens.length ? `<div class="small">Mostrando as ${r.itens.length} maiores mudanças.</div>` : ''}
+      <div class="field"><label>Motivo</label><input class="input" id="rj-motivo" maxlength="200" placeholder="Ex.: reajuste do fornecedor em janeiro"></div><button class="btn pri" onclick="aplicarReajusteProdutos()">Aplicar em ${r.quantidade} produto(s)</button>` : ''}</div>`;
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function aplicarReajusteProdutos() {
+  try { const r = await api('/api/produtos/reajuste', { method: 'POST', body: { ...corpoReajuste(), motivo: document.getElementById('rj-motivo').value, quantidade_conferida: S.rjPrevia?.quantidade } }); toast(`${r.quantidade} preços atualizados.`, 'ok'); modalReajusteProdutos(); } catch (e) { toast(e.message, 'err'); }
+}
+async function desfazerReajusteProdutos(id) {
+  try { const r = await api(`/api/produtos/reajuste/${id}/desfazer`, { method: 'POST', body: {} }); toast(`${r.voltaram} preços voltaram${r.mantidos ? `; ${r.mantidos} já tinham mudado depois` : ''}.`, 'ok'); modalReajusteProdutos(); } catch (e) { toast(e.message, 'err'); }
 }
 async function salvarParametrosMotorPricing() {
   const m3 = Number(document.getElementById('pr-param-m3')?.value);

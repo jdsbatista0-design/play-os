@@ -21,6 +21,7 @@ export const REGRAS_PADRAO = {
   credito: { min_compras: 3, janela_meses: 6, fator_limite: 1, dias_recorrente: 14, dias_empresa: 28, bloqueia_atraso: true, bloqueia_diaria: true },
 };
 
+export const reais = (v) => `R$ ${Number(v).toFixed(2).replace('.', ',')}`;
 const lerJson = (t) => { try { return t ? JSON.parse(t) : null; } catch { return null; } };
 export async function regrasComerciais(env) {
   const p = await params(env);
@@ -237,11 +238,10 @@ export async function conferirCredito(env, clienteId, pags) {
   const c = await avaliarCredito(env, clienteId), soma = round2(prazo.reduce((s, p) => s + Number(p.valor), 0)), hoje = hojeBR();
   if (prazo.some((p) => !p.vencimento)) throw new Erro(400, 'Informe o vencimento do boleto ou faturado.');
   const longe = Math.max(...prazo.map((p) => diasEntre(hoje, p.vencimento)));
-  const brl = (v) => `R$ ${Number(v).toFixed(2).replace('.', ',')}`;
   if (c.bloqueado) return `Crédito bloqueado: ${c.motivos.join('; ')}`;
   if (c.nivel === 'a_vista') return `Cliente ainda compra à vista: ${c.motivos.join('; ')}`;
   if (longe > c.dias) return `Prazo de ${longe} dias; o cliente tem até ${c.dias}`;
-  if (soma > c.disponivel + 0.005) return `A prazo ${brl(soma)}; disponível ${brl(c.disponivel)}`;
+  if (soma > c.disponivel + 0.005) return `A prazo ${reais(soma)}; disponível ${reais(c.disponivel)}`;
   return null;
 }
 export async function definirCredito(env, u, clienteId, b = {}) {

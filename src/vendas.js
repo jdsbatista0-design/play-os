@@ -239,7 +239,7 @@ export async function precificar(env, u, cliente, itensEntrada) {
     let descontoAplicado = desconto;
     const abaixoDoMinimo = tres && bruto - desconto < round2(tres.minimo * it.quantidade) - 0.01;
     if (desconto > 0 && !livre && (tres ? abaixoDoMinimo : pct > limitePct + 1e-9)) {
-      pendencias.push({ ordem, descricao: it.descricao, bruto, desconto, pct: round2(pct), justificativa: limpo(raw.justificativa_desconto), motivo: tres ? `abaixo do preço mínimo (${tres.minimo.toFixed(2)})` : null });
+      pendencias.push({ ordem, descricao: it.descricao, bruto, desconto, pct: round2(pct), justificativa: limpo(raw.justificativa_desconto), motivo: tres ? `abaixo do preço mínimo (${Com.reais(tres.minimo)})` : null });
       descontoAplicado = 0; // só vale depois de aprovado
     }
     const total = round2(precoUnit * it.quantidade - descontoAplicado);
@@ -263,7 +263,7 @@ export async function precificar(env, u, cliente, itensEntrada) {
     for (const i of itens.filter((x) => x.flex < 0).sort((a, b) => a.flex - b.flex)) {
       if (resultado >= -Math.max(0, saldo) - 0.005) break;
       const bruto = round2(i.preco_tabela_unit * i.quantidade);
-      pendencias.push({ ordem: i.ordem, descricao: i.descricao, bruto, desconto: i.desconto, pct: round2(i.desconto / bruto * 100), justificativa: limpo(itensEntrada[i.ordem]?.justificativa_desconto), motivo: `FLEX insuficiente (saldo ${saldo.toFixed(2)})` });
+      pendencias.push({ ordem: i.ordem, descricao: i.descricao, bruto, desconto: i.desconto, pct: round2(i.desconto / bruto * 100), justificativa: limpo(itensEntrada[i.ordem]?.justificativa_desconto), motivo: `FLEX insuficiente (saldo ${Com.reais(saldo)})` });
       resultado = round2(resultado - i.flex);
       i.total = round2(i.total + i.desconto); i.desconto = 0; i.flex = 0;
     }
@@ -448,7 +448,7 @@ export async function confirmarVenda(env, u, id, opc = {}) {
     if (dono) {
       const jaAprovado = await env.DB.prepare(`SELECT id FROM aprovacoes WHERE venda_id = ? AND tipo = 'desconto' AND status = 'aprovada' LIMIT 1`).bind(v.id).first();
       const { saldo } = await Com.saldoFlex(env, dono);
-      if (!jaAprovado && -efeito > Math.max(0, saldo) + 0.005) motivos.push(`O pedido usa ${(-efeito).toFixed(2)} de FLEX e o saldo é ${saldo.toFixed(2)}`);
+      if (!jaAprovado && -efeito > Math.max(0, saldo) + 0.005) motivos.push(`O pedido usa ${Com.reais(-efeito)} de FLEX e o saldo é ${Com.reais(saldo)}`);
     }
     if (motivos.length) {
       await env.DB.batch([
