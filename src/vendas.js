@@ -237,9 +237,10 @@ export async function precificar(env, u, cliente, itensEntrada) {
     if (desconto > bruto) throw new Erro(400, `Desconto maior que o valor do item ${it.descricao}.`);
     const pct = bruto > 0 ? (desconto / bruto) * 100 : 0;
     let descontoAplicado = desconto;
-    const abaixoDoMinimo = tres && bruto - desconto < round2(tres.minimo * it.quantidade) - 0.01;
-    if (desconto > 0 && !livre && (tres ? abaixoDoMinimo : pct > limitePct + 1e-9)) {
-      pendencias.push({ ordem, descricao: it.descricao, bruto, desconto, pct: round2(pct), justificativa: limpo(raw.justificativa_desconto), motivo: tres ? `abaixo do preço mínimo (${Com.reais(tres.minimo)})` : null });
+    const cobra = tres && !flex.simulacao; // em simulação o FLEX só registra; vale a alçada de sempre
+    const abaixoDoMinimo = cobra && bruto - desconto < round2(tres.minimo * it.quantidade) - 0.01;
+    if (desconto > 0 && !livre && (cobra ? abaixoDoMinimo : pct > limitePct + 1e-9)) {
+      pendencias.push({ ordem, descricao: it.descricao, bruto, desconto, pct: round2(pct), justificativa: limpo(raw.justificativa_desconto), motivo: cobra ? `abaixo do preço mínimo (${Com.reais(tres.minimo)})` : null });
       descontoAplicado = 0; // só vale depois de aprovado
     }
     const total = round2(precoUnit * it.quantidade - descontoAplicado);
@@ -261,19 +262,19 @@ export async function precificar(env, u, cliente, itensEntrada) {
     let resultado = round2(itens.reduce((s, i) => s + i.flex, 0));
     const doPedido = resultado;
     for (const i of itens.filter((x) => x.flex < 0).sort((a, b) => a.flex - b.flex)) {
-      if (resultado >= -Math.max(0, saldo) - 0.005) break;
+      if (flex.simulacao || resultado >= -Math.max(0, saldo) - 0.005) break;
       const bruto = round2(i.preco_tabela_unit * i.quantidade);
       pendencias.push({ ordem: i.ordem, descricao: i.descricao, bruto, desconto: i.desconto, pct: round2(i.desconto / bruto * 100), justificativa: limpo(itensEntrada[i.ordem]?.justificativa_desconto), motivo: `FLEX insuficiente (saldo ${Com.reais(saldo)})` });
       resultado = round2(resultado - i.flex);
       i.total = round2(i.total + i.desconto); i.desconto = 0; i.flex = 0;
     }
-    carteira = { saldo, deste_pedido: resultado, pedido_sem_limite: doPedido, saldo_depois: round2(saldo + resultado), so_apos_pagamento: flex.credito_apos_pagamento };
+    carteira = { simulacao: flex.simulacao, saldo, deste_pedido: resultado, pedido_sem_limite: doPedido, saldo_depois: round2(saldo + resultado), so_apos_pagamento: flex.credito_apos_pagamento };
   }
   const subtotal = round2(itens.reduce((s, i) => s + i.preco_tabela_unit * i.quantidade, 0));
   const descontoTotal = round2(itens.reduce((s, i) => s + i.desconto, 0));
   const total = round2(itens.reduce((s, i) => s + i.total, 0));
   const custo = round2(itens.reduce((s, i) => s + i.custo_previsto, 0));
-  return { itens, subtotal_tabela: subtotal, desconto_total: descontoTotal, total, custo_previsto: custo, pendencias_desconto: pendencias, alcada_pct: flex.ligado || limitePct === Infinity ? null : limitePct, tabela: cliente.tabela, flex: carteira };
+  return { itens, subtotal_tabela: subtotal, desconto_total: descontoTotal, total, custo_previsto: custo, pendencias_desconto: pendencias, alcada_pct: (flex.ligado && !flex.simulacao) || limitePct === Infinity ? null : limitePct, tabela: cliente.tabela, flex: carteira };
 }
 
 // ---------- cliente na venda (etapa 1) ----------
@@ -443,7 +444,7 @@ export async function confirmarVenda(env, u, id, opc = {}) {
     const credito = await Com.conferirCredito(env, v.cliente_id, pags);
     if (credito) motivos.push(credito);
     const { flex } = await Com.regrasComerciais(env);
-    const efeito = flex.ligado ? round2(itens.reduce((s, i) => s + (i.flex_ref_unit == null ? 0 : Number(i.total) - i.flex_ref_unit * i.quantidade), 0)) : 0;
+    const efeito = flex.ligado && !flex.simulacao ? round2(itens.reduce((s, i) => s + (i.flex_ref_unit == null ? 0 : Number(i.total) - i.flex_ref_unit * i.quantidade), 0)) : 0;
     const dono = efeito < 0 ? await Com.donoDoFlex(env, u, v.criado_por) : null;
     if (dono) {
       const jaAprovado = await env.DB.prepare(`SELECT id FROM aprovacoes WHERE venda_id = ? AND tipo = 'desconto' AND status = 'aprovada' LIMIT 1`).bind(v.id).first();

@@ -16,12 +16,25 @@ async function base() {
   const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Decoradora Ana', documento: '111.444.777-35', whatsapp: '41999990002', tipo: 'decoradora', ...ENDERECO });
   // Produto de R$ 100 com custo 40: os números ficam iguais aos exemplos da política.
   await env.DB.prepare(`INSERT OR REPLACE INTO gestor_itens (codigo, nome, unidade, custo, preco, saldo, marca) VALUES ('T100','BALÃO METALIZADO TESTE','UNI',40,100,10,'CTI'),('T101','VELA TESTE','UNI',50,60,5,'X'),('T102','FITA TESTE','UNI',1,0,5,'X')`).run();
+  await Com.salvarRegras(env, jow, { flex: { simulacao: false } });
   const vender = (u, itens, x = {}) => Vnd.criarVenda(env, u, { cliente_id: cli.id, chave_idempotencia: `f-${++n}`, itens, ...x });
   const p = (x = {}) => ({ tipo: 'produto', referencia: 'T100', quantidade: 1, ...x });
   const saldo = async (u) => (await Com.saldoFlex(env, u.id));
   const semEspera = async () => { await Com.salvarRegras(env, jow, { flex: { credito_apos_pagamento: false } }); };
   return { ...U, cli, vender, p, saldo, semEspera };
 }
+
+test('simulação registra o extrato sem barrar; comissão progressiva não salta', async () => {
+  const { env, jow, karen, vender, p, saldo } = await base();
+  await env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES ('desconto_livre_pct', '10')`).run();
+  await Com.salvarRegras(env, jow, { flex: { simulacao: true } });
+  assert.equal((await vender(karen, [p({ desconto_pct: 10 })])).status_comercial, 'confirmado');
+  assert.equal((await saldo(karen)).saldo, -5);
+  assert.equal((await vender(karen, [p({ desconto_pct: 12 })])).status_comercial, 'rascunho', 'a alçada de sempre continua valendo');
+  const fx = Com.REGRAS_PADRAO.comissao.faixas;
+  assert.equal(Com.calcularComissao(83500, fx).valor, 1252.5);
+  assert.equal(Com.calcularComissao(79999, fx, true).valor, 224.99); assert.equal(Com.calcularComissao(80001, fx, true).valor, 225.02);
+});
 
 test('três preços: 105, 100, 98, 95, 92 e 90 geram +10, +5, +3, 0, -3 e -5', async () => {
   const { env, jow, karen, vender, p, saldo } = await base();

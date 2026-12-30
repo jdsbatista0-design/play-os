@@ -11,13 +11,13 @@ export const CATEGORIAS_FLEX = {
 };
 export const REGRAS_PADRAO = {
   flex: {
-    ligado: true, validade_dias: 90, margem_minima_pct: 20, acrescimo_max_pct: 10, credito_apos_pagamento: true,
+    ligado: true, simulacao: true, validade_dias: 90, margem_minima_pct: 20, acrescimo_max_pct: 10, credito_apos_pagamento: true,
     categorias: {
       gas: { gera: 2, max: 5 }, latex: { gera: 5, max: 10 }, metalizado: { gera: 5, max: 10 }, bubble: { gera: 5, max: 10 }, acessorio: { gera: 5, max: 10 },
       arranjo: { gera: 5, max: 10 }, decoracao: { gera: 5, max: 10 }, servico: { gera: 0, max: 0 }, frete: { gera: 0, max: 0 },
     },
   },
-  comissao: { faixas: [{ de: 50000, pct: 0.5 }, { de: 65000, pct: 1 }, { de: 80000, pct: 1.5 }, { de: 100000, pct: 2 }, { de: 150000, pct: 2.5 }] },
+  comissao: { progressiva: false, faixas: [{ de: 50000, pct: 0.5 }, { de: 65000, pct: 1 }, { de: 80000, pct: 1.5 }, { de: 100000, pct: 2 }, { de: 150000, pct: 2.5 }] },
   credito: { min_compras: 3, janela_meses: 6, fator_limite: 1, dias_recorrente: 14, dias_empresa: 28, bloqueia_atraso: true, bloqueia_diaria: true },
 };
 
@@ -49,14 +49,14 @@ export async function salvarRegras(env, u, b = {}) {
       cats[k] = { gera: numero(x.gera, 0, 50, `${nome}: FLEX gerado`), max: numero(x.max, 0, 60, `${nome}: desconto máximo`), especial: numero(x.especial ?? 0, 0, 60, `${nome}: desconto da tabela especial`) };
       if (cats[k].max < cats[k].gera) throw new Erro(400, `${nome}: o desconto máximo não pode ser menor que o FLEX gerado.`);
     }
-    novo.regras_flex = { ligado: Boolean(f.ligado), validade_dias: numero(f.validade_dias, 1, 730, 'Validade do saldo'), margem_minima_pct: numero(f.margem_minima_pct, 0, 90, 'Margem mínima'),
+    novo.regras_flex = { ligado: Boolean(f.ligado), simulacao: Boolean(f.simulacao), validade_dias: numero(f.validade_dias, 1, 730, 'Validade do saldo'), margem_minima_pct: numero(f.margem_minima_pct, 0, 90, 'Margem mínima'),
       acrescimo_max_pct: numero(f.acrescimo_max_pct, 0, 100, 'Acréscimo máximo'), credito_apos_pagamento: Boolean(f.credito_apos_pagamento), categorias: cats };
   }
   if (b.comissao) {
     const fx = (Array.isArray(b.comissao.faixas) ? b.comissao.faixas : []).map((x) => ({ de: numero(x.de, 0, 1e8, 'Faturamento da faixa'), pct: numero(x.pct, 0, 50, 'Comissão da faixa') })).sort((x, y) => x.de - y.de);
     if (!fx.length) throw new Erro(400, 'Informe ao menos uma faixa de comissão.');
     fx.forEach((x, i) => { if (i && (x.de === fx[i - 1].de || x.pct < fx[i - 1].pct)) throw new Erro(400, 'As faixas precisam subir: faturamento maior, comissão igual ou maior.'); });
-    novo.regras_comissao = { faixas: fx };
+    novo.regras_comissao = { progressiva: Boolean(b.comissao.progressiva ?? antes.comissao.progressiva), faixas: fx };
   }
   if (b.credito) {
     const c = { ...antes.credito, ...b.credito };
@@ -168,11 +168,13 @@ export async function ajusteManualFlex(env, u, b = {}) {
 }
 
 // ---------- comissão ----------
-export function calcularComissao(vendido, faixas) {
+// Padrão: a taxa da faixa vale sobre o mês inteiro. Progressiva: cada taxa vale só sobre a parte dentro da faixa.
+export function calcularComissao(vendido, faixas, progressiva = false) {
   let atual = null, proxima = null;
   for (const f of faixas) { if (vendido >= f.de) atual = f; else { proxima = f; break; } }
   const pct = atual?.pct || 0;
-  return { pct, valor: round2(vendido * pct / 100), proxima: proxima ? { de: proxima.de, pct: proxima.pct, falta: round2(proxima.de - vendido) } : null };
+  const valor = progressiva ? faixas.reduce((s, f, i) => s + Math.max(0, Math.min(vendido, faixas[i + 1]?.de ?? Infinity) - f.de) * f.pct / 100, 0) : vendido * pct / 100;
+  return { pct, valor: round2(valor), proxima: proxima ? { de: proxima.de, pct: proxima.pct, falta: round2(proxima.de - vendido) } : null };
 }
 
 // Minha carteira comercial: cada vendedora vê a sua; a gestão vê todas.
@@ -188,12 +190,12 @@ export async function carteiraComercial(env, u, q = new URLSearchParams()) {
       SELECT COUNT(*) pedidos, COALESCE(SUM(v.total),0) vendido, COALESCE(SUM(v.subtotal_tabela),0) tabela,
         COALESCE(SUM((SELECT COALESCE(SUM(pg.valor),0) FROM venda_pagamentos pg WHERE pg.venda_id = v.id AND pg.status = 'confirmado')),0) recebido
       FROM vendas v WHERE v.status_comercial = 'confirmado' AND v.vendedor_id = ? AND substr(date(COALESCE(v.confirmado_em, v.criado_em), '-3 hours'),1,7) = ?`).bind(p.id, mes).first();
-    const c = calcularComissao(Number(v.vendido), comissao.faixas), f = await saldoFlex(env, p.id);
+    const c = calcularComissao(Number(v.vendido), comissao.faixas, comissao.progressiva), f = await saldoFlex(env, p.id);
     itens.push({ vendedor_id: p.id, nome: p.nome, pedidos: v.pedidos, faturamento: round2(v.vendido), recebido: round2(v.recebido),
       desconto_medio_pct: Number(v.tabela) > 0 ? round2((1 - Number(v.vendido) / Number(v.tabela)) * 100) : 0,
-      comissao_pct: c.pct, comissao_prevista: c.valor, comissao_recebida: round2(Math.min(Number(v.recebido), Number(v.vendido)) * c.pct / 100), proxima_faixa: c.proxima, flex: f });
+      comissao_pct: c.pct, comissao_prevista: c.valor, comissao_recebida: Number(v.vendido) > 0 ? round2(c.valor * Math.min(1, Number(v.recebido) / Number(v.vendido))) : 0, proxima_faixa: c.proxima, flex: f });
   }
-  return { mes, itens, faixas: comissao.faixas, flex_ligado: flex.ligado, validade_dias: flex.validade_dias };
+  return { mes, itens, faixas: comissao.faixas, flex_ligado: flex.ligado, simulacao: flex.simulacao, validade_dias: flex.validade_dias };
 }
 export async function extratoFlex(env, u, vendedorId) {
   const id = Number(vendedorId) || u.id;
@@ -315,6 +317,10 @@ export async function indicadores(env, u, q = new URLSearchParams()) {
   const mixRows = (await env.DB.prepare(`
     SELECT v.cliente_id, COALESCE(i.flex_categoria, i.tipo) cat, SUM(i.total) s FROM venda_itens i JOIN vendas v ON v.id = i.venda_id JOIN clientes c ON c.id = v.cliente_id
     WHERE v.status_comercial = 'confirmado' AND i.status = 'ativo' AND date(COALESCE(v.confirmado_em, v.criado_em),'-3 hours') >= ? AND (? IS NULL OR c.vendedor_id = ?) GROUP BY 1, 2`).bind(d90, alvo, alvo).all()).results || [];
+  const frentes = (await env.DB.prepare(`
+    SELECT CASE WHEN i.tipo = 'balao_cheio' OR i.flex_categoria = 'arranjo' OR i.tipo = 'personalizacao' THEN 'Presentes e balões cheios' WHEN i.tipo IN ('decoracao','montagem') THEN 'Decorações e eventos' WHEN i.tipo = 'gas' THEN 'Gás em cilindros' WHEN i.tipo = 'produto' THEN 'Balões vazios e acessórios' ELSE 'Entrega e serviços' END frente,
+      SUM(i.total) valor, SUM(i.custo_previsto) custo, COUNT(DISTINCT v.id) pedidos FROM venda_itens i JOIN vendas v ON v.id = i.venda_id JOIN clientes c ON c.id = v.cliente_id
+    WHERE v.status_comercial = 'confirmado' AND i.status = 'ativo' AND substr(date(COALESCE(v.confirmado_em, v.criado_em),'-3 hours'),1,7) = ? AND (? IS NULL OR c.vendedor_id = ?) GROUP BY 1 ORDER BY 2 DESC`).bind(mes, alvo, alvo).all()).results || [];
   const mix = {}, porCliente = new Map();
   for (const m of mixRows) { mix[m.cat] = round2((mix[m.cat] || 0) + m.s); (porCliente.get(m.cliente_id) || porCliente.set(m.cliente_id, new Set()).get(m.cliente_id)).add(m.cat); }
   const pro = rows.filter((r) => r.tipo !== 'consumidor');
@@ -327,6 +333,7 @@ export async function indicadores(env, u, q = new URLSearchParams()) {
       margem_pct: pode(u, 'ver_custos') && r.s90 > 0 ? round2((1 - r.custo90 / r.s90) * 100) : undefined, so_gas: (porCliente.get(r.id)?.size === 1 && porCliente.get(r.id).has('gas')) || false };
   });
   return {
+    frentes: frentes.map((f) => ({ frente: f.frente, valor: round2(f.valor), pedidos: f.pedidos, ...(pode(u, 'ver_custos') ? { margem_pct: f.valor > 0 ? round2((1 - f.custo / f.valor) * 100) : null } : {}) })),
     base_ativa: ativos.length, positivados_mes: rows.filter((r) => r.no_mes > 0).length, compra_media_mensal: ativos.length ? round2(soma90 / 3 / ativos.length) : 0,
     ticket_medio: round2(soma90 / Math.max(1, rows.reduce((s, r) => s + r.pedidos90, 0))), perda_pct: eram.length ? round2(sumiram.length / eram.length * 100) : null, perdidos: sumiram.map((r) => ({ id: r.id, nome: r.nome, ultima: r.ultima, comprava_mes: round2(r.ant90 / 3) })).sort((a, b) => b.comprava_mes - a.comprava_mes).slice(0, 50),
     novos_recorrentes: pro.filter((r) => r.primeira >= d90 && r.pedidos90 >= 2).length, em_queda: abc.filter((c) => c.variacao_pct != null && c.variacao_pct <= -30).length,
