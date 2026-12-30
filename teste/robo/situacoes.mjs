@@ -72,7 +72,7 @@ export async function criarSituacoes(env, us) {
     await rota(x); await run(`UPDATE cilindros SET localizacao = 'em_transporte', situacao_com = 'aguardando_retirada' WHERE id = ?`, x.volta.id);
     criadas.push({ nome: `${x.nome} (2)`, id: await env.DB.prepare(`SELECT parada_id FROM ordens_servico WHERE id = ?`).bind(os).first('parada_id'), os, cli: x.cli, volta: x.volta });
   }
-  { const x = await nova('ANTIGA retirada ja recebida', { tipo: 'retirada' }); await rota(x); await run(`UPDATE cilindros SET localizacao = 'na_play', situacao_com = 'disponivel', condicao_op = 'vazio', cliente_id = NULL WHERE id = ?`, x.volta.id); }
+  { const x = await nova('ANTIGA retirada ja recebida', { tipo: 'retirada' }); await rota(x); await run(`UPDATE cilindros SET localizacao = 'na_play', situacao_com = 'disponivel', condicao_op = 'vazio', local = 'loja', gas = 'vazio', cliente_id = NULL WHERE id = ?`, x.volta.id); }
   { const x = await nova('ANTIGA retirada sem cilindro', { tipo: 'retirada' }); await run(`UPDATE rotas_paradas SET cilindro_recolha_id = NULL WHERE id = ?`, x.id); }
   { const x = await nova('ANTIGA sem tamanho'); await run(`UPDATE rotas_paradas SET capacidade_solicitada = NULL WHERE id = ?`, x.id); }
   { const x = await nova('contrato vencido', { separado: true, contrato: 'assinado' }); await run(`UPDATE contratos SET data_devolucao = date('now','-10 days') WHERE id = (SELECT contrato_id FROM rotas_paradas WHERE id = ?)`, x.id); }

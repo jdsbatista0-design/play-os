@@ -5776,7 +5776,7 @@ async function abrirModalNovoCliente(id = null, onSalvo = null) {
       </div>
       <div class="grid g2">
         <div class="field"><label>Representante (opcional)</label><input class="input" name="representante" value="${esc(c.representante || '')}" placeholder="Quem retira ou assina o contrato"></div>
-        <div class="field"><label>Tipo de cliente</label><select class="input" name="tipo">${[['consumidor', 'Cliente final'], ['decoradora', 'Decorador(a)'], ['revenda', 'Loja de festas'], ['empresa', 'Empresa']].map(([k, t]) => `<option value="${k}" ${(c.tipo || 'consumidor') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+        <div class="field"><label>Tipo de cliente *</label><select class="input" name="tipo" required>${c.tipo ? '' : '<option value="">Selecione</option>'}${[['consumidor', 'Cliente final'], ['decoradora', 'Decorador(a)'], ['revenda', 'Loja de festas'], ['empresa', 'Empresa']].map(([k, t]) => `<option value="${k}" ${c.tipo === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
         <div class="field"><label>Regime de cilindros</label>
           <select class="input" name="regime_cilindros" ${!podeTrocaLivre && c.regime_cilindros === 'troca_livre' ? 'disabled' : ''}>
             <option value="comodato" ${c.regime_cilindros === 'comodato' ? 'selected' : ''}>Comodato com prazo</option>

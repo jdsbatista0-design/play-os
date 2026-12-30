@@ -27,7 +27,7 @@ for (const [id, nome, perfil, funcao] of [[1, 'Jow', 'gestao', 'gestao'], [2, 'W
   us[funcao] = { id, nome, perfil, funcao, gestao: perfil === 'gestao' };
 }
 const base = { whatsapp: '41988881234', rua: 'Rua XV', numero: '10', bairro: 'Centro', cidade: 'Curitiba', estado: 'PR', cep: '80000-000', pais: 'Brasil' };
-const cliente = async (nome, documento, extra = {}) => { const r = await Cli.salvarClienteCustodia(env, us.gestao, null, { nome, documento, ...base, ...extra }); return r.id || r.cliente?.id; };
+const cliente = async (nome, documento, extra = {}) => { const r = await Cli.salvarClienteCustodia(env, us.gestao, null, { nome, documento, ...base, whatsapp: `419${documento.slice(0, 8)}`, ...extra }); return r.id || r.cliente?.id; };
 for (let i = 0; i < 9; i++) await Cil.criar(env, us.gestao, { codigo: `PZ-${i}`, tipo: 'G', condicao_op: 'cheio', motivo: 'Estoque' });
 const livreAgora = async () => (await um(`SELECT codigo FROM cilindros WHERE localizacao='na_play' AND condicao_op='cheio' AND situacao_com='disponivel' ORDER BY id LIMIT 1`)).codigo;
 const prova = { recebedor: 'Maria', assinatura: ASSINATURA };
