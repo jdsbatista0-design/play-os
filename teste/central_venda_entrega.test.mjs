@@ -100,6 +100,18 @@ test('gás do pedido à saída: contrato nasce na separação, um por prazo, e s
   assert.deepEqual(com.map((x) => [x.regime, x.dias_livres >= 30]), [['comodato', true], ['comodato', true], ['troca_livre', true]]);
 });
 
+test('entrega na rua: a assinatura do cliente, sem ninguém logado, põe o cilindro na rota do motorista', async () => {
+  const { env, jow, karen, alvaro, cli } = await base();
+  await env.DB.prepare(`UPDATE cilindro_tipos SET preco_final = 400, preco_especial = 350`).run();
+  const cod = (await (await import('../src/cilindros.js')).criar(env, jow, { tipo: 'G', condicao_op: 'cheio', motivo: 'Inicial' })).criados[0];
+  const { hojeBR } = await import('../src/regras.js');
+  const v = await Vnd.criarVenda(env, karen, { cliente_id: cli.id, chave_idempotencia: 'r1', itens: [{ tipo: 'gas', capacidade: 'G', prazo: 'longo', quantidade: 1 }], entrega: { modo: 'entrega_play', data: hojeBR() } });
+  await Tar.agir(env, alvaro, v.tarefas.find((t) => t.setor === 'separacao').id, { acao: 'concluir', cilindros: [{ venda_item_id: v.itens[0].id, codigo: cod }] });
+  await assinar(env, (await Tar.contratoDoPedido(env, karen, v.id)).contrato.token, { nome: 'Loja', aceito: true, aceite_entrega_tecnica: true });
+  const p = (await env.DB.prepare(`SELECT r.status, r.prazo, r.prazo_dias, c.codigo FROM rotas_paradas r JOIN cilindros c ON c.id = r.cilindro_entrega_id WHERE r.venda_id = ?`).bind(v.id).all()).results;
+  assert.deepEqual(p.map((x) => [x.status, x.prazo, x.prazo_dias, x.codigo]), [['programado', 'longo', 30, cod]]);
+});
+
 test('cliente que já assinou contrato de outro cilindro assina o novo; pedido cancelado cancela o contrato', async () => {
   const { env, jow, karen, alvaro, cli } = await base();
   await env.DB.prepare(`UPDATE cilindro_tipos SET preco_final = 400, preco_especial = 350`).run();

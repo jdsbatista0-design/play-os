@@ -187,6 +187,7 @@ export async function agir(env, u, id, b = {}) {
   }
   await registrar(env, u.id, `tarefa_${acao}`, `tarefa #${t.id}`, `${t.titulo}${motivo ? ` · ${motivo}` : ''}`);
   if (acao === 'concluir') await aposConcluir(env, u, t, extras.detalhe);
+  if (acao === 'retomar' && t.setor === 'expedicao' && t.venda_id) await liberarExpedicao(env, u, { ...t, detalhe_json: json(extras.detalhe) });
   return detalheTarefa(env, u, t.id);
 }
 
@@ -362,7 +363,14 @@ export async function destravarVenda(env, u, vendaId) {
     }
   }
   for (const x of liberadas) {
-    if (x.setor === 'expedicao') await liberarExpedicao(env, u, x);
+    if (x.setor !== 'expedicao') continue;
+    // A assinatura do cliente destrava sem ninguém logado: a saída entra em nome da vendedora do pedido.
+    const quem = u?.id ? u : await env.DB.prepare(`SELECT us.* FROM vendas v JOIN usuarios us ON us.id = COALESCE(v.vendedor_id, v.criado_por) WHERE v.id = ?`).bind(vendaId).first();
+    try { await liberarExpedicao(env, quem, x); } catch (e) {
+      // Nunca fica pronta sem estar na rota: a tarefa mostra o motivo e Retomar tenta de novo.
+      await env.DB.prepare(`UPDATE tarefas SET status = 'aguardando', aguardando_motivo = ? WHERE id = ?`).bind(`Não entrou na rota: ${e.message}`, x.id).run();
+      await registrar(env, quem?.id || null, 'expedicao_nao_liberada', `tarefa #${x.id}`, e.message);
+    }
   }
   const { recalcularStatus } = await import('./vendas.js');
   await recalcularStatus(env, vendaId, u?.id || null);

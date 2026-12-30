@@ -1645,7 +1645,7 @@ function cardTarefa(t, coord) {
   const itens = (t.detalhe?.itens || []).map((i) => `<div class="small">• ${esc(i.descricao)}${i.quantidade ? ` × ${i.quantidade}` : ''}${i.config?.texto ? ` · texto: <b>“${esc(i.config.texto)}”</b>` : ''}${i.config?.fonte ? ` · fonte ${esc(i.config.fonte)}` : ''}${i.config?.cor ? ` · ${esc(i.config.cor)}` : ''}</div>`).join('');
   const b = [];
   if (t.pode_agir) {
-    if (t.setor !== 'contrato' && ['pendente', 'pausada'].includes(t.status)) b.push(`<button class="btn xs pri" onclick="acaoTarefa(${t.id},'iniciar')">Iniciar</button>`);
+    if (t.setor !== 'contrato' && ['pendente', 'pausada'].includes(t.status)) b.push(`<button class="btn xs" onclick="acaoTarefa(${t.id},'iniciar')">Iniciar</button>`);
     if (t.status === 'em_andamento') b.push(`<button class="btn xs" onclick="acaoTarefa(${t.id},'pausar')">Pausar</button>`);
     if (t.status === 'aguardando') b.push(`<button class="btn xs" onclick="acaoTarefa(${t.id},'retomar')">Retomar</button>`);
     if (t.setor === 'contrato' && ['pendente', 'em_andamento', 'pausada'].includes(t.status)) b.push(`<button class="btn xs pri" onclick="abrirContratoPedido(${t.venda_id})">Enviar para assinar</button>`);

@@ -34,6 +34,10 @@ export async function criarVendas(env) {
   const rua = await vende(K, loja, [met()], { entrega: { modo: 'entrega_play', data: H } }); await conclui(rua, 'separacao');
   const pronto = await vende(K, pessoa, [lat()], pix(10)); await conclui(pronto, 'separacao'); await conclui(pronto, 'expedicao', K);
   const canc = await vende(K, loja, [lat()]); await conclui(canc, 'separacao'); await Vnd.cancelarVenda(env, K, canc.id, { motivo: 'Cliente desistiu' });
+  const dec = await env.DB.prepare(`SELECT codigo FROM catalogo_modelos WHERE ativo = 1 AND itens_json LIKE '%codigo_sku%' LIMIT 1`).first('codigo') || 'DEC-234';
+  const arco = await vende(K, pessoa, [{ tipo: 'decoracao', referencia: dec, quantidade: 1, config: { texto: 'Lia 5 anos' } }], { entrega: { modo: 'entrega_play', data: H } });
+  await vende(K, pessoa, [{ tipo: 'decoracao', referencia: dec, quantidade: 1 }]).then((v) => conclui(v, 'separacao'));
+  await conclui(arco, 'separacao');
   await Com.pedirTabelaEspecial(env, K, loja, { provas: [{ tipo: 'fachada', ref: 'foto na pasta' }, { tipo: 'rede', ref: '@alegria' }] });
   await Crm.criarOportunidade(env, K, { lead_nome: 'Buffet Novo', lead_telefone: '41977776666', proxima_acao: 'Ligar', proxima_acao_em: H });
   await Crm.salvarMeta(env, G, { mes: H.slice(0, 7), valor: 80000, usuario_id: K.id });
