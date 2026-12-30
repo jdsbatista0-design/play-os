@@ -171,3 +171,13 @@ Pedido do Jow: "pensa no negócio e como melhorar os fluxos, fluido, seguro e f�
 - O motorista conclui a troca sem ler manômetro; o estoque mede quando o cilindro chega.
 - Botão só aparece para quem pode usar e quando a ação é possível. Coordenação e vendas acompanham a produção, sem mover etapa.
 - Antes de publicar: `npm test` (inclui `teste/sem_beco_sem_saida.test.mjs`) e, em mudança de fluxo, o robô de cliques em `teste/robo/`.
+
+## 20. Prazo do comodato por cilindro (30/12/2026)
+
+- O cilindro é sempre **empréstimo gratuito** (comodato). O cliente paga o gás. Não existe aluguel.
+- O prazo é de **cada cilindro**, não do cliente. No mesmo pedido cabem: **5 dias** (evento), **30 dias** e **troca livre**. Os dias ficam na Central de Pricing.
+- Cada prazo tem o seu contrato. Dois cilindros com o mesmo prazo, no mesmo pedido, dividem um contrato.
+- Troca livre: sem diária; contrato vale 365 dias. Só para cliente liberado pela gestão.
+- 30 dias: decorador, loja de festas ou empresa. Para cliente final, só a gestão.
+- O prazo muda na ficha da OS até a assinatura. Depois da entrega, só prorrogação aprovada pela gestão.
+- Todo teste roda também no banco igual ao da produção (`npm test`), porque ele recusa dados que o banco de teste aceitava.

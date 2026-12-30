@@ -2,8 +2,8 @@ import { migrarV38 } from './esquema_v38.js';
 // Esquema do banco D1 do Play OS — v20 (Gestão à Vista, Controle Real de Gás e Blindagem de Custódia).
 // 100% independente de ERP/Olist · Migrações estritamente aditivas (nunca apaga tabelas ou dados existentes).
 
-// v40 = v39 do main (publicada em 29/12) + migração aditiva da reestruturação (esquema_v38.js).
-const VERSAO = '40';
+// v40 = prazo do comodato por cilindro (main). v41 = v40 + migração aditiva da reestruturação (esquema_v38.js).
+const VERSAO = '41';
 
 const SQL = `
 CREATE TABLE IF NOT EXISTS meta (chave TEXT PRIMARY KEY, valor TEXT);
@@ -631,6 +631,7 @@ Pedido: {pedido}.
 
 const PARAMETROS_PADRAO = {
   dias_livres: '5',
+  prazo_longo_dias: '30',
   diaria: '100', // decisão do Jow em 28/12/2026 (antes R$ 30); a gestão ajusta no Pricing
   custo_m3: '165',
   aviso_teste_dias: '90',
@@ -776,6 +777,9 @@ export async function garantirEsquema(env) {
     ['hora_programada', 'TEXT'],
     ['ordem_rota', 'INTEGER NOT NULL DEFAULT 0'],
     ['regulador', 'INTEGER NOT NULL DEFAULT 1'],
+    // Prazo do comodato combinado para ESTE cilindro: padrao, longo ou livre (vazio = OS antiga, vale a regra do cliente)
+    ['prazo', 'TEXT'],
+    ['prazo_dias', 'INTEGER'],
   ]);
   try {
     await db.prepare(`

@@ -588,10 +588,15 @@ export async function salvarParametrosPricing(env, u, b = {}) {
     if (b.dias_livres === '' || b.dias_livres === null || !Number.isInteger(v) || v < 0 || v > 60) throw new Erro(400, 'Informe os dias livres (0 a 60).');
     ops.push(env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES ('dias_livres', ?)`).bind(String(v)));
   }
+  if (b.prazo_longo_dias !== undefined) {
+    const v = Number(b.prazo_longo_dias);
+    if (!Number.isInteger(v) || v < 1 || v > 180) throw new Erro(400, 'Informe o prazo longo do comodato (1 a 180 dias).');
+    ops.push(env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES ('prazo_longo_dias', ?)`).bind(String(v)));
+  }
   if (!ops.length) throw new Erro(400, 'Nenhum parâmetro informado.');
   await env.DB.batch(ops);
   limparCacheParams(env);
-  const mudou = Object.keys(b).filter((k) => ['custo_m3', 'custo_insumo_balao', 'diaria', 'dias_livres', 'reposicao_cilindro', 'reposicao_regulador'].includes(k) && String(antes[k] ?? '') !== String(b[k])).map((k) => `${k}: ${antes[k] ?? '—'} → ${b[k]}`);
+  const mudou = Object.keys(b).filter((k) => ['custo_m3', 'custo_insumo_balao', 'diaria', 'dias_livres', 'prazo_longo_dias', 'reposicao_cilindro', 'reposicao_regulador'].includes(k) && String(antes[k] ?? '') !== String(b[k])).map((k) => `${k}: ${antes[k] ?? '—'} → ${b[k]}`);
   await registrar(env, u.id, 'pricing_parametros', 'motor', mudou.join(' · ') || 'sem mudança');
   return { ok: true };
 }
@@ -2129,6 +2134,7 @@ export async function abrirOSUnificada(env, u, b = {}, ctx = {}) {
       hora_programada: horaEntrega,
       motorista_id: b.motorista_id || null,
       capacidade_solicitada: b.capacidade_solicitada || null,
+      prazo: b.prazo || null,
       cilindro_entrega: b.cilindro_entrega || b.cilindro_entrega_codigo || b.cilindro_entrega_id || null,
       cilindro_recolha: b.cilindro_recolha || b.cilindro_recolha_codigo || b.cilindro_recolha_id || null,
       contrato_id: b.contrato_id || null,

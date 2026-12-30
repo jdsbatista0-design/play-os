@@ -198,7 +198,7 @@ async function linhasOS(env, onde, vals = []) {
   return (await env.DB.prepare(`
     SELECT o.id, o.numero, o.tipo, o.canal, o.status, o.escopo, o.pedido_gestor, o.cliente_id, o.parada_id, o.aberta_em, o.concluida_em, o.cancelada_em, o.motivo_cancelamento,
       o.modalidade_expedicao, o.decoracao_resumo, COALESCE(o.obs, rp.obs) obs, cl.nome cliente_nome, COALESCE(cl.whatsapp, cl.telefone) telefone, ua.nome aberta_por_nome, uc.nome concluida_por_nome,
-      rp.status parada_status, rp.modalidade, rp.data_programada, rp.hora_programada, rp.ocorrencia, rp.saiu_em, rp.capacidade_solicitada, rp.evidencia,
+      rp.status parada_status, rp.modalidade, rp.data_programada, rp.hora_programada, rp.ocorrencia, rp.saiu_em, rp.capacidade_solicitada, rp.prazo, rp.prazo_dias, rp.cilindro_entrega_id, rp.evidencia,
       ce.codigo cil_entrega, ce.propriedade cil_propriedade, ce.localizacao cil_local, cr.codigo cil_retorno, ct.id contrato_id, ct.codigo contrato_codigo, ct.enviado_em contrato_enviado_em, ${sqlContratoDaSaida('rp')},
       opd.id producao_id, opd.status_separacao, opd.status_personalizacao, opd.status_montagem, opd.pendencia_motivo, opd.separado_em, opd.personalizado_em, opd.montado_em
     FROM ordens_servico o

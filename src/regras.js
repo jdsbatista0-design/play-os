@@ -52,6 +52,11 @@ export function validarCpfCnpj(doc) {
   return false;
 }
 
+// Prazo do comodato por cilindro. Sempre empréstimo gratuito; muda só o tempo que o cliente pode ficar.
+export const PRAZOS_COMODATO = ['padrao', 'longo', 'livre'];
+export const DIAS_TROCA_LIVRE = 365; // validade do contrato; na troca livre não corre diária
+export const diasDoPrazo = (prazo, p) => (prazo === 'livre' ? DIAS_TROCA_LIVRE : prazo === 'longo' ? (Number(p.prazo_longo_dias) || 30) : Number(p.dias_livres ?? 5));
+
 // Comodato: o cliente tem `dias_livres` dias corridos depois do dia da entrega,
 // mais os dias de prorrogação. Prazo que cai no sábado ou domingo passa para segunda.
 export function prazoComodato(c) {

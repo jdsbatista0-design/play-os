@@ -463,6 +463,7 @@ async function referencias(env) {
   return {
     tamanhos: tiposRes.results,
     dias_livres: num(p.dias_livres ?? 5),
+    prazo_longo_dias: num(p.prazo_longo_dias ?? 30) || 30,
     diaria: num(p.diaria ?? 30),
     reposicao_cilindro: num(p.reposicao_cilindro ?? 2500),
     reposicao_regulador: num(p.reposicao_regulador ?? 500),
@@ -556,7 +557,7 @@ async function trocarSenha(env, u, b) {
 }
 
 const NUMERICOS = [
-  'dias_livres', 'diaria', 'aviso_teste_dias', 'custo_m3', 'sla_entrega_horas', 'sla_retirada_horas',
+  'dias_livres', 'prazo_longo_dias', 'diaria', 'aviso_teste_dias', 'custo_m3', 'sla_entrega_horas', 'sla_retirada_horas',
   'decor_perda_pct', 'decor_valor_hora', 'decor_bloco_min', 'decor_margem_pct', 'decor_arredondar', 'decor_validade_dias',
 ];
 async function salvarParametros(env, u, b) {
