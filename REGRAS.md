@@ -182,3 +182,14 @@ Pedido do Jow: "pensa no negócio e como melhorar os fluxos, fluido, seguro e f�
 - 30 dias: decorador, loja de festas ou empresa. Para cliente final, só a gestão.
 - O prazo muda na ficha da OS até a assinatura. Depois da entrega, só prorrogação aprovada pela gestão.
 - Todo teste roda também no banco igual ao da produção (`npm test`), porque ele recusa dados que o banco de teste aceitava.
+
+## 21. Política comercial (30/12/2026 · construída, aguarda publicação aprovada pelo Jow)
+
+- **FLEX**: cada produto tem preço de tabela, referência e mínimo. O pedido lança preço vendido menos referência na carteira de quem vendeu. Começa em zero, vale 90 dias, usa primeiro o crédito mais antigo, não vira dinheiro e não passa de uma vendedora para outra. Venda feita pela gestão não mexe na carteira de ninguém.
+- Abaixo do mínimo, ou sem saldo, o desconto vai para a gestão aprovar. O crédito libera quando o cliente paga. Cancelou, estorna.
+- **Simulação**: nasce ligada. Registra o extrato, mas não barra desconto. A gestão desliga em Pricing › Regras comerciais.
+- **Comissão**: faixa sobre o faturamento do mês inteiro. A forma progressiva é uma opção da gestão.
+- **Crédito**: cliente novo paga à vista. Com 3 compras pagas em 6 meses, até 14 dias e limite igual à média mensal. Prazo maior, só definido pela gestão. Atraso ou diária em aberto bloqueia.
+- **Tabela especial**: CNPJ do ramo ou 3 notas de compra; sem eles, duas das outras comprovações. A gestão aprova. Vale 12 meses e volta para a final após 90 dias sem compra.
+- **Contrato no pedido**: nasce quando o estoque escolhe o cilindro, um por prazo. A saída só libera com todos assinados.
+- **Reajuste em massa**: sempre com antes e depois, motivo registrado e opção de desfazer.

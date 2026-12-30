@@ -14,10 +14,19 @@ export function categoriaDoNome(nome = '') {
 const CATEGORIAS = { latex: 'Látex', metalizado: 'Metalizados', bubble: 'Bubble e bolhas', balao: 'Outros balões', acessorio: 'Acessórios', gas: 'Gás hélio', servico: 'Locação e serviços' };
 const semAcento = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
+// A lista fica um minuto na memória: a busca da vendedora não relê 6 mil linhas do banco a cada palavra.
+const cache = new WeakMap();
+async function listaGestor(env, fresca = false) {
+  const c = cache.get(env.DB);
+  if (!fresca && c && Date.now() - c.em < 60000) return c.linhas;
+  const linhas = (await env.DB.prepare(`SELECT codigo, nome, unidade, custo, preco, saldo, marca, gtin, localizacao FROM gestor_itens`).all()).results || [];
+  cache.set(env.DB, { em: Date.now(), linhas });
+  return linhas;
+}
 // Busca por palavras em qualquer ordem, sem depender de acento. O volume (6 mil itens) cabe numa leitura.
-async function filtrar(env, f = {}) {
+async function filtrar(env, f = {}, fresca = true) {
   const palavras = semAcento(f.q).split(/\s+/).filter(Boolean);
-  const rows = (await env.DB.prepare(`SELECT codigo, nome, unidade, custo, preco, saldo, marca, gtin, localizacao FROM gestor_itens`).all()).results || [];
+  const rows = await listaGestor(env, fresca);
   return rows.map((r) => ({ ...r, categoria: categoriaDoNome(r.nome), preco: num(r.preco), custo: num(r.custo), saldo: num(r.saldo) })).filter((r) => {
     if (f.categoria && r.categoria !== f.categoria) return false;
     if (f.marca && semAcento(r.marca) !== semAcento(f.marca)) return false;
@@ -33,7 +42,7 @@ export async function buscarProdutos(env, u, q) {
   if (!pode(u, 'vendas_criar') && !pode(u, 'vendas_ver') && !u?.gestao) throw new Erro(403, 'Sem permissão para consultar produtos.');
   const f = { q: q.get('q'), categoria: q.get('categoria'), com_saldo: q.get('com_saldo') === '1' };
   const custos = pode(u, 'ver_custos'), limite = Math.min(100, num(q.get('limite')) || 40);
-  const lista = (await filtrar(env, f)).filter((r) => r.categoria !== 'gas').sort((a, b) => (b.saldo > 0) - (a.saldo > 0) || a.nome.localeCompare(b.nome));
+  const lista = (await filtrar(env, f, false)).filter((r) => r.categoria !== 'gas').sort((a, b) => (b.saldo > 0) - (a.saldo > 0) || a.nome.localeCompare(b.nome));
   // Saldo do Play OS (já descontado o reservado) quando o material está no estoque; senão, o da lista do Gestor.
   const pagina = lista.slice(0, limite);
   if (pagina.length) {
@@ -90,6 +99,7 @@ export async function aplicarReajuste(env, u, b = {}) {
     env.DB.prepare(`INSERT INTO reajustes_preco (motivo, regra_json, itens_json, quantidade, usuario_id) VALUES (?,?,?,?,?)`).bind(motivo, JSON.stringify({ filtro: b.filtro, ajuste: b.ajuste }), JSON.stringify(itens.map((i) => [i.codigo, i.antes, i.depois])), itens.length, u.id),
     ...precosEmLote(env, pares),
   ]);
+  cache.delete(env.DB);
   await registrar(env, u.id, 'reajuste_em_massa', `${itens.length} produtos`, motivo);
   return { ok: true, id: res[0].meta.last_row_id, quantidade: itens.length };
 }
@@ -113,6 +123,7 @@ export async function desfazerReajuste(env, u, id) {
   const atual = new Map(((await env.DB.prepare(`SELECT codigo, preco FROM gestor_itens`).all()).results || []).map((x) => [x.codigo, num(x.preco)]));
   const itens = JSON.parse(r.itens_json), volta = itens.filter(([c, , dep]) => Math.abs((atual.get(c) ?? -1) - dep) < 0.005).map(([c, antes]) => [c, antes]);
   await env.DB.batch([env.DB.prepare(`UPDATE reajustes_preco SET desfeito_em = datetime('now'), desfeito_por = ? WHERE id = ?`).bind(u.id, r.id), ...precosEmLote(env, volta)]);
+  cache.delete(env.DB);
   await registrar(env, u.id, 'reajuste_desfeito', `lote #${r.id}`, `${volta.length} de ${itens.length} produtos voltaram`);
   return { ok: true, voltaram: volta.length, mantidos: itens.length - volta.length };
 }

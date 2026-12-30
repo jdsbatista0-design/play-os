@@ -110,6 +110,14 @@ test('entrega na rua: a assinatura do cliente, sem ninguém logado, põe o cilin
   await assinar(env, (await Tar.contratoDoPedido(env, karen, v.id)).contrato.token, { nome: 'Loja', aceito: true, aceite_entrega_tecnica: true });
   const p = (await env.DB.prepare(`SELECT r.status, r.prazo, r.prazo_dias, c.codigo FROM rotas_paradas r JOIN cilindros c ON c.id = r.cilindro_entrega_id WHERE r.venda_id = ?`).bind(v.id).all()).results;
   assert.deepEqual(p.map((x) => [x.status, x.prazo, x.prazo_dias, x.codigo]), [['programado', 'longo', 30, cod]]);
+  const Ops = await import('../src/operacoes.js'), { ASSINATURA } = await import('./apoio/contrato.mjs');
+  const pid = await env.DB.prepare(`SELECT id FROM rotas_paradas WHERE venda_id = ?`).bind(v.id).first('id');
+  const wagner = { ...(await env.DB.prepare(`SELECT * FROM usuarios WHERE funcao = 'motorista' LIMIT 1`).first()), gestao: false };
+  await Ops.atualizarParada(env, wagner, pid, { status: 'em_rota' });
+  await Ops.concluirParada(env, wagner, pid, { recebedor: 'Ana', recebedor_nome: 'Ana', assinatura_img: ASSINATURA, assinatura: ASSINATURA, idempotency_key: 'e1' });
+  const d = await Vnd.detalheVenda(env, jow, v.id);
+  assert.equal(d.status_logistico, 'entregue'); assert.equal(d.tarefas.find((t) => t.setor === 'expedicao').status, 'concluida');
+  assert.deepEqual({ ...(await env.DB.prepare(`SELECT regime, dias_livres FROM comodatos WHERE cliente_id = ?`).bind(cli.id).first()) }, { regime: 'comodato', dias_livres: 30 });
 });
 
 test('cliente que já assinou contrato de outro cilindro assina o novo; pedido cancelado cancela o contrato', async () => {
