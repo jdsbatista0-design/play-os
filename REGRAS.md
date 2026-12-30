@@ -174,6 +174,7 @@ Pedido do Jow: "pensa no negócio e como melhorar os fluxos, fluido, seguro e f�
 
 ## 20. Prazo do comodato por cilindro (30/12/2026)
 
+- Publicação aprovada pelo Jow em 30/12/2026, 01:50.
 - O cilindro é sempre **empréstimo gratuito** (comodato). O cliente paga o gás. Não existe aluguel.
 - O prazo é de **cada cilindro**, não do cliente. No mesmo pedido cabem: **5 dias** (evento), **30 dias** e **troca livre**. Os dias ficam na Central de Pricing.
 - Cada prazo tem o seu contrato. Dois cilindros com o mesmo prazo, no mesmo pedido, dividem um contrato.
