@@ -324,7 +324,7 @@ async function rotear(req, env) {
     ['POST', /^\/api\/contratos\/modelos\/(\d+)\/validar$/, (id) => Ctr.validarModeloJuridico(env, u, id)],
     ['GET', /^\/api\/contratos\/(\d+)\/provas$/, (id) => soGestao(u, () => Ctr.evidencias(env, u, id))],
     ['GET', /^\/api\/contratos\/(\d+)$/, (id) => comPerm(u, 'contratos', () => Ctr.detalhe(env, u, id), env, `contrato #${id}`)],
-    ['POST', /^\/api\/contratos\/(\d+)\/enviar$/, (id) => so(u, CLIENTES, () => Ctr.enviar(env, u, id, b, url.origin))],
+    ['POST', /^\/api\/contratos\/(\d+)\/enviar$/, (id) => (!b.canal || b.canal === 'whatsapp') && ['motorista', 'entrega'].includes(u.funcao) ? Ctr.enviar(env, u, id, { canal: 'whatsapp' }, url.origin) : so(u, CLIENTES, () => Ctr.enviar(env, u, id, b, url.origin))],
     ['POST', /^\/api\/contratos\/(\d+)\/renovar$/, (id) => so(u, ESTOQUE, () => Ctr.renovar(env, u, id, b, url.origin))],
     ['POST', /^\/api\/contratos\/(\d+)\/devolver-cilindro$/, (id) => Ctr.devolucaoParcialCilindro(env, u, id, b)],
     ['DELETE', /^\/api\/contratos\/(\d+)$/, (id) => Ctr.excluir(env, u, id)],

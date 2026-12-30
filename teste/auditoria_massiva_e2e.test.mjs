@@ -376,14 +376,14 @@ test('Auditoria 4: Fluxos E2E reais com estado (Catálogo → ORC → Produção
 
   // 2) Criar 2 contratos de comodato seguidos pro mesmo cliente (regressão do bug "Cris Balões não consegui criar outro")
   const ctr1 = await apiCall('POST', '/api/contratos', {
-    tipo: 'cilindro', cliente_id: cliId, data_retirada: '2026-12-24', data_devolucao: '2026-12-29',
+    tipo: 'cilindro', cliente_id: cliId, data_retirada: '2026-12-24', data_devolucao: '2099-12-29',
     cilindro_ids: cilCheioId ? [cilCheioId] : [], obs: 'Pedido Gestor G-9001',
   });
   assert.equal(ctr1.status, 200, `Falha contrato 1: ${ctr1.text}`);
   assert.ok(ctr1.json.contrato?.token, 'Contrato 1 deve ter token');
 
   const ctr2 = await apiCall('POST', '/api/contratos', {
-    tipo: 'cilindro', cliente_id: cliId, data_retirada: '2026-12-24', data_devolucao: '2026-12-30',
+    tipo: 'cilindro', cliente_id: cliId, data_retirada: '2026-12-24', data_devolucao: '2099-12-30',
     obs: 'Pedido Gestor G-9002',
   });
   assert.equal(ctr2.status, 200, `Falha contrato 2 pro mesmo cliente: ${ctr2.text}`);

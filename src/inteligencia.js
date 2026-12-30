@@ -42,10 +42,15 @@ export async function matrizCilindros(env, u, q) {
         LEFT JOIN contratos ct ON ct.id = c.contrato_ativo_id
         ORDER BY t.ordem, c.codigo
       `),
+      env.DB.prepare(`SELECT r.cilindro_entrega_id e, r.cilindro_recolha_id v, o.id, o.numero FROM rotas_paradas r JOIN ordens_servico o ON o.id = r.os_id
+        WHERE r.status NOT IN ('concluido','cancelado') AND (r.cilindro_entrega_id IS NOT NULL OR r.cilindro_recolha_id IS NOT NULL) ORDER BY r.id DESC`),
     ]),
   ]);
 
   const tipos = lote[0].results;
+  // Cilindro com OS aberta: a ação do cartão é abrir essa OS, nunca criar outra.
+  const osDoCilindro = new Map();
+  for (const o of lote[2].results) for (const id of [o.e, o.v]) if (id) osDoCilindro.set(id, { id: o.id, numero: o.numero });
   const hoje = hojeBR();
   const avisoDias = num(p.aviso_teste_dias || 90);
 
@@ -85,7 +90,9 @@ export async function matrizCilindros(env, u, q) {
     item.contratual_label = gv.contratual_label;
     item.pendencias = gv.pendencias;
     item.tem_pendencia = gv.tem_pendencia;
-    item.proxima_acao_gv = gv.proxima_acao;
+    item.os_aberta = osDoCilindro.get(c.id) || null;
+    item.proxima_acao_gv = item.os_aberta ? { acao: 'abrir_os', label: `Abrir ${item.os_aberta.numero}`, estilo: 'pri' }
+      : gv.etapa === 'em_retorno' ? { acao: 'receber', label: 'Receber e medir', estilo: 'pri' } : gv.proxima_acao;
     return item;
   });
 
@@ -164,7 +171,7 @@ export async function gestaoVista(env, u, q) {
         ce.codigo cil_entrega_codigo, ce.tipo cil_entrega_tipo,
         cr.codigo cil_recolha_codigo, cr.tipo cil_recolha_tipo,
         mot.nome motorista_nome,
-        ce.propriedade cil_entrega_propriedade, ct.codigo contrato_codigo, ${sqlContratoDaSaida('p')},
+        ce.propriedade cil_entrega_propriedade, ce.localizacao cil_entrega_local, ct.codigo contrato_codigo, ${sqlContratoDaSaida('p')},
         (SELECT n.id FROM notas_assinadas n WHERE n.parada_id = p.id) nota_id,
         (SELECT n.status FROM notas_assinadas n WHERE n.parada_id = p.id) nota_status
       FROM rotas_paradas p

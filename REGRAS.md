@@ -162,3 +162,12 @@ Pedido do Jow: "pensa no negócio e como melhorar os fluxos, fluido, seguro e f�
 - OS fora do prazo cobra **quem está com a etapa parada**, não sempre o motorista. Atraso em personalização ou montagem vai para a coordenação.
 - Vendas acompanha os pedidos sem depender da expedição e informa o cliente com mensagem pronta.
 - Cilindro que voltou no caminhão: o estoque informa só a leitura. Cilindro de parada ainda em rota não é oferecido como próximo.
+
+## 19. Nenhuma tela oferece o que o sistema recusa (29/12/2026)
+
+- **Toda OS aberta tem saída.** Dado antigo, incompleto ou duplicado também: a tela mostra o próximo passo e o sistema aceita esse passo.
+- Entrega que saiu sem cilindro registrado: ao separar, o cilindro é vinculado e a entrega **volta para a fila de saída**, para colher contrato e sair de novo.
+- Entrega que já saiu **com** cilindro: volta para a fila antes de trocar.
+- O motorista conclui a troca sem ler manômetro; o estoque mede quando o cilindro chega.
+- Botão só aparece para quem pode usar e quando a ação é possível. Coordenação e vendas acompanham a produção, sem mover etapa.
+- Antes de publicar: `npm test` (inclui `teste/sem_beco_sem_saida.test.mjs`) e, em mudança de fluxo, o robô de cliques em `teste/robo/`.

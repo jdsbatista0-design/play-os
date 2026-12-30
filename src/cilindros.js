@@ -88,8 +88,12 @@ export async function detalhe(env, u, codigo) {
   cilEnr.proxima_acao = proximaAcaoCilindro(cilEnr, hoje, num(p.aviso_teste_dias));
   const opsSeguras = u?.gestao ? operacoes : operacoes.map((o) => ({ ...o, preco_m3: null }));
   const inspSeguras = u?.gestao ? inspecoes : inspecoes.map((i) => ({ ...i, custo: null }));
+  // Pedido aberto com este cilindro: a ficha leva até ele, em vez de oferecer outra OS.
+  const osAberta = await db.prepare(`SELECT o.id, o.numero, cl.nome cliente_nome, r.status FROM rotas_paradas r JOIN ordens_servico o ON o.id = r.os_id LEFT JOIN clientes cl ON cl.id = r.cliente_id
+    WHERE (r.cilindro_entrega_id = ?1 OR r.cilindro_recolha_id = ?1) AND r.status NOT IN ('concluido','cancelado') ORDER BY r.id LIMIT 1`).bind(c.id).first();
   return {
     cilindro: cilEnr,
+    os_aberta: osAberta || null,
     comodato: comodato ? comodatoPublico({ ...comodato, ...sitCom }, u) : null,
     contrato_ativo: contratos.find((ct) => ct.papel === 'ativo' && !['arquivado', 'cancelado'].includes(ct.status)) || null,
     contratos,
