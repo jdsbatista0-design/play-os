@@ -316,6 +316,8 @@ async function rotear(req, env) {
     ['POST', /^\/api\/estoque\/itens$/, () => Est.salvarItem(env, u, null, b)],
     ['POST', /^\/api\/estoque\/itens\/(\d+)$/, (id) => Est.salvarItem(env, u, id, b)],
     ['GET', /^\/api\/estoque\/itens\/(\d+)\/extrato$/, (id) => Est.extrato(env, u, id, q)],
+    ['POST', /^\/api\/estoque\/importar-gestor$/, () => Est.importarDoGestor(env, u)],
+    ['GET', /^\/api\/estoque\/analise$/, () => Est.analise(env, u)],
     ['POST', /^\/api\/estoque\/importar-catalogo$/, () => Est.importarDoCatalogo(env, u)],
     ['POST', /^\/api\/estoque\/movimentos$/, () => Est.movimentar(env, u, b)],
     ['POST', /^\/api\/estoque\/movimentos\/(\d+)\/estornar$/, (id) => Est.estornar(env, u, id, b)],

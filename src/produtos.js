@@ -34,7 +34,13 @@ export async function buscarProdutos(env, u, q) {
   const f = { q: q.get('q'), categoria: q.get('categoria'), com_saldo: q.get('com_saldo') === '1' };
   const custos = pode(u, 'ver_custos'), limite = Math.min(100, num(q.get('limite')) || 40);
   const lista = (await filtrar(env, f)).filter((r) => r.categoria !== 'gas').sort((a, b) => (b.saldo > 0) - (a.saldo > 0) || a.nome.localeCompare(b.nome));
-  return { total: lista.length, itens: lista.slice(0, limite).map((r) => ({ codigo: r.codigo, nome: r.nome, unidade: r.unidade, marca: r.marca, localizacao: r.localizacao, preco: r.preco, saldo: r.saldo, categoria: r.categoria, categoria_nome: CATEGORIAS[r.categoria], ...(custos ? { custo: r.custo, margem_pct: margem(r.preco, r.custo) } : {}) })), categorias: CATEGORIAS };
+  // Saldo do Play OS (já descontado o reservado) quando o material está no estoque; senão, o da lista do Gestor.
+  const pagina = lista.slice(0, limite);
+  if (pagina.length) {
+    const e = new Map(((await env.DB.prepare(`SELECT sku, (saldo_unidades - reservado_unidades) / MAX(1, qtd_por_embalagem) s FROM estoque_itens WHERE ativo = 1 AND sistema_origem = 'gestor' AND sku IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(pagina.map((r) => r.codigo))).all()).results || []).map((x) => [x.sku, x.s]));
+    for (const r of pagina) if (e.has(r.codigo)) r.saldo = Math.floor(e.get(r.codigo) * 10) / 10;
+  }
+  return { total: lista.length, itens: pagina.map((r) => ({ codigo: r.codigo, nome: r.nome, unidade: r.unidade, marca: r.marca, localizacao: r.localizacao, preco: r.preco, saldo: r.saldo, categoria: r.categoria, categoria_nome: CATEGORIAS[r.categoria], ...(custos ? { custo: r.custo, margem_pct: margem(r.preco, r.custo) } : {}) })), categorias: CATEGORIAS };
 }
 export const produtoGestor = async (env, codigo) => {
   const r = await env.DB.prepare(`SELECT codigo, nome, unidade, custo, preco, saldo, marca FROM gestor_itens WHERE codigo = ?`).bind(String(codigo || '').trim()).first();

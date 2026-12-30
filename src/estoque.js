@@ -109,6 +109,56 @@ export async function importarDoCatalogo(env, u) {
   return { ok: true, criados: n };
 }
 
+// Gestão: traz os materiais e o saldo da lista do Gestor uma única vez. Quem já tem movimento no Play OS não muda.
+// Látex e outros produtos de pacote: o Gestor conta pacotes; aqui o saldo é em unidades.
+export async function importarDoGestor(env, u) {
+  if (!u?.gestao) throw new Erro(403, 'Só a gestão traz o saldo do Gestor.');
+  const { categoriaDoNome } = await import('./produtos.js');
+  const g = ((await env.DB.prepare(`SELECT g.*, p.pacote_qtd, p.categoria cat, p.cor, p.tamanho FROM gestor_itens g LEFT JOIN catalogo_produtos p ON p.codigo = g.codigo`).all()).results || []).map((r) => ({ ...r, categoria: r.cat || categoriaDoNome(r.nome) })).filter((r) => !['gas', 'servico'].includes(r.categoria));
+  if (!g.length) throw new Erro(400, 'A lista de produtos do Gestor ainda não foi trazida para o Play OS.');
+  const linhas = g.map((r) => { const e = Math.max(1, parseInt(String(r.pacote_qtd || '').replace(/[^\d]/g, ''), 10) || 1); return [r.codigo, r.nome || r.codigo, r.categoria, r.marca || null, r.cor || null, r.tamanho || null, e, r.localizacao || null, Math.max(0, num(r.minimo)) * e, Math.round(num(r.custo) / e * 10000) / 10000, Math.max(0, num(r.saldo)) * e, r.gtin || null]; });
+  const x = (n) => `json_extract(value,'$[${n}]')`;
+  let criados = 0, saldos = 0;
+  for (let i = 0; i < linhas.length; i += 1500) {
+    const j = JSON.stringify(linhas.slice(i, i + 1500));
+    const r = await env.DB.batch([
+      env.DB.prepare(`INSERT OR IGNORE INTO estoque_itens (sku, descricao, categoria, marca, cor, tamanho, unidade_compra, unidade_consumo, qtd_por_embalagem, localizacao, estoque_minimo, custo_unit, codigo_barras, sistema_origem)
+        SELECT ${x(0)}, ${x(1)}, ${x(2)}, ${x(3)}, ${x(4)}, ${x(5)}, CASE WHEN ${x(6)} > 1 THEN 'pct' ELSE 'un' END, 'un', ${x(6)}, ${x(7)}, ${x(8)}, ${x(9)}, ${x(11)}, 'gestor' FROM json_each(?)`).bind(j),
+      env.DB.prepare(`INSERT OR IGNORE INTO estoque_movimentos (item_id, tipo, unidades, origem, motivo, custo_unit, chave_idempotencia, usuario_id)
+        SELECT e.id, 'entrada', ${x(10)}, 'Gestor', 'Saldo inicial trazido do Gestor', ${x(9)}, 'carga-gestor-' || e.sku, ? FROM json_each(?) JOIN estoque_itens e ON e.sku = ${x(0)}
+        WHERE ${x(10)} > 0 AND NOT EXISTS (SELECT 1 FROM estoque_movimentos m WHERE m.item_id = e.id)`).bind(u.id, j),
+      env.DB.prepare(`UPDATE estoque_itens SET saldo_unidades = m.unidades, custo_unit = CASE WHEN estoque_itens.custo_unit > 0 THEN estoque_itens.custo_unit ELSE m.custo_unit END, atualizado_em = datetime('now') FROM estoque_movimentos m
+        WHERE m.item_id = estoque_itens.id AND m.chave_idempotencia = 'carga-gestor-' || estoque_itens.sku AND estoque_itens.saldo_unidades = 0 AND (SELECT COUNT(*) FROM estoque_movimentos y WHERE y.item_id = estoque_itens.id) = 1`),
+    ]);
+    criados += Number(r[0].meta?.changes || 0); saldos += Number(r[1].meta?.changes || 0);
+  }
+  await registrar(env, u.id, 'estoque_carga_gestor', 'estoque_itens', `${criados} materiais criados, ${saldos} saldos trazidos`);
+  return { ok: true, criados, saldos };
+}
+
+// Dinheiro parado, giro e o que comprar. Consumo = saídas dos últimos 90 dias (ou desde a primeira movimentação).
+export async function analise(env, u) {
+  if (!verCustos(u)) throw new Erro(403, 'A análise do estoque é da gestão.');
+  const hoje = hojeBR();
+  const inicio = await env.DB.prepare(`SELECT MIN(date(em,'-3 hours')) d FROM estoque_movimentos`).first('d');
+  const dias = inicio ? Math.max(1, Math.min(90, Math.round((Date.parse(hoje) - Date.parse(inicio)) / 864e5) + 1)) : 0;
+  const rows = (await env.DB.prepare(`
+    SELECT e.id, e.sku, e.descricao, e.categoria, e.saldo_unidades saldo, e.reservado_unidades reservado, e.custo_unit custo, e.estoque_minimo minimo, COALESCE(m.saiu,0) saiu, m.ultima, m.primeira
+    FROM estoque_itens e LEFT JOIN (SELECT item_id, SUM(CASE WHEN tipo IN ('separacao','consumo','transferencia_producao','perda') AND em >= datetime('now','-90 days') THEN -unidades ELSE 0 END) saiu,
+      MAX(CASE WHEN tipo IN ('separacao','consumo','transferencia_producao') THEN date(em,'-3 hours') END) ultima, MIN(date(em,'-3 hours')) primeira FROM estoque_movimentos GROUP BY item_id) m ON m.item_id = e.id WHERE e.ativo = 1`).all()).results || [];
+  const itens = rows.map((r) => { const dia = dias ? r.saiu / dias : 0, disp = r.saldo - r.reservado; return { ...r, valor: round2(Math.max(0, r.saldo) * r.custo), giro: round2(r.saiu * r.custo), cobertura_dias: dia > 0 ? Math.round(disp / dia) : null, parado_dias: r.saldo > 0 ? Math.round((Date.parse(hoje) - Date.parse(r.ultima || r.primeira || hoje)) / 864e5) : null, disponivel: round2(disp) }; });
+  const total = round2(itens.reduce((s, i) => s + i.valor, 0)), por = {};
+  for (const i of itens) por[i.categoria || 'sem categoria'] = round2((por[i.categoria || 'sem categoria'] || 0) + i.valor);
+  const parados = itens.filter((i) => i.parado_dias >= 90 && i.valor > 0).sort((a, b) => b.valor - a.valor);
+  return {
+    valor_total: total, dias_de_historico: dias, itens_com_saldo: itens.filter((i) => i.saldo > 0).length,
+    por_categoria: Object.entries(por).map(([categoria, valor]) => ({ categoria, valor, pct: total ? round2(valor / total * 100) : 0 })).filter((x) => x.valor > 0).sort((a, b) => b.valor - a.valor),
+    parados: { quantidade: parados.length, valor: round2(parados.reduce((s, i) => s + i.valor, 0)), itens: parados.slice(0, 50) },
+    maiores: [...itens].sort((a, b) => b.valor - a.valor).slice(0, 30),
+    comprar: itens.filter((i) => (i.minimo > 0 && i.disponivel < i.minimo) || (i.cobertura_dias != null && i.cobertura_dias <= 15 && i.saiu > 0)).sort((a, b) => (a.cobertura_dias ?? 0) - (b.cobertura_dias ?? 0)).slice(0, 50),
+  };
+}
+
 // ---------- movimentos ----------
 // tipo, unidades (+ entra, − sai), e quanto muda na reserva.
 const EFEITO = {
@@ -201,10 +251,21 @@ export async function estornar(env, u, movId, b = {}) {
 
 // ---------- pedido: reserva, separação e custo realizado ----------
 async function itensDeEstoqueDaVenda(env, vendaId) {
-  return (await env.DB.prepare(`
+  const diretos = (await env.DB.prepare(`
     SELECT vi.id venda_item_id, vi.quantidade, vi.fator_unidades, vi.unidade, e.id item_id, e.custo_unit, e.descricao
     FROM venda_itens vi JOIN estoque_itens e ON e.sku = vi.referencia AND e.ativo = 1
     WHERE vi.venda_id = ? AND vi.status = 'ativo' AND vi.tipo IN ('produto','balao_cheio')`).bind(vendaId).all()).results || [];
+  // Decoração e arranjo consomem a composição da ficha congelada no pedido, com a perda prevista.
+  const decor = (await env.DB.prepare(`SELECT id, quantidade, ficha_json FROM venda_itens WHERE venda_id = ? AND status = 'ativo' AND tipo = 'decoracao'`).bind(vendaId).all()).results || [];
+  for (const d of decor) {
+    const ficha = parse(d.ficha_json, {}) || {}, soma = new Map();
+    for (const c of ficha.itens || []) if (c.codigo_sku && Number(c.qtd) > 0) soma.set(String(c.codigo_sku), (soma.get(String(c.codigo_sku)) || 0) + Number(c.qtd));
+    for (const [sku, qtd] of soma) {
+      const e = await env.DB.prepare(`SELECT id item_id, custo_unit, descricao FROM estoque_itens WHERE sku = ? AND ativo = 1`).bind(sku).first();
+      if (e) diretos.push({ ...e, venda_item_id: `${d.id}-${sku}`, quantidade: Math.ceil(qtd * Number(d.quantidade) * (1 + Number(ficha.perda_pct || 0) / 100)), fator_unidades: 1, unidade: 'un' });
+    }
+  }
+  return diretos;
 }
 const unidadesDoItem = (r) => round2(Number(r.quantidade) * (r.unidade === 'pct' ? Number(r.fator_unidades) || 1 : 1));
 

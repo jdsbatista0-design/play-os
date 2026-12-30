@@ -1745,7 +1745,8 @@ async function enviarDistribuir(id, f) {
 function telaEstoque() {
   const d = S.estData || { itens: [] };
   const sub = S.estSub || 'saldos';
-  const tabs = `<div class="seg-bar" style="margin-bottom:12px"><button class="${sub === 'saldos' ? 'on' : ''}" onclick="S.estSub='saldos';carregar('estoque')">Saldos</button><button class="${sub === 'inventario' ? 'on' : ''}" onclick="S.estSub='inventario';carregar('estoque')">Contagem (inventário cego)</button></div>`;
+  const tabs = `<div class="seg-bar" style="margin-bottom:12px"><button class="${sub === 'saldos' ? 'on' : ''}" onclick="S.estSub='saldos';carregar('estoque')">Saldos</button><button class="${sub === 'inventario' ? 'on' : ''}" onclick="S.estSub='inventario';carregar('estoque')">Contagem (inventário cego)</button>${podePerm('ver_custos') ? `<button class="${sub === 'analise' ? 'on' : ''}" onclick="S.estSub='analise';carregar('estoque')">Giro e compras</button>` : ''}</div>`;
+  if (sub === 'analise') return tabs + telaAnaliseEstoque();
   if (sub === 'inventario') return tabs + telaInventarioMateriais();
   return tabs + `<div class="card">
     <div class="card" style="padding:7px 10px;margin-bottom:10px;background:#f8fafc;font-size:12.5px">ℹ️ ${esc(d.aviso || 'Saldo local, não sincronizado com ERP.')} ${d.abaixo_minimo ? `· <b style="color:var(--err)">${d.abaixo_minimo} abaixo do mínimo</b>` : ''}</div>
@@ -1753,7 +1754,7 @@ function telaEstoque() {
       <input class="input" style="max-width:260px;padding:6px 9px" placeholder="Código, descrição, cor ou local" value="${esc(S.estBusca || '')}" onkeydown="if(event.key==='Enter'){S.estBusca=this.value;carregar('estoque')}">
       <button class="btn xs ${S.estMin ? 'pri' : 'ghost'}" onclick="S.estMin=!S.estMin;carregar('estoque')">Abaixo do mínimo</button>
       <button class="btn xs" onclick="modalItemEstoque()">+ Material</button>
-      ${S.eu?.gestao && !d.total ? `<button class="btn xs pri" onclick="importarEstoqueCatalogo()">Criar a partir do catálogo</button>` : ''}
+      ${S.eu?.gestao && !d.total ? `<button class="btn xs pri" onclick="importarEstoqueGestor()">Trazer materiais e saldos do Gestor</button><button class="btn xs" onclick="importarEstoqueCatalogo()">Criar do catálogo com saldo zero</button>` : ''}
     </div>
     ${d.itens.length ? `<table class="price-tbl" style="width:100%"><thead><tr><th>Material</th><th>Local</th><th style="text-align:right">Saldo</th><th style="text-align:right">Reservado</th><th style="text-align:right">Disponível</th><th></th></tr></thead><tbody>
       ${d.itens.map((i) => `<tr><td><b class="mono">${esc(i.sku)}</b> ${esc(i.descricao)}${i.abaixo_minimo ? ' <span class="badge err">abaixo do mínimo</span>' : ''}</td><td>${esc(i.localizacao || '—')}</td>
@@ -1762,6 +1763,18 @@ function telaEstoque() {
         <td><div class="row" style="gap:4px;justify-content:flex-end"><button class="btn xs" onclick="modalMovEstoque(${i.id},'entrada')">Entrada</button><button class="btn xs ghost" onclick="modalMovEstoque(${i.id},'consumo')">Saída</button><button class="btn xs ghost" onclick="verExtratoEstoque(${i.id})">Extrato</button></div></td></tr>`).join('')}
     </tbody></table>${d.tem_mais ? '<div class="small" style="margin-top:6px">Mostrando os primeiros. Refine a busca.</div>' : ''}` : `<div class="small">${d.total ? 'Nada encontrado.' : 'Nenhum material cadastrado ainda.'}</div>`}
   </div>`;
+}
+async function importarEstoqueGestor() {
+  try { const r = await api('/api/estoque/importar-gestor', { method: 'POST', body: {} }); toast(`${r.criados} materiais e ${r.saldos} saldos trazidos.`, 'ok'); carregar('estoque'); } catch (e) { toast(e.message, 'err'); }
+}
+function telaAnaliseEstoque() {
+  const d = S.estAnalise; if (!d) return '<div class="card small">Carregando…</div>';
+  const tab = (itens, extra, lbl) => itens.length ? `<div style="overflow-x:auto"><table class="price-tbl" style="width:100%"><thead><tr><th>Material</th><th style="text-align:right">Saldo</th><th style="text-align:right">Valor</th><th style="text-align:right">${lbl}</th></tr></thead><tbody>${itens.map((i) => `<tr><td>${esc(i.descricao)}<div class="small mono">${esc(i.sku)}</div></td><td style="text-align:right">${i.disponivel}</td><td style="text-align:right">${brl(i.valor)}</td><td style="text-align:right">${extra(i)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="small">Nada aqui.</div>';
+  const cob = (i) => i.cobertura_dias == null ? 'sem saída' : `${i.cobertura_dias} dias`;
+  return `<div class="kpi-strip" style="margin-bottom:10px"><div class="kpi-cell"><div class="kpi-l">Dinheiro em estoque</div><div class="kpi-v" style="font-size:19px">${brl(d.valor_total)}</div><div class="kpi-s">a preço de custo · ${d.itens_com_saldo} itens</div></div><div class="kpi-cell"><div class="kpi-l">Parado há 90 dias ou mais</div><div class="kpi-v" style="font-size:19px">${brl(d.parados.valor)}</div><div class="kpi-s">${d.parados.quantidade} itens</div></div><div class="kpi-cell"><div class="kpi-l">Histórico</div><div class="kpi-v" style="font-size:19px">${d.dias_de_historico} dias</div><div class="kpi-s">${d.dias_de_historico < 30 ? 'giro confiável a partir de 30 dias' : 'base do cálculo de giro'}</div></div></div>
+    <div class="card" style="margin-bottom:10px"><b>Comprar</b> <span class="small">abaixo do mínimo ou com até 15 dias de venda</span>${tab(d.comprar, cob, 'Cobertura')}</div>
+    ${d.parados.itens.length ? `<div class="card" style="margin-bottom:10px"><b>Parados: candidatos a campanha</b>${tab(d.parados.itens, (i) => `${i.parado_dias} dias`, 'Sem saída há')}</div>` : ''}
+    <div class="card"><b>Onde está o dinheiro</b> <span class="small">${d.por_categoria.slice(0, 5).map((c) => `${esc(c.categoria)} ${c.pct}%`).join(' · ')}</span>${tab(d.maiores, cob, 'Cobertura')}</div>`;
 }
 function estItem(id) { return (S.estData?.itens || []).find((x) => x.id === id) || {}; }
 function modalMovEstoque(id, tipo) {
@@ -2131,6 +2144,8 @@ async function carregar(aba) {
         S.estInvLista = await api('/api/estoque/inventarios');
         const aberto = (S.estInvLista.inventarios || []).find((x) => x.status === 'aberto');
         S.estInv = aberto ? await api('/api/estoque/inventarios/' + aberto.id) : null;
+      } else if (S.estSub === 'analise') {
+        S.estAnalise = await api('/api/estoque/analise');
       } else {
         const qs = new URLSearchParams();
         if (S.estBusca) qs.set('q', S.estBusca);
