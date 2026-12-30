@@ -261,6 +261,34 @@ CREATE TABLE IF NOT EXISTS metas (
   UNIQUE (mes, usuario_id, categoria)
 );
 
+CREATE TABLE IF NOT EXISTS gestor_itens (codigo TEXT PRIMARY KEY, nome TEXT, unidade TEXT, custo REAL, preco REAL, saldo REAL, minimo REAL, maximo REAL, localizacao TEXT, ncm TEXT, cest TEXT, origem TEXT, gtin TEXT, peso REAL, altura REAL, largura REAL, comprimento REAL, marca TEXT, fornecedor TEXT, descricao_cpl TEXT, obs TEXT);
+CREATE TABLE IF NOT EXISTS reajustes_preco (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  motivo TEXT NOT NULL,
+  regra_json TEXT NOT NULL,
+  itens_json TEXT NOT NULL,
+  quantidade INTEGER NOT NULL,
+  usuario_id INTEGER REFERENCES usuarios(id),
+  criado_em TEXT NOT NULL DEFAULT (datetime('now')),
+  desfeito_em TEXT,
+  desfeito_por INTEGER REFERENCES usuarios(id)
+);
+CREATE TABLE IF NOT EXISTS flex_movimentos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  vendedor_id INTEGER NOT NULL REFERENCES usuarios(id),
+  venda_id INTEGER REFERENCES vendas(id),
+  tipo TEXT NOT NULL CHECK (tipo IN ('venda','ajuste')),
+  valor REAL NOT NULL,
+  status TEXT NOT NULL DEFAULT 'liberado' CHECK (status IN ('pendente','liberado','cancelado')),
+  data TEXT NOT NULL,
+  expira_em TEXT,
+  detalhe TEXT,
+  criado_por INTEGER REFERENCES usuarios(id),
+  criado_em TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_flex_venda ON flex_movimentos(venda_id) WHERE tipo = 'venda';
+CREATE INDEX IF NOT EXISTS idx_flex_vendedor ON flex_movimentos(vendedor_id, data);
+
 CREATE INDEX IF NOT EXISTS idx_vendas_cliente ON vendas(cliente_id, criado_em);
 CREATE INDEX IF NOT EXISTS idx_vendas_status ON vendas(status_comercial, criado_em);
 CREATE INDEX IF NOT EXISTS idx_vendas_vendedor ON vendas(vendedor_id, criado_em);
@@ -293,7 +321,8 @@ CREATE TRIGGER IF NOT EXISTS venda_ev_imutavel_del BEFORE DELETE ON venda_evento
 // Colunas aditivas em tabelas existentes.
 export const COLUNAS_V38 = [
   ['usuarios', [['funcoes_extra', 'TEXT']]],
-  ['clientes', [['origem', 'TEXT'], ['classificacao', 'TEXT'], ['id_externo', 'TEXT'], ['sistema_origem', 'TEXT'], ['bloqueado', 'INTEGER NOT NULL DEFAULT 0']]],
+  ['clientes', [['origem', 'TEXT'], ['classificacao', 'TEXT'], ['id_externo', 'TEXT'], ['sistema_origem', 'TEXT'], ['bloqueado', 'INTEGER NOT NULL DEFAULT 0'], ['credito_limite', 'REAL'], ['credito_dias', 'INTEGER'], ['tabela_validade', 'TEXT'], ['tabela_aprovada_em', 'TEXT']]],
+  ['venda_itens', [['flex_categoria', 'TEXT'], ['flex_ref_unit', 'REAL'], ['flex_min_unit', 'REAL'], ['prazo_comodato', 'TEXT']]],
   ['ordens_servico', [['venda_id', 'INTEGER']]],
   ['rotas_paradas', [['venda_id', 'INTEGER'], ['tarefa_id', 'INTEGER']]],
   ['os_producao', [['venda_id', 'INTEGER']]],

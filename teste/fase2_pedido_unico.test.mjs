@@ -18,7 +18,7 @@ async function base() {
   const { env, jow } = U;
   await env.DB.prepare(`UPDATE cilindro_tipos SET preco_final = round(m3 * 400, 2), preco_especial = round(m3 * 350, 2)`).run();
   await env.DB.prepare(`INSERT OR REPLACE INTO parametros (chave, valor) VALUES ('desconto_livre_pct', '5')`).run();
-  const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Maria Festa', documento: '529.982.247-25', whatsapp: '41999990001', ...ENDERECO });
+  const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Maria Festa', documento: '529.982.247-25', whatsapp: '41999990001', regime_cilindros: 'troca_livre', ...ENDERECO });
   const dec = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Decoradora Ana', documento: '111.444.777-35', whatsapp: '41999990002', tipo: 'decoradora', ...ENDERECO });
   await env.DB.prepare(`UPDATE clientes SET tabela = 'especial' WHERE id = ?`).bind(dec.id).run();
   return { ...U, cli, dec };

@@ -1386,15 +1386,15 @@ export async function roteirizarParadas(env, u, b = {}) {
 }
 
 // Quem escolhe o prazo: padrão, todos; longo, cliente do ramo (ou a gestão); troca livre, cliente já liberado (ou a gestão).
-export async function resolverPrazo(env, u, cl, prazo) {
+export async function resolverPrazo(env, u, cl, prazo, autorizado = false) {
   const p = await params(env);
   const livreDoCliente = cl.regime_cilindros === 'troca_livre';
   const pz = PRAZOS_COMODATO.includes(prazo) ? prazo : (livreDoCliente ? 'livre' : 'padrao');
-  if (pz === 'livre' && !livreDoCliente && !u?.gestao) {
+  if (pz === 'livre' && !livreDoCliente && !u?.gestao && !autorizado) {
     await registrar(env, u?.id, 'acesso_negado', 'prazo_troca_livre', `Troca livre para ${cl.nome} sem liberação`);
     throw new Erro(403, `A troca livre ainda não foi liberada para ${cl.nome}. Peça à gestão.`);
   }
-  if (pz === 'longo' && (cl.tipo || 'consumidor') === 'consumidor' && !livreDoCliente && !u?.gestao) {
+  if (pz === 'longo' && (cl.tipo || 'consumidor') === 'consumidor' && !livreDoCliente && !u?.gestao && !autorizado) {
     throw new Erro(403, `O prazo de ${diasDoPrazo('longo', p)} dias é para decorador, lojista ou empresa. Ajuste o tipo do cliente ou peça à gestão.`);
   }
   return { prazo: pz, dias: diasDoPrazo(pz, p) };
@@ -1479,7 +1479,7 @@ export async function criarParada(env, u, b, opc = {}) {
     ? round2(num(b.taxa_entrega))
     : calcularTaxaEntregaPlay({ escopo: b.escopo || 'gas', tipo, cidade: limpo(b.municipio) || cl.cidade || 'Curitiba', bairro: limpo(b.bairro) || cl.bairro || '', modalidade }).valor;
   const status = b.aguardar_producao ? 'aguardando_producao' : ((b.motorista_id || cilEnt) ? 'programado' : 'pendente');
-  const pz = precisaPedido ? await resolverPrazo(env, u, cl, b.prazo) : { prazo: null, dias: null };
+  const pz = precisaPedido ? await resolverPrazo(env, u, cl, b.prazo, Boolean(opc.interno)) : { prazo: null, dias: null };
 
   const r = await env.DB.prepare(`
     INSERT INTO rotas_paradas (

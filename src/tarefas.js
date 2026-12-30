@@ -214,7 +214,7 @@ async function prepararConclusaoSeparacao(env, u, t, b, extras) {
       if (est.localizacao !== 'na_play') throw new Erro(400, `O cilindro ${cil.codigo} não está na Play.`);
       if (est.condicao_op !== 'cheio') throw new Erro(400, `O cilindro ${cil.codigo} está "${LABELS_CONDICAO[est.condicao_op] || est.condicao_op}". Só sai cilindro cheio.`);
       if (est.situacao_com !== 'disponivel') throw new Erro(409, `O cilindro ${cil.codigo} já está reservado ou em uso.`);
-      reservas.push({ venda_item_id: it.id, cilindro_id: cil.id, codigo: cil.codigo, capacidade: cil.tipo });
+      reservas.push({ venda_item_id: it.id, cilindro_id: cil.id, codigo: cil.codigo, capacidade: cil.tipo, modalidade: it.modalidade_gas, prazo: prazoDoItem(it) });
     }
   }
   for (const rsv of reservas) {
@@ -249,7 +249,10 @@ async function prepararConclusaoExpedicao(env, u, t, b, extras) {
     // Libera a reserva do próprio pedido para a movimentação oficial poder sair com o cilindro.
     await env.DB.prepare(`UPDATE cilindros SET situacao_com = 'disponivel' WHERE id = ? AND situacao_com = 'reservado'`).bind(c.cilindro_id).run();
     try {
+      const cl = c.prazo ? await env.DB.prepare(`SELECT * FROM clientes WHERE id = ?`).bind(v.cliente_id).first() : null;
+      const pz = cl ? await Ops.resolverPrazo(env, u, cl, c.prazo, true) : null;
       const r = await Ops.registrarOperacao(env, u, {
+        ...(pz ? { dias_livres: pz.dias, regime: pz.prazo === 'livre' ? 'troca_livre' : 'comodato' } : {}),
         idempotency_key: `venda-${v.id}-cil-${c.cilindro_id}`,
         tipo: 'entrega',
         cliente_id: v.cliente_id,
@@ -257,7 +260,7 @@ async function prepararConclusaoExpedicao(env, u, t, b, extras) {
         pedido_gestor: v.pedido_gestor || undefined,
         obs: `Pedido ${v.numero}`,
         evidencia: `Retirado no balcão · conf. ${u.nome}`,
-      });
+      }, pz ? { prazoAutorizado: true } : {});
       saidas.push({ codigo: c.codigo, operacao_id: r?.operacao?.id || null, os_id: r?.operacao?.os_id || null });
     } catch (e) {
       // Volta a reserva e devolve o motivo (ex.: contrato não assinado) sem fechar a tarefa.
@@ -309,6 +312,8 @@ export async function destravarVenda(env, u, vendaId) {
 }
 
 // Entrega na rua: cria a parada na rota (uma por cilindro; sem gás, uma parada só) ligada ao pedido.
+// Troca livre no pedido sai sem data de devolução; no comodato vale o prazo escolhido por cilindro.
+const prazoDoItem = (it) => (it.modalidade_gas === 'troca_livre' ? 'livre' : it.modalidade_gas === 'comodato' ? it.prazo_comodato || 'padrao' : null);
 // O motorista trabalha na tela da rota de sempre; a tarefa acompanha o que ele faz lá.
 export async function liberarExpedicao(env, u, tarefa) {
   const det = parse(tarefa.detalhe_json, {});
@@ -332,7 +337,7 @@ export async function liberarExpedicao(env, u, tarefa) {
   };
   const criadas = [];
   const problemas = [];
-  const alvos = cils.length ? cils.map((c) => ({ ...base, tipo: 'entrega', escopo: 'gas', cilindro_entrega: c.codigo, _cil: c })) : [{ ...base, tipo: 'entrega', escopo: 'decoracao' }];
+  const alvos = cils.length ? cils.map((c) => ({ ...base, tipo: 'entrega', escopo: 'gas', cilindro_entrega: c.codigo, prazo: c.prazo || undefined, _cil: c })) : [{ ...base, tipo: 'entrega', escopo: 'decoracao' }];
   for (const alvo of alvos) {
     const { _cil, ...corpo } = alvo;
     let res;

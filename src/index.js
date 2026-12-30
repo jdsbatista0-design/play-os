@@ -13,6 +13,8 @@ import * as Intel from './inteligencia.js';
 import * as Ctr from './contratos.js';
 import * as Usr from './usuarios.js';
 import * as Vnd from './vendas.js';
+import * as Prd from './produtos.js';
+import * as Com from './comercial.js';
 import * as Tar from './tarefas.js';
 import * as Est from './estoque.js';
 import * as Crm from './crm.js';
@@ -282,6 +284,20 @@ async function rotear(req, env) {
     ['GET', /^\/api\/vendas\/(\d+)\/repetir$/, (id) => Vnd.repetirVenda(env, u, id)],
     ['POST', /^\/api\/vendas\/(\d+)\/pagamentos$/, (id) => Vnd.adicionarPagamento(env, u, id, b)],
     ['POST', /^\/api\/pagamentos\/(\d+)$/, (id) => Vnd.confirmarPagamento(env, u, id, b)],
+    ['POST', /^\/api\/pagamentos\/(\d+)\/trocar$/, (id) => Vnd.trocarPagamento(env, u, id, b)],
+    ['GET', /^\/api\/produtos\/buscar$/, () => Prd.buscarProdutos(env, u, q)],
+    ['GET', /^\/api\/produtos\/reajustes$/, () => Prd.listarReajustes(env, u)],
+    ['POST', /^\/api\/produtos\/reajuste\/previa$/, () => Prd.previaReajuste(env, u, b)],
+    ['POST', /^\/api\/produtos\/reajuste$/, () => Prd.aplicarReajuste(env, u, b)],
+    ['POST', /^\/api\/produtos\/reajuste\/(\d+)\/desfazer$/, (id) => Prd.desfazerReajuste(env, u, id)],
+    ['GET', /^\/api\/comercial\/regras$/, async () => ({ ...(await Com.regrasComerciais(env)), categorias: Com.CATEGORIAS_FLEX, provas: Com.PROVAS_TABELA, pode_editar: Boolean(u.gestao) })],
+    ['POST', /^\/api\/comercial\/regras$/, () => Com.salvarRegras(env, u, b)],
+    ['GET', /^\/api\/comercial\/carteira$/, () => Com.carteiraComercial(env, u, q)],
+    ['GET', /^\/api\/comercial\/extrato$/, () => Com.extratoFlex(env, u, q.get('vendedor_id'))],
+    ['POST', /^\/api\/comercial\/ajuste$/, () => Com.ajusteManualFlex(env, u, b)],
+    ['GET', /^\/api\/comercial\/indicadores$/, () => Com.indicadores(env, u, q)],
+    ['POST', /^\/api\/comercial\/credito\/(\d+)$/, (id) => Com.definirCredito(env, u, id, b)],
+    ['POST', /^\/api\/comercial\/tabela-especial\/(\d+)$/, (id) => Com.pedirTabelaEspecial(env, u, id, b)],
     ['GET', /^\/api\/gestao\/central$/, () => Gst.centralExecutiva(env, u, q)],
     ['POST', /^\/api\/crm\/oportunidades\/(\d+)\/converter$/, (id) => Crm.converterLead(env, u, id, b)],
     ['GET', /^\/api\/tarefas\/(\d+)\/materiais$/, (id) => Tar.materiaisDaTarefa(env, u, id, q)],

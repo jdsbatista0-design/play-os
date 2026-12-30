@@ -7,6 +7,7 @@ import { Erro } from './util.js';
 import { pode, registrar, temFuncao } from './acesso.js';
 import { num, round2, hojeBR } from './regras.js';
 import { params } from './util.js';
+import * as Com from './comercial.js';
 import { carregarMapaPricing, enriquecerProduto, calcularModelo, garantirCatalogoPopulado } from './catalogo.js';
 
 const limpo = (v) => {
@@ -70,6 +71,12 @@ function custoPricing(pr) {
   return 0;
 }
 
+// O gás tem preço próprio na tabela especial; nas outras categorias a gestão define o desconto dela.
+function precoDaTabela(ctx, cliente, cat, preco) {
+  const pct = cliente.tabela === 'especial' ? Number(ctx.flex?.categorias?.[cat]?.especial || 0) : 0;
+  return round2(preco * (1 - pct / 100));
+}
+
 // Resolve um item pedido pela vendedora em: descrição, preço de tabela unitário, custo unitário previsto,
 // unidade, fator de unidades (pacote × unidades) e ficha técnica congelada.
 async function resolverItem(env, ctx, cliente, raw) {
@@ -94,13 +101,22 @@ async function resolverItem(env, ctx, cliente, raw) {
       descricao: `Gás hélio ${t.nome} · ${String(t.m3).replace('.', ',')} m³ (${({ comodato: 'comodato', troca_livre: 'troca livre', traz_enche: 'traz e enche', uso_no_local: 'uso no local' })[modalidade]})`,
       preco_tabela_unit: round2(Number(preco)),
       custo_unit_previsto: round2(Number(t.m3) * ctx.custoM3),
+      prazo_comodato: ['padrao', 'longo', 'livre'].includes(raw.prazo) ? raw.prazo : null,
       ficha: { m3: Number(t.m3), tabela },
     };
   }
 
   if (tipo === 'produto' || tipo === 'balao_cheio') {
     const row = await produtoPorCodigo(env, ctx, raw.referencia || raw.codigo);
-    if (!row) throw new Erro(400, `Produto ${raw.referencia || raw.codigo || '(sem código)'} não encontrado no catálogo.`);
+    if (!row) {
+      // Produto que só existe na lista completa (vela, fita, balão fora do catálogo): vende pelo preço da lista.
+      const g = await (await import('./produtos.js')).produtoGestor(env, raw.referencia || raw.codigo);
+      if (!g) throw new Erro(400, `Produto ${raw.referencia || raw.codigo || '(sem código)'} não encontrado.`);
+      if (tipo === 'balao_cheio') throw new Erro(400, `${g.nome} ainda não tem preço cheio no Pricing. Venda vazio ou peça o preço à gestão.`);
+      if (!(Number(g.preco) > 0)) throw new Erro(400, `${g.nome} está sem preço. Peça à gestão para cadastrar.`);
+      return { ...base, referencia: g.codigo, enchimento: 'vazio', natureza: 'produto', descricao: g.nome, unidade: 'un', preco_tabela_unit: precoDaTabela(ctx, cliente, Com.categoriaFlex('produto', g.categoria), Number(g.preco)),
+        custo_unit_previsto: round2(Number(g.custo) || 0), categoria_produto: g.categoria, ficha: { sku: g.codigo, origem: 'lista' } };
+    }
     if (Number(row.esgotado) === 1) throw new Erro(400, `${row.nome} está esgotado.`);
     const p = enriquecerProduto(row, ctx.pricingMap);
     let enchimento = tipo === 'produto' ? 'vazio' : (raw.enchimento === 'gas' ? 'gas' : 'ar');
@@ -122,8 +138,9 @@ async function resolverItem(env, ctx, cliente, raw) {
       descricao: `${p.nome}${p.cor ? ` · ${p.cor}` : ''}${p.tamanho ? ` · ${p.tamanho}` : ''}${enchimento === 'ar' ? ' · cheio com ar' : enchimento === 'gas' ? ' · cheio com hélio' : ''}${porPacote ? ` · pacote ${pacoteQtd} un` : ''}`,
       unidade: porPacote ? 'pct' : 'un',
       fator_unidades: porPacote ? pacoteQtd : 1,
-      preco_tabela_unit: round2(Number(preco)),
+      preco_tabela_unit: precoDaTabela(ctx, cliente, Com.categoriaFlex('produto', p.categoria), Number(preco)),
       custo_unit_previsto: round2((custoPricing(pr) + gasM3 * ctx.custoM3) * (porPacote ? pacoteQtd : 1)),
+      categoria_produto: p.categoria,
       ficha: { sku: p.codigo, pricing_codigo: p.pricing_codigo, cor: p.cor, tamanho: p.tamanho, gas_m3_un: round2(gasM3 * 1000) / 1000 },
     };
   }
@@ -149,9 +166,9 @@ async function resolverItem(env, ctx, cliente, raw) {
     const perdaPct = num(ctx.p.decor_perda_pct || 0) / 100;
     custo = custo * (1 + perdaPct) + gasM3 * ctx.custoM3;
     return {
-      ...base, referencia: m.codigo, natureza: 'misto',
+      ...base, referencia: m.codigo, natureza: 'misto', categoria_produto: row.categoria,
       descricao: `${m.nome}${config.ambiente ? ` · ${config.ambiente}` : ''}`,
-      preco_tabela_unit: round2(m.preco_venda),
+      preco_tabela_unit: precoDaTabela(ctx, cliente, Com.categoriaFlex('decoracao', row.categoria), Number(m.preco_venda)),
       custo_unit_previsto: round2(custo),
       ficha: {
         modelo: m.codigo, nome: m.nome, foto: m.foto_real || m.foto_sku_destaque || null,
@@ -194,7 +211,11 @@ export async function precificar(env, u, cliente, itensEntrada) {
   if (!Array.isArray(itensEntrada) || !itensEntrada.length) throw new Erro(400, 'Adicione pelo menos um item ao pedido.');
   if (itensEntrada.length > 200) throw new Erro(400, 'Pedido com itens demais (máximo 200).');
   const ctx = await contextoPreco(env);
+  const { flex } = await Com.regrasComerciais(env);
+  ctx.flex = flex;
+  const livre = Boolean(u?.gestao || pode(u, 'aprovar')); // a gestão decide o preço; não usa a carteira FLEX de ninguém
   const limitePct = alcadaDesconto(u, ctx.p);
+  cliente = { ...cliente, tabela: await Com.tabelaVigente(env, cliente) };
   const itens = [];
   const pendencias = [];
   let ordem = 0;
@@ -207,35 +228,59 @@ export async function precificar(env, u, cliente, itensEntrada) {
     const bruto = round2(it.preco_tabela_unit * it.quantidade);
     let desconto = round2(Math.max(0, num(raw.desconto || 0)));
     if (raw.desconto_pct != null) desconto = round2(bruto * Math.max(0, Math.min(100, num(raw.desconto_pct))) / 100);
+    // Vender acima da tabela também é negociação: o acréscimo entra no preço unitário e gera FLEX.
+    const acrescimoPct = desconto > 0 ? 0 : Math.max(0, num(raw.acrescimo_pct || 0));
+    if (acrescimoPct > flex.acrescimo_max_pct && !livre) throw new Erro(400, `O acréscimo vai até ${flex.acrescimo_max_pct}% sobre a tabela.`);
+    const precoUnit = acrescimoPct ? round2(it.preco_tabela_unit * (1 + acrescimoPct / 100)) : it.preco_tabela_unit;
+    const cat = Com.categoriaFlex(it.tipo, it.categoria_produto);
+    const tres = flex.ligado ? Com.precosFlex(it.preco_tabela_unit, it.custo_unit_previsto, cat, flex) : null;
     if (desconto > bruto) throw new Erro(400, `Desconto maior que o valor do item ${it.descricao}.`);
     const pct = bruto > 0 ? (desconto / bruto) * 100 : 0;
     let descontoAplicado = desconto;
-    if (desconto > 0 && pct > limitePct + 1e-9) {
-      pendencias.push({ ordem, descricao: it.descricao, bruto, desconto, pct: round2(pct), justificativa: limpo(raw.justificativa_desconto) });
+    const abaixoDoMinimo = tres && bruto - desconto < round2(tres.minimo * it.quantidade) - 0.01;
+    if (desconto > 0 && !livre && (tres ? abaixoDoMinimo : pct > limitePct + 1e-9)) {
+      pendencias.push({ ordem, descricao: it.descricao, bruto, desconto, pct: round2(pct), justificativa: limpo(raw.justificativa_desconto), motivo: tres ? `abaixo do preço mínimo (${tres.minimo.toFixed(2)})` : null });
       descontoAplicado = 0; // só vale depois de aprovado
     }
-    const total = round2(bruto - descontoAplicado);
+    const total = round2(precoUnit * it.quantidade - descontoAplicado);
     itens.push({
       ...it, ordem: ordem++,
-      preco_unit: it.preco_tabela_unit,
+      preco_unit: precoUnit,
+      flex_categoria: cat, flex_ref_unit: tres?.referencia ?? null, flex_min_unit: tres?.minimo ?? null,
+      flex: tres && !livre && !pendencias.some((x) => x.ordem === ordem - 1) ? round2(total - tres.referencia * it.quantidade) : 0,
       desconto: descontoAplicado,
       desconto_solicitado: desconto,
       total,
       custo_previsto: round2(it.custo_unit_previsto * it.quantidade),
     });
   }
+  // Desconto além da referência sai do saldo da vendedora. Sem saldo, os itens mais descontados vão para a gestão.
+  let carteira = null;
+  if (flex.ligado && !livre && u?.id) {
+    const saldo = (await Com.saldoFlex(env, u.id)).saldo;
+    let resultado = round2(itens.reduce((s, i) => s + i.flex, 0));
+    const doPedido = resultado;
+    for (const i of itens.filter((x) => x.flex < 0).sort((a, b) => a.flex - b.flex)) {
+      if (resultado >= -Math.max(0, saldo) - 0.005) break;
+      const bruto = round2(i.preco_tabela_unit * i.quantidade);
+      pendencias.push({ ordem: i.ordem, descricao: i.descricao, bruto, desconto: i.desconto, pct: round2(i.desconto / bruto * 100), justificativa: limpo(itensEntrada[i.ordem]?.justificativa_desconto), motivo: `FLEX insuficiente (saldo ${saldo.toFixed(2)})` });
+      resultado = round2(resultado - i.flex);
+      i.total = round2(i.total + i.desconto); i.desconto = 0; i.flex = 0;
+    }
+    carteira = { saldo, deste_pedido: resultado, pedido_sem_limite: doPedido, saldo_depois: round2(saldo + resultado), so_apos_pagamento: flex.credito_apos_pagamento };
+  }
   const subtotal = round2(itens.reduce((s, i) => s + i.preco_tabela_unit * i.quantidade, 0));
   const descontoTotal = round2(itens.reduce((s, i) => s + i.desconto, 0));
   const total = round2(itens.reduce((s, i) => s + i.total, 0));
   const custo = round2(itens.reduce((s, i) => s + i.custo_previsto, 0));
-  return { itens, subtotal_tabela: subtotal, desconto_total: descontoTotal, total, custo_previsto: custo, pendencias_desconto: pendencias, alcada_pct: limitePct === Infinity ? null : limitePct };
+  return { itens, subtotal_tabela: subtotal, desconto_total: descontoTotal, total, custo_previsto: custo, pendencias_desconto: pendencias, alcada_pct: flex.ligado || limitePct === Infinity ? null : limitePct, tabela: cliente.tabela, flex: carteira };
 }
 
 // ---------- cliente na venda (etapa 1) ----------
 export async function resumoClienteVenda(env, u, clienteId) {
   exigirVenda(u, 'vendas_ver');
   const c = await env.DB.prepare(`
-    SELECT c.id, c.nome, c.nome_fantasia, c.documento, c.telefone, c.whatsapp, c.tipo, c.segmento, c.tabela, c.bloqueado,
+    SELECT c.id, c.nome, c.nome_fantasia, c.documento, c.telefone, c.whatsapp, c.tipo, c.segmento, c.tabela, c.tabela_validade, c.tabela_aprovada_em, c.bloqueado,
            c.rua, c.numero, c.complemento, c.bairro, c.cidade, c.estado, c.cep, c.vendedor_id, uv.nome vendedor_nome
     FROM clientes c LEFT JOIN usuarios uv ON uv.id = c.vendedor_id WHERE c.id = ?`).bind(Number(clienteId)).first();
   if (!c) throw new Erro(404, 'Cliente não encontrado.');
@@ -246,6 +291,8 @@ export async function resumoClienteVenda(env, u, clienteId) {
     env.DB.prepare(`SELECT COUNT(*) n FROM cilindros WHERE cliente_id = ? OR (localizacao = 'no_cliente' AND contrato_ativo_id IN (SELECT id FROM contratos WHERE cliente_id = ?))`).bind(c.id, c.id).first('n'),
     env.DB.prepare(`SELECT id, numero, total, criado_em FROM vendas WHERE cliente_id = ? AND status_comercial = 'confirmado' ORDER BY id DESC LIMIT 5`).bind(c.id).all(),
   ]);
+  c.tabela = await Com.tabelaVigente(env, c);
+  const credito = await Com.avaliarCredito(env, c.id);
   const pendencias = [];
   if (Number(c.bloqueado) === 1) pendencias.push('Cliente bloqueado pela gestão');
   if (diarias > 0) pendencias.push(`${diarias} cilindro(s) com diária em atraso`);
@@ -253,6 +300,7 @@ export async function resumoClienteVenda(env, u, clienteId) {
   return {
     cliente: { ...c, tabela: c.tabela === 'especial' ? 'especial' : 'final' },
     pendencias,
+    credito,
     contrato_assinado: contratoAssinado || null,
     cilindros_em_posse: Number(cilindros || 0),
     ultimos_pedidos: ultimos.results || [],
@@ -308,6 +356,11 @@ export async function criarVenda(env, u, b = {}) {
   if (Number(cliente.bloqueado) === 1 && !u.gestao) throw new Erro(400, 'Cliente bloqueado pela gestão. Fale com a gestão antes de vender.');
 
   const preco = await precificar(env, u, cliente, b.itens);
+  // Quem pode dar troca livre ou prazo longo é conferido aqui, com a vendedora; depois o pedido segue sem nova trava.
+  for (const it of preco.itens.filter((i) => i.tipo === 'gas')) {
+    const pz = it.modalidade_gas === 'troca_livre' ? 'livre' : it.modalidade_gas === 'comodato' ? it.prazo_comodato : null;
+    if (pz) await (await import('./operacoes.js')).resolverPrazo(env, u, cliente, pz);
+  }
   const entrega = validarEntrega(b.entrega || {}, cliente);
   const pag = validarPagamentos(b.pagamentos, preco.total);
   const comoOrcamento = b.como_orcamento === true || b.como_orcamento === 1 || b.como_orcamento === '1';
@@ -324,7 +377,7 @@ export async function criarVenda(env, u, b = {}) {
       pedido_gestor, pedido_olist, criado_por)
     VALUES (?,?,?,?,?,?,?,?, ?,?,?,?,?,?, ?,?,?,?,?,?,?, ?,?,?)`).bind(
     numero, numero.startsWith('ORC') ? numero : null, chave, cliente.id, Number(b.vendedor_id) || cliente.vendedor_id || u.id,
-    cliente.tabela === 'especial' ? 'especial' : 'final', limpo(b.canal) || 'balcao', statusInicial,
+    preco.tabela, limpo(b.canal) || 'balcao', statusInicial,
     entrega.modo, entrega.data, entrega.hora, entrega.janela, entrega.endereco, entrega.recebedor,
     preco.subtotal_tabela, preco.desconto_total, preco.total, preco.custo_previsto, pag.condicao, validade, limpo(b.obs),
     limpo(b.pedido_gestor), limpo(b.pedido_olist), u.id,
@@ -333,10 +386,11 @@ export async function criarVenda(env, u, b = {}) {
   for (const it of preco.itens) {
     stmts.push(env.DB.prepare(`
       INSERT INTO venda_itens (venda_id, ordem, tipo, referencia, descricao, quantidade, unidade, fator_unidades, enchimento, modalidade_gas, capacidade,
-        config_json, ficha_json, preco_tabela_unit, preco_unit, desconto, total, custo_unit_previsto, custo_previsto, natureza)
-      VALUES (${vSub},?,?,?,?,?,?,?,?,?,?, ?,?,?,?,?,?,?,?,?)`).bind(
+        config_json, ficha_json, preco_tabela_unit, preco_unit, desconto, total, custo_unit_previsto, custo_previsto, natureza, flex_categoria, flex_ref_unit, flex_min_unit, prazo_comodato)
+      VALUES (${vSub},?,?,?,?,?,?,?,?,?,?, ?,?,?,?,?,?,?,?,?, ?,?,?,?)`).bind(
       numero, it.ordem, it.tipo, it.referencia, it.descricao, it.quantidade, it.unidade, it.fator_unidades, it.enchimento, it.modalidade_gas, it.capacidade,
       json(it.config), it.ficha ? json(it.ficha) : null, it.preco_tabela_unit, it.preco_unit, it.desconto, it.total, it.custo_unit_previsto, it.custo_previsto, it.natureza,
+      it.flex_categoria, it.flex_ref_unit, it.flex_min_unit, it.prazo_comodato || null,
     ));
   }
   for (const p of pag.pags) {
@@ -348,7 +402,7 @@ export async function criarVenda(env, u, b = {}) {
       INSERT INTO aprovacoes (tipo, venda_id, alvo_tabela, alvo_id, original_json, solicitado_json, impacto_valor, motivo, solicitante_id)
       VALUES ('desconto', ${vSub}, 'venda_itens', (SELECT id FROM venda_itens WHERE venda_id = ${vSub} AND ordem = ?), ?, ?, ?, ?, ?)`).bind(
       numero, numero, pd.ordem, json({ valor: pd.bruto }), json({ desconto: pd.desconto, pct: pd.pct, confirmar_apos: !comoOrcamento }),
-      -pd.desconto, pd.justificativa || `Desconto de ${pd.pct}% em ${pd.descricao}`, u.id,
+      -pd.desconto, `Desconto de ${pd.pct}% em ${pd.descricao}${pd.motivo ? ` · ${pd.motivo}` : ''}${pd.justificativa ? ` · ${pd.justificativa}` : ''}`, u.id,
     ));
   }
   stmts.push(env.DB.prepare(`INSERT INTO venda_eventos (venda_id, dimensao, acao, para, detalhe, usuario_id) VALUES (${vSub}, 'comercial', 'criada', ?, ?, ?)`)
@@ -376,12 +430,35 @@ export async function confirmarVenda(env, u, id, opc = {}) {
   if (v.status_comercial === 'confirmado') return detalheVenda(env, u, v.id);
   if (['cancelado', 'perdido'].includes(v.status_comercial)) throw new Erro(400, 'Pedido cancelado ou perdido não pode ser confirmado.');
   const pend = await env.DB.prepare(`SELECT COUNT(*) n FROM aprovacoes WHERE venda_id = ? AND status IN ('pendente','esclarecimento')`).bind(v.id).first('n');
-  if (pend > 0) throw new Erro(400, 'Há desconto aguardando aprovação da gestão. O pedido é confirmado assim que ela decidir.');
+  if (pend > 0) throw new Erro(400, 'Há solicitação aguardando aprovação da gestão. O pedido é confirmado assim que ela decidir.');
   // Orçamento convertido: preços continuam os congelados no orçamento enquanto ele estiver válido.
   if (v.validade_orcamento && v.validade_orcamento < hojeBR() && !u.gestao) {
     throw new Erro(400, 'Orçamento vencido. Faça um novo orçamento com os preços de hoje.');
   }
   const itens = (await env.DB.prepare(`SELECT * FROM venda_itens WHERE venda_id = ? AND status = 'ativo' ORDER BY ordem`).bind(v.id).all()).results || [];
+  // Última conferência antes de fechar: crédito do cliente e saldo FLEX (o orçamento pode ter sido feito dias atrás).
+  if (!u.gestao && !pode(u, 'aprovar')) {
+    const pags = (await env.DB.prepare(`SELECT * FROM venda_pagamentos WHERE venda_id = ? AND status = 'previsto'`).bind(v.id).all()).results || [];
+    const motivos = [];
+    const credito = await Com.conferirCredito(env, v.cliente_id, pags);
+    if (credito) motivos.push(credito);
+    const { flex } = await Com.regrasComerciais(env);
+    const efeito = flex.ligado ? round2(itens.reduce((s, i) => s + (i.flex_ref_unit == null ? 0 : Number(i.total) - i.flex_ref_unit * i.quantidade), 0)) : 0;
+    const dono = efeito < 0 ? await Com.donoDoFlex(env, u, v.criado_por) : null;
+    if (dono) {
+      const jaAprovado = await env.DB.prepare(`SELECT id FROM aprovacoes WHERE venda_id = ? AND tipo = 'desconto' AND status = 'aprovada' LIMIT 1`).bind(v.id).first();
+      const { saldo } = await Com.saldoFlex(env, dono);
+      if (!jaAprovado && -efeito > Math.max(0, saldo) + 0.005) motivos.push(`O pedido usa ${(-efeito).toFixed(2)} de FLEX e o saldo é ${saldo.toFixed(2)}`);
+    }
+    if (motivos.length) {
+      await env.DB.batch([
+        env.DB.prepare(`INSERT INTO aprovacoes (tipo, venda_id, alvo_tabela, alvo_id, solicitado_json, impacto_valor, motivo, solicitante_id) VALUES ('liberacao_excepcional', ?, 'vendas', ?, ?, ?, ?, ?)`)
+          .bind(v.id, v.id, json({ acao: 'fechar_pedido', confirmar_apos: true }), Number(v.total), motivos.join(' · '), u.id),
+        env.DB.prepare(`INSERT INTO venda_eventos (venda_id, dimensao, acao, detalhe, usuario_id) VALUES (?, 'aprovacao', 'liberacao_solicitada', ?, ?)`).bind(v.id, motivos.join(' · '), u.id),
+      ]);
+      return { ...(await detalheVenda(env, u, v.id)), aguardando_aprovacao: true };
+    }
+  }
   let numero = v.numero;
   const stmts = [];
   if (numero.startsWith('ORC')) {
@@ -414,7 +491,9 @@ export async function confirmarVenda(env, u, id, opc = {}) {
     await env.DB.prepare(`INSERT INTO venda_eventos (venda_id, dimensao, acao, detalhe, usuario_id) VALUES (?, 'producao', 'falta_estoque', ?, ?)`)
       .bind(v.id, `Saldo local insuficiente: ${faltas.join(', ')}`, u.id).run();
   }
+  await Com.lancarFlex(env, u, v, itens);
   await recalcularStatus(env, v.id);
+  await Com.ajustarFlexPorPagamento(env, v.id);
   await registrar(env, u.id, 'pedido_confirmado', numero, `${cliente?.nome || ''} · total ${Number(v.total).toFixed(2)}`);
   return detalheVenda(env, u, v.id);
 }
@@ -607,18 +686,44 @@ export async function listarVendas(env, u, q = new URLSearchParams()) {
 // ---------- pagamentos ----------
 export async function adicionarPagamento(env, u, vendaId, b = {}) {
   exigirVenda(u, 'vendas_criar');
-  const v = await env.DB.prepare(`SELECT id, total, status_comercial FROM vendas WHERE id = ?`).bind(Number(vendaId)).first();
+  const v = await env.DB.prepare(`SELECT id, cliente_id, total, status_comercial FROM vendas WHERE id = ?`).bind(Number(vendaId)).first();
   if (!v) throw new Erro(404, 'Pedido não encontrado.');
   if (['cancelado', 'perdido'].includes(v.status_comercial)) throw new Erro(400, 'Pedido cancelado.');
   const atual = await env.DB.prepare(`SELECT COALESCE(SUM(valor),0) s FROM venda_pagamentos WHERE venda_id = ? AND status IN ('previsto','confirmado')`).bind(v.id).first('s');
   const { pags } = validarPagamentos([b], Number(v.total) - Number(atual));
   const p = pags[0];
+  if (v.status_comercial === 'confirmado' && !u.gestao) {
+    const barrado = await Com.conferirCredito(env, v.cliente_id, [p]);
+    if (barrado) throw new Erro(400, `${barrado}. Combine outra forma de pagamento ou peça à gestão para registrar.`);
+  }
   await env.DB.batch([
     env.DB.prepare(`INSERT INTO venda_pagamentos (venda_id, forma, tipo, valor, vencimento, obs, criado_por) VALUES (?,?,?,?,?,?,?)`).bind(v.id, p.forma, p.tipo, p.valor, p.vencimento, p.obs, u.id),
     env.DB.prepare(`INSERT INTO venda_eventos (venda_id, dimensao, acao, detalhe, usuario_id) VALUES (?, 'financeiro', 'pagamento_previsto', ?, ?)`).bind(v.id, `${p.tipo} ${p.forma} ${p.valor.toFixed(2)}`, u.id),
   ]);
   await recalcularStatus(env, v.id, u.id);
   return detalheVenda(env, u, v.id);
+}
+
+// Enquanto o pagamento não entrou, a forma e o vencimento combinados podem mudar (ex.: crédito recusado → PIX).
+export async function trocarPagamento(env, u, pagamentoId, b = {}) {
+  exigirVenda(u, 'vendas_criar');
+  const p = await env.DB.prepare(`SELECT p.*, v.cliente_id, v.status_comercial FROM venda_pagamentos p JOIN vendas v ON v.id = p.venda_id WHERE p.id = ?`).bind(Number(pagamentoId)).first();
+  if (!p) throw new Erro(404, 'Pagamento não encontrado.');
+  if (p.status !== 'previsto' || ['cancelado', 'perdido'].includes(p.status_comercial)) throw new Erro(400, 'Este pagamento não pode mais ser alterado.');
+  if (!FORMAS_PAGAMENTO.includes(b.forma)) throw new Erro(400, 'Forma de pagamento inválida.');
+  const venc = limpo(b.vencimento);
+  if (venc && !/^\d{4}-\d{2}-\d{2}$/.test(venc)) throw new Erro(400, 'Vencimento inválido.');
+  if (p.status_comercial === 'confirmado' && !u.gestao) {
+    if (Com.A_PRAZO.includes(p.forma) && Com.A_PRAZO.includes(b.forma)) throw new Erro(403, 'Só a gestão muda o vencimento de um pedido já fechado.');
+    const barrado = await Com.conferirCredito(env, p.cliente_id, [{ forma: b.forma, valor: p.valor, vencimento: venc }]);
+    if (barrado) throw new Erro(400, barrado);
+  }
+  await env.DB.batch([
+    env.DB.prepare(`UPDATE venda_pagamentos SET forma = ?, vencimento = ? WHERE id = ? AND status = 'previsto'`).bind(b.forma, venc, p.id),
+    env.DB.prepare(`INSERT INTO venda_eventos (venda_id, dimensao, acao, de, para, detalhe, usuario_id) VALUES (?, 'financeiro', 'pagamento_alterado', ?, ?, ?, ?)`).bind(p.venda_id, p.forma, b.forma, venc ? `vencimento ${venc}` : null, u.id),
+  ]);
+  await recalcularStatus(env, p.venda_id, u.id);
+  return detalheVenda(env, u, p.venda_id);
 }
 
 // Só financeiro ou gestão confirma que o dinheiro entrou. Selecionar a forma não confirma nada.
@@ -648,6 +753,7 @@ export async function confirmarPagamento(env, u, pagamentoId, b = {}) {
   }
   await registrar(env, u.id, acao === 'confirmar' ? 'pagamento_confirmado' : 'pagamento_estornado', `pagamento #${p.id}`, `${p.forma} ${Number(p.valor).toFixed(2)}`);
   await recalcularStatus(env, p.venda_id, u.id);
+  await Com.ajustarFlexPorPagamento(env, p.venda_id);
   return detalheVenda(env, u, p.venda_id);
 }
 
@@ -709,6 +815,7 @@ async function executarCancelamento(env, u, v, ts, motivo) {
   await env.DB.batch(stmts);
   await (await import('./tarefas.js')).liberarReservasVenda(env, v.id);
   await (await import('./estoque.js')).liberarReservaVenda(env, u, v.id);
+  await Com.estornarFlex(env, u, v.id, motivo);
   await registrar(env, u.id, 'pedido_cancelado', v.numero, motivo);
 }
 
@@ -718,11 +825,11 @@ export async function repetirVenda(env, u, id) {
   exigirVenda(u, 'vendas_criar');
   const v = await env.DB.prepare(`SELECT id, cliente_id, numero, entrega_modo FROM vendas WHERE id = ?`).bind(Number(id)).first();
   if (!v) throw new Erro(404, 'Pedido não encontrado.');
-  const itens = (await env.DB.prepare(`SELECT tipo, referencia, quantidade, unidade, enchimento, modalidade_gas, capacidade, config_json FROM venda_itens WHERE venda_id = ? AND status = 'ativo' ORDER BY ordem`).bind(v.id).all()).results || [];
+  const itens = (await env.DB.prepare(`SELECT tipo, referencia, quantidade, unidade, enchimento, modalidade_gas, capacidade, prazo_comodato, config_json FROM venda_itens WHERE venda_id = ? AND status = 'ativo' ORDER BY ordem`).bind(v.id).all()).results || [];
   return {
     cliente_id: v.cliente_id,
     origem: v.numero,
-    itens: itens.map((i) => ({ tipo: i.tipo === 'balao_cheio' ? 'balao_cheio' : i.tipo, referencia: i.referencia, quantidade: i.quantidade, unidade: i.unidade, enchimento: i.enchimento, modalidade_gas: i.modalidade_gas, capacidade: i.capacidade, config: parse(i.config_json, {}) })),
+    itens: itens.map((i) => ({ tipo: i.tipo === 'balao_cheio' ? 'balao_cheio' : i.tipo, referencia: i.referencia, quantidade: i.quantidade, unidade: i.unidade, enchimento: i.enchimento, modalidade_gas: i.modalidade_gas, capacidade: i.capacidade, prazo: i.prazo_comodato || undefined, config: parse(i.config_json, {}) })),
     entrega: { modo: v.entrega_modo },
   };
 }
@@ -780,6 +887,13 @@ const EXECUTORES = {
     await env.DB.prepare(`UPDATE vendas SET total = ?, desconto_total = ?, atualizado_em = datetime('now') WHERE id = ?`).bind(round2(tot.t), round2(tot.d), it.venda_id).run();
     const pend = await env.DB.prepare(`SELECT COUNT(*) n FROM aprovacoes WHERE venda_id = ? AND status IN ('pendente','esclarecimento') AND id <> ?`).bind(it.venda_id, a.id).first('n');
     if (aprovada && !pend && sol.confirmar_apos) return { confirmar: it.venda_id };
+  },
+  // Fechar pedido fora da regra (crédito ou FLEX) ou dar a tabela especial ao cliente.
+  async liberacao_excepcional(env, u, a, aprovada) {
+    const sol = parse(a.solicitado_json, {});
+    if (!aprovada) return;
+    if (sol?.acao === 'tabela_especial') await Com.aplicarTabelaEspecial(env, u, a.alvo_id);
+    if (sol?.acao === 'fechar_pedido') return { confirmar: a.venda_id };
   },
   async divergencia_inventario(env, u, a, aprovada) {
     await (await import('./estoque.js')).aplicarAprovacaoInventario(env, u, a, aprovada);
