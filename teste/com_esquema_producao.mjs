@@ -13,7 +13,7 @@ const Original = sqlite.DatabaseSync;
 sqlite.DatabaseSync = class extends Original {
   constructor(caminho, ...resto) {
     super(caminho, ...resto);
-    if (caminho === ':memory:') this.exec(DDL);
+    if (caminho === ':memory:' || (process.env.DEMO_DB && String(caminho).endsWith(process.env.DEMO_DB.split('/').pop()) && !this.prepare("SELECT 1 FROM sqlite_master LIMIT 1").get())) this.exec(DDL);
   }
 };
 syncBuiltinESMExports();

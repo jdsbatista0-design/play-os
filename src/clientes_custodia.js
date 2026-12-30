@@ -137,7 +137,7 @@ export async function detalheClienteCustodia(env, u, id) {
     env.DB.prepare(`
       SELECT id, nome, nome_fantasia, documento, documento_limpo, telefone, whatsapp,
         endereco, rua, numero, complemento, cep, bairro, cidade, estado, pais,
-        regiao, rota, segmento, responsavel_compras, COALESCE(regime_cilindros, 'comodato') regime_cilindros, obs, criado_em
+        regiao, rota, tipo, tabela, segmento, responsavel_compras, COALESCE(regime_cilindros, 'comodato') regime_cilindros, obs, criado_em
       FROM clientes WHERE id = ?
     `).bind(cliId),
     env.DB.prepare(`
