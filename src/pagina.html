@@ -1566,11 +1566,14 @@ async function abrirPedido(id) {
       ${v.tarefas.length ? `<div style="margin-top:10px"><b>Andamento</b>${v.tarefas.map((t) => `<div class="small" style="padding:2px 0">${esc(SETOR_LBL[t.setor] || t.setor)} · <span class="badge ${TAREFA_ST[t.status]?.[1] || ''}">${TAREFA_ST[t.status]?.[0] || t.status}</span>${t.aguardando_motivo ? ` · ${esc(t.aguardando_motivo)}` : ''}${t.responsavel_nome ? ` · ${esc(t.responsavel_nome)}` : ''}</div>`).join('')}</div>` : ''}
       <details style="margin-top:10px"><summary class="small">Linha do tempo (${v.eventos.length})</summary>${v.eventos.map((e) => `<div class="small" style="padding:2px 0">${esc(String(e.em).slice(0, 16))} · ${esc(e.usuario_nome || 'sistema')} · ${esc(e.acao)}${e.para ? ` → ${esc(e.para)}` : ''}${e.detalhe ? ` · ${esc(e.detalhe)}` : ''}</div>`).join('')}</details>
       <div class="row" style="gap:6px;margin-top:12px;flex-wrap:wrap">
-        ${v.status_comercial !== 'confirmado' && !['cancelado', 'perdido'].includes(v.status_comercial) && podePerm('vendas_criar') ? `<button class="btn sm pri" onclick="acaoPedido(${v.id},'confirmar')">Fechar pedido</button>` : ''}
+        ${v.aguarda_aprovacao ? (podePerm('aprovar') ? v.aprovacoes.filter((a) => ['pendente', 'esclarecimento'].includes(a.status)).map((a) => `<div style="flex-basis:100%"><div class="small">${esc(a.motivo)}</div><button class="btn sm pri" onclick="aprovarNoPedido(${a.id},${v.id})">Aprovar</button></div>`).join('') : '') : v.status_comercial !== 'confirmado' && !['cancelado', 'perdido'].includes(v.status_comercial) && podePerm('vendas_criar') ? `<button class="btn sm pri" onclick="acaoPedido(${v.id},'confirmar')">Fechar pedido</button>` : ''}
         ${podePerm('vendas_criar') ? `<button class="btn sm" onclick="fecharModal();nvNovo();S.nv.cliente={id:${v.cliente_id},nome:'${escJs(v.cliente_nome)}'};ir('vendas','nova');nvRepetir(${v.id})">Repetir pedido</button>` : ''}
         ${!['cancelado', 'perdido'].includes(v.status_comercial) && podePerm('vendas_criar') ? `<button class="btn sm ghost err" onclick="cancelarPedido(${v.id})">Cancelar</button>` : ''}
       </div>
     </div>`, { wide: true });
+}
+async function aprovarNoPedido(aid, vid) {
+  try { await api(`/api/aprovacoes/${aid}/decidir`, { method: 'POST', body: { decisao: 'aprovar' } }); toast('Aprovado.', 'ok'); await abrirPedido(vid); carregar('vendas'); } catch (e) { toast(e.message, 'err'); }
 }
 async function acaoPedido(id, acao) {
   try { await api(`/api/vendas/${id}/${acao}`, { method: 'POST', body: {} }); toast('Feito.', 'ok'); abrirPedido(id); carregar('vendas'); } catch (e) { toast(e.message, 'err'); }
@@ -1642,10 +1645,11 @@ function cardTarefa(t, coord) {
   const itens = (t.detalhe?.itens || []).map((i) => `<div class="small">• ${esc(i.descricao)}${i.quantidade ? ` × ${i.quantidade}` : ''}${i.config?.texto ? ` · texto: <b>“${esc(i.config.texto)}”</b>` : ''}${i.config?.fonte ? ` · fonte ${esc(i.config.fonte)}` : ''}${i.config?.cor ? ` · ${esc(i.config.cor)}` : ''}</div>`).join('');
   const b = [];
   if (t.pode_agir) {
-    if (['pendente', 'pausada'].includes(t.status)) b.push(`<button class="btn xs pri" onclick="acaoTarefa(${t.id},'iniciar')">Iniciar</button>`);
+    if (t.setor !== 'contrato' && ['pendente', 'pausada'].includes(t.status)) b.push(`<button class="btn xs pri" onclick="acaoTarefa(${t.id},'iniciar')">Iniciar</button>`);
     if (t.status === 'em_andamento') b.push(`<button class="btn xs" onclick="acaoTarefa(${t.id},'pausar')">Pausar</button>`);
     if (t.status === 'aguardando') b.push(`<button class="btn xs" onclick="acaoTarefa(${t.id},'retomar')">Retomar</button>`);
-    if (['pendente', 'em_andamento', 'pausada'].includes(t.status) && !(t.setor === 'expedicao' && t.paradas_na_rota)) b.push(`<button class="btn xs pri" onclick="concluirTarefa(${t.id})">Concluir</button>`);
+    if (t.setor === 'contrato' && ['pendente', 'em_andamento', 'pausada'].includes(t.status)) b.push(`<button class="btn xs pri" onclick="abrirContratoPedido(${t.venda_id})">Enviar para assinar</button>`);
+    else if (['pendente', 'em_andamento', 'pausada'].includes(t.status) && !(t.setor === 'expedicao' && t.paradas_na_rota)) b.push(`<button class="btn xs pri" onclick="concluirTarefa(${t.id})">Concluir</button>`);
     if (['pendente', 'em_andamento', 'pausada', 'aguardando'].includes(t.status) && ['separacao', 'personalizacao', 'montagem', 'conferencia'].includes(t.setor)) b.push(`<button class="btn xs" onclick="modalSolicitarMaterial(${t.id})">Solicitar material</button>`);
     if (['em_andamento', 'pausada', 'concluida'].includes(t.status) && ['personalizacao', 'montagem'].includes(t.setor)) b.push(`<button class="btn xs ghost" onclick="modalDevolverSobra(${t.id})">Devolver sobra</button>`);
     if (['pendente', 'em_andamento', 'pausada'].includes(t.status)) b.push(`<button class="btn xs ghost" onclick="aguardarTarefa(${t.id})">Problema</button>`);
@@ -1661,13 +1665,16 @@ function cardTarefa(t, coord) {
 async function acaoTarefa(id, acao, extra = {}) {
   try { await api(`/api/tarefas/${id}/acao`, { method: 'POST', body: { acao, ...extra } }); fecharModal(); await carregar('fila'); } catch (e) { toast(e.message, 'err'); }
 }
-function concluirTarefa(id) {
+async function concluirTarefa(id) {
   const t = (S.filaData?.tarefas || []).find((x) => x.id === id);
   const gas = t?.setor === 'separacao' ? (t.detalhe?.itens || []).filter((i) => i.capacidade) : [];
   if (!gas.length) return acaoTarefa(id, 'concluir');
-  abrirModal(`<div class="dh"><div><h3>Escolher os cilindros</h3><div class="small">Bipe ou digite o código de cada cilindro cheio que vai sair.</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
+  let cheios = [];
+  try { const r = await api('/api/cilindros/matriz'); cheios = (r.cilindros || r.itens || r).filter((c) => c.localizacao === 'na_play' && c.condicao_op === 'cheio' && (c.situacao_com || 'disponivel') === 'disponivel' && c.propriedade === 'play' && !c.bloqueado); } catch (e) { return toast(e.message, 'err'); }
+  const opcoes = (cap) => cheios.filter((c) => c.tipo === cap).map((c) => `<option value="${esc(c.codigo)}">${esc(c.codigo)}${c.numero_gravado ? ` · nº ${esc(c.numero_gravado)}` : ''}</option>`).join('');
+  abrirModal(`<div class="dh"><div><h3>Escolher os cilindros</h3><div class="small">Só aparecem os cheios e livres do tamanho pedido.</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <form class="db" onsubmit="event.preventDefault();enviarCilindrosSeparacao(${id},this)">
-      ${gas.map((i) => Array.from({ length: Math.round(i.quantidade) }, (_, k) => `<div class="field"><label>${esc(i.descricao)} · ${k + 1}</label><input class="input mono" name="c_${i.venda_item_id}_${k}" required placeholder="Código PB-…"></div>`).join('')).join('')}
+      ${gas.map((i) => Array.from({ length: Math.round(i.quantidade) }, (_, k) => `<div class="field"><label>${esc(i.descricao)} · ${k + 1}</label>${opcoes(i.capacidade) ? `<select class="input" name="c_${i.venda_item_id}_${k}" required><option value="">Escolha o cilindro</option>${opcoes(i.capacidade)}</select>` : `<div class="notice warn"><span><b>Nenhum ${esc(i.capacidade)} cheio na loja.</b> Encha um cilindro ou use Problema para avisar a vendedora.</span></div><input name="c_${i.venda_item_id}_${k}" required style="display:none">`}</div>`).join('')).join('')}
       <button class="btn sm pri">Concluir separação</button></form>`);
 }
 function enviarCilindrosSeparacao(id, f) {
@@ -12046,6 +12053,9 @@ async function abrirContratoSaida(paradaId) {
   const gera = S.eu?.gestao || !['motorista', 'entrega'].includes(S.eu?.funcao);
   try { mostrarContratoSaida(await api(`/api/logistica/${paradaId}/contrato`, gera ? { method: 'POST', body: {} } : {})); } catch (e) { toast(e.message, 'err'); }
 }
+async function abrirContratoPedido(vendaId) {
+  try { mostrarContratoSaida(await api(`/api/vendas/${vendaId}/contrato`)); } catch (e) { toast(e.message, 'err'); }
+}
 function mostrarContratoSaida(x) {
   window._ctrS = x;
   const c = x.contrato, link = c ? `${location.origin}/contrato/${c.token}` : '';
@@ -12056,7 +12066,7 @@ function mostrarContratoSaida(x) {
     falta_documento: `<div class="notice err"><span><b>O cliente está sem CPF ou CNPJ válido.</b> Corrija o cadastro para gerar o contrato.</span></div><button class="btn pri lg" style="width:100%;margin-top:12px" onclick="fecharModal();abrirCliente(${Number(x.cliente_id)})">Abrir cadastro</button>`,
     sem_contrato: `<div class="notice warn"><span><b>Contrato ainda não gerado.</b> Peça para o estoque ou vendas.</span></div>`,
     nao_precisa: `<div class="notice"><span>Esta saída não leva cilindro da Play.</span></div>`,
-    aguardando: c && `${falta.length ? `<div class="notice warn" style="margin-bottom:12px"><span><b>${falta.length === 1 ? 'Falta separar 1 cilindro' : `Faltam separar ${falta.length} cilindros`} deste pedido.</b> Separe todos antes de enviar, para o cliente assinar uma única vez.</span>${est ? `<button class="btn sm pri" onclick="separarCilindro(${falta[0].parada_id},'${escJs(falta[0].os_numero || '')}','${escJs(falta[0].tamanho || '')}')">Separar o próximo</button>` : ''}</div>` : ''}
+    aguardando: c && `${x.contratos_a_assinar > 1 ? `<div class="notice" style="margin-bottom:12px"><span>Este pedido tem <b>${x.contratos_a_assinar} contratos</b>, um para cada prazo. Ao assinar este, o próximo aparece aqui.</span></div>` : ''}${falta.length ? `<div class="notice warn" style="margin-bottom:12px"><span><b>${falta.length === 1 ? 'Falta separar 1 cilindro' : `Faltam separar ${falta.length} cilindros`} deste pedido.</b> Separe todos antes de enviar, para o cliente assinar uma única vez.</span>${est ? `<button class="btn sm pri" onclick="separarCilindro(${falta[0].parada_id},'${escJs(falta[0].os_numero || '')}','${escJs(falta[0].tamanho || '')}')">Separar o próximo</button>` : ''}</div>` : ''}
       <button class="btn ok lg" style="width:100%;min-height:52px;margin-bottom:8px" onclick="mandarContratoSaida()">${c.enviado_em ? 'Reenviar pelo WhatsApp' : 'Enviar pelo WhatsApp'}</button>
       <button class="btn lg" style="width:100%;min-height:52px;margin-bottom:12px" onclick="window.open('${escJs(link)}','_blank')">Assinar neste aparelho</button>
       <div class="ctr-qr-box"><div class="qr-pad"><div id="ctr-qr-saida"></div></div><div style="flex:1;min-width:0"><b style="font-size:13px">Cliente na loja?</b><div class="small">O cliente lê o código com a câmera e assina no próprio celular. Esta tela atualiza em seguida.</div></div></div>`,
@@ -12064,11 +12074,12 @@ function mostrarContratoSaida(x) {
   }[x.situacao] || '';
   abrirModal(`<div class="dh"><div><h3>Contrato · ${esc(x.cliente_nome || '')}</h3><div class="small">${esc([x.os_numero, x.cilindro ? `cilindro ${x.cilindro}` : '', c?.codigo].filter(Boolean).join(' · '))}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <div class="db">${corpo}</div>
-    <div class="df">${c ? `<button class="btn" onclick="window.open('${escJs(link)}','_blank')">Ver contrato</button>` : ''}${est && !ass && x.situacao !== 'nao_precisa' ? `<button class="btn ${x.situacao === 'sem_cilindro' ? 'pri' : ''}" onclick="abrirVincularCilindroProd(${x.parada_id},'${escJs(x.os_numero || '')}')">${x.cilindro ? 'Trocar cilindro' : 'Separar'}</button>` : ''}${ass ? '<button class="btn pri" onclick="fecharModal()">Pronto</button>' : ''}</div>`);
+    <div class="df">${c ? `<button class="btn" onclick="window.open('${escJs(link)}','_blank')">Ver contrato</button>` : ''}${x.parada_id && est && !ass && x.situacao !== 'nao_precisa' ? `<button class="btn ${x.situacao === 'sem_cilindro' ? 'pri' : ''}" onclick="abrirVincularCilindroProd(${x.parada_id},'${escJs(x.os_numero || '')}')">${x.cilindro ? 'Trocar cilindro' : 'Separar'}</button>` : ''}${ass ? '<button class="btn pri" onclick="fecharModal()">Pronto</button>' : ''}</div>`);
   if (x.situacao === 'aguardando') {
     setTimeout(() => desenharQR('ctr-qr-saida', link, 96), 20);
     iniciarPollAssinatura('main', async () => {
-      const n = await api(`/api/logistica/${x.parada_id}/contrato`);
+      const n = await api(x.parada_id ? `/api/logistica/${x.parada_id}/contrato` : `/api/vendas/${x.venda_id}/contrato`);
+      if (n.situacao === 'aguardando' && n.contrato?.id !== c.id) { pararPollAssinatura('main'); toast('Assinado. Falta o próximo contrato.', 'ok'); return mostrarContratoSaida(n); }
       if (n.situacao !== 'assinado') return;
       pararPollAssinatura('main'); toast(`${x.cliente_nome} assinou. Saída liberada.`, 'ok');
       mostrarContratoSaida(n); carregar(S.aba).catch(() => {});

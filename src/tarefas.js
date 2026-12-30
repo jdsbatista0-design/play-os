@@ -4,7 +4,7 @@
 // quando as anteriores terminam. A expedição de entrega usa a rota e a tela do motorista que já existem.
 import { Erro, params } from './util.js';
 import { pode, registrar, funcoesDo } from './acesso.js';
-import { num, round2, hojeBR } from './regras.js';
+import { num, round2, hojeBR, validarCpfCnpj, prazoComodato, diasDoPrazo } from './regras.js';
 import { derivarEstado3D, LABELS_CONDICAO } from './regras_cilindros.js';
 
 const limpo = (v) => {
@@ -273,7 +273,51 @@ async function prepararConclusaoExpedicao(env, u, t, b, extras) {
   for (const oid of osIds) extras.stmts.push(env.DB.prepare(`UPDATE ordens_servico SET venda_id = ? WHERE id = ?`).bind(v.id, oid));
 }
 
+// Cilindros da Play que o pedido leva e o contrato que cobre cada um. O contrato cita o número do cilindro,
+// por isso só nasce depois da separação; cada prazo tem o seu.
+async function cilindrosDoPedido(env, vendaId) {
+  const sep = await env.DB.prepare(`SELECT detalhe_json FROM tarefas WHERE venda_id = ? AND setor = 'separacao' AND status = 'concluida' ORDER BY id DESC LIMIT 1`).bind(vendaId).first('detalhe_json');
+  return parse(sep, {}).cilindros || [];
+}
+export async function contratoDoPedido(env, u, vendaId, { gerar = false, origin = '' } = {}) {
+  const Ctr = await import('./contratos.js');
+  const v = await env.DB.prepare(`SELECT v.id, v.numero, v.pedido_gestor, v.entrega_data, v.cliente_id, c.nome, c.documento, COALESCE(c.whatsapp, c.telefone) tel FROM vendas v JOIN clientes c ON c.id = v.cliente_id WHERE v.id = ?`).bind(Number(vendaId)).first();
+  if (!v) throw new Erro(404, 'Pedido não encontrado.');
+  const base = { venda_id: v.id, os_numero: v.numero, cliente_id: v.cliente_id, cliente_nome: v.nome, cliente_telefone: v.tel || '' };
+  const cils = await cilindrosDoPedido(env, v.id);
+  if (!cils.length) return { ...base, situacao: 'sem_cilindro' };
+  const faltam = [];
+  for (const c of cils) if (!(await Ctr.buscarContratoAssinadoCliente(env, v.cliente_id, null, c.cilindro_id))) faltam.push(c);
+  if (!faltam.length) return { ...base, situacao: 'assinado', cilindro: cils.map((c) => c.codigo).join(', '), contrato: await env.DB.prepare(`SELECT ct.id, ct.codigo, ct.token, ct.contrato_mae, ct.assinado_em, ct.enviado_em FROM contratos ct WHERE ct.id = ?`).bind((await Ctr.buscarContratoAssinadoCliente(env, v.cliente_id, null, cils[0].cilindro_id)).id).first() };
+  if (!validarCpfCnpj(v.documento)) return { ...base, situacao: 'falta_documento' };
+  const grupos = new Map();
+  for (const c of faltam) grupos.set(c.prazo || 'padrao', [...(grupos.get(c.prazo || 'padrao') || []), c]);
+  const p = await params(env), hoje = hojeBR(), retirada = v.entrega_data > hoje ? v.entrega_data : hoje;
+  let primeiro = null;
+  for (const [prazo, g] of grupos) {
+    const ids = g.map((c) => c.cilindro_id);
+    let ct = await env.DB.prepare(`SELECT ct.* FROM contratos ct WHERE ct.cliente_id = ? AND ct.status = 'aguardando_assinatura' AND ct.assinado_em IS NULL
+      AND (SELECT COUNT(*) FROM contrato_cilindros cc WHERE cc.contrato_id = ct.id AND cc.papel = 'ativo' AND cc.cilindro_id IN (${ids.map(() => '?').join(',')})) = ? ORDER BY ct.id DESC LIMIT 1`).bind(v.cliente_id, ...ids, ids.length).first();
+    if (!ct && gerar) {
+      const det = (await env.DB.prepare(`SELECT c.id, c.codigo, c.numero_gravado, t.nome tipo_nome, t.m3 FROM cilindros c LEFT JOIN cilindro_tipos t ON t.codigo = c.tipo WHERE c.id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all()).results || [];
+      const itens = det.map((c) => ({ codigo: c.codigo, nome: `Cilindro de gás hélio ${c.codigo}, ${String(num(c.m3)).replace('.', ',')} m³ (${c.tipo_nome})${c.numero_gravado ? `, nº de série ${c.numero_gravado}` : ''}`, qtd: 1, valor_locacao: 0, valor_reposicao: num(p.reposicao_cilindro ?? 2500) }));
+      const r = await Ctr.criar(env, u, { tipo: 'cilindro', cliente_id: v.cliente_id, cliente_telefone: v.tel, pedido_olist: v.pedido_gestor || v.numero, titulo: `Comodato: ${det.map((c) => c.codigo).join(', ')}`, itens, cilindro_ids: ids, cilindro_codigo: det.map((c) => c.codigo).join(', '),
+        data_retirada: retirada, data_devolucao: prazoComodato({ entregue_em: retirada, dias_livres: diasDoPrazo(prazo, p), prorrogacao_dias: 0 }), valor_reposicao: itens.reduce((s, i) => s + i.valor_reposicao, 0) }, origin, { sistema: true });
+      ct = r.contrato;
+      await env.DB.prepare(`UPDATE contratos SET venda_id = ? WHERE id = ?`).bind(v.id, ct.id).run();
+    }
+    if (ct && !primeiro) primeiro = { ct, codigos: g.map((c) => c.codigo).join(', ') };
+  }
+  if (!primeiro) return { ...base, situacao: 'sem_contrato' };
+  const { ct } = primeiro;
+  return { ...base, situacao: 'aguardando', cilindro: primeiro.codigos, contratos_a_assinar: grupos.size, contrato: { id: ct.id, codigo: ct.codigo, token: ct.token, contrato_mae: !!ct.contrato_mae, assinado_em: ct.assinado_em, enviado_em: ct.enviado_em } };
+}
+
 async function exigirContratoAssinado(env, t) {
+  if (t.venda_id && (await cilindrosDoPedido(env, t.venda_id)).length) {
+    if ((await contratoDoPedido(env, null, t.venda_id)).situacao !== 'assinado') throw new Erro(400, 'O contrato ainda não foi assinado pelo cliente. A tarefa fecha sozinha quando ele assinar.');
+    return;
+  }
   const v = await env.DB.prepare(`SELECT cliente_id FROM vendas WHERE id = ?`).bind(t.venda_id).first();
   const ok = v && await env.DB.prepare(`SELECT id FROM contratos WHERE cliente_id = ? AND assinado_em IS NOT NULL AND status = 'ativo' LIMIT 1`).bind(v.cliente_id).first('id');
   if (!ok) throw new Erro(400, 'O contrato ainda não foi assinado pelo cliente. A tarefa fecha sozinha quando ele assinar.');
@@ -284,6 +328,20 @@ async function exigirContratoAssinado(env, t) {
 async function aposConcluir(env, u, t, det) {
   // Separação: o material sai do estoque local e entra no custo realizado do pedido.
   if (t.setor === 'separacao' && t.venda_id) await (await import('./estoque.js')).baixarSeparacao(env, u, t.venda_id, t.id);
+  // Cilindro separado: o contrato sai pronto, com o número dele, para a vendedora mandar ao cliente.
+  if (t.setor === 'separacao' && t.venda_id && det?.cilindros?.length) {
+    const x = await contratoDoPedido(env, u, t.venda_id, { gerar: true });
+    const tem = await env.DB.prepare(`SELECT id FROM tarefas WHERE venda_id = ? AND setor = 'contrato' AND status <> 'cancelada'`).bind(t.venda_id).first('id');
+    if (x.situacao === 'assinado' && tem) await env.DB.prepare(`UPDATE tarefas SET status = 'concluida', concluida_em = datetime('now') WHERE id = ? AND status <> 'concluida'`).bind(tem).run();
+    if (x.situacao !== 'assinado' && !tem) {
+      // O pedido nasceu coberto por um contrato que deixou de valer: a assinatura volta a ser uma etapa.
+      const v = await env.DB.prepare(`SELECT numero, vendedor_id FROM vendas WHERE id = ?`).bind(t.venda_id).first();
+      await env.DB.batch([
+        env.DB.prepare(`INSERT INTO tarefas (venda_id, setor, titulo, responsavel_funcao, responsavel_id, prazo, prioridade, status, detalhe_json, depende_de) VALUES (?, 'contrato', ?, 'vendas', ?, ?, 1, 'pendente', '{}', '["separacao"]')`).bind(t.venda_id, `Contrato para o cliente assinar · ${v.numero}`, v.vendedor_id, hojeBR()),
+        env.DB.prepare(`UPDATE tarefas SET depende_de = '["separacao","contrato"]' WHERE venda_id = ? AND setor = 'expedicao' AND status = 'bloqueada'`).bind(t.venda_id),
+      ]);
+    }
+  }
   if (t.setor === 'estoque' && det?.motivo === 'cancelamento' && t.venda_id) await (await import('./estoque.js')).devolverSeparacao(env, u, t.venda_id, t.id);
   if (t.setor === 'estoque' && det?.retoma_tarefa_id && det?.estoque_item_id) await (await import('./estoque.js')).entregarReposicao(env, u, t, det);
   if (t.setor === 'estoque' && det?.retoma_tarefa_id) {
@@ -411,6 +469,7 @@ export async function contratoAssinado(env, clienteId) {
     SELECT t.id, t.venda_id FROM tarefas t JOIN vendas v ON v.id = t.venda_id
     WHERE v.cliente_id = ? AND t.setor = 'contrato' AND t.status IN ('pendente','em_andamento','pausada','aguardando')`).bind(clienteId).all()).results || [];
   for (const t of ts) {
+    if ((await cilindrosDoPedido(env, t.venda_id)).length && (await contratoDoPedido(env, null, t.venda_id)).situacao !== 'assinado') continue; // ainda falta assinar outro contrato deste pedido
     await env.DB.prepare(`UPDATE tarefas SET status = 'concluida', concluida_em = datetime('now'), aguardando_motivo = NULL, atualizado_em = datetime('now') WHERE id = ?`).bind(t.id).run();
     await env.DB.prepare(`INSERT INTO venda_eventos (venda_id, dimensao, acao, para, detalhe) VALUES (?, 'comercial', 'contrato_assinado', 'concluida', 'Cliente assinou o contrato')`).bind(t.venda_id).run();
     await destravarVenda(env, null, t.venda_id);
@@ -542,8 +601,10 @@ export async function distribuir(env, u, id, b = {}) {
 export async function liberarReservasVenda(env, vendaId) {
   const seps = (await env.DB.prepare(`SELECT detalhe_json FROM tarefas WHERE venda_id = ? AND setor = 'separacao'`).bind(vendaId).all()).results || [];
   const stmts = [];
+  const cliente = await env.DB.prepare(`SELECT cliente_id FROM vendas WHERE id = ?`).bind(vendaId).first('cliente_id');
   for (const s of seps) {
     for (const c of parse(s.detalhe_json, {}).cilindros || []) {
+      await (await import('./contratos.js')).soltarCilindroDaSaida(env, null, cliente, c.cilindro_id, 'Pedido cancelado antes da saída');
       stmts.push(env.DB.prepare(`UPDATE cilindros SET situacao_com = 'disponivel', ultima_mov_em = datetime('now') WHERE id = ? AND situacao_com = 'reservado' AND localizacao = 'na_play'`).bind(c.cilindro_id));
     }
   }

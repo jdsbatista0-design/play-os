@@ -6,7 +6,7 @@ import * as Ctr from '../../src/contratos.js';
 import * as Ops from '../../src/operacoes.js';
 import { assinar } from '../apoio/contrato.mjs';
 
-const cpf = (n) => {
+export const cpf = (n) => {
   const b = String(700000000 + n * 7919).slice(0, 9).split('').map(Number);
   for (const t of [10, 11]) { const s = b.reduce((x, d, i) => x + d * (t - i), 0); b.push(((s * 10) % 11) % 10); }
   return b.join('');

@@ -5,7 +5,7 @@
 // Sem dependência do Gestor: pedido_gestor/pedido_olist viram referências opcionais.
 import { Erro } from './util.js';
 import { pode, registrar, temFuncao } from './acesso.js';
-import { num, round2, hojeBR } from './regras.js';
+import { num, round2, hojeBR, validarCpfCnpj } from './regras.js';
 import { params } from './util.js';
 import * as Com from './comercial.js';
 import { carregarMapaPricing, enriquecerProduto, calcularModelo, garantirCatalogoPopulado } from './catalogo.js';
@@ -362,6 +362,10 @@ export async function criarVenda(env, u, b = {}) {
     const pz = it.modalidade_gas === 'troca_livre' ? 'livre' : it.modalidade_gas === 'comodato' ? it.prazo_comodato : null;
     if (pz) await (await import('./operacoes.js')).resolverPrazo(env, u, cliente, pz);
   }
+  // Sem CPF/CNPJ não há contrato, e sem contrato o cilindro não sai: melhor avisar aqui do que na hora da entrega.
+  if (b.como_orcamento !== true && preco.itens.some((i) => i.tipo === 'gas' && i.modalidade_gas !== 'traz_enche') && !validarCpfCnpj(cliente.documento)) {
+    throw new Erro(400, `${cliente.nome} está sem CPF ou CNPJ válido. Complete o cadastro para levar cilindro.`);
+  }
   const entrega = validarEntrega(b.entrega || {}, cliente);
   const pag = validarPagamentos(b.pagamentos, preco.total);
   const comoOrcamento = b.como_orcamento === true || b.como_orcamento === 1 || b.como_orcamento === '1';
@@ -467,7 +471,7 @@ export async function confirmarVenda(env, u, id, opc = {}) {
     stmts.push(env.DB.prepare(`UPDATE vendas SET numero = ?, orcamento_numero = COALESCE(orcamento_numero, ?) WHERE id = ?`).bind(numero, v.numero, v.id));
   }
   const cliente = await env.DB.prepare(`SELECT * FROM clientes WHERE id = ?`).bind(v.cliente_id).first();
-  const contratoOk = await env.DB.prepare(`SELECT id FROM contratos WHERE cliente_id = ? AND assinado_em IS NOT NULL AND status = 'ativo' LIMIT 1`).bind(v.cliente_id).first('id');
+  const contratoOk = await env.DB.prepare(`SELECT id FROM contratos WHERE cliente_id = ? AND assinado_em IS NOT NULL AND status NOT IN ('arquivado','cancelado') AND (contrato_mae = 1 OR tipo = 'contrato_mae') AND data_devolucao >= ? LIMIT 1`).bind(v.cliente_id, v.entrega_data || hojeBR()).first('id');
   const plano = planejarTarefas({ ...v, numero }, itens, { contratoOk: Boolean(contratoOk), cliente });
   for (const t of plano.tarefas) {
     stmts.push(env.DB.prepare(`
@@ -512,18 +516,19 @@ export function planejarTarefas(v, itens, { contratoOk = false } = {}) {
   const fisicos = itens.filter((i) => ['produto', 'balao_cheio', 'decoracao', 'gas'].includes(i.tipo));
   const precisaMontagem = temItem((i) => i.tipo === 'balao_cheio' || i.tipo === 'decoracao');
   const precisaPersonalizacao = temItem(precisaPers);
-  const gasComodato = itens.filter((i) => i.tipo === 'gas' && i.modalidade_gas === 'comodato');
+  const gasComodato = itens.filter((i) => i.tipo === 'gas' && i.modalidade_gas !== 'traz_enche');
   const trazEnche = itens.filter((i) => i.tipo === 'gas' && i.modalidade_gas === 'traz_enche');
 
-  if (gasComodato.length && !contratoOk) {
-    tarefas.push({ setor: 'contrato', titulo: `Contrato de comodato para assinar · ${v.numero}`, responsavel_funcao: 'vendas', responsavel_id: v.vendedor_id, prazo, prioridade: 1, depende_de: [] });
-  }
   const separaveis = fisicos.filter((i) => i.tipo !== 'gas' || i.modalidade_gas !== 'traz_enche');
   if (separaveis.length) {
     tarefas.push({
       setor: 'separacao', titulo: `Separar pedido ${v.numero}`, responsavel_funcao: 'estoque', prazo: prazoHora, prioridade: 1, depende_de: [],
       detalhe: { itens: separaveis.map((i) => ({ venda_item_id: i.id, descricao: i.descricao, quantidade: i.quantidade, unidade: i.unidade, capacidade: i.capacidade, ficha: parse(i.ficha_json, null) })) },
     });
+  }
+  // O contrato cita o cilindro separado: a assinatura vem depois da separação e antes da saída.
+  if (gasComodato.length && !contratoOk) {
+    tarefas.push({ setor: 'contrato', titulo: `Contrato para o cliente assinar · ${v.numero}`, responsavel_funcao: 'vendas', responsavel_id: v.vendedor_id, prazo, prioridade: 1, depende_de: ['separacao'] });
   }
   for (const i of trazEnche) {
     tarefas.push({ setor: 'estoque', venda_item_id: i.id, titulo: `Encher casco do cliente (${i.capacidade}) · ${v.numero}`, responsavel_funcao: 'estoque', prazo: prazoHora, prioridade: 1, depende_de: [] });
@@ -639,9 +644,11 @@ export async function detalheVenda(env, u, id) {
   ]);
   const verCustos = pode(u, 'ver_custos');
   const semCusto = (o) => { if (verCustos) return o; const { custo_previsto, custo_realizado, custo_unit_previsto, ...r } = o; return r; };
+  const aguardaAprovacao = v.status_comercial !== 'confirmado' && (aprov.results || []).some((a) => ['pendente', 'esclarecimento'].includes(a.status));
   const out = semCusto({
     ...v,
-    resumo: resumoStatus(v),
+    resumo: aguardaAprovacao ? 'Aguardando aprovação da gestão' : resumoStatus(v),
+    aguarda_aprovacao: aguardaAprovacao,
     rotulos: {
       comercial: ROTULOS.comercial[v.status_comercial], financeiro: ROTULOS.financeiro[v.status_financeiro], fiscal: ROTULOS.fiscal[v.status_fiscal],
       producao: ROTULOS.producao[v.status_producao], logistica: ROTULOS.logistica[v.status_logistico],
@@ -678,10 +685,11 @@ export async function listarVendas(env, u, q = new URLSearchParams()) {
   const pagina = Math.max(1, Number(q.get('pagina') || 1));
   const rows = (await env.DB.prepare(`
     SELECT v.id, v.numero, v.orcamento_numero, v.cliente_id, c.nome cliente_nome, v.total, v.status_comercial, v.status_financeiro, v.status_fiscal,
-           v.status_producao, v.status_logistico, v.entrega_modo, v.entrega_data, v.entrega_hora, v.criado_em, uv.nome vendedor_nome
+           v.status_producao, v.status_logistico, v.entrega_modo, v.entrega_data, v.entrega_hora, v.criado_em, uv.nome vendedor_nome,
+           (SELECT COUNT(*) FROM aprovacoes a WHERE a.venda_id = v.id AND a.status IN ('pendente','esclarecimento')) aprovacoes_abertas
     FROM vendas v JOIN clientes c ON c.id = v.cliente_id LEFT JOIN usuarios uv ON uv.id = v.vendedor_id
     ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY v.id DESC LIMIT ? OFFSET ?`).bind(...bind, limite + 1, (pagina - 1) * limite).all()).results || [];
-  return { itens: rows.slice(0, limite).map((v) => ({ ...v, resumo: resumoStatus(v) })), tem_mais: rows.length > limite, pagina };
+  return { itens: rows.slice(0, limite).map((v) => ({ ...v, resumo: v.aprovacoes_abertas && v.status_comercial !== 'confirmado' && !['cancelado', 'perdido'].includes(v.status_comercial) ? 'Aguardando aprovação' : resumoStatus(v) })), tem_mais: rows.length > limite, pagina };
 }
 
 // ---------- pagamentos ----------

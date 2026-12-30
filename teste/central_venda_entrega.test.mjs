@@ -7,6 +7,7 @@ import * as Vnd from '../src/vendas.js';
 import * as Est from '../src/estoque.js';
 import * as Tar from '../src/tarefas.js';
 import * as Com from '../src/comercial.js';
+import { assinar } from './apoio/contrato.mjs';
 import * as Prd from '../src/produtos.js';
 
 async function base() {
@@ -72,3 +73,44 @@ test('decoração baixa os balões da composição, uma vez só', async () => {
 });
 
 const concluir = (env, u, id) => Tar.agir(env, u, id, { acao: 'concluir' });
+
+test('gás do pedido à saída: contrato nasce na separação, um por prazo, e só a assinatura de todos libera', async () => {
+  const { env, jow, karen, alvaro, cli } = await base();
+  await env.DB.prepare(`UPDATE cilindro_tipos SET preco_final = round(m3 * 400, 2), preco_especial = round(m3 * 350, 2)`).run();
+  const v = await Vnd.criarVenda(env, jow, { cliente_id: cli.id, chave_idempotencia: 'g1', itens: [{ tipo: 'gas', capacidade: 'G', modalidade_gas: 'troca_livre', quantidade: 1 }, { tipo: 'gas', capacidade: 'G', modalidade_gas: 'comodato', prazo: 'longo', quantidade: 2 }] });
+  const tarefa = async (s) => (await Vnd.detalheVenda(env, jow, v.id)).tarefas.find((t) => t.setor === s);
+  assert.equal((await tarefa('contrato')).status, 'bloqueada', 'o contrato espera o número do cilindro');
+  const cods = [];
+  for (let i = 0; i < 3; i++) { cods.push((await (await import('../src/cilindros.js')).criar(env, jow, { tipo: 'G', condicao_op: 'cheio', motivo: 'Inicial' })).criados[0]); }
+  await Tar.agir(env, alvaro, (await tarefa('separacao')).id, { acao: 'concluir', cilindros: [{ venda_item_id: v.itens[0].id, codigo: cods[0] }, { venda_item_id: v.itens[1].id, codigo: cods[1] }, { venda_item_id: v.itens[1].id, codigo: cods[2] }] });
+  assert.equal((await tarefa('contrato')).status, 'pendente');
+  const a = await Tar.contratoDoPedido(env, karen, v.id, { gerar: true });
+  assert.equal(a.situacao, 'aguardando'); assert.equal(a.contratos_a_assinar, 2);
+  assert.equal(await env.DB.prepare(`SELECT COUNT(*) n FROM contratos WHERE venda_id = ?`).bind(v.id).first('n'), 2, 'abrir de novo não cria outro');
+  const dias = (await env.DB.prepare(`SELECT julianday(data_devolucao) - julianday(data_retirada) d FROM contratos WHERE venda_id = ? ORDER BY 1`).bind(v.id).all()).results.map((x) => x.d);
+  assert.ok(dias[0] >= 30 && dias[0] <= 34 && dias[1] >= 365, String(dias));
+  const ok = { nome: 'Loja Festa', aceito: true, aceite_entrega_tecnica: true };
+  await assinar(env, a.contrato.token, ok);
+  assert.equal((await tarefa('contrato')).status, 'pendente', 'ainda falta o outro prazo'); assert.equal((await tarefa('expedicao')).status, 'bloqueada');
+  const b = await Tar.contratoDoPedido(env, karen, v.id); assert.notEqual(b.contrato.id, a.contrato.id);
+  await assinar(env, b.contrato.token, ok);
+  assert.equal((await tarefa('contrato')).status, 'concluida'); assert.equal((await tarefa('expedicao')).status, 'pendente');
+  await concluir(env, alvaro, (await tarefa('expedicao')).id);
+  const com = (await env.DB.prepare(`SELECT regime, dias_livres FROM comodatos WHERE cliente_id = ? ORDER BY dias_livres`).bind(cli.id).all()).results;
+  assert.deepEqual(com.map((x) => [x.regime, x.dias_livres >= 30]), [['comodato', true], ['comodato', true], ['troca_livre', true]]);
+});
+
+test('cliente que já assinou contrato de outro cilindro assina o novo; pedido cancelado cancela o contrato', async () => {
+  const { env, jow, karen, alvaro, cli } = await base();
+  await env.DB.prepare(`UPDATE cilindro_tipos SET preco_final = 400, preco_especial = 350`).run();
+  const Cil = await import('../src/cilindros.js');
+  const novo = async () => (await Cil.criar(env, jow, { tipo: 'G', condicao_op: 'cheio', motivo: 'Inicial' })).criados[0];
+  const pedir = async (k) => { const v = await Vnd.criarVenda(env, karen, { cliente_id: cli.id, chave_idempotencia: k, itens: [{ tipo: 'gas', capacidade: 'G', quantidade: 1 }] }); await Tar.agir(env, alvaro, v.tarefas.find((t) => t.setor === 'separacao').id, { acao: 'concluir', cilindros: [{ venda_item_id: v.itens[0].id, codigo: await novo() }] }); return v; };
+  const v1 = await pedir('x1'); await assinar(env, (await Tar.contratoDoPedido(env, karen, v1.id)).contrato.token, { nome: 'Loja', aceito: true, aceite_entrega_tecnica: true });
+  const v2 = await pedir('x2'); const c2 = await Tar.contratoDoPedido(env, karen, v2.id);
+  assert.equal(c2.situacao, 'aguardando', 'o contrato antigo não cita este cilindro');
+  await Vnd.cancelarVenda(env, jow, v2.id, { motivo: 'Cliente desistiu' });
+  assert.equal(await env.DB.prepare(`SELECT status FROM contratos WHERE id = ?`).bind(c2.contrato.id).first('status'), 'cancelado');
+  await env.DB.prepare(`UPDATE clientes SET documento = NULL WHERE id = ?`).bind(cli.id).run();
+  await assert.rejects(Vnd.criarVenda(env, karen, { cliente_id: cli.id, chave_idempotencia: 'x3', itens: [{ tipo: 'gas', capacidade: 'G', quantidade: 1 }] }), /CPF ou CNPJ/);
+});

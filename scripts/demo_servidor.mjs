@@ -41,6 +41,7 @@ if (process.env.ROBO) {
   const { criarSituacoes } = await import('../teste/robo/situacoes.mjs');
   const gestao = await env.DB.prepare(`SELECT * FROM usuarios WHERE email = 'jow@demo.local'`).first();
   console.log('Situações:', (await criarSituacoes(env, { gestao: { ...gestao, gestao: true } })).length);
+  await (await import('../teste/robo/vendas.mjs')).criarVendas(env);
 }
 
 const publicDir = path.resolve('public');

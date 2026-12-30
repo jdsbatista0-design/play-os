@@ -370,7 +370,8 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
   `, ctx);
   const filaHtml = els.get('root').innerHTML;
   assert.ok(filaHtml.includes('Separar pedido') && filaHtml.includes('Iniciar') && filaHtml.includes('Solicitar material') && filaHtml.includes('Lia 5 anos'));
-  vm.runInContext(`concluirTarefa(1);`, ctx);
+  await vm.runInContext(`(async () => { const real = api; api = async () => ({ cilindros: [{ codigo: 'PB-0001', tipo: 'G', localizacao: 'na_play', condicao_op: 'cheio', propriedade: 'play' }, { codigo: 'PB-0002', tipo: 'G', localizacao: 'na_play', condicao_op: 'vazio', propriedade: 'play' }] }); await concluirTarefa(1); api = real; })()`, ctx);
+  assert.ok(els.get('modal-root').innerHTML.includes('PB-0001') && !els.get('modal-root').innerHTML.includes('PB-0002'), 'só oferece cilindro cheio e livre');
   assert.ok(els.get('modal-root').innerHTML.includes('Escolher os cilindros'), 'concluir separação com gás pede o cilindro físico');
   vm.runInContext(`
     S.eu = { id: 7, nome: 'Álvaro', perfil: 'operacao', funcao: 'estoque', funcoes: ['estoque'], gestao: false, permissoes: ['estoque_materiais'] };

@@ -11,6 +11,10 @@ TELAS = {
  'expedicao': "S.modoMotorista=false;ir('rotas','dia')", 'motorista': "S.modoMotorista=true;ir('rotas','dia')", 'os': "S.osStatus='todas';ir('rotas','os')", 'notas': "S.notasFiltro='todas';S.modoMotorista=false;ir('rotas','notas')",
  'andamento': "abrirAndamento()", 'cilindros': "S.gvModo='lista';ir('cilindros','frota')", 'caca': "ir('cilindros','caca')", 'clientes': "ir('clientes','clientes')", 'contratos': "S.ctrSit='abertos';ir('clientes','contratos')", 'vencidos': "S.ctrSit='atrasado';ir('clientes','contratos')",
 }
+TELAS.update({
+ 'v_nova': "nvNovo();ir('vendas','nova')", 'v_lista': "ir('vendas','pedidos')", 'v_aprov': "ir('vendas','aprovacoes')", 'v_rotina': "S.crmSub='rotina';ir('comercial')", 'v_resultado': "S.crmSub='resultado';ir('comercial')",
+ 'v_indicadores': "S.crmSub='indicadores';ir('comercial')", 'v_carteira': "S.crmSub='carteira';ir('comercial')", 'v_funil': "S.crmSub='funil';ir('comercial')", 'v_metas': "S.crmSub='metas';ir('comercial')",
+ 'v_estoque': "S.estSub='saldos';ir('estoque')", 'v_contagem': "S.estSub='inventario';ir('estoque')", 'v_giro': "S.estSub='analise';ir('estoque')", 'v_fila': "ir('fila')", 'v_regras': "ir('pricing');setTimeout(modalRegrasComerciais,900)", 'v_reajuste': "ir('pricing');setTimeout(modalReajusteProdutos,900)"})
 if QUEM == 'wagner': TELAS = {'motorista': TELAS['motorista']}
 if QUEM == 'karen': [TELAS.pop(k) for k in ('expedicao', 'motorista', 'os', 'notas', 'cilindros', 'caca', 'hoje_equipe')]
 if QUEM in ('alvaro', 'alzira'): TELAS.pop('hoje_equipe')

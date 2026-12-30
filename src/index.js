@@ -279,6 +279,7 @@ async function rotear(req, env) {
     }],
     ['GET', /^\/api\/vendas\/cliente\/(\d+)$/, (id) => Vnd.resumoClienteVenda(env, u, id)],
     ['GET', /^\/api\/vendas\/(\d+)$/, (id) => Vnd.detalheVenda(env, u, id)],
+    ['GET', /^\/api\/vendas\/(\d+)\/contrato$/, (id) => { if (!u.gestao && !['vendas_ver', 'contratos', 'logistica'].some((p) => pode(u, p))) throw new Erro(403, 'Sem permissão para ver este contrato.'); return Tar.contratoDoPedido(env, u, id, { gerar: true, origin: url.origin }); }],
     ['POST', /^\/api\/vendas\/(\d+)\/confirmar$/, (id) => Vnd.confirmarVenda(env, u, id)],
     ['POST', /^\/api\/vendas\/(\d+)\/cancelar$/, (id) => Vnd.cancelarVenda(env, u, id, b)],
     ['GET', /^\/api\/vendas\/(\d+)\/repetir$/, (id) => Vnd.repetirVenda(env, u, id)],
