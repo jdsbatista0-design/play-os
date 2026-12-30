@@ -72,6 +72,13 @@ function custoPricing(pr) {
 }
 
 // O gás tem preço próprio na tabela especial; nas outras categorias a gestão define o desconto dela.
+// Produto com preço especial próprio na lista usa esse preço; o percentual da categoria só vale para quem não tem.
+async function precoEspecialDoProduto(env, cliente, sku, preco) {
+  if (cliente.tabela !== 'especial') return null;
+  const g = await env.DB.prepare(`SELECT preco, preco_especial FROM gestor_itens WHERE codigo = ?`).bind(String(sku)).first();
+  if (!(Number(g?.preco_especial) > 0) || !(Number(g?.preco) > 0)) return null;
+  return round2(preco * Math.min(1, g.preco_especial / g.preco)); // proporcional: serve para o pacote e para o avulso
+}
 function precoDaTabela(ctx, cliente, cat, preco) {
   const pct = cliente.tabela === 'especial' ? Number(ctx.flex?.categorias?.[cat]?.especial || 0) : 0;
   return round2(preco * (1 - pct / 100));
@@ -114,7 +121,7 @@ async function resolverItem(env, ctx, cliente, raw) {
       if (!g) throw new Erro(400, `Produto ${raw.referencia || raw.codigo || '(sem código)'} não encontrado.`);
       if (tipo === 'balao_cheio') throw new Erro(400, `${g.nome} ainda não tem preço cheio no Pricing. Venda vazio ou peça o preço à gestão.`);
       if (!(Number(g.preco) > 0)) throw new Erro(400, `${g.nome} está sem preço. Peça à gestão para cadastrar.`);
-      return { ...base, referencia: g.codigo, enchimento: 'vazio', natureza: 'produto', descricao: g.nome, unidade: 'un', preco_tabela_unit: precoDaTabela(ctx, cliente, Com.categoriaFlex('produto', g.categoria), Number(g.preco)),
+      return { ...base, referencia: g.codigo, enchimento: 'vazio', natureza: 'produto', descricao: g.nome, unidade: 'un', preco_tabela_unit: await precoEspecialDoProduto(env, cliente, g.codigo, Number(g.preco)) ?? precoDaTabela(ctx, cliente, Com.categoriaFlex('produto', g.categoria), Number(g.preco)),
         custo_unit_previsto: round2(Number(g.custo) || 0), categoria_produto: g.categoria, ficha: { sku: g.codigo, origem: 'lista' } };
     }
     if (Number(row.esgotado) === 1) throw new Erro(400, `${row.nome} está esgotado.`);
@@ -138,7 +145,7 @@ async function resolverItem(env, ctx, cliente, raw) {
       descricao: `${p.nome}${p.cor ? ` · ${p.cor}` : ''}${p.tamanho ? ` · ${p.tamanho}` : ''}${enchimento === 'ar' ? ' · cheio com ar' : enchimento === 'gas' ? ' · cheio com hélio' : ''}${porPacote ? ` · pacote ${pacoteQtd} un` : ''}`,
       unidade: porPacote ? 'pct' : 'un',
       fator_unidades: porPacote ? pacoteQtd : 1,
-      preco_tabela_unit: precoDaTabela(ctx, cliente, Com.categoriaFlex('produto', p.categoria), Number(preco)),
+      preco_tabela_unit: (enchimento === 'vazio' ? await precoEspecialDoProduto(env, cliente, p.codigo, Number(preco)) : null) ?? precoDaTabela(ctx, cliente, Com.categoriaFlex('produto', p.categoria), Number(preco)),
       custo_unit_previsto: round2((custoPricing(pr) + gasM3 * ctx.custoM3) * (porPacote ? pacoteQtd : 1)),
       categoria_produto: p.categoria,
       ficha: { sku: p.codigo, pricing_codigo: p.pricing_codigo, cor: p.cor, tamanho: p.tamanho, gas_m3_un: round2(gasM3 * 1000) / 1000 },

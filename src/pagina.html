@@ -1354,7 +1354,7 @@ function nvPassoItens() {
     add = `<div class="row" style="gap:6px"><input class="input" id="nv-busca" placeholder="${ab === 'decoracao' ? 'Buscar modelo (código, nome, tema)' : 'Buscar produto (código, nome, cor, tamanho)'}" value="${esc(nv.busca)}" onkeydown="if(event.key==='Enter')nvBuscar()"><button class="btn sm" onclick="nvBuscar()">Buscar</button></div>
       <div style="margin-top:8px;max-height:320px;overflow:auto">${(nv.achados || []).map((p, idx) => ab === 'decoracao'
         ? `<div class="between" style="padding:6px 0;border-bottom:1px solid var(--line)"><div><b class="mono">${esc(p.codigo)}</b> ${esc(p.titulo)}<div class="small">${esc(p.subtitulo || '')}</div></div><button class="btn xs pri" onclick="nvAddDecor(${idx})">+ Adicionar</button></div>`
-        : `<div class="between" style="padding:6px 0;border-bottom:1px solid var(--line);gap:8px"><div style="min-width:0"><b class="mono">${esc(p.codigo)}</b> ${esc(p.nome)}<div class="small">${p.pacote_qtd ? `Pacote ${p.pacote_qtd} un · ` : ''}${[p.preco_vazio && `${p.da_lista ? '' : 'vazio '}${brl(p.preco_vazio)}`, p.preco_ar && `com ar ${brl(p.preco_ar)}`, p.preco_gas && `com gás ${brl(p.preco_gas)}`].filter(Boolean).join(' · ')}${p.esgotado ? ' · <b style="color:var(--err)">esgotado</b>' : ''}${p.saldo != null ? ` · <b style="color:${p.saldo > 0 ? 'var(--ok)' : 'var(--err)'}">estoque ${p.saldo}</b>` : ''}</div></div>
+        : `<div class="between" style="padding:6px 0;border-bottom:1px solid var(--line);gap:8px"><div style="min-width:0"><b class="mono">${esc(p.codigo)}</b> ${esc(p.nome)}<div class="small">${p.pacote_qtd ? `Pacote ${p.pacote_qtd} un · ` : ''}${[p.preco_vazio && `${p.da_lista ? '' : 'vazio '}${brl(p.preco_vazio)}`, p.preco_ar && `com ar ${brl(p.preco_ar)}`, p.preco_gas && `com gás ${brl(p.preco_gas)}`].filter(Boolean).join(' · ')}${p.preco_especial ? ` · especial ${brl(p.preco_especial)}` : ''}${p.esgotado ? ' · <b style="color:var(--err)">esgotado</b>' : ''}${p.saldo != null ? ` · <b style="color:${p.saldo > 0 ? 'var(--ok)' : 'var(--err)'}">estoque ${p.saldo}</b>` : ''}</div></div>
             <div class="row" style="gap:4px;flex-shrink:0"><input class="input" style="width:64px;padding:5px" type="number" min="1" value="1" id="nv-q-${idx}">
             <select class="input" style="width:auto;padding:5px" id="nv-m-${idx}">${p.pacote_qtd ? `<option value="pct">Pacote fechado</option><option value="un">Unidade vazia</option>` : (p.preco_vazio ? `<option value="un">${p.da_lista ? 'Unidade' : 'Vazio'}</option>` : '')}${p.preco_ar ? '<option value="ar">Cheio com ar</option>' : ''}${p.preco_gas ? '<option value="gas">Cheio com gás</option>' : ''}</select>
             <button class="btn xs pri" onclick="nvAddProduto(${idx})">+</button></div></div>`).join('') || '<div class="small">Busque acima.</div>'}</div>`;
@@ -1388,8 +1388,8 @@ async function nvBuscar() {
       S.nv.achados = (r.itens || []).filter((x) => x.tipo_ref === 'modelo');
     } else {
       const [r, g] = await Promise.all([api('/api/catalogo/produtos?limit=30&q=' + encodeURIComponent(termo)), api('/api/produtos/buscar?limite=60&q=' + encodeURIComponent(termo))]);
-      const saldo = new Map(g.itens.map((x) => [x.codigo, x.saldo])), noCatalogo = new Set((r.itens || []).map((x) => x.codigo));
-      S.nv.achados = [...(r.itens || []).map((x) => ({ ...x, saldo: saldo.get(x.codigo) })), ...g.itens.filter((x) => !noCatalogo.has(x.codigo) && x.preco > 0).map((x) => ({ codigo: x.codigo, nome: x.nome, preco_vazio: x.preco, saldo: x.saldo, da_lista: true }))];
+      const saldo = new Map(g.itens.map((x) => [x.codigo, x.saldo])), esp = new Map(g.itens.map((x) => [x.codigo, x.preco_especial])), noCatalogo = new Set((r.itens || []).map((x) => x.codigo));
+      S.nv.achados = [...(r.itens || []).map((x) => ({ ...x, saldo: saldo.get(x.codigo), preco_especial: esp.get(x.codigo) })), ...g.itens.filter((x) => !noCatalogo.has(x.codigo) && x.preco > 0).map((x) => ({ codigo: x.codigo, nome: x.nome, preco_vazio: x.preco, preco_especial: x.preco_especial, saldo: x.saldo, da_lista: true }))];
     }
   } catch (e) { toast(e.message, 'err'); }
   render();
@@ -10289,6 +10289,7 @@ async function modalReajusteProdutos() {
       <div class="field"><label>Categoria</label><select class="input" name="categoria">${Object.entries(cats).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
       <div class="field"><label>Só margem abaixo de (%)</label><input class="input" name="margem_abaixo" type="number" min="1" max="90"></div>
       <div class="field"><label>Reajuste</label><select class="input" name="tipo"><option value="pct">Percentual sobre o preço</option><option value="margem">Chegar a esta margem</option><option value="valor">Somar em reais</option></select></div>
+      <div class="field"><label>Tabela</label><select class="input" name="tabela"><option value="">Final e especial</option><option value="final">Só a final</option><option value="especial">Só a especial</option></select></div>
       <div class="field"><label>Valor</label><input class="input" name="valor" type="number" step="0.01" required></div>
       <div class="field"><label>Arredondar</label><select class="input" name="arredondar"><option value="">Centavos exatos</option><option value="10">Para cima, de 10 em 10 centavos</option><option value="90">Terminar em ,90</option></select></div></div>
       <label class="row small" style="gap:6px;margin-bottom:8px"><input type="checkbox" name="com_saldo"> Só produtos com estoque</label>
@@ -10298,16 +10299,16 @@ async function modalReajusteProdutos() {
 }
 function corpoReajuste() {
   const d = new FormData(document.getElementById('rj-form'));
-  return { filtro: { q: d.get('q'), categoria: d.get('categoria'), margem_abaixo: d.get('margem_abaixo'), com_saldo: d.has('com_saldo') }, ajuste: { tipo: d.get('tipo'), valor: d.get('valor'), arredondar: d.get('arredondar'), so_aumentar: d.get('tipo') === 'margem' } };
+  return { filtro: { q: d.get('q'), categoria: d.get('categoria'), margem_abaixo: d.get('margem_abaixo'), com_saldo: d.has('com_saldo') }, ajuste: { tabela: d.get('tabela'), tipo: d.get('tipo'), valor: d.get('valor'), arredondar: d.get('arredondar'), so_aumentar: d.get('tipo') === 'margem' } };
 }
 async function previaReajusteProdutos() {
   const alvo = document.getElementById('rj-res');
   try {
     const r = S.rjPrevia = await api('/api/produtos/reajuste/previa', { method: 'POST', body: corpoReajuste() });
     const fora = [[r.fora.sem_preco, 'sem preço'], [r.fora.sem_custo, 'sem custo'], [r.fora.abaixo_custo, 'ficariam abaixo do custo'], [r.fora.sem_mudanca, 'sem mudança']].filter(([n]) => n).map(([n, l]) => `${n} ${l}`).join(' · ');
-    alvo.innerHTML = `<div class="card" style="margin-top:12px"><b>${r.quantidade} produto(s) mudam de preço</b><div class="small">${fora ? `Ficam de fora: ${fora}. ` : ''}Estoque a preço de venda: ${brl(r.estoque_antes)} → ${brl(r.estoque_depois)}</div>
-      ${r.itens.length ? `<div style="max-height:260px;overflow:auto;margin:8px 0"><table class="price-tbl" style="width:100%"><thead><tr><th>Produto</th><th style="text-align:right">Antes</th><th style="text-align:right">Depois</th><th style="text-align:right">Margem</th></tr></thead><tbody>${r.itens.map((i) => `<tr><td>${esc(i.nome)}<div class="small mono">${esc(i.codigo)}</div></td><td style="text-align:right">${brl(i.antes)}</td><td style="text-align:right"><b>${brl(i.depois)}</b></td><td style="text-align:right">${i.margem_antes ?? '—'}% → ${i.margem_depois ?? '—'}%</td></tr>`).join('')}</tbody></table></div>${r.quantidade > r.itens.length ? `<div class="small">Mostrando as ${r.itens.length} maiores mudanças.</div>` : ''}
-      <div class="field"><label>Motivo</label><input class="input" id="rj-motivo" maxlength="200" placeholder="Ex.: reajuste do fornecedor em janeiro"></div><button class="btn pri" onclick="aplicarReajusteProdutos()">Aplicar em ${r.quantidade} produto(s)</button>` : ''}</div>`;
+    alvo.innerHTML = `<div class="card" style="margin-top:12px"><b>${r.quantidade} preço(s) mudam em ${r.produtos} produto(s)</b><div class="small">${fora ? `Ficam de fora: ${fora}. ` : ''}Estoque a preço de venda: ${brl(r.estoque_antes)} → ${brl(r.estoque_depois)}</div>
+      ${r.itens.length ? `<div style="max-height:260px;overflow:auto;margin:8px 0"><table class="price-tbl" style="width:100%"><thead><tr><th>Produto</th><th style="text-align:right">Antes</th><th style="text-align:right">Depois</th><th style="text-align:right">Margem</th></tr></thead><tbody>${r.itens.map((i) => `<tr><td>${esc(i.nome)}<div class="small"><span class="mono">${esc(i.codigo)}</span> · ${i.tabela}</div></td><td style="text-align:right">${brl(i.antes)}</td><td style="text-align:right"><b>${brl(i.depois)}</b></td><td style="text-align:right">${i.margem_antes ?? '—'}% → ${i.margem_depois ?? '—'}%</td></tr>`).join('')}</tbody></table></div>${r.quantidade > r.itens.length ? `<div class="small">Mostrando as ${r.itens.length} maiores mudanças.</div>` : ''}
+      <div class="field"><label>Motivo</label><input class="input" id="rj-motivo" maxlength="200" placeholder="Ex.: reajuste do fornecedor em janeiro"></div><button class="btn pri" onclick="aplicarReajusteProdutos()">Aplicar ${r.quantidade} preço(s)</button>` : ''}</div>`;
   } catch (e) { toast(e.message, 'err'); }
 }
 async function aplicarReajusteProdutos() {

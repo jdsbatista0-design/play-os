@@ -320,6 +320,7 @@ CREATE TRIGGER IF NOT EXISTS venda_ev_imutavel_del BEFORE DELETE ON venda_evento
 
 // Colunas aditivas em tabelas existentes.
 export const COLUNAS_V38 = [
+  ['gestor_itens', [['preco_especial', 'REAL']]],
   ['usuarios', [['funcoes_extra', 'TEXT']]],
   ['clientes', [['origem', 'TEXT'], ['classificacao', 'TEXT'], ['id_externo', 'TEXT'], ['sistema_origem', 'TEXT'], ['bloqueado', 'INTEGER NOT NULL DEFAULT 0'], ['credito_limite', 'REAL'], ['credito_dias', 'INTEGER'], ['tabela_validade', 'TEXT'], ['tabela_aprovada_em', 'TEXT']]],
   ['venda_itens', [['flex_categoria', 'TEXT'], ['flex_ref_unit', 'REAL'], ['flex_min_unit', 'REAL'], ['prazo_comodato', 'TEXT']]],

@@ -17,7 +17,7 @@ export const REGRAS_PADRAO = {
       arranjo: { gera: 5, max: 10 }, decoracao: { gera: 5, max: 10 }, servico: { gera: 0, max: 0 }, frete: { gera: 0, max: 0 },
     },
   },
-  comissao: { progressiva: false, faixas: [{ de: 50000, pct: 0.5 }, { de: 65000, pct: 1 }, { de: 80000, pct: 1.5 }, { de: 100000, pct: 2 }, { de: 150000, pct: 2.5 }] },
+  comissao: { progressiva: false, faixas: [{ de: 0, pct: 0.5 }, { de: 65000, pct: 1 }, { de: 80000, pct: 1.5 }, { de: 100000, pct: 2 }, { de: 150000, pct: 2.5 }] },
   credito: { min_compras: 3, janela_meses: 6, fator_limite: 1, dias_recorrente: 14, dias_empresa: 28, bloqueia_atraso: true, bloqueia_diaria: true },
 };
 

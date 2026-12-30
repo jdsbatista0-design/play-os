@@ -33,7 +33,7 @@ test('simulação registra o extrato sem barrar; comissão progressiva não salt
   assert.equal((await vender(karen, [p({ desconto_pct: 12 })])).status_comercial, 'rascunho', 'a alçada de sempre continua valendo');
   const fx = Com.REGRAS_PADRAO.comissao.faixas;
   assert.equal(Com.calcularComissao(83500, fx).valor, 1252.5);
-  assert.equal(Com.calcularComissao(79999, fx, true).valor, 224.99); assert.equal(Com.calcularComissao(80001, fx, true).valor, 225.02);
+  assert.equal(Com.calcularComissao(79999, fx, true).valor, 474.99); assert.equal(Com.calcularComissao(80001, fx, true).valor, 475.02);
 });
 
 test('três preços: 105, 100, 98, 95, 92 e 90 geram +10, +5, +3, 0, -3 e -5', async () => {
@@ -101,7 +101,7 @@ test('validade de 90 dias com consumo do crédito mais antigo', () => {
 
 test('comissão por faixa e próxima meta', async () => {
   const fx = Com.REGRAS_PADRAO.comissao.faixas;
-  assert.equal(Com.calcularComissao(49999, fx).valor, 0);
+  assert.equal(Com.calcularComissao(40000, fx).valor, 200, 'abaixo de 50 mil também é 0,5%');
   assert.equal(Com.calcularComissao(50000, fx).valor, 250);
   assert.equal(Com.calcularComissao(100000, fx).valor, 2000);
   assert.deepEqual(Com.calcularComissao(76000, fx).proxima, { de: 80000, pct: 1.5, falta: 4000 });
@@ -178,6 +178,21 @@ test('busca única e reajuste em massa com prévia, registro e volta', async () 
   assert.equal(await preco('T100'), 100); assert.equal(await preco('T101'), 70);
   const m = await Prd.previaReajuste(env, jow, { filtro: { q: 'vela teste' }, ajuste: { tipo: 'margem', valor: 50, arredondar: '90' } });
   assert.equal(m.itens[0].depois, 100.9);
+});
+
+test('dois preços por produto: cliente especial paga o especial e o reajuste muda os dois', async () => {
+  const { env, jow, karen, cli } = await base();
+  await env.DB.prepare(`UPDATE gestor_itens SET preco_especial = 80 WHERE codigo = 'T100'`).run();
+  await Com.salvarRegras(env, jow, { flex: { categorias: { metalizado: { especial: 10 } } } });
+  const preco = async (tabela, ref = 'T100') => (await Vnd.precificar(env, karen, { ...(await env.DB.prepare(`SELECT * FROM clientes WHERE id = ?`).bind(cli.id).first()), tabela }, [{ tipo: 'produto', referencia: ref, quantidade: 1 }])).itens[0].preco_tabela_unit;
+  assert.deepEqual([await preco('final'), await preco('especial'), await preco('especial', 'T101')], [100, 80, 60], 'preço próprio vence o percentual da categoria');
+  const b = { filtro: { q: 'metalizado teste' }, ajuste: { tipo: 'pct', valor: 10 }, motivo: 'Fornecedor subiu' };
+  const p = await Prd.previaReajuste(env, jow, b); assert.deepEqual([p.quantidade, p.produtos], [2, 1]);
+  const a = await Prd.aplicarReajuste(env, jow, { ...b, quantidade_conferida: 2 });
+  assert.deepEqual([await preco('final'), await preco('especial')], [110, 88]);
+  assert.equal((await Prd.previaReajuste(env, jow, { ...b, ajuste: { tipo: 'pct', valor: 5, tabela: 'especial' } })).itens[0].tabela, 'especial');
+  await Prd.desfazerReajuste(env, jow, a.id);
+  assert.deepEqual([await preco('final'), await preco('especial')], [100, 80]);
 });
 
 test('indicadores: base ativa, compra média, curva e mix', async () => {
