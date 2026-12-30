@@ -4,7 +4,7 @@
 
 import { Erro, params } from './util.js';
 import { registrar, tokenAleatorio, pode } from './acesso.js';
-import { hojeBR, num, round2, prazoComodato, diasEntre, situacaoTeste, m3PeloManometro, validarCpfCnpj, validarPedidoGestor } from './regras.js';
+import { hojeBR, num, round2, prazoComodato, diasDoPrazo, PRAZOS_COMODATO, diasEntre, situacaoTeste, m3PeloManometro, validarCpfCnpj, validarPedidoGestor } from './regras.js';
 import {
   validarEstado3D, paraCamposLegados, derivarEstado3D, CONDICOES_OP,
   LOCALIZACOES, SITUACOES_COM, LABELS_LOCALIZACAO, LABELS_CONDICAO,
@@ -206,7 +206,7 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     const ops = [];
     let regimeCom = cliente.regime_cilindros === 'troca_livre' ? 'troca_livre' : 'comodato';
     if (b.regime === 'troca_livre' && regimeCom !== 'troca_livre') {
-      if (!u.gestao) {
+      if (!u.gestao && !opc.prazoAutorizado) {
         await registrar(env, u?.id, 'acesso_negado', 'entrega_troca_livre', `Tentativa de liberar entrega em troca_livre sem perfil de gestão (${u?.funcao || ''})`);
         throw new Erro(403, 'Somente a gestão pode liberar uma saída em regime de Troca Livre.');
       }
@@ -362,7 +362,7 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     let idxNovoKom = -1;
     let regimeTroca = cliente.regime_cilindros === 'troca_livre' ? 'troca_livre' : 'comodato';
     if (b.regime === 'troca_livre' && regimeTroca !== 'troca_livre') {
-      if (!u.gestao) {
+      if (!u.gestao && !opc.prazoAutorizado) {
         await registrar(env, u?.id, 'acesso_negado', 'troca_troca_livre', `Tentativa de liberar troca em troca_livre sem perfil de gestão (${u?.funcao || ''})`);
         throw new Erro(403, 'Somente a gestão pode liberar uma troca em regime de Troca Livre.');
       }
@@ -1098,7 +1098,7 @@ export async function listarLogistica(env, u, q) {
   }
   const rows = (await env.DB.prepare(`
     SELECT r.id, r.tipo, r.status, r.prioridade, r.data_programada, r.hora_programada, r.regiao, r.municipio, r.bairro, r.endereco,
-      r.cliente_id, r.motorista_id, r.capacidade_solicitada, r.cilindro_entrega_id, r.cilindro_recolha_id,
+      r.cliente_id, r.motorista_id, r.capacidade_solicitada, r.prazo, r.prazo_dias, r.cilindro_entrega_id, r.cilindro_recolha_id,
       r.contrato_id, r.operacao_id, r.os_id, r.pedido_gestor, r.saiu_em, r.obs, r.ocorrencia, r.evidencia, r.criado_em, r.concluido_em,
       COALESCE(r.modalidade, 'entrega_play') modalidade, COALESCE(r.taxa_entrega, 0) taxa_entrega, r.entregador_app, COALESCE(r.ordem_rota, 0) ordem_rota,
       o.numero os_numero, COALESCE(o.escopo, 'gas') os_escopo, o.decoracao_codigo, o.decoracao_resumo, o.leva_baloes_vazios,
@@ -1385,6 +1385,21 @@ export async function roteirizarParadas(env, u, b = {}) {
   return { ok: true, modo: 'otimizar', ...plano };
 }
 
+// Quem escolhe o prazo: padrão, todos; longo, cliente do ramo (ou a gestão); troca livre, cliente já liberado (ou a gestão).
+export async function resolverPrazo(env, u, cl, prazo) {
+  const p = await params(env);
+  const livreDoCliente = cl.regime_cilindros === 'troca_livre';
+  const pz = PRAZOS_COMODATO.includes(prazo) ? prazo : (livreDoCliente ? 'livre' : 'padrao');
+  if (pz === 'livre' && !livreDoCliente && !u?.gestao) {
+    await registrar(env, u?.id, 'acesso_negado', 'prazo_troca_livre', `Troca livre para ${cl.nome} sem liberação`);
+    throw new Erro(403, `A troca livre ainda não foi liberada para ${cl.nome}. Peça à gestão.`);
+  }
+  if (pz === 'longo' && (cl.tipo || 'consumidor') === 'consumidor' && !livreDoCliente && !u?.gestao) {
+    throw new Erro(403, `O prazo de ${diasDoPrazo('longo', p)} dias é para decorador, lojista ou empresa. Ajuste o tipo do cliente ou peça à gestão.`);
+  }
+  return { prazo: pz, dias: diasDoPrazo(pz, p) };
+}
+
 export async function criarParada(env, u, b) {
   const ehMot = !u?.gestao && ['motorista', 'entrega'].includes(u?.funcao);
   if (ehMot || (!pode(u, 'logistica') && !pode(u, 'logistica_solicitar') && !u.gestao)) {
@@ -1462,20 +1477,21 @@ export async function criarParada(env, u, b) {
     ? round2(num(b.taxa_entrega))
     : calcularTaxaEntregaPlay({ escopo: b.escopo || 'gas', tipo, cidade: limpo(b.municipio) || cl.cidade || 'Curitiba', bairro: limpo(b.bairro) || cl.bairro || '', modalidade }).valor;
   const status = b.aguardar_producao ? 'aguardando_producao' : ((b.motorista_id || cilEnt) ? 'programado' : 'pendente');
+  const pz = precisaPedido ? await resolverPrazo(env, u, cl, b.prazo) : { prazo: null, dias: null };
 
   const r = await env.DB.prepare(`
     INSERT INTO rotas_paradas (
       tipo, status, prioridade, data_programada, hora_programada, regiao, municipio, bairro, endereco,
       cliente_id, motorista_id, capacidade_solicitada, cilindro_entrega_id, cilindro_recolha_id,
-      contrato_id, pedido_gestor, modalidade, taxa_entrega, entregador_app, receita_prevista, obs, criado_por
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?)
+      contrato_id, pedido_gestor, modalidade, taxa_entrega, entregador_app, receita_prevista, obs, criado_por, prazo, prazo_dias
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?)
   `).bind(
     tipo, status, ['baixa', 'normal', 'alta', 'urgente'].includes(b.prioridade) ? b.prioridade : 'normal',
     limpo(b.data_programada) || hojeBR(), limpo(b.hora_programada), limpo(b.regiao) || cl.regiao || null,
     limpo(b.municipio) || cl.cidade || 'Curitiba', limpo(b.bairro) || cl.bairro || null,
     limpo(b.endereco) || cl.endereco || null, cl.id, b.motorista_id ? Number(b.motorista_id) : null,
     limpo(b.capacidade_solicitada) || cilEnt?.tipo || null, cilEnt?.id || null, cilRec?.id || null,
-    contratoId, pedidoGestor, modalidade, taxaCalc, limpo(b.entregador_app), limpo(b.obs), u.id,
+    contratoId, pedidoGestor, modalidade, taxaCalc, limpo(b.entregador_app), limpo(b.obs), u.id, pz.prazo, pz.dias,
   ).run();
   const paradaId = r.meta.last_row_id;
 
@@ -1548,6 +1564,18 @@ export async function atualizarParada(env, u, id, b) {
     if (dup) throw new Erro(409, `O cilindro ${c.codigo} já está separado para a ${dup.numero || 'outra OS'}.`);
   }
 
+  // Prazo combinado mudou antes da assinatura: o contrato é refeito com o prazo certo.
+  let pzNovo = null;
+  if (b.prazo !== undefined && ['entrega', 'troca'].includes(p.tipo) && b.prazo !== p.prazo) {
+    if (['concluido', 'cancelado', 'em_rota'].includes(p.status)) throw new Erro(409, 'O prazo só muda antes da saída. Depois da entrega, use a prorrogação.');
+    if (cilEnt) {
+      const ass = await Ctr.buscarContratoAssinadoCliente(env, p.cliente_id, p.contrato_id, cilEnt);
+      if (ass && !Number(ass.contrato_mae)) throw new Erro(409, 'O cliente já assinou o contrato com o prazo atual. Para mudar, separe outro cilindro e colha nova assinatura.');
+    }
+    const cl = await env.DB.prepare(`SELECT * FROM clientes WHERE id = ?`).bind(p.cliente_id).first();
+    pzNovo = await resolverPrazo(env, u, cl, b.prazo);
+  }
+
   const os = await garantirOSParada(env, p, u);
   if (st === 'em_rota' && p.status !== 'em_rota' && cilEnt && ['entrega', 'troca'].includes(p.tipo)) {
     const c = await buscarCilindro(env, cilEnt);
@@ -1592,11 +1620,12 @@ export async function atualizarParada(env, u, id, b) {
   if (trocouSaida && cilEnt) ops.push(env.DB.prepare(`UPDATE cilindros SET situacao_com = 'reservado', ultima_mov_em = datetime('now') WHERE id = ? AND propriedade = 'play' AND localizacao = 'na_play'`).bind(cilEnt));
   if (trocouSaida && p.cilindro_entrega_id) ops.push(env.DB.prepare(`UPDATE cilindros SET situacao_com = 'disponivel', ultima_mov_em = datetime('now') WHERE id = ? AND localizacao = 'na_play' AND situacao_com = 'reservado'`).bind(p.cilindro_entrega_id));
   if (b.regulador !== undefined) ops.push(env.DB.prepare(`UPDATE rotas_paradas SET regulador = ? WHERE id = ?`).bind(b.regulador ? 1 : 0, id));
+  if (pzNovo) ops.push(env.DB.prepare(`UPDATE rotas_paradas SET prazo = ?, prazo_dias = ? WHERE id = ?`).bind(pzNovo.prazo, pzNovo.dias, id));
   await env.DB.batch(ops);
   if (p.cilindro_entrega_id && ['entrega', 'troca'].includes(p.tipo) && (trocouSaida || st === 'cancelado')) {
     await Ctr.soltarCilindroDaSaida(env, u, p.cliente_id, p.cilindro_entrega_id, st === 'cancelado' ? `${os.numero} cancelada` : `Cilindro trocado antes da saída na ${os.numero}`);
   }
-  const contratoSaida = cilEnt && (trocouSaida || b.regulador !== undefined) && !['cancelado', 'frustrado'].includes(st) ? await Ctr.contratoDaSaida(env, u, id, { gerar: true }) : null;
+  const contratoSaida = cilEnt && (trocouSaida || pzNovo || b.regulador !== undefined) && !['cancelado', 'frustrado'].includes(st) ? await Ctr.contratoDaSaida(env, u, id, { gerar: true }) : null;
   await registrar(env, u.id, 'parada_atualizada', `rota #${id}`, `${p.status} → ${st}`, { motivo: b.ocorrencia || b.obs });
 
   // Destravamento automático p/ Wagner: se a produção já terminou mas estava aguardando cilindro/contrato, libera na hora!
@@ -1724,11 +1753,13 @@ export async function concluirParada(env, u, id, b, opc = {}) {
       motivo: b.motivo || b.obs,
       concluir_recebimento: (!u.gestao && !pode(u, 'operacoes') && ['motorista', 'entrega'].includes(u.funcao)) ? false : true,
       contrato_id: p.contrato_id || undefined,
+      dias_livres: p.prazo_dias ?? undefined,
+      regime: p.prazo ? (p.prazo === 'livre' ? 'troca_livre' : 'comodato') : undefined,
       os_id: os.id,
       pedido_gestor: pedidoGestor,
       obs: b.obs || p.obs || `Concluído na expedição #${id}`,
       evidencia: b.evidencia || (entregadorApp ? `Entregue via ${entregadorApp} · conf. ${u.nome}` : `Confirmado por ${u.nome}`),
-    }, opc);
+    }, { ...opc, prazoAutorizado: Boolean(p.prazo) }); // o prazo foi conferido quando a OS abriu
   } else {
     await registrar(env, u.id, 'expedicao_concluida', os.numero || `parada #${id}`, `${p.modalidade || 'entrega_play'}${entregadorApp ? ` · ${entregadorApp}` : ''}${b.evidencia ? ` · ${b.evidencia}` : ''}`);
   }
@@ -2368,6 +2399,9 @@ export async function registrarOperacaoLote(env, u, b, opc = {}) {
     }
   }
 
+  const prazosSaida = [];
+  for (const it of saidas) prazosSaida.push(it.prazo ? await resolverPrazo(env, u, cliente, it.prazo) : null);
+
   const tsLote = `${hoje} ${new Date().toISOString().slice(11, 19)}`;
   const osLote = await criarOS(env, {
     tipo: entradas.length && saidas.length ? 'troca' : (saidas.length ? 'entrega' : 'retirada'),
@@ -2429,12 +2463,12 @@ export async function registrarOperacaoLote(env, u, b, opc = {}) {
       cilindro_saida: it.codigo || it.cilindro_id,
       contrato_id: contratoCompartilhado || undefined,
       gerar_contrato: !contratoCompartilhado,
-      dias_livres: b.dias_livres,
-      regime: b.regime,
+      dias_livres: prazosSaida[i]?.dias ?? b.dias_livres,
+      regime: prazosSaida[i] ? (prazosSaida[i].prazo === 'livre' ? 'troca_livre' : 'comodato') : b.regime,
       os_id: osLote.id,
       pedido_gestor: pedidoGestor,
       obs: `[${loteId}] ${it.obs || obsBase || (modo === 'troca' ? 'Saída de troca' : 'Entrega')}`,
-    }, opc);
+    }, prazosSaida[i] ? { ...opc, prazoAutorizado: true } : opc);
     if (!contratoCompartilhado && rSai.contrato_id) contratoCompartilhado = rSai.contrato_id;
     resultados.saidas.push(rSai.operacao);
   }

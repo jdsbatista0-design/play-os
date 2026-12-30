@@ -1,7 +1,7 @@
 // Esquema do banco D1 do Play OS — v20 (Gestão à Vista, Controle Real de Gás e Blindagem de Custódia).
 // 100% independente de ERP/Olist · Migrações estritamente aditivas (nunca apaga tabelas ou dados existentes).
 
-const VERSAO = '39';
+const VERSAO = '40';
 
 const SQL = `
 CREATE TABLE IF NOT EXISTS meta (chave TEXT PRIMARY KEY, valor TEXT);
@@ -629,6 +629,7 @@ Pedido: {pedido}.
 
 const PARAMETROS_PADRAO = {
   dias_livres: '5',
+  prazo_longo_dias: '30',
   diaria: '30',
   custo_m3: '165',
   aviso_teste_dias: '90',
@@ -774,6 +775,9 @@ export async function garantirEsquema(env) {
     ['hora_programada', 'TEXT'],
     ['ordem_rota', 'INTEGER NOT NULL DEFAULT 0'],
     ['regulador', 'INTEGER NOT NULL DEFAULT 1'],
+    // Prazo do comodato combinado para ESTE cilindro: padrao, longo ou livre (vazio = OS antiga, vale a regra do cliente)
+    ['prazo', 'TEXT'],
+    ['prazo_dias', 'INTEGER'],
   ]);
   try {
     await db.prepare(`

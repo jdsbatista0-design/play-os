@@ -1718,6 +1718,7 @@ async function iniciarFluxo(modo, pre = {}) {
     entradas: [],
     saidas: [],
     tamanhos: {}, // quem não é do estoque pede por tamanho
+    prazos: {}, // prazo do comodato de cada cilindro pedido, na mesma ordem de tamanhos
     novoCliAberto: false,
     novoCascoAberto: false,
     provFormAberto: false,
@@ -2194,13 +2195,13 @@ function renderFluxo() {
   const blocoSaida = (w.modo === 'entrega' || w.modo === 'troca') ? `
     <div class="card" style="padding:12px;margin-bottom:0;background:#fafbfc">
       ${w.saidas.length ? `<b style="font-size:13px">Cilindro de saída</b>
-      ${w.saidas.map((it, idx) => `<div class="between" style="background:var(--brand-soft);border:1px solid #c6e2ee;border-radius:9px;padding:7px 10px;margin-top:6px"><span><b class="mono">${esc(it.codigo)}</b> · <b>${esc(tipoLabel(it))}</b></span><button type="button" class="btn xs ghost" onclick="_W.saidas.splice(${idx},1);renderFluxo()">Remover</button></div>`).join('')}`
+      ${w.saidas.map((it, idx) => `<div class="between" style="background:var(--brand-soft);border:1px solid #c6e2ee;border-radius:9px;padding:7px 10px;margin-top:6px;gap:6px;flex-wrap:wrap"><span><b class="mono">${esc(it.codigo)}</b> · <b>${esc(tipoLabel(it))}</b></span>${seletorPrazo(it.prazo, `_W.saidas[${idx}].prazo=this.value`, `Prazo do ${it.codigo}`)}<button type="button" class="btn xs ghost" onclick="_W.saidas.splice(${idx},1);renderFluxo()">Remover</button></div>`).join('')}`
       : `<b style="font-size:13px">Quantidade por tamanho</b>
       <div class="small" style="margin:2px 0 8px">O estoque escolhe o cilindro depois.</div>
       ${tipos.map((t) => { const n = w.tamanhos[t.codigo] || 0; return `<div class="between" style="padding:6px 0;border-bottom:1px solid #f1f5f9">
         <b>${esc(tipoLabel(t))}</b>
         <div class="row" style="gap:6px"><button type="button" class="btn sm" aria-label="Menos" ${n ? '' : 'disabled'} onclick="mudarTamanhoFluxo('${escJs(t.codigo)}',-1)">−</button><b class="num" style="min-width:24px;text-align:center">${n}</b><button type="button" class="btn sm" aria-label="Mais" onclick="mudarTamanhoFluxo('${escJs(t.codigo)}',1)">+</button></div>
-      </div>`; }).join('')}`}
+      </div>${Array.from({ length: n }, (_, k) => `<div class="between" style="padding:4px 0 6px 12px;gap:8px"><span class="small">${n > 1 ? `${k + 1}º cilindro: ` : ''}prazo do comodato</span>${seletorPrazo((w.prazos[t.codigo] || [])[k], `mudarPrazoFluxo('${escJs(t.codigo)}',${k},this.value)`, `Prazo do cilindro ${k + 1}, tamanho ${tipoLabel(t)}`)}</div>`).join('')}`; }).join('')}`}
     </div>` : '';
 
   const blocoDecoracaoDir = temDec ? `
@@ -2294,6 +2295,20 @@ function mudarTamanhoFluxo(cod, d) {
   _W.tamanhos[cod] = Math.max(0, Math.min(20, (_W.tamanhos[cod] || 0) + d));
   renderFluxo();
 }
+// Prazo do comodato por cilindro: evento (padrão), prazo longo ou troca livre. Sempre empréstimo, sem aluguel.
+const nomePrazo = (p, dias) => p === 'livre' ? 'Troca livre' : `${Number(dias) || (p === 'longo' ? S.ref?.prazo_longo_dias || 30 : S.ref?.dias_livres || 5)} dias`;
+const prazoPadraoFluxo = () => _W?.regime === 'troca_livre' ? 'livre' : 'padrao';
+function prazosPermitidos(cli) {
+  const g = S.eu?.gestao, livre = g || cli?.regime_cilindros === 'troca_livre';
+  return ['padrao', ...(g || livre || (cli?.tipo && cli.tipo !== 'consumidor') ? ['longo'] : []), ...(livre ? ['livre'] : [])];
+}
+function seletorPrazo(valor, aoMudar, rotulo) {
+  const cli = _W?.cliente_info || (S.clientesBase || []).find((x) => Number(x.id) === Number(_W?.cliente_id)) || {};
+  const ops = prazosPermitidos(cli), v = valor || prazoPadraoFluxo();
+  return `<select class="input" style="width:auto;min-width:124px;padding:6px 9px;min-height:38px;font-size:14px" aria-label="${esc(rotulo)}" onchange="${aoMudar}">${ops.map((p) => `<option value="${p}" ${p === v ? 'selected' : ''}>${esc(nomePrazo(p))}</option>`).join('')}</select>`;
+}
+function mudarPrazoFluxo(cod, k, v) { const l = _W.prazos[cod] = _W.prazos[cod] || []; l[k] = v; }
+const prazosFluxo = (w) => Object.entries(w?.tamanhos || {}).flatMap(([c, n]) => Array.from({ length: n }, (_, k) => (w.prazos[c] || [])[k] || prazoPadraoFluxo()));
 const tamanhosFluxo = (w) => Object.entries(w?.tamanhos || {}).flatMap(([c, n]) => Array(n).fill(c));
 // Tudo que sai para o cliente vira OS: o estoque separa, o cliente assina e só então sai.
 const saiPorOS = (w) => Boolean(w.tem_decoracao) || (w.tem_gas !== false && ['entrega', 'troca'].includes(w.modo));
@@ -2384,6 +2399,7 @@ async function concluirFluxo(acao) {
   w.erroPedido = '';
   const modEnvio = modalidadeFluxo(w, acao === 'rota' ? 'rota' : 'balcao');
   const tams = temGas && ['entrega', 'troca'].includes(w.modo) ? tamanhosFluxo(w) : [];
+  const prazos = tams.length ? prazosFluxo(w) : [];
   if (temGas && pedePorTamanho(w) && ['entrega', 'troca'].includes(w.modo) && !tams.length) return toast('Escolha o tamanho do cilindro.', 'err');
   if (temGas && w.modo === 'troca' && acao === 'rota') {
     const vao = Math.max(w.saidas.length, tams.length);
@@ -2411,6 +2427,7 @@ async function concluirFluxo(acao) {
           cilindro_entrega: temGas && w.saidas[0] ? w.saidas[0].codigo : null,
           cilindro_entrega_id: temGas && w.saidas[0] ? (S.cilData?.cilindros || []).find((c) => c.codigo === w.saidas[0].codigo)?.id : null,
           capacidade_solicitada: tams[0] || null,
+          prazo: temGas && (w.saidas[0] || tams[0]) ? (w.saidas[0] ? w.saidas[0].prazo || prazoPadraoFluxo() : prazos[0]) : null,
           cilindro_recolha: temGas && w.entradas[0] ? w.entradas[0].codigo : null,
           decoracao_codigo: temDec ? (String(w.decoracao_codigo || '').trim().toUpperCase() || null) : null,
           decoracao_titulo: temDec ? (w.decoracao_titulo || w.decoracao_ref?.titulo || 'Balão Cheio / Decoração') : null,
@@ -2427,7 +2444,7 @@ async function concluirFluxo(acao) {
       const resto = Math.max(w.saidas.length, tams.length, temGas ? w.entradas.length : 0);
       for (let i = 1; temGas && i < resto; i++) {
         const sai = w.saidas[i]?.codigo || null, ent = w.entradas[i]?.codigo || null, tam = tams[i] || null;
-        await api('/api/logistica', { method: 'POST', body: { lote_os_id: r.os_id, tipo: (sai || tam) && ent ? 'troca' : (sai || tam) ? 'entrega' : 'retirada', modalidade: modEnvio, cliente_id: w.cliente_id, cilindro_entrega: sai, capacidade_solicitada: tam || undefined, cilindro_recolha: ent, pedido_gestor: ped, data_programada: w.data_programada || hojeIso() } });
+        await api('/api/logistica', { method: 'POST', body: { prazo: sai ? w.saidas[i].prazo || prazoPadraoFluxo() : tam ? prazos[i] : undefined, lote_os_id: r.os_id, tipo: (sai || tam) && ent ? 'troca' : (sai || tam) ? 'entrega' : 'retirada', modalidade: modEnvio, cliente_id: w.cliente_id, cilindro_entrega: sai, capacidade_solicitada: tam || undefined, cilindro_recolha: ent, pedido_gestor: ped, data_programada: w.data_programada || hojeIso() } });
       }
       fecharModal();
       toast(`OS ${r.os_numero || ''} aberta e enviada para a esteira de Produção!`, 'ok');
@@ -2476,6 +2493,7 @@ async function concluirFluxo(acao) {
             cliente_id: w.cliente_id,
             cilindro_entrega: sai,
             capacidade_solicitada: tam || undefined,
+            prazo: w.modo === 'enchimento' ? undefined : sai ? w.saidas[i].prazo || prazoPadraoFluxo() : tam ? prazos[i] : undefined,
             cilindro_recolha: ent,
             pedido_gestor: (tipoPar === 'entrega' || tipoPar === 'troca') ? ped : undefined,
             data_programada: w.data_programada || hojeIso(),
@@ -2666,9 +2684,20 @@ async function abrirOS(id) {
         ${s.falta ? `<div style="font-weight:700;font-size:16px;margin-top:8px">${esc(s.falta)}</div><div class="small">Responsável: ${esc(s.papel_nome)}</div>` : o.motivo_cancelamento ? `<div class="small" style="margin-top:6px">${esc(o.motivo_cancelamento)}</div>` : ''}
         ${botao ? `<div style="margin-top:12px">${botao}</div>` : ''}</div>
       ${d.passos.map((p) => `<div class="between" style="padding:9px 0;border-bottom:1px solid var(--line);align-items:center;flex-wrap:nowrap"><span style="${p.feito ? '' : 'color:var(--muted)'}"><b style="display:inline-block;width:22px;color:${p.feito ? 'var(--ok)' : 'var(--muted)'}">${p.feito ? '✓' : '○'}</b>${esc(p.nome)}${p.det ? ` <span class="small">· ${esc(p.det)}</span>` : ''}</span><span class="small" style="white-space:nowrap">${esc(horaCurta(p.em))}</span></div>`).join('')}
+      ${o.prazo ? `<div class="between" style="padding:9px 0;gap:8px;flex-wrap:wrap"><span class="small">Prazo do comodato: <b>${esc(nomePrazo(o.prazo, o.prazo_dias))}</b></span>${o.status === 'aberta' && !o.contrato_assinado_em && (g || ['estoque', 'operacao', 'coordenacao', 'vendas', 'comercial'].includes(f)) ? `<button class="btn xs" onclick="trocarPrazoOS(${Number(o.id)},${Number(o.parada_id)},'${escJs(o.prazo)}',${Number(o.cliente_id) || 0})">Mudar prazo</button>` : ''}</div>` : ''}
       ${o.obs ? `<div class="small" style="margin-top:10px">Observação: ${esc(o.obs)}</div>` : ''}
     </div>
     <div class="df">${o.cliente_id ? `<button class="btn" onclick="abrirCliente(${Number(o.cliente_id)})">Ficha do cliente</button>` : ''}${o.telefone && o.status !== 'cancelada' ? `<button class="btn ok" onclick="abrirWhatsApp('${escJs(o.telefone)}','${escJs(msg)}','${escJs(o.cliente_nome || '')}')">Informar o cliente</button>` : ''}</div>`);
+}
+async function trocarPrazoOS(osId, paradaId, atual, cliId) {
+  let cli = {}; try { cli = (await api(`/api/clientes-custodia/${cliId}`)).cliente || {}; } catch {}
+  const dica = { padrao: 'Evento', longo: 'Decorador, lojista ou empresa', livre: 'Sem diária, troca um pelo outro' };
+  abrirModal(`<div class="dh"><h3>Prazo do comodato</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div><div class="db"><div class="tap-list">
+    ${prazosPermitidos(cli).map((p) => `<button type="button" class="tap-item" style="min-height:52px" onclick="salvarPrazoOS(${osId},${paradaId},'${p}')"><div class="tap-item-main"><div class="tap-item-top"><b>${esc(nomePrazo(p))}</b></div><div class="tap-item-sub">${dica[p]}</div></div>${p === atual ? '<span class="badge ok">Atual</span>' : ''}</button>`).join('')}
+  </div><div class="small" style="margin-top:10px">Se o cilindro já foi separado, o contrato é refeito com o novo prazo.</div></div>`);
+}
+async function salvarPrazoOS(osId, paradaId, prazo) {
+  try { await api(`/api/logistica/${paradaId}`, { method: 'POST', body: { prazo } }); fecharTodosModais(); toast('Prazo atualizado.', 'ok'); await carregar(S.aba); abrirOS(osId); } catch (e) { toast(e.message, 'err'); }
 }
 function irDiarias() {
   S.ctrSit = 'atrasado'; ir('clientes', 'contratos');
@@ -5687,7 +5716,7 @@ async function abrirCliente(id) {
         <div class="small" style="font-weight:700;text-transform:uppercase;margin-bottom:6px">Cilindros em custódia (${(c.cilindros_lista || []).length})</div>
         ${(c.cilindros_lista || []).map((x) => `<div class="item-row click" style="padding:8px 0" onclick="abrirCilindro('${escJs(x.codigo)}',{sub:true})">
           <span><b class="mono">${esc(x.codigo)}</b> · ${esc(x.tipo_nome)} (${x.dias_posse}d)</span>
-          <span class="badge ${c.regime_cilindros === 'troca_livre' ? 'ok' : x.vencido ? 'err' : 'brand'}">${c.regime_cilindros === 'troca_livre' ? 'Troca livre' : x.contrato_devolucao ? 'até ' + dataBR(x.contrato_devolucao) : 'Em custódia'}</span>
+          <span class="badge ${(x.comodato_regime || c.regime_cilindros) === 'troca_livre' ? 'ok' : x.vencido ? 'err' : 'brand'}">${(x.comodato_regime || c.regime_cilindros) === 'troca_livre' ? 'Troca livre' : x.contrato_devolucao ? 'até ' + dataBR(x.contrato_devolucao) : 'Em custódia'}</span>
         </div>`).join('') || `<div class="sub" style="margin-bottom:12px">Nenhum cilindro sob custódia.</div>`}
         <div class="sep"></div>
         <div class="small" style="font-weight:700;text-transform:uppercase;margin-bottom:6px">Contratos (${(d.contratos || []).length})</div>
@@ -5747,9 +5776,10 @@ async function abrirModalNovoCliente(id = null, onSalvo = null) {
       </div>
       <div class="grid g2">
         <div class="field"><label>Representante (opcional)</label><input class="input" name="representante" value="${esc(c.representante || '')}" placeholder="Quem retira ou assina o contrato"></div>
+        <div class="field"><label>Tipo de cliente</label><select class="input" name="tipo">${[['consumidor', 'Cliente final'], ['decoradora', 'Decorador(a)'], ['revenda', 'Loja de festas'], ['empresa', 'Empresa']].map(([k, t]) => `<option value="${k}" ${(c.tipo || 'consumidor') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
         <div class="field"><label>Regime de cilindros</label>
           <select class="input" name="regime_cilindros" ${!podeTrocaLivre && c.regime_cilindros === 'troca_livre' ? 'disabled' : ''}>
-            <option value="comodato" ${c.regime_cilindros === 'comodato' ? 'selected' : ''}>Comodato (prazo padrão + diária)</option>
+            <option value="comodato" ${c.regime_cilindros === 'comodato' ? 'selected' : ''}>Comodato com prazo</option>
             ${podeTrocaLivre || c.regime_cilindros === 'troca_livre' ? `<option value="troca_livre" ${c.regime_cilindros === 'troca_livre' ? 'selected' : ''}>Troca livre (sem diária · só Gestão)</option>` : ''}
             <option value="casco_cliente" ${c.regime_cilindros === 'casco_cliente' ? 'selected' : ''}>Casco próprio do cliente</option>
           </select>
@@ -9111,7 +9141,7 @@ function renderCatPricing() {
           <button class="btn xs pri" onclick="salvarRegrasCilindroPricing()">Salvar</button>
         </div>
         <div class="kpi-s">Se não devolver: cilindro R$ <input type="number" min="0" step="1" id="pr-param-repc" aria-label="Reposição do cilindro em reais" value="${Number(S.ref?.reposicao_cilindro ?? 2500)}" style="width:62px;padding:1px 4px;border:1px solid var(--line);border-radius:6px"> e regulador R$ <input type="number" min="0" step="1" id="pr-param-repr" aria-label="Reposição do regulador em reais" value="${Number(S.ref?.reposicao_regulador ?? 500)}" style="width:52px;padding:1px 4px;border:1px solid var(--line);border-radius:6px"></div>
-        <div class="kpi-s">Depois de <input type="number" min="0" max="60" step="1" id="pr-param-dias" aria-label="Dias livres" value="${Number(S.ref?.dias_livres ?? 5)}" style="width:44px;padding:1px 4px;border:1px solid var(--line);border-radius:6px"> dias livres. Vale para entregas novas</div>
+        <div class="kpi-s">Depois de <input type="number" min="0" max="60" step="1" id="pr-param-dias" aria-label="Dias livres" value="${Number(S.ref?.dias_livres ?? 5)}" style="width:44px;padding:1px 4px;border:1px solid var(--line);border-radius:6px"> dias. Prazo longo: <input type="number" min="1" max="180" step="1" id="pr-param-longo" aria-label="Prazo longo do comodato em dias" value="${Number(S.ref?.prazo_longo_dias ?? 30)}" style="width:50px;padding:1px 4px;border:1px solid var(--line);border-radius:6px"> dias. Vale para entregas novas</div>
       </div>
       <div class="kpi-cell" style="cursor:pointer;${S.catPricingAlerta ? 'border-color:var(--warn);background:#fffbeb' : ''}" onclick="S.catPricingAlerta=!S.catPricingAlerta;carregarPricingGestao()">
         <div class="kpi-l">Alertas de Margem (&lt;35%)</div>
@@ -9260,11 +9290,12 @@ async function salvarLotePricing() {
 async function salvarRegrasCilindroPricing() {
   const diaria = document.getElementById('pr-param-diaria')?.value, dias = document.getElementById('pr-param-dias')?.value;
   const repc = document.getElementById('pr-param-repc')?.value, repr = document.getElementById('pr-param-repr')?.value;
-  if ([diaria, dias, repc, repr].includes('')) return toast('Preencha todos os valores.', 'err');
+  const longo = document.getElementById('pr-param-longo')?.value;
+  if ([diaria, dias, longo, repc, repr].includes('')) return toast('Preencha todos os valores.', 'err');
   const ok = await pedirConfirmacao({ titulo: `Diária de ${brl(diaria)} depois de ${Number(dias)} dia(s)?`, descricao: `Cobrança se não devolver: ${brl(repc)} por cilindro e ${brl(repr)} por regulador. Vale para os próximos contratos. Quem já está com cilindro continua com o que assinou.`, botao: 'Salvar' });
   if (!ok) return;
   try {
-    await api('/api/pricing/parametros', { method: 'POST', body: { diaria: Number(diaria), dias_livres: Number(dias), reposicao_cilindro: Number(repc), reposicao_regulador: Number(repr) } });
+    await api('/api/pricing/parametros', { method: 'POST', body: { diaria: Number(diaria), dias_livres: Number(dias), prazo_longo_dias: Number(longo), reposicao_cilindro: Number(repc), reposicao_regulador: Number(repr) } });
     S.ref = (await api('/api/boot')).ref; toast('Diária atualizada.', 'ok'); render();
   } catch (e) { toast(e.message, 'err'); }
 }

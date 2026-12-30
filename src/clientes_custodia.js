@@ -142,7 +142,8 @@ export async function detalheClienteCustodia(env, u, id) {
     `).bind(cliId),
     env.DB.prepare(`
       SELECT c.id, c.codigo, c.tipo, c.numero_gravado, c.cliente_id, c.localizacao, c.condicao_op, c.situacao_com,
-        c.ultima_mov_em, c.contrato_ativo_id, t.m3, t.nome tipo_nome, ct.data_devolucao contrato_devolucao
+        c.ultima_mov_em, c.contrato_ativo_id, t.m3, t.nome tipo_nome, ct.data_devolucao contrato_devolucao,
+        (SELECT k.regime FROM comodatos k WHERE k.cilindro_id = c.id AND k.status = 'aberto' ORDER BY k.id DESC LIMIT 1) comodato_regime
       FROM cilindros c
       JOIN cilindro_tipos t ON t.codigo = c.tipo
       LEFT JOIN contratos ct ON ct.id = c.contrato_ativo_id

@@ -919,13 +919,15 @@ export async function contratoDaSaida(env, u, paradaId, { gerar = false, origin 
   if (!['entrega', 'troca'].includes(x.tipo) || x.escopo === 'decoracao') return { ...base, situacao: 'nao_precisa' };
 
   const pedido = String(x.pedido_gestor || '').trim();
+  // Cada prazo tem o seu contrato: no mesmo pedido, a troca livre e o de 30 dias não se misturam.
+  const prazoSaida = x.prazo || '';
   const irmas = (await env.DB.prepare(`
     SELECT r.id, r.capacidade_solicitada, r.data_programada, r.regulador, r.contrato_id, r.endereco, r.bairro, r.municipio, o.numero os_numero, c.id cil_id, c.codigo, c.numero_gravado, c.propriedade, t.nome tipo_nome, t.m3
     FROM rotas_paradas r LEFT JOIN ordens_servico o ON o.id = r.os_id LEFT JOIN cilindros c ON c.id = r.cilindro_entrega_id LEFT JOIN cilindro_tipos t ON t.codigo = c.tipo
     WHERE r.cliente_id = ? AND r.tipo IN ('entrega','troca') AND COALESCE(o.escopo,'gas') != 'decoracao' AND r.status NOT IN ('concluido','cancelado')
-      AND (r.id = ? OR (? != '' AND upper(trim(COALESCE(r.pedido_gestor,''))) = upper(?)))
+      AND (r.id = ? OR (? != '' AND upper(trim(COALESCE(r.pedido_gestor,''))) = upper(?))) AND COALESCE(r.prazo,'') = ?
     ORDER BY r.id
-  `).bind(x.cliente_id, x.id, pedido, pedido).all()).results;
+  `).bind(x.cliente_id, x.id, pedido, pedido, prazoSaida).all()).results;
   base.faltam_separar = irmas.filter((i) => !i.cil_id).map((i) => ({ parada_id: i.id, os_numero: i.os_numero, tamanho: i.capacidade_solicitada }));
   if (!x.cilindro_entrega_id) return { ...base, situacao: 'sem_cilindro' };
   if (x.propriedade !== 'play') return { ...base, situacao: 'nao_precisa' };
@@ -947,8 +949,10 @@ export async function contratoDaSaida(env, u, paradaId, { gerar = false, origin 
     SELECT ct.* FROM contratos ct
     WHERE ct.cliente_id = ? AND ct.tipo = 'cilindro' AND ct.contrato_mae = 0 AND ct.assinado_em IS NULL AND ct.status = 'aguardando_assinatura' AND ct.comodato_id IS NULL
       AND (EXISTS (SELECT 1 FROM contrato_cilindros cc WHERE cc.contrato_id = ct.id AND cc.papel = 'ativo' AND cc.cilindro_id IN (${marcas})) OR (? != '' AND upper(trim(COALESCE(ct.pedido_olist,''))) = upper(?)))
+      AND NOT EXISTS (SELECT 1 FROM contrato_cilindros c2 JOIN rotas_paradas r2 ON r2.cilindro_entrega_id = c2.cilindro_id AND r2.status NOT IN ('concluido','cancelado')
+        WHERE c2.contrato_id = ct.id AND c2.papel = 'ativo' AND COALESCE(r2.prazo,'') != ?)
     ORDER BY ct.id DESC LIMIT 1
-  `).bind(x.cliente_id, ...ids, pedido, pedido).first();
+  `).bind(x.cliente_id, ...ids, pedido, pedido, prazoSaida).first();
   if (!gerar) return aberto ? ver(aberto, 'aguardando') : { ...base, situacao: 'sem_contrato' };
   if (!validarCpfCnpj(x.cliente_doc)) return { ...base, situacao: 'falta_documento' };
 
@@ -960,7 +964,7 @@ export async function contratoDaSaida(env, u, paradaId, { gerar = false, origin 
   const hoje = hojeBR();
   const datas = grupo.map((i) => String(i.data_programada || hoje).slice(0, 10)).sort();
   const retirada = datas.at(-1) > hoje ? datas.at(-1) : hoje;
-  const devolucao = prazoComodato({ entregue_em: retirada, dias_livres: num(p.dias_livres ?? 5), prorrogacao_dias: 0 });
+  const devolucao = prazoComodato({ entregue_em: retirada, dias_livres: num(x.prazo_dias ?? p.dias_livres ?? 5), prorrogacao_dias: 0 });
   const titulo = `Comodato: ${grupo.map((i) => i.codigo).join(', ')}`;
   const reposicao = round2(itens.reduce((t, i) => t + i.valor_reposicao, 0));
   if (!aberto) {
