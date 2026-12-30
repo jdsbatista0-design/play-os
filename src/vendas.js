@@ -5,7 +5,7 @@
 // Sem dependência do Gestor: pedido_gestor/pedido_olist viram referências opcionais.
 import { Erro } from './util.js';
 import { pode, registrar, temFuncao } from './acesso.js';
-import { num, round2, hojeBR, validarCpfCnpj } from './regras.js';
+import { num, round2, hojeBR, somarDias, validarCpfCnpj } from './regras.js';
 import { params } from './util.js';
 import * as Com from './comercial.js';
 import { carregarMapaPricing, enriquecerProduto, calcularModelo, garantirCatalogoPopulado } from './catalogo.js';
@@ -163,7 +163,9 @@ async function resolverItem(env, ctx, cliente, raw) {
     for (const it of itensPedido) if (it.codigo_sku && !prodMap.has(String(it.codigo_sku))) prodMap.set(String(it.codigo_sku), await produtoPorCodigo(env, ctx, it.codigo_sku));
     const virtual = { ...row, itens_json: JSON.stringify(itensPedido), preco_modo: Array.isArray(config.itens) && config.itens.length ? 'composicao' : row.preco_modo };
     const m = calcularModelo(virtual, ctx.pricingMap, prodMap);
-    if (!(Number(m.preco_venda) > 0)) throw new Erro(400, `O modelo ${row.codigo} ainda não tem ficha técnica nem preço de tabela. Monte a composição ou peça o preço à gestão.`);
+    // Modelo sem ficha nem preço de tabela: a vendedora informa o preço combinado e a gestão aprova.
+    const semTabela = !(Number(m.preco_venda) > 0);
+    const informado = semTabela ? round2(Math.max(0, num(raw.preco_informado || 0))) : 0;
     let custo = 0; let gasM3 = 0;
     for (const it of m.itens) {
       const pr = it.pricing_codigo ? ctx.pricingMap.get(it.pricing_codigo) : null;
@@ -175,7 +177,8 @@ async function resolverItem(env, ctx, cliente, raw) {
     return {
       ...base, referencia: m.codigo, natureza: 'misto', categoria_produto: row.categoria,
       descricao: `${m.nome}${config.ambiente ? ` · ${config.ambiente}` : ''}`,
-      preco_tabela_unit: precoDaTabela(ctx, cliente, Com.categoriaFlex('decoracao', row.categoria), Number(m.preco_venda)),
+      sem_tabela: semTabela,
+      preco_tabela_unit: semTabela ? informado : precoDaTabela(ctx, cliente, Com.categoriaFlex('decoracao', row.categoria), Number(m.preco_venda)),
       custo_unit_previsto: round2(custo),
       ficha: {
         modelo: m.codigo, nome: m.nome, foto: m.foto_real || m.foto_sku_destaque || null,
@@ -240,7 +243,8 @@ export async function precificar(env, u, cliente, itensEntrada) {
     if (acrescimoPct > flex.acrescimo_max_pct && !livre) throw new Erro(400, `O acréscimo vai até ${flex.acrescimo_max_pct}% sobre a tabela.`);
     const precoUnit = acrescimoPct ? round2(it.preco_tabela_unit * (1 + acrescimoPct / 100)) : it.preco_tabela_unit;
     const cat = Com.categoriaFlex(it.tipo, it.categoria_produto);
-    const tres = flex.ligado ? Com.precosFlex(it.preco_tabela_unit, it.custo_unit_previsto, cat, flex) : null;
+    if (it.sem_tabela && it.preco_tabela_unit > 0 && !livre) pendencias.push({ ordem, descricao: it.descricao, bruto, desconto: 0, pct: 0, sem_tabela: true, justificativa: limpo(raw.justificativa_desconto), motivo: `sem preço de tabela, combinado por ${Com.reais(it.preco_tabela_unit)}` });
+    const tres = flex.ligado && !it.sem_tabela ? Com.precosFlex(it.preco_tabela_unit, it.custo_unit_previsto, cat, flex) : null;
     if (desconto > bruto) throw new Erro(400, `Desconto maior que o valor do item ${it.descricao}.`);
     const pct = bruto > 0 ? (desconto / bruto) * 100 : 0;
     let descontoAplicado = desconto;
@@ -301,6 +305,9 @@ export async function resumoClienteVenda(env, u, clienteId) {
   ]);
   c.tabela = await Com.tabelaVigente(env, c);
   const credito = await Com.avaliarCredito(env, c.id);
+  // O que este cliente não pode levar aparece na escolha do item, não só ao fechar.
+  const { resolverPrazo } = await import('./operacoes.js'), bloqueio_prazo = {};
+  for (const k of ['longo', 'livre']) { try { await resolverPrazo(env, u, c, k); } catch (e) { bloqueio_prazo[k] = e.message; } }
   const pendencias = [];
   if (Number(c.bloqueado) === 1) pendencias.push('Cliente bloqueado pela gestão');
   if (diarias > 0) pendencias.push(`${diarias} cilindro(s) com diária em atraso`);
@@ -308,10 +315,12 @@ export async function resumoClienteVenda(env, u, clienteId) {
   return {
     cliente: { ...c, tabela: c.tabela === 'especial' ? 'especial' : 'final' },
     pendencias,
+    bloqueio_prazo,
     credito,
     contrato_assinado: contratoAssinado || null,
     cilindros_em_posse: Number(cilindros || 0),
     ultimos_pedidos: ultimos.results || [],
+    cilindros: ((await env.DB.prepare(`SELECT ci.codigo, ci.tipo, co.entregue_em FROM comodatos co JOIN cilindros ci ON ci.id = co.cilindro_id WHERE co.cliente_id = ? AND co.status = 'aberto' AND ci.localizacao = 'no_cliente' ORDER BY co.entregue_em`).bind(c.id).all()).results || []),
   };
 }
 
@@ -322,7 +331,8 @@ function exigirVenda(u, perm = 'vendas_criar') {
 
 function validarEntrega(e, cliente) {
   const modo = MODOS_ENTREGA.includes(e?.modo) ? e.modo : 'retirada_imediata';
-  const out = { modo, data: limpo(e?.data), hora: limpo(e?.hora), janela: limpo(e?.janela), endereco: limpo(e?.endereco), recebedor: limpo(e?.recebedor) };
+  const out = { modo, data: limpo(e?.data), hora: limpo(e?.hora), janela: limpo(e?.janela), endereco: limpo(e?.endereco), recebedor: limpo(e?.recebedor), recolher: [...new Set((Array.isArray(e?.recolher) ? e.recolher : []).map((c) => String(c).trim()).filter(Boolean))].slice(0, 20) };
+  if (out.recolher.length && modo !== 'entrega_play') out.recolher = []; // no balcão a devolução é registrada na hora
   if (modo !== 'retirada_imediata' && !out.data) throw new Erro(400, 'Informe a data da retirada ou entrega.');
   if (out.data && !/^\d{4}-\d{2}-\d{2}$/.test(out.data)) throw new Erro(400, 'Data de entrega inválida.');
   if (['entrega_play', 'entrega_app', 'montagem_local'].includes(modo) && !out.endereco) {
@@ -335,20 +345,28 @@ function validarEntrega(e, cliente) {
 }
 
 function validarPagamentos(lista, total) {
-  const pags = (Array.isArray(lista) ? lista : []).map((p) => ({
-    forma: FORMAS_PAGAMENTO.includes(p?.forma) ? p.forma : null,
-    tipo: ['integral', 'sinal', 'parcial', 'saldo'].includes(p?.tipo) ? p.tipo : 'integral',
-    valor: round2(num(p?.valor)),
-    vencimento: limpo(p?.vencimento),
-    obs: limpo(p?.obs),
-  }));
+  // Boleto e faturado parcelados viram uma linha por vencimento (é o contas a receber). Cartão fica numa linha com o nº de parcelas.
+  const pags = (Array.isArray(lista) ? lista : []).flatMap((p) => {
+    const n = p?.parcelas == null || p.parcelas === '' ? 1 : Number(p.parcelas);
+    if (!Number.isInteger(n) || n < 1 || n > 24) throw new Erro(400, 'O número de parcelas vai de 1 a 24.');
+    const venc = limpo(p?.vencimento);
+    if (venc && !/^\d{4}-\d{2}-\d{2}$/.test(venc)) throw new Erro(400, 'Vencimento inválido.');
+    const base = { forma: FORMAS_PAGAMENTO.includes(p?.forma) ? p.forma : null, tipo: ['integral', 'sinal', 'parcial', 'saldo'].includes(p?.tipo) ? p.tipo : 'integral', valor: round2(num(p?.valor)), vencimento: venc, obs: limpo(p?.obs), parcelas: 1, parcela: null };
+    if (n === 1) return [base];
+    if (base.forma === 'cartao_credito') return [{ ...base, parcelas: n }];
+    if (!Com.A_PRAZO.includes(base.forma)) throw new Erro(400, 'Só cartão de crédito, boleto e faturado podem ser parcelados.');
+    if (!venc) throw new Erro(400, 'Informe o primeiro vencimento.');
+    const passo = Math.min(60, Math.max(1, Number(p.intervalo) || 30)), cada = Math.floor(base.valor * 100 / n) / 100;
+    if (!(cada > 0)) throw new Erro(400, 'O valor é pequeno demais para esse número de parcelas.');
+    return Array.from({ length: n }, (_, i) => ({ ...base, tipo: 'parcial', valor: i ? cada : round2(base.valor - cada * (n - 1)), vencimento: somarDias(venc, passo * i), parcela: `${i + 1}/${n}` }));
+  });
   for (const p of pags) {
     if (!p.forma) throw new Erro(400, 'Forma de pagamento inválida.');
     if (!(p.valor > 0)) throw new Erro(400, 'Valor do pagamento precisa ser maior que zero.');
   }
   const soma = round2(pags.reduce((s, p) => s + p.valor, 0));
   if (soma > total + 0.005) throw new Erro(400, `As formas de pagamento somam ${soma.toFixed(2)}, mais que o total do pedido (${total.toFixed(2)}).`);
-  return { pags, soma, condicao: pags.map((p) => `${p.tipo}:${p.forma}`).join('+') || null };
+  return { pags, soma, condicao: pags.map((p) => `${p.tipo}:${p.forma}${p.parcelas > 1 ? ` ${p.parcelas}x` : ''}`).join('+') || null };
 }
 
 // Cria orçamento ou pedido. Idempotente pela chave enviada pelo navegador (clique duplo / reenvio).
@@ -364,6 +382,8 @@ export async function criarVenda(env, u, b = {}) {
   if (Number(cliente.bloqueado) === 1 && !u.gestao) throw new Erro(400, 'Cliente bloqueado pela gestão. Fale com a gestão antes de vender.');
 
   const preco = await precificar(env, u, cliente, b.itens);
+  const semPreco = preco.itens.find((i) => i.sem_tabela && !(i.preco_tabela_unit > 0));
+  if (semPreco) throw new Erro(400, `Informe o preço combinado de ${semPreco.descricao}.`);
   // Quem pode dar troca livre ou prazo longo é conferido aqui, com a vendedora; depois o pedido segue sem nova trava.
   for (const it of preco.itens.filter((i) => i.tipo === 'gas')) {
     const pz = it.modalidade_gas === 'troca_livre' ? 'livre' : it.modalidade_gas === 'comodato' ? it.prazo_comodato : null;
@@ -386,13 +406,13 @@ export async function criarVenda(env, u, b = {}) {
     INSERT INTO vendas (numero, orcamento_numero, chave_idempotencia, cliente_id, vendedor_id, tabela_preco, canal, status_comercial,
       entrega_modo, entrega_data, entrega_hora, entrega_janela, entrega_endereco, entrega_recebedor,
       subtotal_tabela, desconto_total, total, custo_previsto, pagamento_condicao, validade_orcamento, obs,
-      pedido_gestor, pedido_olist, criado_por)
-    VALUES (?,?,?,?,?,?,?,?, ?,?,?,?,?,?, ?,?,?,?,?,?,?, ?,?,?)`).bind(
+      pedido_gestor, pedido_olist, criado_por, recolher_json)
+    VALUES (?,?,?,?,?,?,?,?, ?,?,?,?,?,?, ?,?,?,?,?,?,?, ?,?,?,?)`).bind(
     numero, numero.startsWith('ORC') ? numero : null, chave, cliente.id, Number(b.vendedor_id) || cliente.vendedor_id || u.id,
     preco.tabela, limpo(b.canal) || 'balcao', statusInicial,
     entrega.modo, entrega.data, entrega.hora, entrega.janela, entrega.endereco, entrega.recebedor,
     preco.subtotal_tabela, preco.desconto_total, preco.total, preco.custo_previsto, pag.condicao, validade, limpo(b.obs),
-    limpo(b.pedido_gestor), limpo(b.pedido_olist), u.id,
+    limpo(b.pedido_gestor), limpo(b.pedido_olist), u.id, entrega.recolher.length ? json(entrega.recolher) : null,
   ));
   const vSub = `(SELECT id FROM vendas WHERE numero = ?)`;
   for (const it of preco.itens) {
@@ -406,15 +426,15 @@ export async function criarVenda(env, u, b = {}) {
     ));
   }
   for (const p of pag.pags) {
-    stmts.push(env.DB.prepare(`INSERT INTO venda_pagamentos (venda_id, forma, tipo, valor, vencimento, obs, criado_por) VALUES (${vSub},?,?,?,?,?,?)`)
-      .bind(numero, p.forma, p.tipo, p.valor, p.vencimento, p.obs, u.id));
+    stmts.push(env.DB.prepare(`INSERT INTO venda_pagamentos (venda_id, forma, tipo, valor, vencimento, obs, parcelas, parcela, criado_por) VALUES (${vSub},?,?,?,?,?,?,?,?)`)
+      .bind(numero, p.forma, p.tipo, p.valor, p.vencimento, p.obs, p.parcelas, p.parcela, u.id));
   }
   for (const pd of preco.pendencias_desconto) {
     stmts.push(env.DB.prepare(`
       INSERT INTO aprovacoes (tipo, venda_id, alvo_tabela, alvo_id, original_json, solicitado_json, impacto_valor, motivo, solicitante_id)
       VALUES ('desconto', ${vSub}, 'venda_itens', (SELECT id FROM venda_itens WHERE venda_id = ${vSub} AND ordem = ?), ?, ?, ?, ?, ?)`).bind(
       numero, numero, pd.ordem, json({ valor: pd.bruto }), json({ desconto: pd.desconto, pct: pd.pct, confirmar_apos: !comoOrcamento }),
-      -pd.desconto, `Desconto de ${pd.pct}% em ${pd.descricao}${pd.motivo ? ` · ${pd.motivo}` : ''}${pd.justificativa ? ` · ${pd.justificativa}` : ''}`, u.id,
+      -pd.desconto, `${pd.sem_tabela ? 'Preço de' : `Desconto de ${pd.pct}% em`} ${pd.descricao}${pd.motivo ? ` · ${pd.motivo}` : ''}${pd.justificativa ? ` · ${pd.justificativa}` : ''}`, u.id,
     ));
   }
   stmts.push(env.DB.prepare(`INSERT INTO venda_eventos (venda_id, dimensao, acao, para, detalhe, usuario_id) VALUES (${vSub}, 'comercial', 'criada', ?, ?, ?)`)
@@ -682,6 +702,7 @@ export async function listarVendas(env, u, q = new URLSearchParams()) {
   const status = q.get('status');
   if (status === 'orcamentos') where.push(`v.status_comercial IN ('rascunho','orcamento','enviado','aprovado')`);
   else if (status === 'abertos') where.push(`v.status_comercial = 'confirmado' AND NOT (v.status_logistico IN ('entregue','retirado','nao_necessaria') AND v.status_financeiro IN ('confirmado'))`);
+  else if (status === 'nota') where.push(`v.status_comercial = 'confirmado' AND v.status_fiscal IN ('pendente','aguardando_externo')`);
   else if (status === 'a_receber') where.push(`v.status_comercial = 'confirmado' AND v.status_financeiro IN ('pendente','parcial','faturado_prazo','vencido')`);
   else if (status && ROTULOS.comercial[status]) { where.push('v.status_comercial = ?'); bind.push(status); }
   if (q.get('cliente_id')) { where.push('v.cliente_id = ?'); bind.push(Number(q.get('cliente_id'))); }
@@ -707,14 +728,13 @@ export async function adicionarPagamento(env, u, vendaId, b = {}) {
   if (['cancelado', 'perdido'].includes(v.status_comercial)) throw new Erro(400, 'Pedido cancelado.');
   const atual = await env.DB.prepare(`SELECT COALESCE(SUM(valor),0) s FROM venda_pagamentos WHERE venda_id = ? AND status IN ('previsto','confirmado')`).bind(v.id).first('s');
   const { pags } = validarPagamentos([b], Number(v.total) - Number(atual));
-  const p = pags[0];
   if (v.status_comercial === 'confirmado' && !u.gestao) {
-    const barrado = await Com.conferirCredito(env, v.cliente_id, [p]);
+    const barrado = await Com.conferirCredito(env, v.cliente_id, pags);
     if (barrado) throw new Erro(400, `${barrado}. Combine outra forma de pagamento ou peça à gestão para registrar.`);
   }
   await env.DB.batch([
-    env.DB.prepare(`INSERT INTO venda_pagamentos (venda_id, forma, tipo, valor, vencimento, obs, criado_por) VALUES (?,?,?,?,?,?,?)`).bind(v.id, p.forma, p.tipo, p.valor, p.vencimento, p.obs, u.id),
-    env.DB.prepare(`INSERT INTO venda_eventos (venda_id, dimensao, acao, detalhe, usuario_id) VALUES (?, 'financeiro', 'pagamento_previsto', ?, ?)`).bind(v.id, `${p.tipo} ${p.forma} ${p.valor.toFixed(2)}`, u.id),
+    ...pags.map((p) => env.DB.prepare(`INSERT INTO venda_pagamentos (venda_id, forma, tipo, valor, vencimento, obs, parcelas, parcela, criado_por) VALUES (?,?,?,?,?,?,?,?,?)`).bind(v.id, p.forma, p.tipo, p.valor, p.vencimento, p.obs, p.parcelas, p.parcela, u.id)),
+    env.DB.prepare(`INSERT INTO venda_eventos (venda_id, dimensao, acao, detalhe, usuario_id) VALUES (?, 'financeiro', 'pagamento_previsto', ?, ?)`).bind(v.id, pags.map((p) => `${p.forma} ${p.valor.toFixed(2)}${p.parcela ? ` (${p.parcela})` : ''}`).join(' + '), u.id),
   ]);
   await recalcularStatus(env, v.id, u.id);
   return detalheVenda(env, u, v.id);
@@ -740,6 +760,23 @@ export async function trocarPagamento(env, u, pagamentoId, b = {}) {
   ]);
   await recalcularStatus(env, p.venda_id, u.id);
   return detalheVenda(env, u, p.venda_id);
+}
+
+// A nota fiscal ainda sai pelo Gestor: aqui fica o número, para nenhum pedido ficar sem nota.
+export async function registrarNota(env, u, vendaId, b = {}) {
+  if (!u?.gestao && !pode(u, 'confirmar_pagamento') && !pode(u, 'vendas_criar')) throw new Erro(403, 'Sem permissão para registrar nota.');
+  const n = String(b.numero || '').trim();
+  if (!/^[\dA-Za-z./-]{1,20}$/.test(n)) throw new Erro(400, 'Informe o número da nota emitida.');
+  const v = await env.DB.prepare(`SELECT id, numero, status_comercial, status_fiscal, nota_numero FROM vendas WHERE id = ?`).bind(Number(vendaId)).first();
+  if (!v) throw new Erro(404, 'Pedido não encontrado.');
+  if (v.status_comercial !== 'confirmado') throw new Erro(400, 'Só pedido fechado recebe nota.');
+  const outra = await env.DB.prepare(`SELECT numero FROM vendas WHERE nota_numero = ? AND id <> ?`).bind(n, v.id).first('numero');
+  if (outra) throw new Erro(409, `A nota ${n} já está no pedido ${outra}.`);
+  await env.DB.batch([
+    env.DB.prepare(`UPDATE vendas SET nota_numero = ?, nota_em = datetime('now'), status_fiscal = 'emitido', atualizado_em = datetime('now') WHERE id = ?`).bind(n, v.id),
+    env.DB.prepare(`INSERT INTO venda_eventos (venda_id, dimensao, acao, de, para, usuario_id) VALUES (?, 'fiscal', 'nota_registrada', ?, ?, ?)`).bind(v.id, v.nota_numero || null, n, u.id),
+  ]);
+  return detalheVenda(env, u, v.id);
 }
 
 // Só financeiro ou gestão confirma que o dinheiro entrou. Selecionar a forma não confirma nada.
@@ -901,6 +938,14 @@ const EXECUTORES = {
     }
     const tot = await env.DB.prepare(`SELECT COALESCE(SUM(total),0) t, COALESCE(SUM(desconto),0) d FROM venda_itens WHERE venda_id = ? AND status = 'ativo'`).bind(it.venda_id).first();
     await env.DB.prepare(`UPDATE vendas SET total = ?, desconto_total = ?, atualizado_em = datetime('now') WHERE id = ?`).bind(round2(tot.t), round2(tot.d), it.venda_id).run();
+    // O pagamento foi combinado pelo valor sem o desconto: a sobra sai das últimas parcelas ainda não pagas.
+    const pgs = (await env.DB.prepare(`SELECT id, valor, status FROM venda_pagamentos WHERE venda_id = ? AND status IN ('previsto','confirmado') ORDER BY id DESC`).bind(it.venda_id).all()).results || [];
+    let sobra = round2(pgs.reduce((x, p) => x + Number(p.valor), 0) - round2(tot.t));
+    for (const p of pgs.filter((x) => x.status === 'previsto')) {
+      if (sobra <= 0.004) break;
+      const tira = Math.min(sobra, Number(p.valor)); sobra = round2(sobra - tira);
+      await env.DB.prepare(tira >= Number(p.valor) - 0.004 ? `UPDATE venda_pagamentos SET status = 'cancelado' WHERE id = ?1` : `UPDATE venda_pagamentos SET valor = ?2 WHERE id = ?1`).bind(...(tira >= Number(p.valor) - 0.004 ? [p.id] : [p.id, round2(Number(p.valor) - tira)])).run();
+    }
     const pend = await env.DB.prepare(`SELECT COUNT(*) n FROM aprovacoes WHERE venda_id = ? AND status IN ('pendente','esclarecimento') AND id <> ?`).bind(it.venda_id, a.id).first('n');
     if (aprovada && !pend && sol.confirmar_apos) return { confirmar: it.venda_id };
   },

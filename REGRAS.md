@@ -194,3 +194,14 @@ Pedido do Jow: "pensa no negócio e como melhorar os fluxos, fluido, seguro e f�
 - **Dois preços por produto** (Jow, 30/12/2026): final e especial. Cliente com tabela especial aprovada paga o especial.
 - **Contrato no pedido**: nasce quando o estoque escolhe o cilindro, um por prazo. A saída só libera com todos assinados.
 - **Reajuste em massa**: sempre com antes e depois, motivo registrado e opção de desfazer.
+
+## 22. Pedido em tela única (pedido do Jow, 30/12/2026, ainda não publicado)
+
+- Não se escolhe mais o tipo do pedido. Gás, balão vazio ou cheio, decoração, serviço e entrega entram no mesmo pedido, por uma busca só.
+- Cada item de gás diz como o cliente leva: comodato (5 ou 30 dias), troca livre, casco do cliente ou uso no local. O comodato não é cobrado.
+- O pagamento pode ser dividido entre Pix, dinheiro, débito, crédito, boleto e faturado. Crédito guarda o número de parcelas; boleto e faturado criam uma cobrança por vencimento. A tela só fecha o pedido com o total combinado; orçamento não exige.
+- Desconto aprovado depois reduz as últimas cobranças ainda não pagas.
+- Decoração sem preço de tabela: a vendedora informa o preço combinado e a gestão aprova. A gestão define direto.
+- Na entrega Play, os cilindros vazios marcados voltam na mesma viagem (troca) ou entram como retirada.
+- A nota sai no Gestor; o número fica no pedido. O filtro "Sem nota fiscal" mostra o que falta.
+- Quem vende abre sempre esta tela. A OS avulsa continua para retirada, troca, enchimento e para o estoque.

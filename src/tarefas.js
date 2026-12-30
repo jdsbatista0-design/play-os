@@ -404,6 +404,14 @@ export async function liberarExpedicao(env, u, tarefa) {
   const criadas = [];
   const problemas = [];
   const alvos = cils.length ? cils.map((c) => ({ ...base, tipo: 'entrega', escopo: 'gas', cilindro_entrega: c.codigo, prazo: c.prazo || undefined, _cil: c })) : [{ ...base, tipo: 'entrega', escopo: 'decoracao' }];
+  // Vazios que voltam nesta viagem: cada entrega vira troca; o que sobrar entra como retirada.
+  const recolher = [];
+  for (const cod of parse(v.recolher_json, [])) {
+    const fora = await env.DB.prepare(`SELECT c.codigo FROM cilindros c WHERE c.codigo = ? AND c.localizacao = 'no_cliente' AND NOT EXISTS (SELECT 1 FROM rotas_paradas r WHERE r.cilindro_recolha_id = c.id AND r.status NOT IN ('concluido','cancelado'))`).bind(cod).first('codigo');
+    if (fora) recolher.push(fora);
+  }
+  for (const a of alvos) if (a._cil && recolher.length) { a.tipo = 'troca'; a.cilindro_recolha = recolher.shift(); }
+  for (const cod of recolher) alvos.push({ ...base, tipo: 'retirada', escopo: 'gas', cilindro_recolha: cod });
   for (const alvo of alvos) {
     const { _cil, ...corpo } = alvo;
     let res;

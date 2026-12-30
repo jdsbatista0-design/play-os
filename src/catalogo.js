@@ -915,10 +915,7 @@ export async function listarProdutos(env, u, q = null) {
   if (cor) filtrados = filtrados.filter((x) => String(x.cor || '').toLowerCase() === cor.toLowerCase());
   if (tamanho) filtrados = filtrados.filter((x) => String(x.tamanho || '') === tamanho);
   if (busca) {
-    filtrados = filtrados.filter((x) =>
-      `${x.codigo} ${x.nome} ${x.marca} ${x.linha_tipo} ${(x.temas || []).join(' ')} ${x.cor || ''} ${x.tamanho || ''}`
-        .toLowerCase().includes(busca)
-    );
+    filtrados = filtrados.filter((x) => contemPalavras(`${x.codigo} ${x.nome} ${x.marca} ${x.linha_tipo} ${(x.temas || []).join(' ')} ${x.cor || ''} ${x.tamanho || ''} balao`, busca));
   }
 
   const total = filtrados.length;
@@ -1758,6 +1755,12 @@ export async function listarSelecoes(env, u, q = null) {
   return { itens };
 }
 
+// Todas as palavras digitadas, em qualquer ordem e sem depender de acento.
+function contemPalavras(texto, busca) {
+  const t = normTextoBusca(texto);
+  return normTextoBusca(busca).split(/\s+/).filter(Boolean).every((p) => t.includes(p));
+}
+
 export async function buscarCatalogoParaOS(env, u, q = null) {
   exigirCatalogo(u);
   await garantirCatalogoPopulado(env);
@@ -1769,7 +1772,7 @@ export async function buscarCatalogoParaOS(env, u, q = null) {
   const out = [];
   for (const s of (selRows.results || [])) {
     const hay = `${s.codigo} ${s.titulo} ${s.cliente_nome || ''} ${s.texto_personalizacao || ''}`.toLowerCase();
-    if (!termo || hay.includes(termo)) {
+    if (!termo || contemPalavras(hay, termo)) {
       const its = parseJson(s.itens_json, []);
       out.push({
         tipo_ref: 'selecao',
@@ -1782,7 +1785,7 @@ export async function buscarCatalogoParaOS(env, u, q = null) {
   }
   for (const m of (modRows.results || [])) {
     const hay = `${m.codigo} ${m.nome} ${m.tema || ''} ${m.categoria || ''}`.toLowerCase();
-    if (!termo || hay.includes(termo)) {
+    if (!termo || contemPalavras(hay, termo)) {
       out.push({
         tipo_ref: 'modelo',
         codigo: m.codigo,

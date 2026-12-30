@@ -82,6 +82,15 @@ button,[onclick]{cursor:pointer}
 .seg-bar button{flex:1;min-width:0;border:0;background:transparent;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:600;color:var(--muted);transition:.12s;cursor:pointer;line-height:1.25;text-align:center}
 .seg-bar button:hover{color:var(--ink)}
 .seg-bar button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(15,23,42,.1)}
+.nv-tela{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;align-items:start}
+.nv-col{display:flex;flex-direction:column;gap:12px;min-width:0}
+.nv-tela .nv-sec{padding:14px;margin:0}.nv-sec h3{margin:0 0 8px;font-size:15px}
+.nv-item{padding:10px 0;border-bottom:1px solid var(--line)}
+.nv-item>.between{flex-wrap:nowrap}.nv-item>.between>b:first-child{flex:1 1 0;overflow-wrap:anywhere}.nv-tela .grid.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.nv-ctl{gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}.nv-ctl .input{padding:6px 8px}
+.nv-lista{max-height:340px;overflow-y:auto;margin-top:6px}.nv-ach{gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.nv-rod{grid-column:1/-1;position:sticky;bottom:0;z-index:20;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh-md);padding:10px 14px}
+@media (max-width:920px){.nv-ctl label[for^=nv-pr]{display:none}.nv-ctl .btn.ghost{padding:8px 6px}.nv-rod{bottom:calc(58px + env(safe-area-inset-bottom))}.nv-tela{grid-template-columns:minmax(0,1fr)}.nv-tela .cap-pills button{padding:8px 11px;font-size:13px}.nv-ctl .btn{padding:8px 10px}}
 .os-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:18px;align-items:start}
 .os-col{display:flex;flex-direction:column;gap:12px;min-width:0}
 .os-sec-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}
@@ -1217,23 +1226,21 @@ async function aplicarHash() {
 // ======================== PEDIDO ÚNICO · NOVA VENDA · MINHA FILA · APROVAÇÕES (29/12/2026) ========================
 // Um pedido para qualquer combinação (gás, pacotes, balões, personalização, decoração, entrega). O servidor calcula
 // todos os preços; a tela só mostra. O pedido vira tarefas por setor que aparecem em "Minha fila".
-const NV_PASSOS = ['Cliente', 'Itens', 'Configuração', 'Entrega', 'Pagamento', 'Revisão', 'Finalizar'];
 const NV_MODOS = { retirada_imediata: 'Retira agora no balcão', retirada_agendada: 'Retira depois (agendado)', entrega_play: 'Entrega Play', entrega_app: 'Entrega por app', montagem_local: 'Montagem no local' };
-const NV_MODAL_GAS = { comodato: 'Comodato', troca_livre: 'Troca livre', traz_enche: 'Cliente traz o casco', uso_no_local: 'Uso no local' };
-const NV_FORMAS = { pix: 'Pix', dinheiro: 'Dinheiro', cartao_credito: 'Cartão crédito', cartao_debito: 'Cartão débito', boleto: 'Boleto', faturado: 'Faturado', outro: 'Outro' };
+const NV_FORMAS = { pix: 'Pix', dinheiro: 'Dinheiro', cartao_credito: 'Crédito', cartao_debito: 'Débito', boleto: 'Boleto', faturado: 'Faturado', outro: 'Outro' };
 const SETOR_LBL = { separacao: 'Separação', personalizacao: 'Personalização', montagem: 'Montagem', conferencia: 'Conferência', expedicao: 'Expedição', contrato: 'Contrato', financeiro: 'Financeiro', comercial: 'Comercial', estoque: 'Estoque', coordenacao: 'Coordenação' };
 const TAREFA_ST = { bloqueada: ['Esperando etapa anterior', ''], pendente: ['A fazer', 'brand'], em_andamento: ['Fazendo', 'acc'], pausada: ['Pausada', 'warn'], aguardando: ['Aguardando', 'err'], concluida: ['Concluída', 'ok'], cancelada: ['Cancelada', ''] };
 
 function podePerm(p) { return Boolean(S.eu?.gestao || (S.eu?.permissoes || []).includes('*') || (S.eu?.permissoes || []).includes(p)); }
 function novaChave() { return 'nv-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8); }
 function nvNovo() {
-  S.nv = { passo: 1, cliente: null, buscaCli: '', itens: [], entrega: { modo: 'retirada_imediata' }, pagamentos: [], obs: '', pedido_gestor: '', sim: null, chave: novaChave(), busca: '', achados: [], aba: 'gas', resultado: null };
+  S.nv = { cliente: null, buscaCli: '', itens: [], entrega: { modo: 'retirada_imediata' }, pagamentos: [], obs: '', pedido_gestor: '', sim: null, chave: novaChave(), busca: '', achados: [], resultado: null };
 }
 
 function telaVendas() {
   const sub = S.vendSub || (podePerm('vendas_criar') ? 'nova' : 'pedidos');
   const abas = [
-    podePerm('vendas_criar') ? ['nova', 'Nova venda'] : null,
+    podePerm('vendas_criar') ? ['nova', 'Novo pedido'] : null,
     ['pedidos', 'Pedidos e orçamentos'],
     ['aprovacoes', podePerm('aprovar') ? 'Aprovações' : 'Minhas solicitações'],
   ].filter(Boolean);
@@ -1244,45 +1251,6 @@ function telaVendas() {
   return tabs + telaNovaVenda();
 }
 
-// ---------- Nova venda em 7 passos ----------
-function telaNovaVenda() {
-  const nv = S.nv;
-  const barra = `<div class="row" style="gap:4px;flex-wrap:wrap;margin-bottom:12px">${NV_PASSOS.map((p, i) => `<span class="badge ${nv.passo === i + 1 ? 'acc' : (nv.passo > i + 1 ? 'ok' : '')}" style="cursor:${nv.passo > i + 1 && !nv.resultado ? 'pointer' : 'default'}" onclick="${nv.passo > i + 1 && !nv.resultado ? `S.nv.passo=${i + 1};render()` : ''}">${i + 1}. ${p}</span>`).join('')}</div>`;
-  let corpo = '';
-  if (nv.passo === 1) corpo = nvPassoCliente();
-  else if (nv.passo === 2) corpo = nvPassoItens();
-  else if (nv.passo === 3) corpo = nvPassoConfig();
-  else if (nv.passo === 4) corpo = nvPassoEntrega();
-  else if (nv.passo === 5) corpo = nvPassoPagamento();
-  else if (nv.passo === 6) corpo = nvPassoRevisao();
-  else corpo = nvPassoFim();
-  const cab = nv.cliente ? `<div class="small" style="margin-bottom:8px">Cliente: <b>${esc(nv.cliente.nome)}</b>${nv.cliente.tabela === 'especial' ? ' · <span class="badge">Tabela Especial</span>' : ''} · ${nv.itens.length} item(ns)</div>` : '';
-  return `<div class="card">${barra}${cab}${corpo}</div>`;
-}
-
-function nvNav(podeVoltar = true, proxLabel = 'Continuar →', proxAcao = 'nvProximo()') {
-  return `<div class="between" style="margin-top:14px">${podeVoltar ? `<button class="btn sm ghost" onclick="S.nv.passo--;render()">← Voltar</button>` : '<span></span>'}<button class="btn sm pri" onclick="${proxAcao}">${proxLabel}</button></div>`;
-}
-
-function nvPassoCliente() {
-  const nv = S.nv;
-  const lista = (S.clientesBase || []).filter((c) => {
-    const t = (nv.buscaCli || '').toLowerCase().trim();
-    return !t || `${c.nome} ${c.documento || ''} ${c.whatsapp || c.telefone || ''}`.toLowerCase().includes(t);
-  }).slice(0, 12);
-  const r = nv.resumoCli;
-  return `<h3 style="margin:0 0 8px">Quem está comprando?</h3>
-    <input class="input" placeholder="Nome, CPF/CNPJ ou WhatsApp" value="${esc(nv.buscaCli)}" oninput="S.nv.buscaCli=this.value;render();setTimeout(()=>{const e=document.getElementById('nv-bcli');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}},0)" id="nv-bcli">
-    <div class="cli-pick-list" style="margin-top:6px">${lista.map((c) => `<button class="sb-sub ${nv.cliente?.id === c.id ? 'on' : ''}" style="width:100%;text-align:left" onclick="nvEscolherCliente(${c.id})"><span>${esc(c.nome)}</span><span class="small">${esc(c.bairro || '')}</span></button>`).join('') || '<div class="small">Nenhum cliente encontrado.</div>'}</div>
-    <div class="row" style="margin-top:8px"><button class="btn xs ghost" onclick="abrirModalNovoCliente(null, async (cli)=>{await carregarClientesBase();if(cli?.id)nvEscolherCliente(cli.id)})">+ Cadastrar cliente</button></div>
-    ${r ? `<div class="card" style="margin-top:10px;padding:10px 12px;background:#f8fafc">
-      <div class="small">${(r.ultimos_pedidos || []).length ? `Última compra: <b>${dataBR(r.ultimos_pedidos[0].criado_em)}</b> · ` : 'Primeira compra · '}${r.contrato_assinado ? '✅ contrato assinado' : '⚠️ sem contrato assinado (gás em comodato gera a tarefa de contrato)'}${r.cilindros_em_posse ? ` · ${r.cilindros_em_posse} cilindro(s) com o cliente` : ''}</div>
-      ${(r.pendencias || []).map((x) => `<div class="small" style="color:var(--err);font-weight:600">${esc(x)}</div>`).join('')}
-      ${(r.ultimos_pedidos || []).length ? `<div class="small" style="margin-top:4px">Repetir: ${r.ultimos_pedidos.slice(0, 3).map((p) => `<button class="btn xs ghost" onclick="nvRepetir(${p.id})">${esc(p.numero)}</button>`).join(' ')}</div>` : ''}
-      ${blocoCredito(r)}
-    </div>` : ''}
-    ${nvNav(false)}`;
-}
 function blocoCredito(r) {
   const c = r.credito; if (!c) return '';
   const cor = c.bloqueado ? 'var(--err)' : c.limite > 0 ? 'var(--ok)' : 'var(--muted)';
@@ -1319,226 +1287,294 @@ async function salvarCredito(id, body) {
 }
 async function carregarClientesBase() { try { S.clientesBase = await api('/api/clientes'); } catch {} }
 async function nvEscolherCliente(id) {
-  const c = (S.clientesBase || []).find((x) => x.id === id) || { id };
-  S.nv.cliente = c;
-  S.nv.resumoCli = null;
-  render();
-  try { S.nv.resumoCli = await api('/api/vendas/cliente/' + id); if (S.nv.resumoCli?.cliente) S.nv.cliente = { ...c, ...S.nv.resumoCli.cliente }; } catch {}
-  render();
+  const nv = S.nv, c = (S.clientesBase || []).find((x) => x.id === id) || { id };
+  nv.cliente = c; nv.resumoCli = null; nv.entrega.recolher = [];
+  nvPintar('cli', 'ent', 'rod');
+  try { const r = await api('/api/vendas/cliente/' + id); if (S.nv !== nv || nv.cliente?.id !== id) return; nv.resumoCli = r; if (r?.cliente) nv.cliente = { ...c, ...r.cliente }; } catch (e) { toast(e.message, 'err'); }
+  nvPintar('cli', 'itens', 'ent', 'pag', 'rod');
+  if (nv.itens.length) nvCalcular();
 }
 async function nvRepetir(id) {
   try {
     const r = await api(`/api/vendas/${id}/repetir`);
-    S.nv.itens = (r.itens || []).map((i) => ({ ...i, _desc: i.descricao || `${i.capacidade ? 'Gás ' + i.capacidade : i.referencia}${i.enchimento ? ' cheio com ' + i.enchimento : ''}` }));
-    S.nv.passo = 2;
-    toast('Itens copiados. Os preços serão os de hoje.', 'ok');
-    render();
+    S.nv.itens = (r.itens || []).map((i) => ({ ...i, _desc: i.descricao || i.referencia }));
+    toast('Itens copiados. Os preços são os de hoje.', 'ok');
+    nvPintar('itens', 'ent'); nvCalcular();
   } catch (e) { toast(e.message, 'err'); }
 }
 
-function nvPassoItens() {
+// ---------- Pedido em tela única: gás, balão, decoração e serviço no mesmo pedido ----------
+const NV_PRAZO = ['boleto', 'faturado'];
+function nvGasDescr(i) { const t = (S.tipos || []).find((x) => x.codigo === i.capacidade); return `Gás ${t?.nome || i.capacidade}`; }
+function telaNovaVenda() {
   const nv = S.nv;
-  const tipos = S.tipos || [];
-  const ab = nv.aba;
-  const abas = [['gas', 'Gás (cilindro)'], ['produto', 'Pacotes e balões'], ['decoracao', 'Decoração'], ['servico', 'Serviços e entrega']];
-  let add = '';
-  if (ab === 'gas') {
-    add = `<div class="grid g2" style="gap:8px">
-      <div class="field"><label>Capacidade</label><select class="input" id="nv-cap">${tipos.map((t) => `<option value="${esc(t.codigo)}">${esc(t.nome || t.codigo)} · ${String(t.m3).replace('.', ',')} m³</option>`).join('')}</select></div>
-      <div class="field"><label>Como o cliente usa</label><select class="input" id="nv-mod" onchange="document.getElementById('nv-pz-c').style.display=this.value==='comodato'?'':'none'">${Object.entries(NV_MODAL_GAS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
-      <div class="field" id="nv-pz-c"><label>Prazo do comodato</label><select class="input" id="nv-pz"><option value="padrao">${Number(S.ref?.dias_livres ?? 5)} dias</option><option value="longo">${Number(S.ref?.prazo_longo_dias ?? 30)} dias</option></select></div>
-      <div class="field"><label>Quantidade</label><input class="input" id="nv-qtd" type="number" min="1" value="1"></div>
-      <div class="field" style="align-self:end"><button class="btn sm pri" onclick="nvAddGas()">+ Adicionar gás</button></div>
-    </div><div class="small">Você vende a capacidade. O estoque escolhe o cilindro na separação.</div>`;
-  } else if (ab === 'produto' || ab === 'decoracao') {
-    add = `<div class="row" style="gap:6px"><input class="input" id="nv-busca" placeholder="${ab === 'decoracao' ? 'Buscar modelo (código, nome, tema)' : 'Buscar produto (código, nome, cor, tamanho)'}" value="${esc(nv.busca)}" onkeydown="if(event.key==='Enter')nvBuscar()"><button class="btn sm" onclick="nvBuscar()">Buscar</button></div>
-      <div style="margin-top:8px;max-height:320px;overflow:auto">${(nv.achados || []).map((p, idx) => ab === 'decoracao'
-        ? `<div class="between" style="padding:6px 0;border-bottom:1px solid var(--line)"><div><b class="mono">${esc(p.codigo)}</b> ${esc(p.titulo)}<div class="small">${esc(p.subtitulo || '')}</div></div><button class="btn xs pri" onclick="nvAddDecor(${idx})">+ Adicionar</button></div>`
-        : `<div class="between" style="padding:6px 0;border-bottom:1px solid var(--line);gap:8px"><div style="min-width:0"><b class="mono">${esc(p.codigo)}</b> ${esc(p.nome)}<div class="small">${p.pacote_qtd ? `Pacote ${p.pacote_qtd} un · ` : ''}${[p.preco_vazio && `${p.da_lista ? '' : 'vazio '}${brl(p.preco_vazio)}`, p.preco_ar && `com ar ${brl(p.preco_ar)}`, p.preco_gas && `com gás ${brl(p.preco_gas)}`].filter(Boolean).join(' · ')}${p.preco_especial ? ` · especial ${brl(p.preco_especial)}` : ''}${p.esgotado ? ' · <b style="color:var(--err)">esgotado</b>' : ''}${p.saldo != null ? ` · <b style="color:${p.saldo > 0 ? 'var(--ok)' : 'var(--err)'}">estoque ${p.saldo}</b>` : ''}</div></div>
-            <div class="row" style="gap:4px;flex-shrink:0"><input class="input" style="width:64px;padding:5px" type="number" min="1" value="1" id="nv-q-${idx}">
-            <select class="input" style="width:auto;padding:5px" id="nv-m-${idx}">${p.pacote_qtd ? `<option value="pct">Pacote fechado</option><option value="un">Unidade vazia</option>` : (p.preco_vazio ? `<option value="un">${p.da_lista ? 'Unidade' : 'Vazio'}</option>` : '')}${p.preco_ar ? '<option value="ar">Cheio com ar</option>' : ''}${p.preco_gas ? '<option value="gas">Cheio com gás</option>' : ''}</select>
-            <button class="btn xs pri" onclick="nvAddProduto(${idx})">+</button></div></div>`).join('') || '<div class="small">Busque acima.</div>'}</div>`;
-  } else {
-    const servs = (S.nvServicos || []);
-    add = servs.length ? `<div class="grid g2" style="gap:8px"><div class="field"><label>Serviço</label><select class="input" id="nv-serv">${servs.map((s) => `<option value="${esc(s.codigo)}">${esc(s.nome)}${s.preco_ar ? ' · ' + brl(s.preco_ar) : ''}</option>`).join('')}</select></div>
-      <div class="field"><label>Quantidade</label><input class="input" id="nv-sq" type="number" min="1" value="1"></div></div><button class="btn sm pri" onclick="nvAddServico()">+ Adicionar serviço</button>`
-      : `<button class="btn sm" onclick="nvCarregarServicos()">Carregar serviços (personalização, entrega, arcos)</button>`;
-  }
-  return `<h3 style="margin:0 0 8px">O que vai no pedido?</h3>
-    <div class="seg-bar" style="margin-bottom:10px">${abas.map(([k, l]) => `<button class="${ab === k ? 'on' : ''}" onclick="S.nv.aba='${k}';S.nv.achados=[];render()">${l}</button>`).join('')}</div>
-    ${add}
-    <div style="margin-top:14px"><b>No pedido</b>${nv.itens.length ? `<div style="margin-top:6px">${nv.itens.map((i, idx) => `<div class="between" style="padding:5px 0;border-bottom:1px solid var(--line)"><span>${esc(i._desc || i.referencia)} × ${i.quantidade}${i.unidade === 'pct' ? ' pct' : ''}</span><button class="btn xs ghost" onclick="S.nv.itens.splice(${idx},1);S.nv.sim=null;render()">Tirar</button></div>`).join('')}</div>` : '<div class="small">Nenhum item ainda.</div>'}</div>
-    ${nvNav()}`;
+  if (nv.resultado) return `<div class="card">${nvPassoFim()}</div>`;
+  if (!nv.servicosPedidos) { nv.servicosPedidos = true; setTimeout(nvCarregarServicos, 0); }
+  const cx = (id, tit, corpo) => `<section class="card nv-sec"><h3>${tit}</h3><div id="nv-${id}">${corpo}</div></section>`;
+  return `<div class="nv-tela"><div class="nv-col">
+      ${cx('cli', 'Cliente', nvCliente())}
+      <section class="card nv-sec"><h3>O que vai no pedido</h3>
+        <input class="input" id="nv-busca" autocomplete="off" placeholder="Buscar gás, balão, decoração, serviço ou entrega" value="${esc(nv.busca)}" oninput="nvDigitar(this.value)" onkeydown="if(event.key==='Enter')nvBuscar()">
+        <div id="nv-achados">${nvAchados()}</div><div id="nv-itens">${nvItens()}</div></section></div>
+    <div class="nv-col">
+      ${cx('ent', 'Entrega', nvEntrega())}
+      ${cx('pag', 'Pagamento', nvPagamento())}
+      <section class="card nv-sec"><h3>Observações</h3><input class="input" id="nv-obs" placeholder="Observação do pedido" value="${esc(nv.obs)}" oninput="S.nv.obs=this.value">
+        <input class="input mono" id="nv-ges" style="margin-top:8px" maxlength="40" placeholder="Nº no Gestor (opcional)" value="${esc(nv.pedido_gestor)}" oninput="S.nv.pedido_gestor=this.value"></section></div>
+    <div class="nv-rod" id="nv-rod">${nvRodape()}</div></div>`;
 }
-function nvAddGas() {
-  const cap = document.getElementById('nv-cap').value;
-  const mod = document.getElementById('nv-mod').value;
-  const q = Math.max(1, parseInt(document.getElementById('nv-qtd').value, 10) || 1);
-  const t = (S.tipos || []).find((x) => x.codigo === cap);
-  const pz = mod === 'comodato' ? document.getElementById('nv-pz').value : undefined;
-  S.nv.itens.push({ tipo: 'gas', capacidade: cap, modalidade_gas: mod, prazo: pz, quantidade: q, _desc: `Gás ${t?.nome || cap} (${NV_MODAL_GAS[mod]}${pz ? ` ${pz === 'longo' ? Number(S.ref?.prazo_longo_dias ?? 30) : Number(S.ref?.dias_livres ?? 5)} dias` : ''})` });
-  S.nv.sim = null; render();
+// Atualiza só os blocos que mudaram, sem tirar o cursor de onde a pessoa está digitando.
+// Durante um toque a tela espera: redesenhar entre o aperto e o clique faria o botão perder o clique.
+let _nvToque = null, _nvFila = new Set();
+function nvSolta() { clearTimeout(_nvToque); _nvToque = null; const ids = [..._nvFila]; _nvFila.clear(); if (ids.length) nvPintar(...ids); }
+document.addEventListener?.('mousedown', () => { clearTimeout(_nvToque); _nvToque = setTimeout(nvSolta, 700); }, true);
+document.addEventListener?.('mouseup', () => { if (_nvToque) { clearTimeout(_nvToque); _nvToque = setTimeout(nvSolta, 20); } }, true);
+function nvPintar(...ids) {
+  if (_nvToque) { ids.forEach((k) => _nvFila.add(k)); return; }
+  const f = { cli: nvCliente, achados: nvAchados, itens: nvItens, ent: nvEntrega, pag: nvPagamento, rod: nvRodape };
+  const at = document.activeElement, id = at?.id, valor = at?.value;
+  let ini = null; try { ini = at?.selectionStart; } catch {}
+  for (const k of ids) { const el = document.getElementById('nv-' + k); if (el) el.innerHTML = f[k](); }
+  const novo = id && document.getElementById(id);
+  if (novo && novo !== document.activeElement) { if (novo.tagName === 'INPUT' && novo.type !== 'checkbox') novo.value = valor; novo.focus(); try { if (ini != null) novo.setSelectionRange(ini, ini); } catch {} }
+}
+
+function nvCliente() {
+  const nv = S.nv, r = nv.resumoCli, c = nv.cliente;
+  if (!c) {
+    const t = (nv.buscaCli || '').toLowerCase().trim(), dig = t.replace(/\D/g, '');
+    const lista = t ? (S.clientesBase || []).filter((x) => `${x.nome} ${x.nome_fantasia || ''}`.toLowerCase().includes(t) || (dig.length > 2 && `${x.documento || ''} ${x.whatsapp || ''} ${x.telefone || ''}`.replace(/\D/g, '').includes(dig))).slice(0, 8) : [];
+    return `<input class="input" id="nv-bcli" autocomplete="off" placeholder="Nome, CPF/CNPJ ou WhatsApp" value="${esc(nv.buscaCli)}" oninput="S.nv.buscaCli=this.value;nvPintar('cli')">
+      ${t ? `<div class="cli-pick-list">${lista.map((x) => `<button class="cli-pick-it" onclick="nvEscolherCliente(${x.id})"><span>${esc(x.nome)}</span><span class="small">${esc(x.bairro || '')}</span></button>`).join('') || '<div class="small" style="padding:10px">Nenhum cliente encontrado.</div>'}</div>` : ''}
+      <button class="btn xs ghost" style="margin-top:8px" onclick="abrirModalNovoCliente(null, async (cli)=>{await carregarClientesBase();if(cli?.id)nvEscolherCliente(cli.id)})">+ Cadastrar cliente</button>`;
+  }
+  return `<div class="between" style="gap:8px"><b>${esc(c.nome)}</b><button class="btn xs ghost" onclick="nvTrocarCliente()">Trocar</button></div>
+    ${r ? `<div class="small">${(r.ultimos_pedidos || []).length ? `Última compra: <b>${dataBR(r.ultimos_pedidos[0].criado_em)}</b>` : 'Primeira compra'}${r.cilindros_em_posse ? ` · ${r.cilindros_em_posse} cilindro(s) com o cliente` : ''}</div>
+      ${(r.pendencias || []).map((x) => `<div class="small" style="color:var(--err);font-weight:600">${esc(x)}</div>`).join('')}
+      ${blocoCredito(r)}
+      ${(r.ultimos_pedidos || []).length ? `<div class="small" style="margin-top:6px">Repetir pedido: ${r.ultimos_pedidos.slice(0, 3).map((p) => `<button class="btn xs ghost" onclick="nvRepetir(${p.id})">${dataBR(p.criado_em)} · ${brl(p.total)}</button>`).join(' ')}</div>` : ''}` : ''}`;
+}
+function nvTrocarCliente() { Object.assign(S.nv, { cliente: null, resumoCli: null, buscaCli: '' }); S.nv.entrega.recolher = []; nvPintar('cli', 'ent', 'pag'); nvCalcular(); document.getElementById('nv-bcli')?.focus(); }
+
+function nvAchados() {
+  const nv = S.nv, t = (nv.busca || '').toLowerCase().trim();
+  const semAc = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), pal = semAc(t).split(/\s+/).filter(Boolean);
+  const bate = (x) => pal.every((p) => semAc(x).includes(p));
+  const gas = (S.tipos || []).filter((x) => !t || bate(`gas helio cilindro ${x.nome} ${x.codigo} ${String(x.m3).replace('.', ',')} m3`));
+  const serv = (S.nvServicos || []).filter((x) => t && bate(`${x.nome} ${x.codigo} ${x.codigo.startsWith('TX-') ? 'entrega taxa frete' : 'servico'}`)).slice(0, 8);
+  const fichas = gas.length ? `<div class="small" style="margin-top:8px">Gás hélio</div><div class="cap-pills" style="margin:4px 0 0">${gas.map((x) => `<button onclick="nvAddGas('${escJs(x.codigo)}')">${esc(x.nome || x.codigo)} · ${String(x.m3).replace('.', ',')} m³</button>`).join('')}</div>` : '';
+  if (!t) return fichas;
+  const linha = (tit, sub, botoes) => `<div class="between nv-ach"><div style="min-width:0">${tit}<div class="small">${sub}</div></div><div class="row" style="gap:4px;flex-wrap:wrap;justify-content:flex-end">${botoes}</div></div>`;
+  const b = (idx, m, txt) => `<button class="btn xs pri" onclick="nvAddProduto(${idx},'${m}')">${txt}</button>`;
+  const prods = nv.achados.map((p, i) => p._decor
+    ? linha(`<b class="mono">${esc(p.codigo)}</b> ${esc(p.titulo)}`, `Decoração${p.subtitulo ? ' · ' + esc(p.subtitulo) : ''}`, `<button class="btn xs pri" onclick="nvAddDecor(${i})">+ Decoração</button>`)
+    : linha(`<b class="mono">${esc(p.codigo)}</b> ${esc(p.nome)}`, `${p.saldo != null ? `<b style="color:${p.saldo > 0 ? 'var(--ok)' : 'var(--err)'}">estoque ${p.saldo}</b>` : ''}${p.esgotado ? ' · <b style="color:var(--err)">esgotado</b>' : ''}${p.preco_especial ? ` · especial ${brl(p.preco_especial)}` : ''}`,
+      `${p.pacote_qtd ? b(i, 'pct', `Pacote ${p.pacote_qtd}`) : ''}${p.preco_vazio || p.pacote_qtd ? b(i, 'un', p.preco_vazio ? `${p.da_lista ? 'Unidade' : 'Vazio'} ${brl(p.preco_vazio)}` : 'Unidade') : ''}${p.preco_ar ? b(i, 'ar', `Com ar ${brl(p.preco_ar)}`) : ''}${p.preco_gas ? b(i, 'gas', `Com gás ${brl(p.preco_gas)}`) : ''}`)).join('');
+  return `${fichas}<div class="nv-lista">${serv.map((x) => linha(esc(x.nome), x.preco_ar ? brl(x.preco_ar) : 'Serviço', `<button class="btn xs pri" onclick="nvAddServico('${escJs(x.codigo)}')">+ Adicionar</button>`)).join('')}${prods}${nv.buscando ? '<div class="small" style="padding:8px 0">Buscando…</div>' : (!prods && !serv.length && !gas.length && t.length > 1 ? '<div class="small" style="padding:8px 0">Nada encontrado.</div>' : '')}</div>`;
+}
+let _nvTmr = null, _nvSimTmr = null;
+function nvDigitar(v) {
+  S.nv.busca = v; if (v.trim().length < 2) S.nv.achados = [];
+  nvPintar('achados'); clearTimeout(_nvTmr);
+  if (v.trim().length > 1) _nvTmr = setTimeout(nvBuscar, 300);
 }
 async function nvBuscar() {
-  const termo = document.getElementById('nv-busca')?.value || '';
-  S.nv.busca = termo;
-  try {
-    if (S.nv.aba === 'decoracao') {
-      const r = await api('/api/catalogo/buscar-os?q=' + encodeURIComponent(termo));
-      S.nv.achados = (r.itens || []).filter((x) => x.tipo_ref === 'modelo');
-    } else {
-      const [r, g] = await Promise.all([api('/api/catalogo/produtos?limit=30&q=' + encodeURIComponent(termo)), api('/api/produtos/buscar?limite=60&q=' + encodeURIComponent(termo))]);
-      const saldo = new Map(g.itens.map((x) => [x.codigo, x.saldo])), esp = new Map(g.itens.map((x) => [x.codigo, x.preco_especial])), noCatalogo = new Set((r.itens || []).map((x) => x.codigo));
-      S.nv.achados = [...(r.itens || []).map((x) => ({ ...x, saldo: saldo.get(x.codigo), preco_especial: esp.get(x.codigo) })), ...g.itens.filter((x) => !noCatalogo.has(x.codigo) && x.preco > 0).map((x) => ({ codigo: x.codigo, nome: x.nome, preco_vazio: x.preco, preco_especial: x.preco_especial, saldo: x.saldo, da_lista: true }))];
-    }
-  } catch (e) { toast(e.message, 'err'); }
-  render();
-}
-function nvAddProduto(idx) {
-  const p = S.nv.achados[idx];
-  const q = Math.max(1, parseInt(document.getElementById('nv-q-' + idx)?.value, 10) || 1);
-  const m = document.getElementById('nv-m-' + idx)?.value || 'un';
-  if (m === 'ar' || m === 'gas') S.nv.itens.push({ tipo: 'balao_cheio', referencia: p.codigo, quantidade: q, enchimento: m, _desc: `${p.nome} cheio com ${m === 'ar' ? 'ar' : 'gás'}` });
-  else S.nv.itens.push({ tipo: 'produto', referencia: p.codigo, quantidade: q, unidade: m === 'pct' ? undefined : 'un', _desc: `${p.nome}${m === 'pct' ? ' (pacote)' : ' (unidade)'}` });
-  S.nv.sim = null; toast('Adicionado.', 'ok'); render();
-}
-function nvAddDecor(idx) {
-  const d = S.nv.achados[idx];
-  S.nv.itens.push({ tipo: 'decoracao', referencia: d.codigo, quantidade: 1, config: {}, _desc: `${d.codigo} · ${d.titulo}` });
-  S.nv.sim = null; toast('Decoração adicionada. Ajuste textos na Configuração.', 'ok'); render();
+  clearTimeout(_nvTmr);
+  const nv = S.nv, termo = (nv.busca || '').trim(); if (termo.length < 2) return;
+  nv.buscando = true; nvPintar('achados');
+  const q = encodeURIComponent(termo), ok = (p) => p.then((x) => x, () => ({ itens: [], falhou: true }));
+  const [r, g, m] = await Promise.all([ok(api('/api/catalogo/produtos?limit=20&q=' + q)), ok(api('/api/produtos/buscar?limite=40&q=' + q)), ok(api('/api/catalogo/buscar-os?q=' + q))]);
+  if (S.nv !== nv || nv.busca.trim() !== termo) return; // a pessoa já digitou outra coisa
+  nv.buscando = false;
+  if (r.falhou && g.falhou && m.falhou) toast('Não foi possível buscar. Tente de novo.', 'err');
+  const mapa = new Map((g.itens || []).map((x) => [x.codigo, x])), noCat = new Set((r.itens || []).map((x) => x.codigo));
+  nv.achados = [
+    ...(r.itens || []).map((x) => ({ ...x, saldo: mapa.get(x.codigo)?.saldo, preco_especial: mapa.get(x.codigo)?.preco_especial })),
+    ...(m.itens || []).filter((x) => x.tipo_ref === 'modelo').slice(0, 10).map((x) => ({ ...x, _decor: true })),
+    ...(g.itens || []).filter((x) => !noCat.has(x.codigo) && x.preco > 0).map((x) => ({ codigo: x.codigo, nome: x.nome, preco_vazio: x.preco, preco_especial: x.preco_especial, saldo: x.saldo, da_lista: true })),
+  ];
+  nvPintar('achados');
 }
 async function nvCarregarServicos() {
-  try {
-    const r = await api('/api/pricing');
-    S.nvServicos = (r.itens || []).filter((i) => /^(PERS|TX|ARCO|ESP|LOC|MONT|SERV)-/.test(i.codigo));
-  } catch (e) { toast(e.message, 'err'); }
-  render();
+  if (S.nvServicos) return;
+  try { S.nvServicos = ((await api('/api/pricing')).itens || []).filter((i) => /^(PERS|TX|ARCO|ESP|LOC|MONT|SERV)-/.test(i.codigo)); if (S.nv?.busca) nvPintar('achados'); if (S.nv) nvPintar('ent'); } catch {}
 }
-function nvAddServico() {
-  const cod = document.getElementById('nv-serv').value;
+// Mesmo item repetido soma na linha que já existe, desde que ela não tenha detalhe nem preço negociado.
+function nvPor(item) {
+  const chave = (i) => [i.tipo, i.referencia, i.capacidade, i.modalidade_gas, i.prazo, i.unidade, i.enchimento].join('|');
+  const ja = item.tipo !== 'decoracao' && S.nv.itens.find((i) => chave(i) === chave(item) && !i.config && i._preco == null);
+  if (ja) ja.quantidade = Number(ja.quantidade) + 1; else S.nv.itens.push({ quantidade: 1, ...item });
+  toast('Adicionado ao pedido.', 'ok'); nvPintar('itens', 'ent'); nvCalcular();
+}
+function nvAddGas(cap) { nvPor({ tipo: 'gas', capacidade: cap, modalidade_gas: 'comodato', prazo: 'padrao' }); }
+function nvAddProduto(idx, m) {
+  const p = S.nv.achados[idx]; if (!p) return;
+  if (m === 'ar' || m === 'gas') nvPor({ tipo: 'balao_cheio', referencia: p.codigo, enchimento: m, _desc: `${p.nome} cheio com ${m === 'ar' ? 'ar' : 'gás'}` });
+  else nvPor({ tipo: 'produto', referencia: p.codigo, unidade: m === 'pct' ? undefined : 'un', _desc: `${p.nome}${m === 'pct' ? ' (pacote)' : ''}` });
+}
+function nvAddDecor(idx) { const d = S.nv.achados[idx]; if (d) nvPor({ tipo: 'decoracao', referencia: d.codigo, _det: true, _desc: `${d.codigo} · ${d.titulo}` }); }
+function nvAddServico(cod) {
   const s = (S.nvServicos || []).find((x) => x.codigo === cod);
-  const q = Math.max(1, parseInt(document.getElementById('nv-sq').value, 10) || 1);
-  const tipo = cod.startsWith('PERS-') ? 'personalizacao' : cod.startsWith('TX-') ? 'entrega' : 'servico';
-  S.nv.itens.push({ tipo, referencia: cod, quantidade: q, _desc: s?.nome || cod });
-  S.nv.sim = null; render();
+  nvPor({ tipo: cod.startsWith('PERS-') ? 'personalizacao' : cod.startsWith('TX-') ? 'entrega' : 'servico', referencia: cod, _det: cod.startsWith('PERS-') || undefined, _desc: s?.nome || cod });
 }
 
-function nvPassoConfig() {
-  const alvo = S.nv.itens.map((i, idx) => ({ i, idx })).filter(({ i }) => ['balao_cheio', 'decoracao', 'personalizacao'].includes(i.tipo));
-  return `<h3 style="margin:0 0 4px">Detalhes para a produção</h3><div class="small" style="margin-bottom:10px">O texto vai exatamente assim para a personalização. Deixe em branco o que não tem.</div>
-    ${alvo.length ? alvo.map(({ i, idx }) => `<div class="card" style="padding:10px 12px;margin-bottom:8px"><b>${esc(i._desc || i.referencia)}</b>
-      <div class="grid g2" style="gap:8px;margin-top:6px">
-        <div class="field"><label>Texto / nome</label><input class="input" value="${esc(i.config?.texto || '')}" oninput="nvCfg(${idx},'texto',this.value)"></div>
-        <div class="field"><label>Fonte</label><input class="input" value="${esc(i.config?.fonte || '')}" oninput="nvCfg(${idx},'fonte',this.value)" placeholder="nº da fonte"></div>
-        <div class="field"><label>Cor do vinil / cores</label><input class="input" value="${esc(i.config?.cor || '')}" oninput="nvCfg(${idx},'cor',this.value)"></div>
-        <div class="field"><label>Observação para a montagem</label><input class="input" value="${esc(i.config?.obs || '')}" oninput="nvCfg(${idx},'obs',this.value)"></div>
-      </div></div>`).join('') : '<div class="small">Nenhum item precisa de configuração.</div>'}
-    ${nvNav()}`;
+function nvBloqueio(i) { return i.tipo !== 'gas' ? '' : S.nv.resumoCli?.bloqueio_prazo?.[i.modalidade_gas === 'troca_livre' ? 'livre' : i.modalidade_gas === 'comodato' && i.prazo === 'longo' ? 'longo' : ''] || ''; }
+function nvItens() {
+  const nv = S.nv;
+  if (!nv.itens.length) return '<div class="small" style="margin-top:12px">Nenhum item ainda. Pode misturar gás, balão, decoração e serviço no mesmo pedido.</div>';
+  const curto = Number(S.ref?.dias_livres ?? 5), longo = Number(S.ref?.prazo_longo_dias ?? 30);
+  return `<div style="margin-top:12px">${nv.itens.map((i, n) => {
+    const s = nv.sim?.itens?.[n], det = ['balao_cheio', 'decoracao', 'personalizacao'].includes(i.tipo);
+    const campo = (k, l, ph = '') => `<div class="field"><label for="nv-c-${n}-${k}">${l}</label><input class="input" id="nv-c-${n}-${k}" value="${esc(i.config?.[k] || '')}" placeholder="${ph}" oninput="nvCfg(${n},'${k}',this.value)"></div>`;
+    const op = i.tipo === 'gas' ? `comodato-${i.prazo === 'longo' ? 'longo' : 'padrao'}` : '';
+    return `<div class="nv-item"><div class="between" style="gap:8px;align-items:flex-start"><b style="min-width:0">${esc(i.tipo === 'gas' ? nvGasDescr(i) : (i._desc || s?.descricao || i.referencia))}</b><b style="white-space:nowrap">${s ? brl(s.total) : '…'}</b></div>
+      <div class="row nv-ctl"><label class="small" for="nv-q-${n}">Qtd</label><input class="input" id="nv-q-${n}" style="width:62px" type="number" inputmode="numeric" min="1" value="${i.quantidade}" onchange="nvQtd(${n},this.value)">
+        ${i.tipo === 'gas' ? `<select class="input" id="nv-g-${n}" aria-label="Como o cliente leva" style="width:auto;max-width:100%" onchange="nvModal(${n},this.value)">${[['comodato-padrao', `Comodato ${curto} dias`], ['comodato-longo', `Comodato ${longo} dias`], ['troca_livre', 'Troca livre'], ['traz_enche', 'Cliente traz o casco'], ['uso_no_local', 'Uso no local']].map(([k, l]) => `<option value="${k}" ${(i.modalidade_gas === 'comodato' ? op : i.modalidade_gas) === k ? 'selected' : ''}>${l}</option>`).join('')}</select>` : ''}
+        ${s ? `<label class="small" for="nv-pr-${n}">Preço</label><input class="input" id="nv-pr-${n}" style="width:92px" type="number" inputmode="decimal" min="0" step="0.01" value="${nvPrecoNegociado(s, n).toFixed(2)}" onchange="nvNegociar(${n},this.value,${s.preco_tabela_unit})">` : ''}
+        <span style="flex:1"></span>${det ? `<button class="btn xs ghost" onclick="S.nv.itens[${n}]._det=!S.nv.itens[${n}]._det;nvPintar('itens')">Detalhes</button>` : ''}<button class="btn xs ghost" onclick="S.nv.itens.splice(${n},1);nvPintar('itens','ent');nvCalcular()">Tirar</button></div>
+      ${s ? `<div class="small">${i.tipo === 'gas' && i.modalidade_gas === 'comodato' ? 'Venda do gás; cilindro emprestado, sem cobrança no prazo · ' : ''}${s.sem_tabela ? (s.preco_tabela_unit > 0 ? 'Sem preço de tabela: a gestão confirma o valor combinado' : '<b style="color:var(--err)">Sem preço de tabela. Informe o preço combinado.</b>') : `Tabela ${brl(s.preco_tabela_unit)}`}${s.flex_min_unit != null ? ` · mínimo ${brl(s.flex_min_unit)}` : ''}${s.flex ? ` · FLEX <b style="color:${s.flex > 0 ? 'var(--ok)' : 'var(--err)'}">${s.flex > 0 ? '+' : ''}${brl(s.flex)}</b>` : ''}</div>` : ''}
+      ${nvBloqueio(i) ? `<div class="small" style="color:var(--err);font-weight:600">${esc(nvBloqueio(i))}</div>` : ''}
+      ${s && s.desconto_solicitado > s.desconto ? '<div class="small" style="color:var(--warn);font-weight:600">Desconto aguardando aprovação da gestão</div>' : ''}
+      ${det && i._det ? `<div class="grid g2" style="gap:8px;margin-top:6px">${campo('texto', 'Texto / nome')}${campo('fonte', 'Fonte', 'nº da fonte')}${campo('cor', 'Cores')}${campo('obs', 'Observação para a montagem')}</div>` : ''}</div>`;
+  }).join('')}</div>`;
 }
-function nvCfg(idx, k, v) { const it = S.nv.itens[idx]; it.config = { ...(it.config || {}), [k]: v }; S.nv.sim = null; }
-
-function nvPassoEntrega() {
-  const e = S.nv.entrega;
-  const precisaData = e.modo !== 'retirada_imediata';
-  const precisaEnd = ['entrega_play', 'entrega_app', 'montagem_local'].includes(e.modo);
-  return `<h3 style="margin:0 0 8px">Como o cliente recebe?</h3>
-    <div class="seg-bar" style="flex-wrap:wrap">${Object.entries(NV_MODOS).map(([k, l]) => `<button class="${e.modo === k ? 'on' : ''}" onclick="S.nv.entrega.modo='${k}';render()">${l}</button>`).join('')}</div>
-    ${precisaData ? `<div class="grid g2" style="gap:8px;margin-top:10px">
-      <div class="field"><label>Data *</label><input class="input" type="date" value="${esc(e.data || '')}" oninput="S.nv.entrega.data=this.value"></div>
-      <div class="field"><label>Hora</label><input class="input" type="time" value="${esc(e.hora || '')}" oninput="S.nv.entrega.hora=this.value"></div>
-      ${precisaEnd ? `<div class="field"><label>Janela de entrega</label><input class="input" placeholder="Ex.: 14h às 16h" value="${esc(e.janela || '')}" oninput="S.nv.entrega.janela=this.value"></div>
-      <div class="field"><label>Quem recebe</label><input class="input" value="${esc(e.recebedor || '')}" oninput="S.nv.entrega.recebedor=this.value"></div>
-      <div class="field" style="grid-column:1/-1"><label>Endereço (em branco = endereço do cadastro)</label><input class="input" value="${esc(e.endereco || '')}" oninput="S.nv.entrega.endereco=this.value"></div>` : ''}
-    </div>` : ''}
-    <div class="small" style="margin-top:8px">A taxa de entrega entra como item (Serviços e entrega), com o preço da tabela.</div>
-    ${nvNav()}`;
+function nvCfg(n, k, v) { const it = S.nv.itens[n]; it.config = { ...(it.config || {}), [k]: v }; }
+function nvQtd(n, v) { S.nv.itens[n].quantidade = Math.max(1, parseInt(v, 10) || 1); nvCalcular(); }
+function nvModal(n, v) {
+  const it = S.nv.itens[n], [m, pz] = v.split('-');
+  it.modalidade_gas = m; if (m === 'comodato') it.prazo = pz; else delete it.prazo;
+  nvPintar('itens', 'ent'); nvCalcular();
 }
-
-function nvPassoPagamento() {
-  const pg = S.nv.pagamentos;
-  return `<h3 style="margin:0 0 8px">Como vai pagar?</h3><div class="small" style="margin-bottom:8px">Registre o combinado. Quem confirma que o dinheiro entrou é o financeiro.</div>
-    ${pg.map((p, i) => `<div class="row" style="gap:6px;margin-bottom:6px;flex-wrap:wrap">
-      <select class="input" style="width:auto" onchange="S.nv.pagamentos[${i}].forma=this.value">${Object.entries(NV_FORMAS).map(([k, l]) => `<option value="${k}" ${p.forma === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
-      <select class="input" style="width:auto" onchange="S.nv.pagamentos[${i}].tipo=this.value">${['integral', 'sinal', 'parcial', 'saldo'].map((k) => `<option ${p.tipo === k ? 'selected' : ''}>${k}</option>`).join('')}</select>
-      <input class="input" style="width:110px" type="number" step="0.01" placeholder="Valor" value="${p.valor || ''}" oninput="S.nv.pagamentos[${i}].valor=this.value">
-      <input class="input" style="width:150px" type="date" value="${esc(p.vencimento || '')}" oninput="S.nv.pagamentos[${i}].vencimento=this.value">
-      <button class="btn xs ghost" onclick="S.nv.pagamentos.splice(${i},1);render()">Tirar</button></div>`).join('')}
-    <button class="btn xs" onclick="S.nv.pagamentos.push({forma:'pix',tipo:'integral',valor:''});render()">+ Forma de pagamento</button>
-    <div class="field" style="margin-top:10px"><label>Observação do pedido</label><input class="input" value="${esc(S.nv.obs)}" oninput="S.nv.obs=this.value"></div>
-    <div class="field"><label>Nº no Gestor / Olist (opcional)</label><input class="input mono" maxlength="40" value="${esc(S.nv.pedido_gestor)}" oninput="S.nv.pedido_gestor=this.value"></div>
-    ${nvNav(true, 'Ver preços →')}`;
-}
-
-function nvItensPayload() {
-  return S.nv.itens.map(({ _desc, _preco, preco_unit, total, ...i }) => i);
-}
+function nvItensPayload() { return S.nv.itens.map(({ _desc, _preco, _det, preco_unit, total, ...i }) => i); }
+function nvCalcular() { clearTimeout(_nvSimTmr); S.nv.calculando = true; nvPintar('rod'); _nvSimTmr = setTimeout(nvSimular, 200); }
 async function nvSimular() {
-  try {
-    S.nv.sim = await api('/api/vendas/simular', { method: 'POST', body: { cliente_id: S.nv.cliente.id, itens: nvItensPayload() } });
-  } catch (e) { S.nv.sim = null; S.nv.passo = 5; const u = S.nv.itens.find((x) => x.acrescimo_pct); if (u) { delete u.acrescimo_pct; delete u._preco; } toast(e.message, 'err'); }
-  render();
+  const nv = S.nv, vez = nv.vez = (nv.vez || 0) + 1;
+  let sim = null; nv.erro = '';
+  if (nv.itens.length) {
+    try { sim = await api('/api/vendas/simular', { method: 'POST', body: { cliente_id: nv.cliente?.id, itens: nvItensPayload() } }); }
+    catch (e) {
+      if (S.nv !== nv || vez !== nv.vez) return;
+      nv.erro = e.message; toast(e.message, 'err');
+      const neg = nv.itens.filter((x) => x.acrescimo_pct); // acréscimo recusado: volta para a tabela
+      if (neg.length) { neg.forEach((x) => { delete x.acrescimo_pct; delete x._preco; }); return nvSimular(); }
+    }
+  }
+  if (S.nv !== nv || vez !== nv.vez) return;
+  nv.sim = sim; nv.calculando = false; nvAjustarPagamento(); nvPintar('itens', 'pag', 'rod');
 }
-function nvPassoRevisao() {
-  const sim = S.nv.sim;
-  if (!sim) { setTimeout(nvSimular, 0); return '<div class="small">Calculando preços…</div>'; }
-  const pend = sim.pendencias_desconto || [];
-  return `<h3 style="margin:0 0 8px">Revisão</h3>
-    ${sim.itens.map((i, idx) => `<div style="padding:10px 0;border-bottom:1px solid var(--line)">
-      <div class="between" style="gap:10px;align-items:flex-start"><b style="min-width:0">${esc(i.descricao)}</b><b style="white-space:nowrap">${brl(i.total)}</b></div>
-      <div class="row" style="gap:8px;margin-top:5px;flex-wrap:wrap;align-items:center"><span class="small">${i.quantidade} ${i.unidade === 'pct' ? 'pct' : 'un'} · tabela ${brl(i.preco_tabela_unit)}</span>
-        <label class="small" for="nv-pr-${idx}">Preço negociado</label><input class="input" id="nv-pr-${idx}" style="width:96px;padding:5px" type="number" min="0" step="0.01" value="${nvPrecoNegociado(i, idx).toFixed(2)}" onchange="nvNegociar(${idx},this.value,${i.preco_tabela_unit})"></div>
-      ${i.flex_ref_unit != null ? `<div class="small" style="margin-top:3px">Mínimo ${brl(i.flex_min_unit)}${i.flex ? ` · FLEX <b style="color:${i.flex > 0 ? 'var(--ok)' : 'var(--err)'}">${i.flex > 0 ? '+' : ''}${brl(i.flex)}</b>` : ''}</div>` : ''}
-      ${i.desconto_solicitado > i.desconto ? '<div class="small" style="color:var(--warn);font-weight:600">Desconto aguardando aprovação</div>' : ''}</div>`).join('')}
-    <div class="between" style="margin-top:8px"><span class="small">Tabela ${S.nv.cliente?.tabela === 'especial' ? 'Especial' : 'Final'}${sim.alcada_pct != null ? ` · seu desconto livre vai até ${sim.alcada_pct}%` : ''}</span><b style="font-size:18px">${brl(sim.total)}</b></div>
-    ${sim.flex ? `<div class="card" style="margin-top:8px;padding:8px 10px;font-size:13px">Seu FLEX${sim.flex.simulacao ? ' (simulação)' : ''}: saldo <b>${brl(sim.flex.saldo)}</b> · este pedido <b style="color:${sim.flex.deste_pedido < 0 ? 'var(--err)' : 'var(--ok)'}">${sim.flex.deste_pedido > 0 ? '+' : ''}${brl(sim.flex.deste_pedido)}</b>${sim.flex.deste_pedido > 0 && sim.flex.so_apos_pagamento ? ' (libera quando o cliente pagar)' : ` · fica em <b>${brl(sim.flex.saldo_depois)}</b>`}</div>` : ''}
-    ${pend.length ? `<div class="card" style="margin-top:8px;padding:8px 10px;background:#fffbeb;border-color:#fde68a;font-size:13px">${pend.map((x) => `<div><b>${esc(x.descricao)}</b>: ${esc(x.motivo || 'acima da sua alçada')}</div>`).join('')}Vai para a gestão aprovar. O pedido é confirmado assim que ela decidir.
-      <input class="input" style="margin-top:6px" placeholder="Justificativa para a gestão" value="${esc(S.nv.justificativa || '')}" oninput="S.nv.justificativa=this.value"></div>` : ''}
-    <div class="between" style="margin-top:14px;gap:8px;flex-wrap:wrap"><button class="btn sm ghost" onclick="S.nv.passo--;render()">← Voltar</button>
-      <div class="row" style="gap:6px"><button class="btn sm" onclick="nvFinalizar(true)">Salvar como orçamento</button><button class="btn sm pri" onclick="nvFinalizar(false)">Fechar pedido</button></div></div>`;
-}
-function nvPrecoNegociado(i, idx) {
-  const it = S.nv.itens[idx] || {};
-  return it._preco ?? Number(i.preco_unit);
-}
+function nvPrecoNegociado(i, n) { return S.nv.itens[n]?._preco ?? Number(i.preco_unit); }
 // A tela manda o percentual; quem calcula o preço final é o servidor.
-function nvNegociar(idx, valor, tabela) {
-  const v = Number(valor), it = S.nv.itens[idx];
+function nvNegociar(n, valor, tabela) {
+  const v = Number(valor), it = S.nv.itens[n];
+  if (S.nv.sim?.itens?.[n]?.sem_tabela) { it.preco_informado = v > 0 ? v : undefined; return nvCalcular(); }
   delete it.desconto_pct; delete it.acrescimo_pct; delete it._preco;
   if (valor !== '' && v >= 0 && tabela > 0 && Math.abs(v - tabela) > 0.004) { it._preco = v; if (v < tabela) it.desconto_pct = (1 - v / tabela) * 100; else it.acrescimo_pct = (v / tabela - 1) * 100; }
-  S.nv.sim = null; render();
+  nvCalcular();
+}
+
+function nvEntrega() {
+  const nv = S.nv, e = nv.entrega, data = e.modo !== 'retirada_imediata', end = ['entrega_play', 'entrega_app', 'montagem_local'].includes(e.modo);
+  const cils = nv.resumoCli?.cilindros || [], taxas = (S.nvServicos || []).filter((x) => x.codigo.startsWith('TX-'));
+  const campo = (k, l, tipo = 'text', ph = '') => `<div class="field"><label for="nv-e-${k}">${l}</label><input class="input" id="nv-e-${k}" type="${tipo}" placeholder="${ph}" value="${esc(e[k] || '')}" oninput="S.nv.entrega.${k}=this.value;nvPintar('rod')"></div>`;
+  return `<select class="input" id="nv-e-modo" aria-label="Como o cliente recebe" onchange="S.nv.entrega.modo=this.value;nvPintar('ent','rod')">${Object.entries(NV_MODOS).map(([k, l]) => `<option value="${k}" ${e.modo === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    ${data ? `<div class="grid g2" style="gap:8px;margin-top:8px">${campo('data', 'Data', 'date')}${campo('hora', 'Hora', 'time')}${end ? campo('janela', 'Janela', 'text', 'Ex.: 14h às 16h') + campo('recebedor', 'Quem recebe') : ''}</div>${end ? `<div style="margin-top:8px">${campo('endereco', 'Endereço (em branco usa o do cadastro)')}</div>` : ''}` : ''}
+    ${end && taxas.length && !nv.itens.some((i) => i.tipo === 'entrega') ? `<div class="small" style="margin-top:8px">Taxa de entrega</div><div class="cap-pills" style="margin:4px 0 0">${taxas.slice(0, 8).map((x) => `<button onclick="nvAddServico('${escJs(x.codigo)}')">${esc(x.nome)}${x.preco_ar ? ' · ' + brl(x.preco_ar) : ''}</button>`).join('')}</div>` : ''}
+    ${e.modo === 'entrega_play' && cils.length ? `<div class="small" style="margin-top:10px"><b>Cilindros para recolher nesta entrega</b></div>${cils.map((c) => `<label class="row small" style="gap:8px;padding:5px 0"><input type="checkbox" ${(e.recolher || []).includes(c.codigo) ? 'checked' : ''} onchange="nvRecolher('${escJs(c.codigo)}',this.checked)"> <span><b class="mono">${esc(c.codigo)}</b> ${esc(c.tipo || '')} · desde ${dataBR(c.entregue_em)}</span></label>`).join('')}` : ''}`;
+}
+function nvRecolher(cod, sim) { const e = S.nv.entrega; e.recolher = (e.recolher || []).filter((x) => x !== cod); if (sim) e.recolher.push(cod); }
+
+const nvR = (v) => Math.round((Number(v) || 0) * 100) / 100;
+function nvFalta() { return nvR((S.nv.sim?.total || 0) - S.nv.pagamentos.reduce((s, p) => s + nvR(p.valor), 0)); }
+// A última forma lançada sem valor digitado acompanha o que falta para fechar o total.
+function nvAjustarPagamento() {
+  const pg = S.nv.pagamentos, a = pg.filter((p) => p.auto).pop(); if (!a) return;
+  a.valor = Math.max(0, nvR((S.nv.sim?.total || 0) - pg.filter((p) => p !== a).reduce((s, p) => s + nvR(p.valor), 0)));
+}
+function nvMaisDias(n) { return new Date(Date.now() - 3 * 36e5 + n * 864e5).toISOString().slice(0, 10); }
+function nvAddPag(forma) {
+  const pg = S.nv.pagamentos, prazo = NV_PRAZO.includes(forma), dias = Number(S.nv.resumoCli?.credito?.dias) || 28;
+  pg.forEach((p) => { p.auto = false; });
+  pg.push({ forma, valor: Math.max(0, nvFalta()), auto: true, parcelas: 1, vencimento: prazo ? nvMaisDias(Math.min(28, dias)) : '', intervalo: 30 });
+  nvPintar('pag', 'rod');
+}
+function nvPagCampo(n, k, v) {
+  const p = S.nv.pagamentos[n]; p[k] = v;
+  if (k === 'valor') { p.auto = false; nvAjustarPagamento(); }
+  if (k === 'forma') { if (!NV_PRAZO.includes(v) && v !== 'cartao_credito') p.parcelas = 1; if (NV_PRAZO.includes(v) && !p.vencimento) p.vencimento = nvMaisDias(28); if (!NV_PRAZO.includes(v)) p.vencimento = ''; }
+  nvPintar('pag', 'rod');
+}
+function nvParcelas(p) {
+  const n = Number(p.parcelas) || 1, v = nvR(p.valor); if (n < 2 || !v) return '';
+  const cada = Math.floor(v * 100 / n) / 100, um = nvR(v - cada * (n - 1));
+  if (p.forma === 'cartao_credito') return `${n}x de ${brl(cada)}${um !== cada ? ` (primeira de ${brl(um)})` : ''}`;
+  if (!p.vencimento) return 'Informe o primeiro vencimento.';
+  const passo = Number(p.intervalo) || 30;
+  return Array.from({ length: n }, (_, i) => `${dataBR(new Date(Date.parse(p.vencimento + 'T12:00:00Z') + i * passo * 864e5).toISOString().slice(0, 10))} ${brl(i ? cada : um)}`).join(' · ');
+}
+function nvPagamento() {
+  const nv = S.nv, pg = nv.pagamentos, falta = nvFalta(), c = nv.resumoCli?.credito, prazo = nvR(pg.filter((p) => NV_PRAZO.includes(p.forma)).reduce((s, p) => s + nvR(p.valor), 0));
+  return `${pg.map((p, n) => { const pz = NV_PRAZO.includes(p.forma); return `<div class="nv-item"><div class="row nv-ctl">
+      <select class="input" id="nv-pf-${n}" aria-label="Forma" style="width:auto" onchange="nvPagCampo(${n},'forma',this.value)">${Object.entries(NV_FORMAS).map(([k, l]) => `<option value="${k}" ${p.forma === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <input class="input" id="nv-pv-${n}" aria-label="Valor" style="width:104px" type="number" inputmode="decimal" min="0" step="0.01" value="${nvR(p.valor) ? nvR(p.valor).toFixed(2) : ''}" placeholder="Valor" onchange="nvPagCampo(${n},'valor',this.value)">
+      ${pz || p.forma === 'cartao_credito' ? `<select class="input" id="nv-pn-${n}" aria-label="Parcelas" style="width:auto" onchange="nvPagCampo(${n},'parcelas',Number(this.value))">${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}" ${Number(p.parcelas) === i + 1 ? 'selected' : ''}>${i + 1}x</option>`).join('')}</select>` : ''}
+      <span style="flex:1"></span><button class="btn xs ghost" onclick="S.nv.pagamentos.splice(${n},1);nvAjustarPagamento();nvPintar('pag','rod')">Tirar</button></div>
+      ${pz ? `<div class="row nv-ctl"><label class="small" for="nv-pd-${n}">${p.parcelas > 1 ? '1º vencimento' : 'Vencimento'}</label><input class="input" id="nv-pd-${n}" style="width:150px" type="date" value="${esc(p.vencimento || '')}" onchange="nvPagCampo(${n},'vencimento',this.value)">${p.parcelas > 1 ? `<label class="small" for="nv-pi-${n}">a cada</label><select class="input" id="nv-pi-${n}" style="width:auto" onchange="nvPagCampo(${n},'intervalo',Number(this.value))">${[7, 14, 15, 21, 28, 30].map((d) => `<option value="${d}" ${Number(p.intervalo) === d ? 'selected' : ''}>${d} dias</option>`).join('')}</select>` : ''}</div>` : ''}
+      ${nvParcelas(p) ? `<div class="small">${nvParcelas(p)}</div>` : ''}</div>`; }).join('')}
+    <div class="cap-pills" style="margin:8px 0 0">${Object.entries(NV_FORMAS).map(([k, l]) => `<button onclick="nvAddPag('${k}')">+ ${l}</button>`).join('')}</div>
+    ${nv.sim && pg.length && Math.abs(falta) > 0.005 ? `<div class="small" style="margin-top:8px;font-weight:700;color:${falta > 0 ? 'var(--warn)' : 'var(--err)'}">${falta > 0 ? `Falta combinar ${brl(falta)}` : `Passou ${brl(-falta)} do total`}</div>` : ''}
+    ${prazo && c && (c.bloqueado || prazo > (c.disponivel || 0) + 0.005) ? `<div class="small" style="margin-top:6px;color:var(--warn);font-weight:600">${c.bloqueado ? 'Crédito bloqueado' : `Crédito disponível: ${brl(c.disponivel || 0)}`}. O prazo depende de aprovação da gestão.</div>` : ''}`;
+}
+
+function nvRodape() {
+  const nv = S.nv, sim = nv.sim, pend = sim?.pendencias_desconto || [], f = sim?.flex;
+  return `${nv.erro ? `<div class="small" style="margin-bottom:6px;color:var(--err);font-weight:600">${esc(nv.erro)}</div>` : ''}${pend.length ? `<div class="small" style="margin-bottom:6px">${pend.map((x) => `<b>${esc(x.descricao)}</b>: ${esc(x.motivo || 'desconto acima do seu limite')}`).join(' · ')}<input class="input" id="nv-just" style="margin-top:4px" placeholder="Justificativa para a gestão" value="${esc(nv.justificativa || '')}" oninput="S.nv.justificativa=this.value"></div>` : ''}
+    <div class="between" style="gap:8px"><div><div class="small">${nv.itens.length} item(ns)${nv.cliente ? ` · tabela ${nv.cliente.tabela === 'especial' ? 'Especial' : 'Final'}` : ''}${f?.deste_pedido ? ` · FLEX${f.simulacao ? ' (simulação)' : ''} ${f.deste_pedido > 0 ? '+' : ''}${brl(f.deste_pedido)}` : ''}</div><b style="font-size:21px">${nv.calculando ? 'Calculando…' : brl(sim?.total || 0)}</b></div>
+      <div class="row" style="gap:6px"><button class="btn sm" onclick="nvFinalizar(true)">Orçamento</button><button class="btn sm pri" onclick="nvFinalizar(false)">Fechar pedido</button></div></div>`;
+}
+function nvProblema(orc) {
+  const nv = S.nv, e = nv.entrega;
+  if (!nv.cliente) return ['Escolha o cliente.', 'nv-bcli'];
+  if (!nv.itens.length) return ['Adicione pelo menos um item.', 'nv-busca'];
+  if (nv.erro) return [nv.erro, null];
+  if (nv.calculando || !nv.sim) return ['Aguarde o cálculo dos preços.', null];
+  const bl = nv.itens.findIndex(nvBloqueio); if (bl >= 0) return [nvBloqueio(nv.itens[bl]), `nv-g-${bl}`];
+  const sp = nv.sim.itens.findIndex((i) => i.sem_tabela && !(i.preco_tabela_unit > 0)); if (sp >= 0) return [`Informe o preço de ${nv.itens[sp]._desc || nv.sim.itens[sp].descricao}.`, `nv-pr-${sp}`];
+  if (e.modo !== 'retirada_imediata' && !e.data) return ['Informe a data da entrega ou retirada.', 'nv-e-data'];
+  const n = nv.pagamentos.findIndex((p) => NV_PRAZO.includes(p.forma) && !p.vencimento); if (n >= 0) return ['Informe o vencimento.', `nv-pd-${n}`];
+  if (nvFalta() < -0.005) return ['O pagamento passa do total do pedido.', null];
+  if (!orc && nvFalta() > 0.005) return [nv.pagamentos.length ? `Falta combinar ${brl(nvFalta())} no pagamento.` : 'Informe como o cliente vai pagar.', null];
+  return null;
 }
 async function nvFinalizar(comoOrcamento) {
-  if (S.nv.salvando) return;
-  S.nv.salvando = true;
+  const nv = S.nv; if (nv.salvando) return;
+  const pb = nvProblema(comoOrcamento);
+  if (pb) { toast(pb[0], 'err'); const el = document.getElementById(pb[1] || (/pagamento|pagar/.test(pb[0]) ? 'nv-pag' : '')); el?.scrollIntoView?.({ block: 'center' }); el?.focus?.(); return; }
+  nv.salvando = true;
+  const itens = nvItensPayload().map((i) => (i.desconto_pct ? { ...i, justificativa_desconto: nv.justificativa || undefined } : i));
+  const pags = nv.pagamentos.filter((p) => nvR(p.valor) > 0);
   try {
-    const itens = nvItensPayload().map((i) => (i.desconto_pct ? { ...i, justificativa_desconto: S.nv.justificativa || undefined } : i));
-    const r = await api('/api/vendas', { method: 'POST', body: {
-      chave_idempotencia: S.nv.chave, cliente_id: S.nv.cliente.id, itens, entrega: S.nv.entrega,
-      pagamentos: S.nv.pagamentos.filter((p) => Number(p.valor) > 0), obs: S.nv.obs || undefined,
-      pedido_gestor: S.nv.pedido_gestor || undefined, como_orcamento: comoOrcamento,
+    nv.resultado = await api('/api/vendas', { method: 'POST', body: {
+      chave_idempotencia: nv.chave, cliente_id: nv.cliente.id, itens, entrega: nv.entrega,
+      pagamentos: pags.map(({ auto, ...p }) => ({ ...p, valor: nvR(p.valor), tipo: pags.length > 1 ? 'parcial' : 'integral' })), obs: nv.obs || undefined,
+      pedido_gestor: nv.pedido_gestor || undefined, como_orcamento: comoOrcamento,
     } });
-    S.nv.resultado = r; S.nv.passo = 7;
   } catch (e) { toast(e.message, 'err'); }
-  S.nv.salvando = false;
-  render();
+  nv.salvando = false;
+  if (nv.resultado) { render(); window.scrollTo?.(0, 0); }
 }
 function nvPassoFim() {
-  const r = S.nv.resultado;
-  if (!r) return nvNav(true, 'Revisar', 'S.nv.passo=6;render()');
-  const pendAp = (r.aprovacoes || []).some((a) => a.status === 'pendente');
-  return `<div style="text-align:center;padding:16px 0"><div style="font-size:13px" class="small">${r.status_comercial === 'confirmado' ? 'Pedido fechado' : pendAp ? 'Aguardando aprovação da gestão' : 'Orçamento salvo'}</div>
+  const r = S.nv.resultado, pendAp = (r.aprovacoes || []).some((a) => a.status === 'pendente');
+  return `<div style="text-align:center;padding:16px 0"><div class="small">${r.status_comercial === 'confirmado' ? 'Pedido fechado' : pendAp ? 'Aguardando aprovação da gestão' : 'Orçamento salvo'}</div>
     <div class="mono" style="font-size:26px;font-weight:800;color:var(--brand)">${esc(r.numero)}</div><div style="margin-top:4px">${brl(r.total)} · ${esc(r.resumo || '')}</div>
     ${(r.tarefas || []).length ? `<div class="small" style="margin-top:8px">Já foi para: ${[...new Set(r.tarefas.map((t) => SETOR_LBL[t.setor] || t.setor))].join(' · ')}</div>` : ''}
-    <div class="row" style="justify-content:center;gap:8px;margin-top:14px"><button class="btn sm" onclick="abrirPedido(${r.id})">Ver pedido</button><button class="btn sm pri" onclick="nvNovo();render()">Nova venda</button></div></div>`;
+    <div class="row" style="justify-content:center;gap:8px;margin-top:14px"><button class="btn sm" onclick="abrirPedido(${r.id})">Ver pedido</button><button class="btn sm pri" onclick="nvNovo();render()">Novo pedido</button></div></div>`;
 }
-function nvProximo() {
-  const nv = S.nv;
-  if (nv.passo === 1 && !nv.cliente) return toast('Escolha o cliente.', 'err');
-  if (nv.passo === 2 && !nv.itens.length) return toast('Adicione pelo menos um item.', 'err');
-  if (nv.passo === 4 && nv.entrega.modo !== 'retirada_imediata' && !nv.entrega.data) return toast('Informe a data.', 'err');
-  nv.passo += 1;
-  if (nv.passo === 6) nv.sim = null;
-  render();
+// Todas as telas que vendem ou entregam abrem este mesmo pedido, já com o cliente ou o tamanho escolhido.
+async function abrirPedidoNovo(pre = {}) {
+  nvNovo();
+  ir('vendas', 'nova');
+  if (pre.capacidade) { S.nv.itens.push({ tipo: 'gas', capacidade: pre.capacidade, modalidade_gas: 'comodato', prazo: 'padrao', quantidade: 1 }); nvCalcular(); }
+  if (pre.cliente_id) { if (!(S.clientesBase || []).length) await carregarClientesBase(); await nvEscolherCliente(Number(pre.cliente_id)); }
 }
 
 // ---------- Pedidos ----------
@@ -1546,11 +1582,14 @@ function telaListaPedidos() {
   const d = S.vendLista || { itens: [] };
   const f = S.vendFiltro || '';
   return `<div class="card"><div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">
-      ${[['', 'Todos'], ['abertos', 'Em andamento'], ['orcamentos', 'Orçamentos'], ['a_receber', 'A receber']].map(([k, l]) => `<button class="btn xs ${f === k ? 'pri' : 'ghost'}" onclick="S.vendFiltro='${k}';carregar('vendas')">${l}</button>`).join('')}
+      ${[['', 'Todos'], ['abertos', 'Em andamento'], ['orcamentos', 'Orçamentos'], ['a_receber', 'A receber'], ['nota', 'Sem nota fiscal']].map(([k, l]) => `<button class="btn xs ${f === k ? 'pri' : 'ghost'}" onclick="S.vendFiltro='${k}';carregar('vendas')">${l}</button>`).join('')}
       <input class="input" style="max-width:220px;padding:5px 8px" placeholder="Nº, cliente, telefone" value="${esc(S.vendBusca || '')}" onkeydown="if(event.key==='Enter'){S.vendBusca=this.value;carregar('vendas')}"></div>
     ${d.itens.length ? `<table class="price-tbl" style="width:100%"><thead><tr><th>Pedido</th><th>Cliente</th><th>Entrega</th><th>Situação</th><th style="text-align:right">Total</th></tr></thead><tbody>
       ${d.itens.map((v) => `<tr style="cursor:pointer" onclick="abrirPedido(${v.id})"><td class="mono"><b>${esc(v.numero)}</b></td><td>${esc(v.cliente_nome)}</td><td>${dataBR(v.entrega_data)}${v.entrega_hora ? ' ' + esc(v.entrega_hora) : ''}</td><td>${esc(v.resumo)}</td><td style="text-align:right">${brl(v.total)}</td></tr>`).join('')}
     </tbody></table>` : '<div class="small">Nenhum pedido ainda.</div>'}</div>`;
+}
+async function registrarNota(id, numero) {
+  try { await api(`/api/vendas/${id}/nota`, { method: 'POST', body: { numero } }); toast('Nota registrada.', 'ok'); abrirPedido(id); if (S.aba === 'vendas') carregar('vendas'); } catch (e) { toast(e.message, 'err'); }
 }
 async function abrirPedido(id) {
   let v;
@@ -1562,7 +1601,8 @@ async function abrirPedido(id) {
       <div class="grid g2" style="gap:8px;grid-template-columns:repeat(5,1fr)">${st('comercial', 'Comercial')}${st('financeiro', 'Financeiro')}${st('fiscal', 'Fiscal')}${st('producao', 'Produção')}${st('logistica', 'Entrega')}</div>
       <div style="margin-top:10px">${v.itens.map((i) => `<div class="between" style="padding:4px 0;border-bottom:1px solid var(--line)"><span>${esc(i.descricao)} × ${i.quantidade}${i.config?.texto ? ` · “${esc(i.config.texto)}”` : ''}</span><span>${brl(i.total)}</span></div>`).join('')}
         <div class="between" style="margin-top:6px"><span>${v.margem_prevista != null ? `Margem prevista ${v.margem_prevista}%` : (v.custo_incompleto ? 'Margem: ficha técnica incompleta' : '')}</span><b>${brl(v.total)}</b></div></div>
-      ${v.pagamentos.length ? `<div style="margin-top:10px"><b>Pagamentos</b>${v.pagamentos.map((p) => `<div class="between small" style="padding:3px 0">${esc(NV_FORMAS[p.forma] || p.forma)} · ${esc(p.tipo)} · ${brl(p.valor)} · <b>${esc(p.status)}</b>${podeConf && p.status === 'previsto' ? `<button class="btn xs" onclick="confirmarPagamentoVenda(${p.id},${v.id})">Confirmar recebimento</button>` : ''}${p.status === 'previsto' && podePerm('vendas_criar') ? `<button class="btn xs ghost" onclick="modalTrocarPagamento(${p.id},${v.id},'${p.forma}','${p.vencimento || ''}')">Alterar</button>` : ''}</div>`).join('')}</div>` : ''}
+      ${v.status_comercial === 'confirmado' ? `<form class="row" style="gap:6px;margin-top:10px;align-items:center" onsubmit="event.preventDefault();registrarNota(${v.id},this.numero.value)"><label class="small" for="nf-num"><b>Nota fiscal</b>${v.nota_numero ? '' : ' (emitida no Gestor)'}</label><input class="input mono" id="nf-num" name="numero" maxlength="20" style="width:120px;padding:6px 8px" placeholder="Número" value="${esc(v.nota_numero || '')}"><button class="btn xs">Salvar</button></form>` : ''}
+      ${v.pagamentos.length ? `<div style="margin-top:10px"><b>Pagamentos</b>${v.pagamentos.map((p) => `<div class="between small" style="padding:3px 0">${esc(NV_FORMAS[p.forma] || p.forma)}${p.parcela ? ` ${esc(p.parcela)}` : p.parcelas > 1 ? ` ${p.parcelas}x` : ''} · ${brl(p.valor)}${p.vencimento ? ` · vence ${dataBR(p.vencimento)}` : ''} · <b>${esc(p.status)}</b>${podeConf && p.status === 'previsto' ? `<button class="btn xs" onclick="confirmarPagamentoVenda(${p.id},${v.id})">Confirmar recebimento</button>` : ''}${p.status === 'previsto' && podePerm('vendas_criar') ? `<button class="btn xs ghost" onclick="modalTrocarPagamento(${p.id},${v.id},'${p.forma}','${p.vencimento || ''}')">Alterar</button>` : ''}</div>`).join('')}</div>` : ''}
       ${v.tarefas.length ? `<div style="margin-top:10px"><b>Andamento</b>${v.tarefas.map((t) => `<div class="small" style="padding:2px 0">${esc(SETOR_LBL[t.setor] || t.setor)} · <span class="badge ${TAREFA_ST[t.status]?.[1] || ''}">${TAREFA_ST[t.status]?.[0] || t.status}</span>${t.aguardando_motivo ? ` · ${esc(t.aguardando_motivo)}` : ''}${t.responsavel_nome ? ` · ${esc(t.responsavel_nome)}` : ''}</div>`).join('')}</div>` : ''}
       <details style="margin-top:10px"><summary class="small">Linha do tempo (${v.eventos.length})</summary>${v.eventos.map((e) => `<div class="small" style="padding:2px 0">${esc(String(e.em).slice(0, 16))} · ${esc(e.usuario_nome || 'sistema')} · ${esc(e.acao)}${e.para ? ` → ${esc(e.para)}` : ''}${e.detalhe ? ` · ${esc(e.detalhe)}` : ''}</div>`).join('')}</details>
       <div class="row" style="gap:6px;margin-top:12px;flex-wrap:wrap">
@@ -2271,7 +2311,7 @@ function render() {
     {
       id: 'vendas', label: 'Vendas', ic: IC.tag, show: podePerm('vendas_criar') || podePerm('vendas_ver'), badge: S.aprovPend || '', on: S.aba === 'vendas',
       subs: [
-        ...(podePerm('vendas_criar') ? [{ id: 'nova', label: 'Nova venda', on: S.aba === 'vendas' && S.vendSub === 'nova', go: () => "ir('vendas','nova')" }] : []),
+        ...(podePerm('vendas_criar') ? [{ id: 'nova', label: 'Novo pedido', on: S.aba === 'vendas' && S.vendSub === 'nova', go: () => "ir('vendas','nova')" }] : []),
         { id: 'pedidos', label: 'Pedidos e orçamentos', on: S.aba === 'vendas' && S.vendSub === 'pedidos', go: () => "ir('vendas','pedidos')" },
         { id: 'aprovacoes', label: podePerm('aprovar') ? 'Aprovações' : 'Minhas solicitações', badge: S.aprovPend || '', on: S.aba === 'vendas' && S.vendSub === 'aprovacoes', go: () => "ir('vendas','aprovacoes')" },
       ],
@@ -2641,6 +2681,12 @@ function elegivelFluxo(c, op) {
 }
 
 async function iniciarFluxo(modo, pre = {}) {
+  // Quem vende tem um caminho só: o pedido em tela única. A OS avulsa fica para o estoque, que não lança venda.
+  if (modo === 'entrega' && podePerm('vendas_criar') && pre.regime !== 'troca_livre') {
+    if (document.getElementById('modal-root')?.innerHTML) fecharModal();
+    const cil = pre.cilindro_saida && (S.cilData?.cilindros || S.gvData?.cilindros || []).find((c) => c.codigo === pre.cilindro_saida);
+    return abrirPedidoNovo({ cliente_id: pre.cliente_id, capacidade: cil?.tipo });
+  }
   // Cada lista é buscada por conta própria: outra tela pode ter carregado só os cilindros.
   await Promise.all([
     S.cilData?.cilindros?.length ? null : api('/api/cilindros/matriz').then((c) => { S.cilData = c; }).catch(() => {}),
@@ -3693,7 +3739,7 @@ async function filtrarCentralDono(papel) {
 // Atalhos do trabalho de cada função: no máximo três, o resto está na fila abaixo.
 function atalhosDoDia() {
   const f = S.eu?.funcao;
-  const nova = [`iniciarFluxo('entrega',{tem_gas:true,canal:'rota'})`, IC.out, 'Nova OS · Cilindro / Gás', 'pri'];
+  const nova = [`iniciarFluxo('entrega',{tem_gas:true,canal:'rota'})`, IC.out, 'Novo pedido', 'pri'];
   const lista = ['vendas', 'comercial'].includes(f)
     ? [nova, [`S.prodSub='orcamento';ir('producao','orcamento')`, IC.cat, 'Montar orçamento de balão', 'pri'], [`abrirAndamento()`, IC.gv, 'Pedidos em andamento', '']]
     : ['estoque', 'operacao'].includes(f)
@@ -12184,13 +12230,13 @@ function telaProducao() {
 
   const acoesTopo = isVendas ? `
     <div class="hero-actions" style="margin-bottom:14px">
-      <button class="act-big pri" onclick="iniciarFluxo('entrega',{tem_gas:true,canal:'rota'})"><span class="act-ic">${IC.out}</span><div><b>Nova OS · Cilindro / Gás</b><span>Entrega ou troca, por tamanho</span></div></button>
+      <button class="act-big pri" onclick="abrirPedidoNovo()"><span class="act-ic">${IC.out}</span><div><b>Novo pedido</b><span>Gás, balão, decoração e serviço juntos</span></div></button>
       <button class="act-big pri" onclick="ir('producao','orcamento')"><span class="act-ic">${IC.cat}</span><div><b>Montar Orçamento (Balão Cheio)</b><span>Escolher balões, personalização e salvar orçamento</span></div></button>
       <button class="act-big ok" onclick="abrirNovoContrato()"><span class="act-ic">${IC.tag}</span><div><b>Novo Contrato Comodato (Gás)</b><span>Gerar e enviar link p/ assinatura do cliente</span></div></button>
     </div>` : (podeAbrirOS ? `
     <div class="hero-actions" style="margin-bottom:14px">
-      <button class="act-big pri" onclick="iniciarFluxo('entrega',{tem_gas:true,canal:'rota'})"><span class="act-ic">${IC.out}</span><div><b>Nova OS · Cilindro / Gás</b><span>Entrega ou troca (${cheiosProntos} cheios prontos)</span></div></button>
-      <button class="act-big pri" onclick="iniciarFluxo('entrega',{tem_gas:false,tem_decoracao:true})"><span class="act-ic">${IC.cat}</span><div><b>Nova OS · Balão / Decoração</b><span>Balão cheio, com ou sem cilindro junto</span></div></button>
+      ${podePerm('vendas_criar') ? `<button class="act-big pri" onclick="abrirPedidoNovo()"><span class="act-ic">${IC.out}</span><div><b>Novo pedido</b><span>Gás (${cheiosProntos} cheios prontos), balão, decoração e serviço juntos</span></div></button>` : `<button class="act-big pri" onclick="iniciarFluxo('entrega',{tem_gas:true,canal:'rota'})"><span class="act-ic">${IC.out}</span><div><b>Nova OS · Cilindro / Gás</b><span>Entrega ou troca (${cheiosProntos} cheios prontos)</span></div></button>
+      <button class="act-big pri" onclick="iniciarFluxo('entrega',{tem_gas:false,tem_decoracao:true})"><span class="act-ic">${IC.cat}</span><div><b>Nova OS · Balão / Decoração</b><span>Balão cheio, com ou sem cilindro junto</span></div></button>`}
       <button class="act-big ok" onclick="iniciarFluxo('retirada')"><span class="act-ic">${IC.in}</span><div><b>Nova OS · Retirada de Cilindro</b><span>Recolher casco em cliente ou registrar devolução</span></div></button>
       <button class="act-big acc" onclick="S.prodSub='orcamento';render()"><span class="act-ic">${IC.cat}</span><div><b>Montar Orçamento (Balão Cheio)</b><span>Simular arranjo, calcular preço vivo e efetivar</span></div></button>
     </div>` : '');

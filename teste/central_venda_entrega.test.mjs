@@ -134,3 +134,64 @@ test('cliente que já assinou contrato de outro cilindro assina o novo; pedido c
   await env.DB.prepare(`UPDATE clientes SET documento = NULL WHERE id = ?`).bind(cli.id).run();
   await assert.rejects(Vnd.criarVenda(env, karen, { cliente_id: cli.id, chave_idempotencia: 'x3', itens: [{ tipo: 'gas', capacidade: 'G', quantidade: 1 }] }), /CPF ou CNPJ/);
 });
+
+test('pagamento dividido: Pix + crédito 3x + boleto em 3 vencimentos fecham o total; desconto aprovado ajusta a sobra', async () => {
+  const { env, jow, karen, cli } = await base();
+  await env.DB.prepare(`UPDATE cilindro_tipos SET preco_final = 1000, preco_especial = 900`).run();
+  await Com.definirCredito(env, jow, cli.id, { limite: 5000, dias: 90 });
+  const { hojeBR, somarDias } = await import('../src/regras.js'), d1 = somarDias(hojeBR(), 28);
+  const novo = (k, extra, item = {}) => Vnd.criarVenda(env, karen, { cliente_id: cli.id, chave_idempotencia: k, itens: [{ tipo: 'gas', capacidade: 'G', quantidade: 1, ...item }], ...extra });
+  const v = await novo('p1', { pagamentos: [{ forma: 'pix', valor: 300 }, { forma: 'cartao_credito', valor: 600, parcelas: 3 }, { forma: 'boleto', valor: 100, parcelas: 3, vencimento: d1, intervalo: 14 }] });
+  assert.equal(v.status_comercial, 'confirmado');
+  assert.deepEqual(v.pagamentos.map((p) => [p.forma, p.valor, p.parcelas, p.parcela, p.vencimento]), [
+    ['pix', 300, 1, null, null], ['cartao_credito', 600, 3, null, null],
+    ['boleto', 33.34, 1, '1/3', d1], ['boleto', 33.33, 1, '2/3', somarDias(d1, 14)], ['boleto', 33.33, 1, '3/3', somarDias(d1, 28)]]);
+  for (const [p, m] of [[{ forma: 'pix', valor: 10, parcelas: 2 }, /parcelados/], [{ forma: 'boleto', valor: 10, parcelas: 2 }, /vencimento/], [{ forma: 'cartao_credito', valor: 10, parcelas: 99 }, /1 a 24/], [{ forma: 'pix', valor: 1001 }, /mais que o total/]]) await assert.rejects(novo('px' + m, { pagamentos: [p] }), m);
+  const w = await novo('p2', { pagamentos: [{ forma: 'pix', valor: 600 }, { forma: 'dinheiro', valor: 400 }] }, { desconto_pct: 30, justificativa_desconto: 'Cliente antigo' });
+  const ap = await env.DB.prepare(`SELECT id FROM aprovacoes WHERE venda_id = ? AND status = 'pendente'`).bind(w.id).first('id');
+  await Vnd.decidirAprovacao(env, jow, ap, { decisao: 'aprovar' });
+  const x = await Vnd.detalheVenda(env, jow, w.id);
+  assert.equal(x.total, 700); assert.deepEqual(x.pagamentos.map((p) => p.valor), [600, 100]);
+  await assert.rejects(Vnd.registrarNota(env, karen, v.id, { numero: '' }), /número/);
+  assert.equal((await Vnd.registrarNota(env, karen, v.id, { numero: '1234' })).status_fiscal, 'emitido');
+  await assert.rejects(Vnd.registrarNota(env, karen, x.id, { numero: '1234' }), /já está no pedido/);
+  assert.deepEqual((await Vnd.listarVendas(env, jow, new URLSearchParams('status=nota'))).itens.map((i) => i.id), [x.id]);
+});
+
+test('entrega que já recolhe: o cheio que sai vira troca com o vazio e o que sobra entra como retirada', async () => {
+  const { env, jow, karen, alvaro, cli } = await base();
+  await env.DB.prepare(`UPDATE cilindro_tipos SET preco_final = 400, preco_especial = 350`).run();
+  const Cil = await import('../src/cilindros.js'), { hojeBR } = await import('../src/regras.js');
+  const novo = async () => (await Cil.criar(env, jow, { tipo: 'G', condicao_op: 'cheio', motivo: 'Inicial' })).criados[0];
+  const fechar = async (k, cods, entrega) => {
+    const v = await Vnd.criarVenda(env, karen, { cliente_id: cli.id, chave_idempotencia: k, itens: [{ tipo: 'gas', capacidade: 'G', quantidade: cods.length }], entrega });
+    await Tar.agir(env, alvaro, v.tarefas.find((t) => t.setor === 'separacao').id, { acao: 'concluir', cilindros: cods.map((codigo) => ({ venda_item_id: v.itens[0].id, codigo })) });
+    await assinar(env, (await Tar.contratoDoPedido(env, karen, v.id)).contrato.token, { nome: 'Loja', aceito: true, aceite_entrega_tecnica: true });
+    return v;
+  };
+  const a = await novo(), b = await novo(), c = await novo();
+  const v1 = await fechar('t1', [a, b]);
+  await concluir(env, alvaro, (await Vnd.detalheVenda(env, jow, v1.id)).tarefas.find((t) => t.setor === 'expedicao').id);
+  assert.deepEqual((await Vnd.resumoClienteVenda(env, karen, cli.id)).cilindros.map((x) => x.codigo).sort(), [a, b].sort());
+  const v2 = await fechar('t2', [c], { modo: 'entrega_play', data: hojeBR(), recolher: [a, b, 'NAO-EXISTE'] });
+  const p = (await env.DB.prepare(`SELECT r.tipo, ce.codigo ent, cr.codigo rec, r.status FROM rotas_paradas r LEFT JOIN cilindros ce ON ce.id = r.cilindro_entrega_id LEFT JOIN cilindros cr ON cr.id = r.cilindro_recolha_id WHERE r.venda_id = ? ORDER BY r.id`).bind(v2.id).all()).results;
+  assert.deepEqual(p.map((x) => [x.tipo, x.ent, x.rec]), [['troca', c, a], ['retirada', null, b]]);
+});
+
+test('decoração sem preço de tabela: exige o preço combinado e a gestão aprova antes de ir para a produção', async () => {
+  const { env, jow, karen, cli } = await base();
+  const cod = await env.DB.prepare(`SELECT codigo FROM catalogo_modelos WHERE COALESCE(itens_json,'[]') = '[]' LIMIT 1`).first('codigo');
+  const pedir = (u, k, extra) => Vnd.criarVenda(env, u, { cliente_id: cli.id, chave_idempotencia: k, itens: [{ tipo: 'decoracao', referencia: cod, quantidade: 1, ...extra }] });
+  await assert.rejects(pedir(karen, 'd0', {}), /preço combinado/);
+  const v = await pedir(karen, 'd1', { preco_informado: 350 });
+  assert.notEqual(v.status_comercial, 'confirmado'); assert.equal(v.total, 350);
+  await Vnd.decidirAprovacao(env, jow, v.aprovacoes[0].id, { decisao: 'aprovar' });
+  const d = await Vnd.detalheVenda(env, jow, v.id); assert.equal(d.status_comercial, 'confirmado'); assert.equal(d.total, 350);
+  assert.equal((await pedir(jow, 'd2', { preco_informado: 350 })).status_comercial, 'confirmado', 'a gestão define o preço direto');
+});
+
+test('busca do catálogo aceita palavras fora de ordem e sem acento', async () => {
+  const { env, karen } = await base(), Cat = await import('../src/catalogo.js');
+  const q = async (t) => (await Cat.listarProdutos(env, karen, new URLSearchParams({ q: t }))).itens.map((x) => x.codigo);
+  assert.ok((await q('azul balao formando')).length > 0); assert.ok((await q('ancora marine')).length > 0); assert.equal((await q('xyzxyz')).length, 0);
+});

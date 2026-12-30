@@ -336,26 +336,22 @@ test('Frontend: sintaxe válida e renderização sem erros em todas as abas e pe
   vm.runInContext(`aplicarHash();`, ctx);
   assert.equal(vm.runInContext('S._hashProprio', ctx), null, 'hashchange do próprio ir() é ignorado uma vez');
 
-  // Pedido único: os 7 passos da Nova venda, a lista, as aprovações e a Minha fila renderizam sem erro
+  // Pedido único: a tela do pedido, a lista, as aprovações e a Minha fila renderizam sem erro
   vm.runInContext(`
     S.eu = { id: 99, nome: 'Karen', perfil: 'operacao', funcao: 'vendas', funcoes: ['vendas'], gestao: false, permissoes: ['vendas_criar', 'vendas_ver', 'catalogo', 'clientes'] };
     S.aba = 'vendas'; S.vendSub = 'nova'; nvNovo(); S.clientesBase = [{ id: 1, nome: 'Maria Festa', bairro: 'Centro' }];
     S.tipos = [{ codigo: 'G', nome: 'G', m3: 1 }];
   `, ctx);
-  const htmlPassos = [];
-  for (let passo = 1; passo <= 5; passo++) {
-    vm.runInContext(`S.nv.passo = ${passo}; S.nv.cliente = { id: 1, nome: 'Maria Festa' }; S.nv.itens = [{ tipo: 'gas', capacidade: 'G', modalidade_gas: 'comodato', quantidade: 1, _desc: 'Gás G' }, { tipo: 'balao_cheio', referencia: '131445', quantidade: 2, enchimento: 'gas', _desc: 'Foil' }]; render();`, ctx);
-    htmlPassos.push(els.get('root').innerHTML);
-  }
-  assert.ok(htmlPassos[0].includes('Quem está comprando?'));
-  assert.ok(htmlPassos[1].includes('O que vai no pedido?') && htmlPassos[1].includes('Gás G'));
-  assert.ok(htmlPassos[2].includes('Detalhes para a produção') && htmlPassos[2].includes('Texto / nome'));
-  assert.ok(htmlPassos[3].includes('Como o cliente recebe?'));
-  assert.ok(htmlPassos[4].includes('Como vai pagar?') && htmlPassos[4].includes('opcional'));
-  vm.runInContext(`S.nv.passo = 6; S.nv.sim = { itens: [{ descricao: 'Gás G', quantidade: 1, preco_unit: 400, total: 400, desconto: 0, desconto_solicitado: 0 }], total: 400, pendencias_desconto: [], alcada_pct: 5 }; render();`, ctx);
-  const revisao = els.get('root').innerHTML;
-  assert.ok(revisao.includes('Fechar pedido') && revisao.includes('Salvar como orçamento') && !revisao.includes('custo'), 'revisão sem custo para a vendedora');
-  vm.runInContext(`S.nv.passo = 7; S.nv.resultado = { id: 5, numero: 'PED-2027-000001', total: 400, status_comercial: 'confirmado', resumo: 'Aguardando separação', tarefas: [{ setor: 'separacao' }, { setor: 'expedicao' }] }; render();`, ctx);
+  vm.runInContext(`S.nv.cliente = { id: 1, nome: 'Maria Festa' }; S.nv.itens = [{ tipo: 'gas', capacidade: 'G', modalidade_gas: 'comodato', prazo: 'padrao', quantidade: 1 }, { tipo: 'balao_cheio', referencia: '131445', quantidade: 2, enchimento: 'gas', _det: true, _desc: 'Foil' }];
+    S.nv.sim = { itens: [{ descricao: 'Gás G', quantidade: 1, preco_tabela_unit: 400, preco_unit: 400, total: 400, desconto: 0, desconto_solicitado: 0 }, { descricao: 'Foil', quantidade: 2, preco_tabela_unit: 10, preco_unit: 10, total: 20, desconto: 0, desconto_solicitado: 0 }], total: 420, pendencias_desconto: [], alcada_pct: 5 };
+    S.nv.pagamentos = [{ forma: 'pix', valor: 120, parcelas: 1 }, { forma: 'boleto', valor: 200, parcelas: 3, vencimento: '2027-01-10', intervalo: 30 }]; render();`, ctx);
+  const tela = els.get('root').innerHTML;
+  for (const t of ['Cliente', 'O que vai no pedido', 'Entrega', 'Pagamento', 'Comodato ', 'Troca livre', 'Texto / nome', 'Falta combinar', 'Fechar pedido', 'Orçamento']) assert.ok(tela.includes(t), 'tela única mostra: ' + t);
+  assert.ok(tela.includes('66,68') && tela.includes('66,66'), 'parcelas fecham o valor exato');
+  assert.ok(!tela.includes('custo'), 'sem custo para a vendedora');
+  assert.equal(vm.runInContext('nvProblema(false)[0]', ctx).replace(/\s/g, ' '), 'Falta combinar R$ 100,00 no pagamento.');
+  assert.equal(vm.runInContext('nvProblema(true)', ctx), null, 'orçamento não exige pagamento');
+  vm.runInContext(`S.nv.resultado = { id: 5, numero: 'PED-2027-000001', total: 400, status_comercial: 'confirmado', resumo: 'Aguardando separação', tarefas: [{ setor: 'separacao' }, { setor: 'expedicao' }] }; render();`, ctx);
   assert.ok(els.get('root').innerHTML.includes('PED-2027-000001') && els.get('root').innerHTML.includes('Separação'));
   vm.runInContext(`S.vendSub = 'pedidos'; S.vendLista = { itens: [{ id: 5, numero: 'PED-2027-000001', cliente_nome: 'Maria', total: 400, resumo: 'Pronto para sair' }] }; render();`, ctx);
   assert.ok(els.get('root').innerHTML.includes('Pronto para sair'));

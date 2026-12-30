@@ -400,7 +400,7 @@ test('Frontend: renderização completa de Catálogo, Pricing, 88 Fontes, Estúd
 
   // Valida drag-and-drop do Kanban da Produção e os 3 botões focados em pedidos/orçamentos (Carga WM, Encher e Identificar ficam em Cilindros)
   assert.ok(htmlProdK.includes('ondrop="pkDrop(event,\'separacao\')"') && htmlProdK.includes('ondrop="pkDrop(event,\'prontos\')"'), 'Kanban de Produção deve suportar drag-and-drop nas 4 colunas');
-  assert.ok(htmlProdK.includes('Nova OS · Cilindro / Gás') && htmlProdK.includes('Nova OS · Balão / Decoração') && htmlProdK.includes('Nova OS · Retirada de Cilindro') && htmlProdK.includes('Montar Orçamento (Balão Cheio)'), 'Produção deve concentrar abertura de OS e Montar Orçamento');
+  assert.ok(htmlProdK.includes('Novo pedido') && !htmlProdK.includes('Nova OS · Balão / Decoração') && htmlProdK.includes('Nova OS · Retirada de Cilindro') && htmlProdK.includes('Montar Orçamento (Balão Cheio)'), 'Produção deve concentrar o pedido e Montar Orçamento');
   assert.ok(!htmlProdK.includes('Carga White Martins'), 'Carga White Martins deve ficar em Cilindros, não em Produção');
 
   vm.runInContext(`S.eu=__d.uGestao;S.aba='inicio';render();`, ctx);

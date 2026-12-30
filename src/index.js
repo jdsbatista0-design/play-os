@@ -272,8 +272,9 @@ async function rotear(req, env) {
     ['GET', /^\/api\/vendas$/, () => Vnd.listarVendas(env, u, q)],
     ['POST', /^\/api\/vendas$/, () => Vnd.criarVenda(env, u, b)],
     ['POST', /^\/api\/vendas\/simular$/, async () => {
-      const cli = await env.DB.prepare(`SELECT * FROM clientes WHERE id = ?`).bind(Number(b.cliente_id)).first();
-      if (!cli) throw new Erro(400, 'Escolha o cliente.');
+      // Sem cliente ainda, a consulta de preço usa a tabela final.
+      const cli = b.cliente_id ? await env.DB.prepare(`SELECT * FROM clientes WHERE id = ?`).bind(Number(b.cliente_id)).first() : { id: null, nome: '', tabela: 'final' };
+      if (!cli) throw new Erro(400, 'Cliente não encontrado.');
       if (!pode(u, 'vendas_criar')) throw new Erro(403, 'Sem permissão para fazer vendas.');
       return Vnd.precificar(env, u, cli, b.itens);
     }],
@@ -285,6 +286,7 @@ async function rotear(req, env) {
     ['GET', /^\/api\/vendas\/(\d+)\/repetir$/, (id) => Vnd.repetirVenda(env, u, id)],
     ['POST', /^\/api\/vendas\/(\d+)\/pagamentos$/, (id) => Vnd.adicionarPagamento(env, u, id, b)],
     ['POST', /^\/api\/pagamentos\/(\d+)$/, (id) => Vnd.confirmarPagamento(env, u, id, b)],
+    ['POST', /^\/api\/vendas\/(\d+)\/nota$/, (id) => Vnd.registrarNota(env, u, id, b)],
     ['POST', /^\/api\/pagamentos\/(\d+)\/trocar$/, (id) => Vnd.trocarPagamento(env, u, id, b)],
     ['GET', /^\/api\/produtos\/buscar$/, () => Prd.buscarProdutos(env, u, q)],
     ['GET', /^\/api\/produtos\/reajustes$/, () => Prd.listarReajustes(env, u)],
