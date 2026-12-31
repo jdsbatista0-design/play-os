@@ -195,3 +195,13 @@ test('busca do catálogo aceita palavras fora de ordem e sem acento', async () =
   const q = async (t) => (await Cat.listarProdutos(env, karen, new URLSearchParams({ q: t }))).itens.map((x) => x.codigo);
   assert.ok((await q('azul balao formando')).length > 0); assert.ok((await q('ancora marine')).length > 0); assert.equal((await q('xyzxyz')).length, 0);
 });
+
+test('preço recusado não vira pedido; vendedora não lança venda em nome de outra; data passada é recusada', async () => {
+  const { env, jow, karen, cli } = await base();
+  const cod = await env.DB.prepare(`SELECT codigo FROM catalogo_modelos LIMIT 1`).first('codigo');
+  const v = await Vnd.criarVenda(env, karen, { cliente_id: cli.id, chave_idempotencia: 'r1', vendedor_id: jow.id, itens: [{ tipo: 'decoracao', referencia: cod, quantidade: 1, preco_informado: 50 }] });
+  assert.equal(v.vendedor_id, karen.id);
+  await Vnd.decidirAprovacao(env, jow, v.aprovacoes[0].id, { decisao: 'recusar', obs: 'Abaixo do custo' });
+  await assert.rejects(Vnd.confirmarVenda(env, karen, v.id), /recusou o preço combinado: Abaixo do custo/);
+  await assert.rejects(Vnd.criarVenda(env, karen, { cliente_id: cli.id, chave_idempotencia: 'r2', itens: [{ tipo: 'produto', referencia: '990001', quantidade: 1 }], entrega: { modo: 'entrega_play', data: '2020-01-01' } }), /já passou/);
+});

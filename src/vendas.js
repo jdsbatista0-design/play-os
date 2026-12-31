@@ -338,6 +338,7 @@ function validarEntrega(e, cliente) {
   if (out.recolher.length && modo !== 'entrega_play') out.recolher = []; // no balcão a devolução é registrada na hora
   if (modo !== 'retirada_imediata' && !out.data) throw new Erro(400, 'Informe a data da retirada ou entrega.');
   if (out.data && !/^\d{4}-\d{2}-\d{2}$/.test(out.data)) throw new Erro(400, 'Data de entrega inválida.');
+  if (modo !== 'retirada_imediata' && out.data < hojeBR()) throw new Erro(400, 'A data da entrega ou retirada já passou.');
   if (['entrega_play', 'entrega_app', 'montagem_local'].includes(modo) && !out.endereco) {
     const end = [cliente.rua && `${cliente.rua}${cliente.numero ? `, ${cliente.numero}` : ''}`, cliente.complemento, cliente.bairro, cliente.cidade].filter(Boolean).join(' · ');
     if (!end) throw new Erro(400, 'Informe o endereço de entrega (o cliente não tem endereço cadastrado).');
@@ -411,7 +412,7 @@ export async function criarVenda(env, u, b = {}) {
       subtotal_tabela, desconto_total, total, custo_previsto, pagamento_condicao, validade_orcamento, obs,
       pedido_gestor, pedido_olist, criado_por, recolher_json)
     VALUES (?,?,?,?,?,?,?,?, ?,?,?,?,?,?, ?,?,?,?,?,?,?, ?,?,?,?)`).bind(
-    numero, numero.startsWith('ORC') ? numero : null, chave, cliente.id, Number(b.vendedor_id) || cliente.vendedor_id || u.id,
+    numero, numero.startsWith('ORC') ? numero : null, chave, cliente.id, (u.gestao && Number(b.vendedor_id)) || cliente.vendedor_id || u.id,
     preco.tabela, limpo(b.canal) || 'balcao', statusInicial,
     entrega.modo, entrega.data, entrega.hora, entrega.janela, entrega.endereco, entrega.recebedor,
     preco.subtotal_tabela, preco.desconto_total, preco.total, preco.custo_previsto, pag.condicao, validade, limpo(b.obs),
@@ -436,7 +437,7 @@ export async function criarVenda(env, u, b = {}) {
     stmts.push(env.DB.prepare(`
       INSERT INTO aprovacoes (tipo, venda_id, alvo_tabela, alvo_id, original_json, solicitado_json, impacto_valor, motivo, solicitante_id)
       VALUES ('desconto', ${vSub}, 'venda_itens', (SELECT id FROM venda_itens WHERE venda_id = ${vSub} AND ordem = ?), ?, ?, ?, ?, ?)`).bind(
-      numero, numero, pd.ordem, json({ valor: pd.bruto }), json({ desconto: pd.desconto, pct: pd.pct, confirmar_apos: !comoOrcamento }),
+      numero, numero, pd.ordem, json({ valor: pd.bruto }), json({ desconto: pd.desconto, pct: pd.pct, confirmar_apos: !comoOrcamento, sem_tabela: pd.sem_tabela || undefined }),
       -pd.desconto, `${pd.sem_tabela ? 'Preço de' : `Desconto de ${pd.pct}% em`} ${pd.descricao}${pd.motivo ? ` · ${pd.motivo}` : ''}${pd.justificativa ? ` · ${pd.justificativa}` : ''}`, u.id,
     ));
   }
@@ -466,6 +467,8 @@ export async function confirmarVenda(env, u, id, opc = {}) {
   if (['cancelado', 'perdido'].includes(v.status_comercial)) throw new Erro(400, 'Pedido cancelado ou perdido não pode ser confirmado.');
   const pend = await env.DB.prepare(`SELECT COUNT(*) n FROM aprovacoes WHERE venda_id = ? AND status IN ('pendente','esclarecimento')`).bind(v.id).first('n');
   if (pend > 0) throw new Erro(400, 'Há solicitação aguardando aprovação da gestão. O pedido é confirmado assim que ela decidir.');
+  const precoRecusado = await env.DB.prepare(`SELECT decisao_obs FROM aprovacoes WHERE venda_id = ? AND tipo = 'desconto' AND status = 'recusada' AND json_extract(solicitado_json, '$.sem_tabela') = 1 LIMIT 1`).bind(v.id).first();
+  if (precoRecusado) throw new Erro(400, `A gestão recusou o preço combinado${precoRecusado.decisao_obs ? `: ${precoRecusado.decisao_obs}` : ''}. Repita o pedido com outro preço.`);
   // Orçamento convertido: preços continuam os congelados no orçamento enquanto ele estiver válido.
   if (v.validade_orcamento && v.validade_orcamento < hojeBR() && !u.gestao) {
     throw new Erro(400, 'Orçamento vencido. Faça um novo orçamento com os preços de hoje.');
@@ -767,7 +770,7 @@ export async function trocarPagamento(env, u, pagamentoId, b = {}) {
 
 // A nota fiscal ainda sai pelo Gestor: aqui fica o número, para nenhum pedido ficar sem nota.
 export async function registrarNota(env, u, vendaId, b = {}) {
-  if (!u?.gestao && !pode(u, 'confirmar_pagamento') && !pode(u, 'vendas_criar')) throw new Erro(403, 'Sem permissão para registrar nota.');
+  if (!u?.gestao && !['confirmar_pagamento', 'vendas_criar', 'cobranca_diarias'].some((p) => pode(u, p))) throw new Erro(403, 'Sem permissão para registrar nota.');
   const n = String(b.numero || '').trim();
   if (!/^[\dA-Za-z./-]{1,20}$/.test(n)) throw new Erro(400, 'Informe o número da nota emitida.');
   const v = await env.DB.prepare(`SELECT id, numero, status_comercial, status_fiscal, nota_numero FROM vendas WHERE id = ?`).bind(Number(vendaId)).first();

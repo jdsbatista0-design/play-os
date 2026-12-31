@@ -49,7 +49,8 @@ test('Busca global acha cliente por telefone e CPF, pedido novo e produto; quem 
 test('Hoje mostra pedido atrasado, tarefa parada, decisões e retorno do comercial para quem resolve', async () => {
   const { env, jow, karen, alvaro } = await prepararEquipe();
   const cli = await Cli.salvarClienteCustodia(env, jow, null, { nome: 'Maria Festa', documento: '529.982.247-25', whatsapp: '41999990001', ...ENDERECO });
-  const atras = await Vnd.criarVenda(env, karen, { cliente_id: cli.id, chave_idempotencia: chave(), entrega: { modo: 'entrega_play', data: somarDias(hojeBR(), -1) }, itens: [{ tipo: 'produto', referencia: LATEX_PCT, quantidade: 1 }] });
+  const atras = await Vnd.criarVenda(env, karen, { cliente_id: cli.id, chave_idempotencia: chave(), entrega: { modo: 'entrega_play', data: hojeBR() }, itens: [{ tipo: 'produto', referencia: LATEX_PCT, quantidade: 1 }] });
+  for (const s of ['UPDATE vendas SET entrega_data = ? WHERE id = ?', 'UPDATE tarefas SET prazo = ? WHERE venda_id = ?']) await env.DB.prepare(s).bind(somarDias(hojeBR(), -1), atras.id).run(); // venceu ontem
   await Tar.agir(env, alvaro, atras.tarefas.find((t) => t.setor === 'separacao').id, { acao: 'aguardar', motivo: 'Falta a cor no estoque' });
   await env.DB.prepare(`INSERT INTO aprovacoes (tipo, status, motivo, solicitante_id, impacto_valor) VALUES ('desconto','pendente','Cliente antigo',?,30)`).bind(karen.id).run();
   await env.DB.prepare(`INSERT INTO crm_oportunidades (cliente_id, vendedor_id, etapa, proxima_acao, proxima_acao_em) VALUES (?,?,'qualificado','Ligar sobre o aniversário',?)`).bind(cli.id, karen.id, hojeBR()).run();

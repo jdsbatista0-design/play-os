@@ -23,7 +23,8 @@ test('Central executiva responde às 10 perguntas com a origem de cada número; 
   await Crm.salvarMeta(env, jow, { mes: hojeBR().slice(0, 7), valor: 1000 });
   const v = await Vnd.criarVenda(env, karen, { cliente_id: cli.id, chave_idempotencia: chave(), pagamentos: [{ forma: 'pix', valor: 100 }], itens: [{ tipo: 'gas', capacidade: 'G', quantidade: 1 }, { tipo: 'produto', referencia: LATEX_PCT, quantidade: 1 }] });
   // Pedido atrasado: entrega ontem, não entregue
-  const atras = await Vnd.criarVenda(env, karen, { cliente_id: cli.id, chave_idempotencia: chave(), entrega: { modo: 'entrega_play', data: somarDias(hojeBR(), -1) }, itens: [{ tipo: 'produto', referencia: LATEX_PCT, quantidade: 1 }] });
+  const atras = await Vnd.criarVenda(env, karen, { cliente_id: cli.id, chave_idempotencia: chave(), entrega: { modo: 'entrega_play', data: hojeBR() }, itens: [{ tipo: 'produto', referencia: LATEX_PCT, quantidade: 1 }] });
+  for (const s of ['UPDATE vendas SET entrega_data = ? WHERE id = ?', 'UPDATE tarefas SET prazo = ? WHERE venda_id = ?']) await env.DB.prepare(s).bind(somarDias(hojeBR(), -1), atras.id).run(); // venceu ontem
   await Tar.agir(env, alvaro, atras.tarefas.find((t) => t.setor === 'separacao').id, { acao: 'aguardar', motivo: 'Falta a cor no estoque' });
 
   await assert.rejects(() => Gst.centralExecutiva(env, karen), /gestão/);

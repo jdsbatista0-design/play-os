@@ -20,6 +20,11 @@ async function listaGestor(env, fresca = false) {
   const c = cache.get(env.DB);
   if (!fresca && c && Date.now() - c.em < 60000) return c.linhas;
   const linhas = (await env.DB.prepare(`SELECT codigo, nome, unidade, custo, preco, preco_especial, saldo, marca, gtin, localizacao FROM gestor_itens`).all()).results || [];
+  // Categoria, números e texto de busca ficam prontos: cada busca só compara, sem refazer a conta de 6 mil nomes.
+  for (const r of linhas) {
+    Object.assign(r, { categoria: categoriaDoNome(r.nome), preco: num(r.preco), preco_especial: num(r.preco_especial), custo: num(r.custo), saldo: num(r.saldo) });
+    Object.defineProperty(r, 'alvo', { value: semAcento(`${r.codigo} ${r.nome} ${r.marca} ${r.gtin}`) });
+  }
   cache.set(env.DB, { em: Date.now(), linhas });
   return linhas;
 }
@@ -27,14 +32,13 @@ async function listaGestor(env, fresca = false) {
 async function filtrar(env, f = {}, fresca = true) {
   const palavras = semAcento(f.q).split(/\s+/).filter(Boolean);
   const rows = await listaGestor(env, fresca);
-  return rows.map((r) => ({ ...r, categoria: categoriaDoNome(r.nome), preco: num(r.preco), preco_especial: num(r.preco_especial), custo: num(r.custo), saldo: num(r.saldo) })).filter((r) => {
+  return rows.filter((r) => {
     if (f.categoria && r.categoria !== f.categoria) return false;
     if (f.marca && semAcento(r.marca) !== semAcento(f.marca)) return false;
     if (f.com_saldo && !(r.saldo > 0)) return false;
     if (f.margem_abaixo && !(r.preco > 0 && r.custo > 0 && (1 - r.custo / r.preco) * 100 < num(f.margem_abaixo))) return false;
-    const alvo = semAcento(`${r.codigo} ${r.nome} ${r.marca} ${r.gtin}`);
-    return palavras.every((p) => alvo.includes(p));
-  });
+    return palavras.every((p) => r.alvo.includes(p));
+  }).map((r) => ({ ...r }));
 }
 const margem = (preco, custo) => (preco > 0 && custo > 0 ? round2((1 - custo / preco) * 100) : null);
 

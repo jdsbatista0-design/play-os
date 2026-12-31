@@ -1383,7 +1383,7 @@ async function nvBuscar() {
   const nv = S.nv, termo = (nv.busca || '').trim(); if (termo.length < 2) return;
   nv.buscando = true; nvPintar('achados');
   const q = encodeURIComponent(termo), ok = (p) => p.then((x) => x, () => ({ itens: [], falhou: true }));
-  const [r, g, m] = await Promise.all([ok(api('/api/catalogo/produtos?limit=20&q=' + q)), ok(api('/api/produtos/buscar?limite=40&q=' + q)), ok(api('/api/catalogo/buscar-os?q=' + q))]);
+  const [r, g, m] = await Promise.all([ok(api('/api/catalogo/produtos?limit=20&rapido=1&q=' + q)), ok(api('/api/produtos/buscar?limite=40&q=' + q)), ok(api('/api/catalogo/buscar-os?q=' + q))]);
   if (S.nv !== nv || nv.busca.trim() !== termo) return; // a pessoa já digitou outra coisa
   nv.buscando = false;
   if (r.falhou && g.falhou && m.falhou) toast('Não foi possível buscar. Tente de novo.', 'err');
@@ -1475,7 +1475,7 @@ function nvNegociar(n, valor, tabela) {
 function nvEntrega() {
   const nv = S.nv, e = nv.entrega, data = e.modo !== 'retirada_imediata', end = ['entrega_play', 'entrega_app', 'montagem_local'].includes(e.modo);
   const cils = nv.resumoCli?.cilindros || [], taxas = (S.nvServicos || []).filter((x) => x.codigo.startsWith('TX-'));
-  const campo = (k, l, tipo = 'text', ph = '') => `<div class="field"><label for="nv-e-${k}">${l}</label><input class="input" id="nv-e-${k}" type="${tipo}" placeholder="${ph}" value="${esc(e[k] || '')}" oninput="S.nv.entrega.${k}=this.value;nvPintar('rod')"></div>`;
+  const campo = (k, l, tipo = 'text', ph = '') => `<div class="field"><label for="nv-e-${k}">${l}</label><input class="input" id="nv-e-${k}" type="${tipo}" ${tipo === 'date' ? `min="${nvMaisDias(0)}"` : ''} placeholder="${ph}" value="${esc(e[k] || '')}" oninput="S.nv.entrega.${k}=this.value;nvPintar('rod')"></div>`;
   return `<select class="input" id="nv-e-modo" aria-label="Como o cliente recebe" onchange="S.nv.entrega.modo=this.value;nvPintar('ent','rod')">${Object.entries(NV_MODOS).map(([k, l]) => `<option value="${k}" ${e.modo === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
     ${data ? `<div class="grid g2" style="gap:8px;margin-top:8px">${campo('data', 'Data', 'date')}${campo('hora', 'Hora', 'time')}${end ? campo('janela', 'Janela', 'text', 'Ex.: 14h às 16h') + campo('recebedor', 'Quem recebe') : ''}</div>${end ? `<div style="margin-top:8px">${campo('endereco', 'Endereço (em branco usa o do cadastro)')}</div>` : ''}` : ''}
     ${end && taxas.length && !nv.itens.some((i) => i.tipo === 'entrega') ? `<div class="small" style="margin-top:8px">Taxa de entrega</div><div class="cap-pills" style="margin:4px 0 0">${taxas.slice(0, 8).map((x) => `<button onclick="nvAddServico('${escJs(x.codigo)}')">${esc(x.nome)}${x.preco_ar ? ' · ' + brl(x.preco_ar) : ''}</button>`).join('')}</div>` : ''}
@@ -1596,24 +1596,46 @@ async function abrirPedido(id) {
   try { v = await api('/api/vendas/' + id); } catch (e) { return toast(e.message, 'err'); }
   const st = (k, lbl) => `<div><div class="small">${lbl}</div><b>${esc(v.rotulos?.[k] || '—')}</b></div>`;
   const podeConf = podePerm('confirmar_pagamento');
+  const falta = nvR(v.total - v.pagamentos.filter((p) => ['previsto', 'confirmado'].includes(p.status)).reduce((s, p) => s + Number(p.valor), 0));
+  const recolher = (() => { try { return JSON.parse(v.recolher_json || '[]'); } catch { return []; } })();
   abrirModal(`<div class="dh"><div><h3 class="mono">${esc(v.numero)}</h3><div class="small">${esc(v.cliente_nome)} · ${esc(v.vendedor_nome || '')} · ${esc(v.resumo)}</div></div><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div>
     <div class="db">
-      <div class="grid g2" style="gap:8px;grid-template-columns:repeat(5,1fr)">${st('comercial', 'Comercial')}${st('financeiro', 'Financeiro')}${st('fiscal', 'Fiscal')}${st('producao', 'Produção')}${st('logistica', 'Entrega')}</div>
+      <div class="grid g2" style="gap:8px;grid-template-columns:repeat(auto-fit,minmax(96px,1fr))">${st('comercial', 'Comercial')}${st('financeiro', 'Financeiro')}${st('fiscal', 'Fiscal')}${st('producao', 'Produção')}${st('logistica', 'Entrega')}</div>
       <div style="margin-top:10px">${v.itens.map((i) => `<div class="between" style="padding:4px 0;border-bottom:1px solid var(--line)"><span>${esc(i.descricao)} × ${i.quantidade}${i.config?.texto ? ` · “${esc(i.config.texto)}”` : ''}</span><span>${brl(i.total)}</span></div>`).join('')}
         <div class="between" style="margin-top:6px"><span>${v.margem_prevista != null ? `Margem prevista ${v.margem_prevista}%` : (v.custo_incompleto ? 'Margem: ficha técnica incompleta' : '')}</span><b>${brl(v.total)}</b></div></div>
-      ${v.status_comercial === 'confirmado' ? `<form class="row" style="gap:6px;margin-top:10px;align-items:center" onsubmit="event.preventDefault();registrarNota(${v.id},this.numero.value)"><label class="small" for="nf-num"><b>Nota fiscal</b>${v.nota_numero ? '' : ' (emitida no Gestor)'}</label><input class="input mono" id="nf-num" name="numero" maxlength="20" style="width:120px;padding:6px 8px" placeholder="Número" value="${esc(v.nota_numero || '')}"><button class="btn xs">Salvar</button></form>` : ''}
+      ${v.status_comercial === 'confirmado' && ['confirmar_pagamento', 'vendas_criar', 'cobranca_diarias'].some(podePerm) ? `<form class="row" style="gap:6px;margin-top:10px;align-items:center" onsubmit="event.preventDefault();registrarNota(${v.id},this.numero.value)"><label class="small" for="nf-num"><b>Nota fiscal</b>${v.nota_numero ? '' : ' (emitida no Gestor)'}</label><input class="input mono" id="nf-num" name="numero" maxlength="20" style="width:120px;padding:6px 8px" placeholder="Número" value="${esc(v.nota_numero || '')}"><button class="btn xs">Salvar</button></form>` : ''}
+      <div style="margin-top:10px"><b>${esc(NV_MODOS[v.entrega_modo] || 'Entrega')}</b><div class="small">${[v.entrega_data ? dataBR(v.entrega_data) : '', v.entrega_hora, v.entrega_janela, v.entrega_modo === 'retirada_imediata' || v.entrega_modo === 'retirada_agendada' ? '' : v.entrega_endereco, v.entrega_recebedor ? `recebe: ${v.entrega_recebedor}` : ''].filter(Boolean).map(esc).join(' · ')}</div>${recolher.length ? `<div class="small">Recolher: <b class="mono">${recolher.map(esc).join(', ')}</b></div>` : ''}${v.obs ? `<div class="small">Observação: ${esc(v.obs)}</div>` : ''}</div>
+      ${v.status_comercial === 'confirmado' && falta > 0.005 ? `<div class="between" style="margin-top:10px;gap:8px"><b class="small" style="color:var(--warn)">Falta combinar ${brl(falta)}</b>${podePerm('vendas_criar') ? `<button class="btn xs" onclick="combinarPagamento(${v.id},false)">Combinar pagamento</button>` : ''}</div>` : ''}
       ${v.pagamentos.length ? `<div style="margin-top:10px"><b>Pagamentos</b>${v.pagamentos.map((p) => `<div class="between small" style="padding:3px 0">${esc(NV_FORMAS[p.forma] || p.forma)}${p.parcela ? ` ${esc(p.parcela)}` : p.parcelas > 1 ? ` ${p.parcelas}x` : ''} · ${brl(p.valor)}${p.vencimento ? ` · vence ${dataBR(p.vencimento)}` : ''} · <b>${esc(p.status)}</b>${podeConf && p.status === 'previsto' ? `<button class="btn xs" onclick="confirmarPagamentoVenda(${p.id},${v.id})">Confirmar recebimento</button>` : ''}${p.status === 'previsto' && podePerm('vendas_criar') ? `<button class="btn xs ghost" onclick="modalTrocarPagamento(${p.id},${v.id},'${p.forma}','${p.vencimento || ''}')">Alterar</button>` : ''}</div>`).join('')}</div>` : ''}
       ${v.tarefas.length ? `<div style="margin-top:10px"><b>Andamento</b>${v.tarefas.map((t) => `<div class="small" style="padding:2px 0">${esc(SETOR_LBL[t.setor] || t.setor)} · <span class="badge ${TAREFA_ST[t.status]?.[1] || ''}">${TAREFA_ST[t.status]?.[0] || t.status}</span>${t.aguardando_motivo ? ` · ${esc(t.aguardando_motivo)}` : ''}${t.responsavel_nome ? ` · ${esc(t.responsavel_nome)}` : ''}</div>`).join('')}</div>` : ''}
       <details style="margin-top:10px"><summary class="small">Linha do tempo (${v.eventos.length})</summary>${v.eventos.map((e) => `<div class="small" style="padding:2px 0">${esc(String(e.em).slice(0, 16))} · ${esc(e.usuario_nome || 'sistema')} · ${esc(e.acao)}${e.para ? ` → ${esc(e.para)}` : ''}${e.detalhe ? ` · ${esc(e.detalhe)}` : ''}</div>`).join('')}</details>
       <div class="row" style="gap:6px;margin-top:12px;flex-wrap:wrap">
-        ${v.aguarda_aprovacao ? (podePerm('aprovar') ? v.aprovacoes.filter((a) => ['pendente', 'esclarecimento'].includes(a.status)).map((a) => `<div style="flex-basis:100%"><div class="small">${esc(a.motivo)}</div><button class="btn sm pri" onclick="aprovarNoPedido(${a.id},${v.id})">Aprovar</button></div>`).join('') : '') : v.status_comercial !== 'confirmado' && !['cancelado', 'perdido'].includes(v.status_comercial) && podePerm('vendas_criar') ? `<button class="btn sm pri" onclick="acaoPedido(${v.id},'confirmar')">Fechar pedido</button>` : ''}
-        ${podePerm('vendas_criar') ? `<button class="btn sm" onclick="fecharModal();nvNovo();S.nv.cliente={id:${v.cliente_id},nome:'${escJs(v.cliente_nome)}'};ir('vendas','nova');nvRepetir(${v.id})">Repetir pedido</button>` : ''}
+        ${v.aguarda_aprovacao ? (podePerm('aprovar') ? v.aprovacoes.filter((a) => ['pendente', 'esclarecimento'].includes(a.status)).map((a) => `<div style="flex-basis:100%"><div class="small">${esc(a.motivo)}</div><button class="btn sm pri" onclick="aprovarNoPedido(${a.id},${v.id})">Aprovar</button></div>`).join('') : '') : v.status_comercial !== 'confirmado' && !['cancelado', 'perdido'].includes(v.status_comercial) && podePerm('vendas_criar') ? `<button class="btn sm pri" onclick="${falta > 0.005 ? `combinarPagamento(${v.id},true)` : `acaoPedido(${v.id},'confirmar')`}">Fechar pedido</button>` : ''}
+        ${podePerm('vendas_criar') ? `<button class="btn sm" onclick="fecharModal();abrirPedidoNovo({cliente_id:${v.cliente_id}}).then(()=>nvRepetir(${v.id}))">Repetir pedido</button>` : ''}
         ${!['cancelado', 'perdido'].includes(v.status_comercial) && podePerm('vendas_criar') ? `<button class="btn sm ghost err" onclick="cancelarPedido(${v.id})">Cancelar</button>` : ''}
       </div>
     </div>`, { wide: true });
 }
 async function aprovarNoPedido(aid, vid) {
   try { await api(`/api/aprovacoes/${aid}/decidir`, { method: 'POST', body: { decisao: 'aprovar' } }); toast('Aprovado.', 'ok'); await abrirPedido(vid); carregar('vendas'); } catch (e) { toast(e.message, 'err'); }
+}
+// Orçamento que vira pedido, ou pedido com saldo sem combinar: usa o mesmo quadro de pagamento do pedido novo.
+async function combinarPagamento(id, fechar) {
+  let v, cli; try { v = await api('/api/vendas/' + id); cli = await api('/api/vendas/cliente/' + v.cliente_id); } catch (e) { return toast(e.message, 'err'); }
+  const falta = nvR(v.total - v.pagamentos.filter((p) => ['previsto', 'confirmado'].includes(p.status)).reduce((s, p) => s + Number(p.valor), 0));
+  nvNovo(); Object.assign(S.nv, { cliente: { id: v.cliente_id, nome: v.cliente_nome }, resumoCli: cli, sim: { total: falta, itens: [] } });
+  abrirModal(`<div class="dh"><div><h3>Como o cliente vai pagar</h3><div class="small">${esc(v.numero)} · falta combinar ${brl(falta)}</div></div><button class="btn xs ghost" onclick="nvNovo();abrirPedido(${id})">Voltar</button></div>
+    <div class="db nv-tela" style="display:block"><div id="nv-pag">${nvPagamento()}</div><button class="btn pri" style="margin-top:14px" onclick="salvarCombinado(${id},${fechar},this)">${fechar ? 'Fechar pedido' : 'Salvar'}</button></div>`);
+}
+async function salvarCombinado(id, fechar, bt) {
+  if (Math.abs(nvFalta()) > 0.005) return toast(nvFalta() > 0 ? `Falta combinar ${brl(nvFalta())}.` : 'O pagamento passa do total do pedido.', 'err');
+  bt.disabled = true;
+  try {
+    const pg = S.nv.pagamentos;
+    while (pg.length) { const { auto, ...p } = pg[0]; if (nvR(p.valor) > 0) await api(`/api/vendas/${id}/pagamentos`, { method: 'POST', body: { ...p, valor: nvR(p.valor), tipo: 'parcial' } }); S.nv.sim.total = nvR(S.nv.sim.total - nvR(p.valor)); pg.shift(); }
+    if (fechar) await api(`/api/vendas/${id}/confirmar`, { method: 'POST', body: {} });
+    nvNovo(); toast(fechar ? 'Pedido enviado.' : 'Pagamento combinado.', 'ok'); abrirPedido(id); carregar('vendas');
+  } catch (e) { toast(e.message, 'err'); bt.disabled = false; nvPintar('pag'); if (!S.nv.pagamentos.length) abrirPedido(id); }
 }
 async function acaoPedido(id, acao) {
   try { await api(`/api/vendas/${id}/${acao}`, { method: 'POST', body: {} }); toast('Feito.', 'ok'); abrirPedido(id); carregar('vendas'); } catch (e) { toast(e.message, 'err'); }

@@ -859,7 +859,9 @@ export async function listarProdutos(env, u, q = null) {
     env.DB.prepare(`SELECT * FROM catalogo_produtos WHERE ativo = 1 ORDER BY codigo ASC`).all(),
   ]);
 
-  const todos = (rowsRes.results || []).map((r) => enriquecerProduto(r, pricingMap));
+  // Busca do pedido (rapido=1): separa pelo texto antes de calcular preço e filtros de vitrine dos 1.500 produtos.
+  const linhasDb = q?.get('rapido') === '1' && busca ? (rowsRes.results || []).filter((r) => contemPalavras(`${Object.values(r).filter((x) => typeof x === 'string' && x.length < 200).join(' ')} balao`, busca)) : (rowsRes.results || []);
+  const todos = linhasDb.map((r) => enriquecerProduto(r, pricingMap));
 
   // Ordem de vitrine profissional: produtos visuais/temáticos e bubbles primeiro, látex liso agrupado por marca/cor
   const ORD_CAT = { bubble: 1, metalizado: 2, numero_letra: 3, kit_acessorio: 4, latex_liso: 5 };
