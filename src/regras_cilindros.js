@@ -279,7 +279,8 @@ export function calcularMatrizCapacidades(tipos, cilindros) {
       row.no_fornecedor++;
     } else if (est.localizacao === 'na_play') {
       const ehPlay = !c.propriedade || c.propriedade === 'play';
-      if (est.condicao_op === 'cheio' && (est.situacao_com === 'disponivel' || est.situacao_com === 'reservado')) {
+      // "Pronto" tem uma definição só no sistema: cheio, da Play, livre e com o teste hidrostático em dia.
+      if (est.condicao_op === 'cheio' && ehPlay && est.situacao_com === 'disponivel' && !(c.validade_teste && String(c.validade_teste).slice(0, 10) < hojeBR())) {
         row.cheios_disponiveis++;
         const volCh = c.gas_m3 != null && c.gas_m3 !== '' ? num(c.gas_m3) : row.m3;
         row.m3_disponivel = round2(row.m3_disponivel + volCh);

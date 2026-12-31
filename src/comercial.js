@@ -321,22 +321,26 @@ export async function indicadores(env, u, q = new URLSearchParams()) {
     WHERE v.status_comercial = 'confirmado' AND i.status = 'ativo' AND date(COALESCE(v.confirmado_em, v.criado_em),'-3 hours') >= ? AND (? IS NULL OR c.vendedor_id = ?) GROUP BY 1, 2`).bind(d90, alvo, alvo).all()).results || [];
   const frentes = (await env.DB.prepare(`
     SELECT CASE WHEN i.tipo = 'balao_cheio' OR i.flex_categoria = 'arranjo' OR i.tipo = 'personalizacao' THEN 'Presentes e balões cheios' WHEN i.tipo IN ('decoracao','montagem') THEN 'Decorações e eventos' WHEN i.tipo = 'gas' THEN 'Gás em cilindros' WHEN i.tipo = 'produto' THEN 'Balões vazios e acessórios' ELSE 'Entrega e serviços' END frente,
-      SUM(i.total) valor, SUM(i.custo_previsto) custo, COUNT(DISTINCT v.id) pedidos FROM venda_itens i JOIN vendas v ON v.id = i.venda_id JOIN clientes c ON c.id = v.cliente_id
+      SUM(i.total) valor, SUM(i.custo_previsto) custo, SUM(CASE WHEN COALESCE(i.custo_previsto,0) <= 0 AND i.total > 0 AND i.tipo NOT IN ('entrega','servico','montagem') THEN 1 ELSE 0 END) sem_custo, COUNT(DISTINCT v.id) pedidos FROM venda_itens i JOIN vendas v ON v.id = i.venda_id JOIN clientes c ON c.id = v.cliente_id
     WHERE v.status_comercial = 'confirmado' AND i.status = 'ativo' AND substr(date(COALESCE(v.confirmado_em, v.criado_em),'-3 hours'),1,7) = ? AND (? IS NULL OR c.vendedor_id = ?) GROUP BY 1 ORDER BY 2 DESC`).bind(mes, alvo, alvo).all()).results || [];
   const mix = {}, porCliente = new Map();
   for (const m of mixRows) { mix[m.cat] = round2((mix[m.cat] || 0) + m.s); (porCliente.get(m.cliente_id) || porCliente.set(m.cliente_id, new Set()).get(m.cliente_id)).add(m.cat); }
   const pro = rows.filter((r) => r.tipo !== 'consumidor');
   const eram = pro.filter((r) => r.ant90 > 0), sumiram = eram.filter((r) => !(r.s90 > 0));
   const soma90 = round2(rows.reduce((s, r) => s + r.s90, 0)), ativos = rows.filter((r) => r.s90 > 0);
+  // Item sem custo cadastrado não entra como margem de 100%: a margem fica em aberto até o custo existir.
+  const semCusto = new Set(((await env.DB.prepare(`SELECT DISTINCT v.cliente_id id FROM venda_itens i JOIN vendas v ON v.id = i.venda_id WHERE v.status_comercial = 'confirmado' AND i.status = 'ativo' AND i.total > 0 AND COALESCE(i.custo_previsto,0) <= 0 AND i.tipo NOT IN ('entrega','servico','montagem') AND date(COALESCE(v.confirmado_em, v.criado_em),'-3 hours') >= ?`).bind(d90).all()).results || []).map((x) => x.id));
+  // Quem começou há menos de 90 dias tem a média pelos meses que já comprou, não dividida por três.
+  const meses = (r) => Math.min(3, Math.max(1, (Date.parse(hoje) - Date.parse(r.primeira)) / 864e5 / 30));
   let acum = 0;
   const abc = [...ativos].sort((a, b) => b.s90 - a.s90).map((r) => {
     const antes = soma90 ? acum / soma90 : 0; acum += r.s90;
-    return { id: r.id, nome: r.nome, tipo: r.tipo, classe: antes < 0.8 ? 'A' : antes < 0.95 ? 'B' : 'C', compra_mensal: round2(r.s90 / 3), pedidos: r.pedidos90, variacao_pct: r.ant90 > 0 ? round2((r.s90 / r.ant90 - 1) * 100) : null,
-      margem_pct: pode(u, 'ver_custos') && r.s90 > 0 ? round2((1 - r.custo90 / r.s90) * 100) : undefined, so_gas: (porCliente.get(r.id)?.size === 1 && porCliente.get(r.id).has('gas')) || false };
+    return { id: r.id, nome: r.nome, tipo: r.tipo, classe: antes < 0.8 ? 'A' : antes < 0.95 ? 'B' : 'C', compra_mensal: round2(r.s90 / meses(r)), pedidos: r.pedidos90, variacao_pct: r.ant90 > 0 ? round2((r.s90 / r.ant90 - 1) * 100) : null,
+      margem_pct: !pode(u, 'ver_custos') ? undefined : !(r.s90 > 0) || semCusto.has(r.id) ? null : round2((1 - r.custo90 / r.s90) * 100), so_gas: (porCliente.get(r.id)?.size === 1 && porCliente.get(r.id).has('gas')) || false };
   });
   return {
-    frentes: frentes.map((f) => ({ frente: f.frente, valor: round2(f.valor), pedidos: f.pedidos, ...(pode(u, 'ver_custos') ? { margem_pct: f.valor > 0 ? round2((1 - f.custo / f.valor) * 100) : null } : {}) })),
-    base_ativa: ativos.length, positivados_mes: rows.filter((r) => r.no_mes > 0).length, compra_media_mensal: ativos.length ? round2(soma90 / 3 / ativos.length) : 0,
+    frentes: frentes.map((f) => ({ frente: f.frente, valor: round2(f.valor), pedidos: f.pedidos, ...(pode(u, 'ver_custos') ? { margem_pct: f.valor > 0 && !f.sem_custo ? round2((1 - f.custo / f.valor) * 100) : null, sem_custo: f.sem_custo } : {}) })),
+    base_ativa: ativos.length, positivados_mes: rows.filter((r) => r.no_mes > 0).length, compra_media_mensal: ativos.length ? round2(ativos.reduce((s, r) => s + r.s90 / meses(r), 0) / ativos.length) : 0,
     ticket_medio: round2(soma90 / Math.max(1, rows.reduce((s, r) => s + r.pedidos90, 0))), perda_pct: eram.length ? round2(sumiram.length / eram.length * 100) : null, perdidos: sumiram.map((r) => ({ id: r.id, nome: r.nome, ultima: r.ultima, comprava_mes: round2(r.ant90 / 3) })).sort((a, b) => b.comprava_mes - a.comprava_mes).slice(0, 50),
     novos_recorrentes: pro.filter((r) => r.primeira >= d90 && r.pedidos90 >= 2).length, em_queda: abc.filter((c) => c.variacao_pct != null && c.variacao_pct <= -30).length,
     mix: Object.entries(mix).map(([k, v]) => ({ categoria: k, nome: CATEGORIAS_FLEX[k] || k, valor: v, pct: soma90 ? round2(v / soma90 * 100) : 0 })).sort((a, b) => b.valor - a.valor),

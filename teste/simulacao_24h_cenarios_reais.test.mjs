@@ -330,17 +330,9 @@ test('Simulação 24h — Auditoria completa de UI & Botões em todos os 7 perfi
   assert.ok(!expHtml.includes('+ Gerar OS troca') && !expHtml.includes('+ Gerar OS coleta'), 'Expedição NÃO pode ter botões de criar OS/troca');
   assert.ok(expHtml.includes('Filha voltando do exterior'), 'Expedição deve exibir o Briefing da Experiência');
 
-  // 2) Montar Orçamento tem Briefing da Experiência + Sugestões do Consultor!
-  vm.runInContext(`S.aba = 'producao'; S.prodSub = 'orcamento'; render();`, ctx);
-  const orcHtml = els.get('root').innerHTML;
-  assert.ok(orcHtml.includes('Briefing da Experiência do Cliente'), 'Montar Orçamento deve ter campo de Briefing da Experiência');
-  assert.ok(orcHtml.includes('Sugestões do Consultor'), 'Montar Orçamento deve oferecer sugestões inteligentes de mix/upsell');
-
-  // 3) Gestão: Saúde & Balanço (Resumo do Negócio) + Operação & Prazos + Equipe & Regras
+  // 2) Gestão: um balanço só; o resumo antigo, que repetia números da Central executiva, saiu em 31/12/2026
   vm.runInContext(`S.aba = 'gestao'; S.cfgSub = 'indicadores'; S.indTab = 'resumo'; render();`, ctx);
-  const gesRes = els.get('root').innerHTML;
-  assert.ok(gesRes.includes('Balão Cheio &amp; Vendas') || gesRes.includes('Balão Cheio & Vendas'));
-  assert.ok(gesRes.includes('Mix de Expedição'));
+  assert.ok(!els.get('root').innerHTML.includes('Resumo do Negócio'));
 
   vm.runInContext(`S.aba = 'gestao'; S.cfgSub = 'tma'; render();`, ctx);
   const gesTma = els.get('root').innerHTML;

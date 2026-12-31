@@ -1133,6 +1133,15 @@ export async function centralHoje(env, u, q = null, opc = {}) {
         dias: 0, valor_reais: 0, acao: 'abrir_fila', acao_label: 'Abrir fila', ref: { tarefa_id: t.id },
       });
     }
+    // O que está liberado na fila para hoje também aparece no Hoje: a pessoa não precisa conferir duas telas.
+    for (const t of await todos(`SELECT t.id, t.setor, t.titulo, t.prazo, t.responsavel_funcao, c.nome cliente_nome FROM tarefas t LEFT JOIN vendas v ON v.id = t.venda_id LEFT JOIN clientes c ON c.id = v.cliente_id
+        WHERE t.status IN ('pendente','em_andamento','pausada') AND substr(COALESCE(t.prazo, ?),1,10) <= ? AND (t.setor IN ('separacao','estoque','contrato','financeiro') OR (t.setor = 'expedicao' AND t.responsavel_funcao IN ('estoque','vendas'))) ORDER BY t.prazo, t.id LIMIT 60`, hoje, hoje)) {
+      const atrasada = t.prazo && String(t.prazo).slice(0, 10) < hoje;
+      addItem({
+        id: `fila-${t.id}`, nivel: atrasada ? 'agora' : 'hoje', tipo: 'tarefa_fila', dono_papel: t.setor === 'contrato' ? 'vendas' : t.setor === 'financeiro' ? 'coordenacao' : t.setor === 'expedicao' ? t.responsavel_funcao : 'estoque',
+        titulo: t.titulo, detalhe: `${t.cliente_nome || ''}${String(t.prazo || '').length > 10 ? ` · até ${String(t.prazo).slice(11, 16)}` : ''}`, dias: 0, valor_reais: 0, acao: 'abrir_fila', acao_label: 'Abrir fila', ref: { tarefa_id: t.id },
+      });
+    }
     const aprov = await env.DB.prepare(`SELECT COUNT(*) n, COALESCE(SUM(impacto_valor),0) v FROM aprovacoes WHERE status = 'pendente'`).first();
     if (Number(aprov?.n || 0) > 0) {
       addItem({

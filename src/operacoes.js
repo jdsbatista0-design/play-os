@@ -158,7 +158,7 @@ export async function registrarOperacao(env, u, b, opc = {}) {
   const hoje = b.data || hojeBR();
   const obs = limpo(b.obs);
   const ev = limpo(b.evidencia);
-  const tsNow = `${hoje} ${new Date().toISOString().slice(11, 19)}`;
+  const tsNow = new Date().toISOString().slice(0, 19).replace('T', ' '); // UTC, igual ao restante do banco
 
   // 1) ENTREGA PATRIMONIAL (Cliente -> Cilindro -> Contrato de Comodato/Locação -> Posse)
   if (tipo === 'entrega') {

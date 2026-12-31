@@ -222,3 +222,18 @@ test('cilindro sem localização: volta no balcão ou na entrega sem travar, e f
   assert.ok(p); assert.equal((await env.DB.prepare(`SELECT cliente_id FROM cilindros WHERE codigo = ?`).bind(cods[1]).first('cliente_id')), cli.id);
   assert.equal(await env.DB.prepare(`SELECT COUNT(*) n FROM auditoria WHERE acao = 'cilindro_identificado'`).first('n'), 2);
 });
+
+test('decoração montada no pedido: os balões formam o preço, a separação recebe a lista e não precisa de aprovação', async () => {
+  const { env, karen, alvaro, cli } = await base();
+  const cat = (await env.DB.prepare(`SELECT p.codigo, p.nome FROM catalogo_produtos p JOIN pricing_itens i ON i.codigo = p.pricing_codigo WHERE p.ativo = 1 AND p.esgotado = 0 AND i.preco_ar > 0 AND i.preco_gas > 0 LIMIT 2`).all()).results;
+  const novo = (k, referencia, config) => Vnd.criarVenda(env, karen, { cliente_id: cli.id, chave_idempotencia: k, itens: [{ tipo: 'decoracao', referencia, quantidade: 2, config }] });
+  const comp = [{ codigo_sku: cat[0].codigo, item: 'x', qtd: 10, modo: 'ar' }, { codigo_sku: cat[1].codigo, item: 'y', qtd: 3, modo: 'gas' }];
+  const v = await novo('m1', 'LIVRE', { nome: 'Arco da Lia', ambiente: 'Salão', itens: comp });
+  assert.equal(v.status_comercial, 'confirmado'); assert.ok(v.total > 0); assert.equal(v.itens[0].descricao, 'Arco da Lia · Salão');
+  assert.deepEqual(v.itens[0].ficha.itens.map((x) => [x.codigo_sku, x.qtd, x.modo]), comp.map((x) => [x.codigo_sku, x.qtd, x.modo]));
+  const f = (await Tar.listarFila(env, alvaro)).tarefas.find((t) => t.venda_id === v.id && t.setor === 'separacao');
+  assert.equal(f.detalhe.itens[0].ficha.itens.length, 2);
+  await assert.rejects(novo('m2', 'LIVRE', { itens: [{ codigo_sku: 'NADA', qtd: 1 }] }), /não encontrado no catálogo/);
+  await assert.rejects(novo('m3', 'LIVRE', {}), /preço combinado/);
+  const r = await Vnd.repetirVenda(env, karen, v.id); assert.equal(r.itens[0].config.itens.length, 2);
+});

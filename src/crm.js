@@ -247,7 +247,8 @@ export async function registrarAtividade(env, u, b = {}) {
 export async function rotina(env, u) {
   exigirCrm(u);
   const hoje = hojeBR();
-  const cart = await carteira(env, u, new URLSearchParams('minha=1&limite=500'));
+  // A vendedora vê os seus e os que ainda não têm vendedora; a gestão vê todos. Cliente sem dona não pode ficar esquecido.
+  const cart = await carteira(env, u, new URLSearchParams('limite=500'));
   const recompras = cart.clientes.filter((c) => c.situacao === 'hora_de_recomprar');
   const esfriando = cart.clientes.filter((c) => c.situacao === 'esfriando').slice(0, 20);
   const followups = (await env.DB.prepare(`SELECT o.*, c.nome cliente_nome FROM crm_oportunidades o LEFT JOIN clientes c ON c.id = o.cliente_id WHERE o.vendedor_id = ? AND o.etapa NOT IN ('ganha','perdida') AND date(o.proxima_acao_em) <= ? ORDER BY o.proxima_acao_em`).bind(u.id, hoje).all()).results || [];

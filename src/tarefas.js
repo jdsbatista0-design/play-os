@@ -76,7 +76,7 @@ function montar(u, t) {
 
 const SELECT_TAREFA = `
   SELECT t.*, v.numero venda_numero, v.cliente_id, v.entrega_modo, v.entrega_data, v.entrega_hora, v.entrega_janela,
-         v.entrega_endereco, v.status_comercial, c.nome cliente_nome, c.bairro cliente_bairro, ur.nome responsavel_nome
+         v.entrega_endereco, v.obs venda_obs, v.status_comercial, c.nome cliente_nome, c.bairro cliente_bairro, ur.nome responsavel_nome
   FROM tarefas t
   LEFT JOIN vendas v ON v.id = t.venda_id
   LEFT JOIN clientes c ON c.id = v.cliente_id

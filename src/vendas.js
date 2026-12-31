@@ -48,6 +48,8 @@ async function produtoPorCodigo(env, ctx, codigo) {
 }
 async function modeloPorCodigo(env, ctx, codigo) {
   const k = String(codigo || '').trim().toUpperCase();
+  // Arranjo criado na hora, sem modelo do catálogo: vale só para este pedido.
+  if (k === 'LIVRE') return { codigo: 'LIVRE', nome: 'Arranjo personalizado', categoria: 'arranjo', itens_json: '[]', preco_modo: 'composicao', personalizacao_valor: 0, minutos_montagem: 15, esgotado: 0 };
   if (!ctx.cacheMod.has(k)) ctx.cacheMod.set(k, await env.DB.prepare(`SELECT * FROM catalogo_modelos WHERE upper(codigo) = ? AND ativo = 1`).bind(k).first());
   return ctx.cacheMod.get(k);
 }
@@ -159,10 +161,14 @@ async function resolverItem(env, ctx, cliente, raw) {
     // Modelo-base: a vendedora pode alterar a composição só deste pedido; o cadastro do catálogo não muda.
     const prodMap = new Map();
     const itensBase = parse(row.itens_json, []);
-    const itensPedido = Array.isArray(config.itens) && config.itens.length ? config.itens : itensBase;
+    const compostos = (Array.isArray(config.itens) ? config.itens : []).slice(0, 60).map((x) => ({ codigo_sku: String(x?.codigo_sku || '').trim(), item: limpo(x?.item), qtd: Math.min(5000, Math.max(1, Math.round(num(x?.qtd) || 1))), modo: x?.modo === 'gas' ? 'gas' : 'ar' })).filter((x) => x.codigo_sku);
+    const itensPedido = compostos.length ? compostos : itensBase;
     for (const it of itensPedido) if (it.codigo_sku && !prodMap.has(String(it.codigo_sku))) prodMap.set(String(it.codigo_sku), await produtoPorCodigo(env, ctx, it.codigo_sku));
-    const virtual = { ...row, itens_json: JSON.stringify(itensPedido), preco_modo: Array.isArray(config.itens) && config.itens.length ? 'composicao' : row.preco_modo };
+    const virtual = { ...row, itens_json: JSON.stringify(itensPedido), preco_modo: compostos.length ? 'composicao' : row.preco_modo };
+    for (const x of compostos) { const p = prodMap.get(x.codigo_sku); if (!p) throw new Erro(400, `Balão ${x.codigo_sku} não encontrado no catálogo.`); if (Number(p.esgotado) === 1) throw new Erro(400, `${p.nome} está esgotado.`); }
     const m = calcularModelo(virtual, ctx.pricingMap, prodMap);
+    const semPrecoComp = compostos.length ? m.itens.filter((x) => !(x.preco_unit_venda > 0)) : [];
+    if (semPrecoComp.length) throw new Erro(400, `${semPrecoComp.map((x) => x.item).join(', ')}: sem preço ${semPrecoComp[0].modo === 'gas' ? 'com gás' : 'com ar'} no Pricing.`);
     // Modelo sem ficha nem preço de tabela: a vendedora informa o preço combinado e a gestão aprova.
     const semTabela = !(Number(m.preco_venda) > 0);
     const informado = semTabela ? round2(Math.max(0, num(raw.preco_informado || 0))) : 0;
@@ -176,7 +182,7 @@ async function resolverItem(env, ctx, cliente, raw) {
     custo = custo * (1 + perdaPct) + gasM3 * ctx.custoM3;
     return {
       ...base, referencia: m.codigo, natureza: 'misto', categoria_produto: row.categoria,
-      descricao: `${m.nome}${config.ambiente ? ` · ${config.ambiente}` : ''}`,
+      descricao: `${row.codigo === 'LIVRE' ? limpo(config.nome) || m.nome : m.nome}${config.ambiente ? ` · ${config.ambiente}` : ''}`,
       sem_tabela: semTabela,
       preco_tabela_unit: semTabela ? informado : precoDaTabela(ctx, cliente, Com.categoriaFlex('decoracao', row.categoria), Number(m.preco_venda)),
       custo_unit_previsto: round2(custo),
@@ -185,7 +191,7 @@ async function resolverItem(env, ctx, cliente, raw) {
         altura_m: m.altura_m, largura_m: m.largura_m, minutos_montagem: m.minutos_montagem,
         personalizacao_valor: m.personalizacao_valor, gas_m3: round2(gasM3 * 1000) / 1000, perda_pct: perdaPct * 100,
         itens: m.itens.map((it) => ({ item: it.item, codigo_sku: it.codigo_sku, qtd: it.qtd, modo: it.modo, tamanho: it.tamanho, pricing_codigo: it.pricing_codigo })),
-        alterado_no_pedido: Array.isArray(config.itens) && config.itens.length > 0,
+        alterado_no_pedido: compostos.length > 0,
         sem_ficha_tecnica: m.itens.length === 0, // só preço de tabela: custo previsto desconhecido
       },
     };

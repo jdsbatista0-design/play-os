@@ -88,6 +88,7 @@ button,[onclick]{cursor:pointer}
 .nv-item{padding:10px 0;border-bottom:1px solid var(--line)}
 .nv-item>.between{flex-wrap:nowrap}.nv-item>.between>b:first-child{flex:1 1 0;overflow-wrap:anywhere}.nv-tela .grid.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .nv-ctl{gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}.nv-ctl .input{padding:6px 8px}
+.nv-comp{background:var(--bg,#f8fafc);border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px}
 .nv-lista{max-height:340px;overflow-y:auto;margin-top:6px}.nv-ach{gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
 .nv-rod{grid-column:1/-1;position:sticky;bottom:0;z-index:20;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh-md);padding:10px 14px}
 @media (max-width:920px){.nv-ctl label[for^=nv-pr]{display:none}.nv-ctl .btn.ghost{padding:8px 6px}.nv-rod{bottom:calc(58px + env(safe-area-inset-bottom))}.nv-tela{grid-template-columns:minmax(0,1fr)}.nv-tela .cap-pills button{padding:8px 11px;font-size:13px}.nv-ctl .btn{padding:8px 10px}}
@@ -636,6 +637,9 @@ details.more[open] > summary{margin-bottom:10px;padding-bottom:8px;border-bottom
   .rota-seg button{padding:8px 11px;font-size:12.5px}
   .modal .dh{flex-wrap:wrap;gap:8px}
 }
+@media (max-width:700px){.cel thead{display:none}.cel,.cel tbody{display:block}.price-tbl.cel tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;padding:11px 0;border-bottom:1px solid var(--line)}
+.price-tbl.cel td{display:block;border:0;padding:0;text-align:left!important;font-size:14px;overflow-wrap:anywhere}.price-tbl.cel td:first-child{grid-column:1/-1}.price-tbl.cel td:last-child:not([data-l]){grid-column:1/-1}.price-tbl.cel td[data-l]:not(:first-child)::before{content:attr(data-l);display:block;font-size:11px;color:var(--muted)}}
+.fila-q{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(260px,1fr);gap:10px;overflow-x:auto;align-items:start}.fila-c{background:var(--bg,#f8fafc);border:1px solid var(--line);border-radius:12px;padding:10px;min-width:0}
 .price-tbl{width:100%;border-collapse:collapse;font-size:13px}
 .price-tbl th,.price-tbl td{padding:8px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
 .price-tbl th{font-size:11px;text-transform:uppercase;color:var(--muted);background:#f8fafc;position:sticky;top:0}
@@ -738,7 +742,7 @@ const S = {
   gBusca: '',
   cfgSub: 'indicadores', // 'pricing' | 'indicadores' | 'tma' | 'regras'
   cfgTab: 'equipe', // 'equipe' | 'geral' | 'auditoria'
-  indTab: 'resumo', // 'resumo' | 'balanco' | 'giro'
+  indTab: 'balanco', // 'resumo' | 'balanco' | 'giro'
   negocioResumo: null,
   cfgParams: null, cfgUsers: null, cfgPermMeta: null, cfgExcecoes: null, auditLista: [],
   // Catálogo Digital, Central de Pricing, Produção e Estúdio IA
@@ -752,7 +756,7 @@ const S = {
   catFontesData: null, catFontesEstilo: '', catFontesBusca: '', catFontesPreview: 'Parabéns Ana!', catFontesCor: '#0f172a',
   catSustData: null,
   catSelecoesData: null,
-  catExportSel: [], // itens marcados na Vitrine/Decorações para exportar catálogo sob medida ou levar para Produção → Montar Orçamento
+  catExportSel: [], // itens marcados na Vitrine/Decorações para exportar catálogo sob medida ou levar para o pedido
   cfgStudio: {
     passo: 1,
     formato: 'Buquê Flutuante de Loja',
@@ -816,7 +820,10 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const escJs = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r?\n/g, ' ').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 // Blindagem para objetos JSON dentro de atributos onclick='fn(...)' (zero aspas simples ou tags HTML cruas)
 const escJsonAttr = (obj) => JSON.stringify(obj).replace(/&/g, '&amp;').replace(/'/g, '\\u0027').replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
-const dataBR = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—');
+// O banco grava data e hora em UTC; a tela mostra o horário de Brasília. Data sem hora não muda.
+const isoLocal = (d) => { const t = String(d || ''); if (!/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}/.test(t)) return t; const x = new Date(t.replace(' ', 'T').slice(0, 19) + 'Z'); return Number.isNaN(x.getTime()) ? t : new Date(x.getTime() - 3 * 3600000).toISOString().slice(0, 19).replace('T', ' '); };
+const dataBR = (d) => (d ? isoLocal(d).slice(0, 10).split('-').reverse().join('/') : '—');
+const dataHoraBR = (d) => (d ? `${dataBR(d)}${isoLocal(d).length > 10 ? ' ' + isoLocal(d).slice(11, 16) : ''}` : '—');
 const numBR = (v, dec = 2) => (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
 const brl = (v) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const hojeIso = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
@@ -1074,9 +1081,10 @@ function ir(aba, sub = '') {
     if (S.eu?.gestao) { aba = 'gestao'; sub = 'pricing'; }
     else sub = 'produtos';
   }
-  if (aba === 'catalogo' && (sub === 'configurador' || sub === 'selecoes')) {
-    aba = 'producao';
-    sub = sub === 'configurador' ? 'orcamento' : 'orcamentos';
+  // Um caminho só para vender: orçamento e montagem de balão acontecem dentro do pedido.
+  if ((aba === 'producao' && ['orcamento', 'orcamentos'].includes(sub)) || (aba === 'catalogo' && ['configurador', 'selecoes'].includes(sub))) {
+    if (sub === 'orcamento' || sub === 'configurador') { if (!S.nv || S.nv.resultado) nvNovo(); sub = 'nova'; } else sub = 'pedidos';
+    aba = 'vendas';
   }
   S.aba = aba;
   S.sbAbertos[aba] = true;
@@ -1195,7 +1203,7 @@ async function aplicarHash() {
     else if (['clientes', 'contratos'].includes(r1)) S.cliSub = r1;
   }
   // Caminho reto por função: impede cada funcionário de cair em abas fora do seu trabalho
-  const padraoAba = isMot ? 'rotas' : (isSetorProd ? 'producao' : 'inicio');
+  const padraoAba = isMot ? 'rotas' : (isSetorProd ? 'fila' : 'inicio');
   if (r0 === 'vendas' && ['nova', 'pedidos', 'aprovacoes'].includes(r1)) S.vendSub = r1;
   // Pedido único e Minha fila: abertos a quem tem a permissão, em qualquer função.
   if ((aba === 'vendas' && (podePerm('vendas_criar') || podePerm('vendas_ver'))) || aba === 'fila' || (aba === 'estoque' && podePerm('estoque_materiais')) || (aba === 'comercial' && podePerm('crm'))) {
@@ -1205,10 +1213,10 @@ async function aplicarHash() {
   if (isMot) { aba = 'rotas'; S.modoMotorista = true; }
   else if (isPers) {
     if (aba === 'catalogo') S.catSub = 'fontes';
-    else { aba = 'producao'; S.prodSetor = 'personalizacao'; }
+    else { aba = aba === 'producao' ? aba : 'fila'; S.prodSetor = 'personalizacao'; }
   } else if (isMont) {
     if (aba === 'catalogo') S.catSub = 'modelos';
-    else { aba = 'producao'; S.prodSetor = 'montagem'; }
+    else { aba = aba === 'producao' ? aba : 'fila'; S.prodSetor = 'montagem'; }
   } else if (isVendas) {
     if (!['inicio', 'catalogo', 'producao', 'clientes'].includes(aba)) aba = 'inicio';
   } else {
@@ -1364,13 +1372,14 @@ function nvAchados() {
   const serv = (S.nvServicos || []).filter((x) => t && bate(`${x.nome} ${x.codigo} ${x.codigo.startsWith('TX-') ? 'entrega taxa frete' : 'servico'}`)).slice(0, 8);
   const fichas = gas.length ? `<div class="small" style="margin-top:8px">Gás hélio</div><div class="cap-pills" style="margin:4px 0 0">${gas.map((x) => `<button onclick="nvAddGas('${escJs(x.codigo)}')">${esc(x.nome || x.codigo)} · ${String(x.m3).replace('.', ',')} m³</button>`).join('')}</div>` : '';
   if (!t) return fichas;
+  const livre = bate('arranjo personalizado decoracao montar buque') ? 1 : 0;
   const linha = (tit, sub, botoes) => `<div class="between nv-ach"><div style="min-width:0">${tit}<div class="small">${sub}</div></div><div class="row" style="gap:4px;flex-wrap:wrap;justify-content:flex-end">${botoes}</div></div>`;
   const b = (idx, m, txt) => `<button class="btn xs pri" onclick="nvAddProduto(${idx},'${m}')">${txt}</button>`;
   const prods = nv.achados.map((p, i) => p._decor
     ? linha(`<b class="mono">${esc(p.codigo)}</b> ${esc(p.titulo)}`, `Decoração${p.subtitulo ? ' · ' + esc(p.subtitulo) : ''}`, `<button class="btn xs pri" onclick="nvAddDecor(${i})">+ Decoração</button>`)
     : linha(`<b class="mono">${esc(p.codigo)}</b> ${esc(p.nome)}`, `${p.saldo != null ? `<b style="color:${p.saldo > 0 ? 'var(--ok)' : 'var(--err)'}">estoque ${p.saldo}</b>` : ''}${p.esgotado ? ' · <b style="color:var(--err)">esgotado</b>' : ''}${p.preco_especial ? ` · especial ${brl(p.preco_especial)}` : ''}`,
       `${p.pacote_qtd ? b(i, 'pct', `Pacote ${p.pacote_qtd}`) : ''}${p.preco_vazio || p.pacote_qtd ? b(i, 'un', p.preco_vazio ? `${p.da_lista ? 'Unidade' : 'Vazio'} ${brl(p.preco_vazio)}` : 'Unidade') : ''}${p.preco_ar ? b(i, 'ar', `Com ar ${brl(p.preco_ar)}`) : ''}${p.preco_gas ? b(i, 'gas', `Com gás ${brl(p.preco_gas)}`) : ''}`)).join('');
-  return `${fichas}<div class="nv-lista">${serv.map((x) => linha(esc(x.nome), x.preco_ar ? brl(x.preco_ar) : 'Serviço', `<button class="btn xs pri" onclick="nvAddServico('${escJs(x.codigo)}')">+ Adicionar</button>`)).join('')}${prods}${nv.buscando ? '<div class="small" style="padding:8px 0">Buscando…</div>' : (!prods && !serv.length && !gas.length && t.length > 1 ? '<div class="small" style="padding:8px 0">Nada encontrado.</div>' : '')}</div>`;
+  return `${fichas}<div class="nv-lista">${livre ? linha('Arranjo personalizado', 'Montar com os balões do catálogo, sem modelo', `<button class="btn xs pri" onclick="nvAddArranjo()">+ Montar</button>`) : ''}${serv.map((x) => linha(esc(x.nome), x.preco_ar ? brl(x.preco_ar) : 'Serviço', `<button class="btn xs pri" onclick="nvAddServico('${escJs(x.codigo)}')">+ Adicionar</button>`)).join('')}${prods}${nv.buscando ? '<div class="small" style="padding:8px 0">Buscando…</div>' : (!prods && !serv.length && !gas.length && t.length > 1 ? '<div class="small" style="padding:8px 0">Nada encontrado.</div>' : '')}</div>`;
 }
 let _nvTmr = null, _nvSimTmr = null;
 function nvDigitar(v) {
@@ -1412,6 +1421,7 @@ function nvAddProduto(idx, m) {
   if (m === 'ar' || m === 'gas') nvPor({ tipo: 'balao_cheio', referencia: p.codigo, enchimento: m, _desc: `${p.nome} cheio com ${m === 'ar' ? 'ar' : 'gás'}` });
   else nvPor({ tipo: 'produto', referencia: p.codigo, unidade: m === 'pct' ? undefined : 'un', _desc: `${p.nome}${m === 'pct' ? ' (pacote)' : ''}` });
 }
+function nvAddArranjo() { S.nv.itens.push({ tipo: 'decoracao', referencia: 'LIVRE', quantidade: 1, _det: true, _desc: 'Arranjo personalizado' }); nvPintar('itens', 'ent'); nvCalcular(); }
 function nvAddDecor(idx) { const d = S.nv.achados[idx]; if (d) nvPor({ tipo: 'decoracao', referencia: d.codigo, _det: true, _desc: `${d.codigo} · ${d.titulo}` }); }
 function nvAddServico(cod) {
   const s = (S.nvServicos || []).find((x) => x.codigo === cod);
@@ -1432,11 +1442,49 @@ function nvItens() {
         ${i.tipo === 'gas' ? `<select class="input" id="nv-g-${n}" aria-label="Como o cliente leva" style="width:auto;max-width:100%" onchange="nvModal(${n},this.value)">${[['comodato-padrao', `Comodato ${curto} dias`], ['comodato-longo', `Comodato ${longo} dias`], ['troca_livre', 'Troca livre'], ['traz_enche', 'Cliente traz o casco'], ['uso_no_local', 'Uso no local']].map(([k, l]) => `<option value="${k}" ${(i.modalidade_gas === 'comodato' ? op : i.modalidade_gas) === k ? 'selected' : ''}>${l}</option>`).join('')}</select>` : ''}
         ${s ? `<label class="small" for="nv-pr-${n}">Preço</label><input class="input" id="nv-pr-${n}" style="width:92px" type="number" inputmode="decimal" min="0" step="0.01" value="${nvPrecoNegociado(s, n).toFixed(2)}" onchange="nvNegociar(${n},this.value,${s.preco_tabela_unit})">` : ''}
         <span style="flex:1"></span>${det ? `<button class="btn xs ghost" onclick="S.nv.itens[${n}]._det=!S.nv.itens[${n}]._det;nvPintar('itens')">Detalhes</button>` : ''}<button class="btn xs ghost" onclick="S.nv.itens.splice(${n},1);nvPintar('itens','ent');nvCalcular()">Tirar</button></div>
-      ${s ? `<div class="small">${i.tipo === 'gas' && i.modalidade_gas === 'comodato' ? 'Venda do gás; cilindro emprestado, sem cobrança no prazo · ' : ''}${s.sem_tabela ? (s.preco_tabela_unit > 0 ? 'Sem preço de tabela: a gestão confirma o valor combinado' : '<b style="color:var(--err)">Sem preço de tabela. Informe o preço combinado.</b>') : `Tabela ${brl(s.preco_tabela_unit)}`}${s.flex_min_unit != null ? ` · mínimo ${brl(s.flex_min_unit)}` : ''}${s.flex ? ` · FLEX <b style="color:${s.flex > 0 ? 'var(--ok)' : 'var(--err)'}">${s.flex > 0 ? '+' : ''}${brl(s.flex)}</b>` : ''}</div>` : ''}
+      ${s ? `<div class="small">${i.tipo === 'gas' && i.modalidade_gas === 'comodato' ? 'Venda do gás; cilindro emprestado, sem cobrança no prazo · ' : ''}${s.sem_tabela ? (s.preco_tabela_unit > 0 ? 'Sem preço de tabela: a gestão confirma o valor combinado' : '<b style="color:var(--err)">Sem preço de tabela. Inclua os balões para calcular, ou informe o preço combinado.</b>') : `Tabela ${brl(s.preco_tabela_unit)}`}${s.flex_min_unit != null ? ` · mínimo ${brl(s.flex_min_unit)}` : ''}${s.flex ? ` · FLEX <b style="color:${s.flex > 0 ? 'var(--ok)' : 'var(--err)'}">${s.flex > 0 ? '+' : ''}${brl(s.flex)}</b>` : ''}</div>` : ''}
       ${nvBloqueio(i) ? `<div class="small" style="color:var(--err);font-weight:600">${esc(nvBloqueio(i))}</div>` : ''}
       ${s && s.desconto_solicitado > s.desconto ? '<div class="small" style="color:var(--warn);font-weight:600">Desconto aguardando aprovação da gestão</div>' : ''}
-      ${det && i._det ? `<div class="grid g2" style="gap:8px;margin-top:6px">${campo('texto', 'Texto / nome')}${campo('fonte', 'Fonte', 'nº da fonte')}${campo('cor', 'Cores')}${campo('obs', 'Observação para a montagem')}</div>` : ''}</div>`;
+      ${det && i._det ? nvComposicao(i, n) : ''}${det && i._det ? `<div class="grid g2" style="gap:8px;margin-top:6px">${campo('texto', 'Texto / nome')}${campo('fonte', 'Fonte', 'nº da fonte')}${campo('cor', 'Cores')}${i.tipo === 'decoracao' ? campo('ambiente', 'Ambiente', 'Ex.: salão de festa') : ''}${campo('obs', 'Observação para a montagem')}</div>` : ''}</div>`;
   }).join('')}</div>`;
+}
+// Composição da decoração: os balões do catálogo formam o preço e viram a lista de separação do Álvaro.
+function nvComposicao(i, n) {
+  if (i.tipo !== 'decoracao') return '';
+  const c = i.config?.itens || [], ach = i._achados || [];
+  return `<div class="nv-comp"><b class="small">Balões desta decoração</b>
+    ${i.referencia === 'LIVRE' ? `<input class="input" id="nv-c-${n}-nome" style="margin-top:4px;padding:6px 8px" value="${esc(i.config?.nome || '')}" placeholder="Nome do arranjo" oninput="nvCfg(${n},'nome',this.value)">` : ''}
+    ${c.map((x, k) => `<div class="row nv-ctl"><input class="input" id="nv-cq-${n}-${k}" aria-label="Quantidade" style="width:62px" type="number" inputmode="numeric" min="1" value="${x.qtd}" onchange="nvComp(${n},${k},'qtd',this.value)"><span class="small" style="flex:1 1 120px;min-width:0">${esc(x.item)}</span>
+      <select class="input" id="nv-cm-${n}-${k}" aria-label="Enchimento" style="width:auto" onchange="nvComp(${n},${k},'modo',this.value)"><option value="ar" ${x.modo !== 'gas' ? 'selected' : ''}>Ar</option><option value="gas" ${x.modo === 'gas' ? 'selected' : ''}>Gás</option></select><button class="btn xs ghost" onclick="nvComp(${n},${k},'tirar')">Tirar</button></div>`).join('')}
+    <input class="input" id="nv-cb-${n}" style="margin-top:6px;padding:6px 8px" autocomplete="off" placeholder="Incluir balão: nome, cor ou código" value="${esc(i._busca || '')}" oninput="nvCompBuscar(${n},this.value)">
+    ${ach.map((p, k) => `<div class="between nv-ach"><span class="small" style="min-width:0"><b class="mono">${esc(p.codigo)}</b> ${esc(p.nome)}${p.tamanho ? ` · ${esc(p.tamanho)}` : ''}</span><button class="btn xs" onclick="nvCompAdd(${n},${k})">Incluir</button></div>`).join('')}</div>`;
+}
+function nvComp(n, k, campo, v) {
+  const it = S.nv.itens[n], l = [...(it.config?.itens || [])];
+  if (campo === 'tirar') l.splice(k, 1); else l[k] = { ...l[k], [campo]: campo === 'qtd' ? Math.max(1, parseInt(v, 10) || 1) : v };
+  it.config = { ...(it.config || {}), itens: l }; if (!l.length) delete it.config.itens;
+  nvLimpaPreco(it); nvCalcular(); setTimeout(() => nvPintar('itens'), 0); // depois que o cursor chegar ao próximo campo
+}
+function nvLimpaPreco(it) { for (const k of ['desconto_pct', 'acrescimo_pct', '_preco', 'preco_informado']) delete it[k]; }
+let _nvCompTmr = null;
+function nvCompBuscar(n, v) {
+  const it = S.nv.itens[n]; it._busca = v; clearTimeout(_nvCompTmr);
+  if (v.trim().length < 2) { if (it._achados?.length) { it._achados = []; nvPintar('itens'); } return; }
+  _nvCompTmr = setTimeout(async () => {
+    try { const r = await api('/api/catalogo/produtos?limit=8&rapido=1&q=' + encodeURIComponent(v.trim())); if (it._busca !== v) return; it._achados = (r.itens || []).filter((p) => !p.esgotado && p.categoria !== 'acessorio'); nvPintar('itens'); } catch (e) { toast(e.message, 'err'); }
+  }, 300);
+}
+function nvCompAdd(n, k) {
+  const it = S.nv.itens[n], p = it._achados[k], l = [...(it.config?.itens || [])], ja = l.find((x) => x.codigo_sku === p.codigo);
+  if (ja) ja.qtd += 1; else l.push({ codigo_sku: p.codigo, item: p.nome, qtd: 1, modo: p.preco_ar || !p.preco_gas ? 'ar' : 'gas' });
+  it.config = { ...(it.config || {}), itens: l }; it._busca = ''; it._achados = []; nvLimpaPreco(it);
+  const el = document.getElementById('nv-cb-' + n); if (el) el.value = '';
+  nvPintar('itens'); nvCalcular();
+}
+// Do catálogo para o pedido em andamento, sem apagar o que já foi lançado.
+function levarParaPedido(itens) {
+  if (!S.nv || S.nv.resultado) nvNovo();
+  S.nv.itens.push(...itens); fecharModal(); ir('vendas', 'nova'); nvCalcular();
 }
 function nvCfg(n, k, v) { const it = S.nv.itens[n]; it.config = { ...(it.config || {}), [k]: v }; }
 function nvQtd(n, v) { S.nv.itens[n].quantidade = Math.max(1, parseInt(v, 10) || 1); nvCalcular(); }
@@ -1445,7 +1493,7 @@ function nvModal(n, v) {
   it.modalidade_gas = m; if (m === 'comodato') it.prazo = pz; else delete it.prazo;
   nvPintar('itens', 'ent'); nvCalcular();
 }
-function nvItensPayload() { return S.nv.itens.map(({ _desc, _preco, _det, preco_unit, total, ...i }) => i); }
+function nvItensPayload() { return S.nv.itens.map(({ _desc, _preco, _det, _busca, _achados, preco_unit, total, ...i }) => i); }
 function nvCalcular() { clearTimeout(_nvSimTmr); S.nv.calculando = true; nvPintar('rod'); _nvSimTmr = setTimeout(nvSimular, 200); }
 async function nvSimular() {
   const nv = S.nv, vez = nv.vez = (nv.vez || 0) + 1;
@@ -1502,7 +1550,7 @@ function nvPagCampo(n, k, v) {
   const p = S.nv.pagamentos[n]; p[k] = v;
   if (k === 'valor') { p.auto = false; nvAjustarPagamento(); }
   if (k === 'forma') { if (!NV_PRAZO.includes(v) && v !== 'cartao_credito') p.parcelas = 1; if (NV_PRAZO.includes(v) && !p.vencimento) p.vencimento = nvMaisDias(28); if (!NV_PRAZO.includes(v)) p.vencimento = ''; }
-  nvPintar('pag', 'rod');
+  setTimeout(() => nvPintar('pag', 'rod'), 0);
 }
 function nvParcelas(p) {
   const n = Number(p.parcelas) || 1, v = nvR(p.valor); if (n < 2 || !v) return '';
@@ -1585,7 +1633,7 @@ function telaListaPedidos() {
   return `<div class="card"><div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">
       ${[['', 'Todos'], ['abertos', 'Em andamento'], ['orcamentos', 'Orçamentos'], ['a_receber', 'A receber'], ['nota', 'Sem nota fiscal']].map(([k, l]) => `<button class="btn xs ${f === k ? 'pri' : 'ghost'}" onclick="S.vendFiltro='${k}';carregar('vendas')">${l}</button>`).join('')}
       <input class="input" style="max-width:220px;padding:5px 8px" placeholder="Nº, cliente, telefone" value="${esc(S.vendBusca || '')}" onkeydown="if(event.key==='Enter'){S.vendBusca=this.value;carregar('vendas')}"></div>
-    ${d.itens.length ? `<table class="price-tbl" style="width:100%"><thead><tr><th>Pedido</th><th>Cliente</th><th>Entrega</th><th>Situação</th><th style="text-align:right">Total</th></tr></thead><tbody>
+    ${d.itens.length ? `<table class="price-tbl cel" style="width:100%"><thead><tr><th>Pedido</th><th>Cliente</th><th>Entrega</th><th>Situação</th><th style="text-align:right">Total</th></tr></thead><tbody>
       ${d.itens.map((v) => `<tr style="cursor:pointer" onclick="abrirPedido(${v.id})"><td class="mono"><b>${esc(v.numero)}</b></td><td>${esc(v.cliente_nome)}</td><td>${dataBR(v.entrega_data)}${v.entrega_hora ? ' ' + esc(v.entrega_hora) : ''}</td><td>${esc(v.resumo)}</td><td style="text-align:right">${brl(v.total)}</td></tr>`).join('')}
     </tbody></table>` : '<div class="small">Nenhum pedido ainda.</div>'}</div>`;
 }
@@ -1609,13 +1657,25 @@ async function abrirPedido(id) {
       ${v.status_comercial === 'confirmado' && falta > 0.005 ? `<div class="between" style="margin-top:10px;gap:8px"><b class="small" style="color:var(--warn)">Falta combinar ${brl(falta)}</b>${podePerm('vendas_criar') ? `<button class="btn xs" onclick="combinarPagamento(${v.id},false)">Combinar pagamento</button>` : ''}</div>` : ''}
       ${v.pagamentos.length ? `<div style="margin-top:10px"><b>Pagamentos</b>${v.pagamentos.map((p) => `<div class="between small" style="padding:3px 0">${esc(NV_FORMAS[p.forma] || p.forma)}${p.parcela ? ` ${esc(p.parcela)}` : p.parcelas > 1 ? ` ${p.parcelas}x` : ''} · ${brl(p.valor)}${p.vencimento ? ` · vence ${dataBR(p.vencimento)}` : ''} · <b>${esc(p.status)}</b>${podeConf && p.status === 'previsto' ? `<button class="btn xs" onclick="confirmarPagamentoVenda(${p.id},${v.id})">Confirmar recebimento</button>` : ''}${p.status === 'previsto' && podePerm('vendas_criar') ? `<button class="btn xs ghost" onclick="modalTrocarPagamento(${p.id},${v.id},'${p.forma}','${p.vencimento || ''}')">Alterar</button>` : ''}</div>`).join('')}</div>` : ''}
       ${v.tarefas.length ? `<div style="margin-top:10px"><b>Andamento</b>${v.tarefas.map((t) => `<div class="small" style="padding:2px 0">${esc(SETOR_LBL[t.setor] || t.setor)} · <span class="badge ${TAREFA_ST[t.status]?.[1] || ''}">${TAREFA_ST[t.status]?.[0] || t.status}</span>${t.aguardando_motivo ? ` · ${esc(t.aguardando_motivo)}` : ''}${t.responsavel_nome ? ` · ${esc(t.responsavel_nome)}` : ''}</div>`).join('')}</div>` : ''}
-      <details style="margin-top:10px"><summary class="small">Linha do tempo (${v.eventos.length})</summary>${v.eventos.map((e) => `<div class="small" style="padding:2px 0">${esc(String(e.em).slice(0, 16))} · ${esc(e.usuario_nome || 'sistema')} · ${esc(e.acao)}${e.para ? ` → ${esc(e.para)}` : ''}${e.detalhe ? ` · ${esc(e.detalhe)}` : ''}</div>`).join('')}</details>
+      <details style="margin-top:10px"><summary class="small">Linha do tempo (${v.eventos.length})</summary>${v.eventos.map((e) => `<div class="small" style="padding:2px 0">${esc(dataHoraBR(e.em))} · ${esc(e.usuario_nome || 'sistema')} · ${esc(e.acao)}${e.para ? ` → ${esc(e.para)}` : ''}${e.detalhe ? ` · ${esc(e.detalhe)}` : ''}</div>`).join('')}</details>
       <div class="row" style="gap:6px;margin-top:12px;flex-wrap:wrap">
         ${v.aguarda_aprovacao ? (podePerm('aprovar') ? v.aprovacoes.filter((a) => ['pendente', 'esclarecimento'].includes(a.status)).map((a) => `<div style="flex-basis:100%"><div class="small">${esc(a.motivo)}</div><button class="btn sm pri" onclick="aprovarNoPedido(${a.id},${v.id})">Aprovar</button></div>`).join('') : '') : v.status_comercial !== 'confirmado' && !['cancelado', 'perdido'].includes(v.status_comercial) && podePerm('vendas_criar') ? `<button class="btn sm pri" onclick="${falta > 0.005 ? `combinarPagamento(${v.id},true)` : `acaoPedido(${v.id},'confirmar')`}">Fechar pedido</button>` : ''}
+        ${podePerm('vendas_criar') && !['cancelado', 'perdido'].includes(v.status_comercial) && !v.aguarda_aprovacao ? `<button class="btn sm" onclick="enviarPedidoCliente(${v.id})">Enviar ao cliente</button>` : ''}
         ${podePerm('vendas_criar') ? `<button class="btn sm" onclick="fecharModal();abrirPedidoNovo({cliente_id:${v.cliente_id}}).then(()=>nvRepetir(${v.id}))">Repetir pedido</button>` : ''}
         ${!['cancelado', 'perdido'].includes(v.status_comercial) && podePerm('vendas_criar') ? `<button class="btn sm ghost err" onclick="cancelarPedido(${v.id})">Cancelar</button>` : ''}
       </div>
     </div>`, { wide: true });
+}
+// Texto pronto para o WhatsApp do cliente: itens, total, entrega e pagamento combinado.
+async function enviarPedidoCliente(id) {
+  let v; try { v = await api('/api/vendas/' + id); } catch (e) { return toast(e.message, 'err'); }
+  const orc = v.status_comercial !== 'confirmado', pg = v.pagamentos.filter((p) => ['previsto', 'confirmado'].includes(p.status));
+  const txt = [`Olá, ${v.cliente_nome}! Segue ${orc ? 'o orçamento' : 'o resumo do pedido'} da Play Balão (${v.numero}):`, '',
+    ...v.itens.filter((i) => i.status !== 'cancelado').map((i) => `• ${i.quantidade}x ${i.descricao}${i.config?.texto ? ` ("${i.config.texto}")` : ''}: ${brl(i.total)}`), '', `Total: ${brl(v.total)}`,
+    ...(pg.length ? [`Pagamento: ${pg.map((p) => `${NV_FORMAS[p.forma] || p.forma}${p.parcela ? ` ${p.parcela}` : p.parcelas > 1 ? ` ${p.parcelas}x` : ''} ${brl(p.valor)}${p.vencimento ? ` (${dataBR(p.vencimento)})` : ''}`).join(' + ')}`] : []),
+    ...(v.entrega_data ? [`${NV_MODOS[v.entrega_modo] || 'Entrega'}: ${dataBR(v.entrega_data)}${v.entrega_hora ? ` às ${v.entrega_hora}` : ''}`] : []),
+    ...(orc && v.validade_orcamento ? [`Válido até ${dataBR(v.validade_orcamento)}`] : [])].join('\n');
+  abrirWhatsApp(v.cliente_whatsapp || v.cliente_telefone || '', txt, v.cliente_nome);
 }
 async function aprovarNoPedido(aid, vid) {
   try { await api(`/api/aprovacoes/${aid}/decidir`, { method: 'POST', body: { decisao: 'aprovar' } }); toast('Aprovado.', 'ok'); await abrirPedido(vid); carregar('vendas'); } catch (e) { toast(e.message, 'err'); }
@@ -1697,15 +1757,17 @@ function telaMinhaFila() {
   return `<div class="card">
     <div class="between" style="flex-wrap:wrap;gap:6px;margin-bottom:8px"><div class="row" style="gap:6px;flex-wrap:wrap">
       <span class="badge brand">${c.pendente || 0} a fazer</span><span class="badge acc">${c.em_andamento || 0} fazendo</span>${c.aguardando ? `<span class="badge err">${c.aguardando} aguardando</span>` : ''}${c.atrasadas ? `<span class="badge err">${c.atrasadas} atrasada(s)</span>` : ''}</div>
-      <div class="row" style="gap:6px"><select class="input" style="width:auto;padding:5px" onchange="S.filaSetor=this.value;render()"><option value="">Todos os setores</option>${setores.map((s) => `<option value="${s}" ${setor === s ? 'selected' : ''}>${SETOR_LBL[s] || s}</option>`).join('')}</select>
+      <div class="row" style="gap:6px;flex-wrap:wrap">${coord ? `<button class="btn xs" onclick="S.filaQuadro=!S.filaQuadro;render()">${S.filaQuadro ? 'Ver em lista' : 'Ver por setor'}</button>` : ''}<select class="input" style="width:auto;padding:5px" onchange="S.filaSetor=this.value;render()"><option value="">Todos os setores</option>${setores.map((s) => `<option value="${s}" ${setor === s ? 'selected' : ''}>${SETOR_LBL[s] || s}</option>`).join('')}</select>
       <select class="input" style="width:auto;padding:5px" onchange="S.filaVer=this.value;carregar('fila')"><option value="abertas" ${ver === 'abertas' ? 'selected' : ''}>Em aberto</option><option value="hoje_concluidas" ${ver === 'hoje_concluidas' ? 'selected' : ''}>Concluídas hoje</option></select></div></div>
-    ${lista.length ? lista.map((t) => cardTarefa(t, coord)).join('') : '<div class="small">Nada na sua fila agora.</div>'}
+    ${!lista.length ? '<div class="small">Nada na sua fila agora.</div>' : S.filaQuadro && coord && !setor
+      ? `<div class="fila-q">${Object.keys(SETOR_LBL).filter((k) => lista.some((t) => t.setor === k)).map((k) => { const l = lista.filter((t) => t.setor === k); return `<div class="fila-c"><div class="between"><b>${esc(SETOR_LBL[k])}</b><span class="badge">${l.length}</span></div>${l.map((t) => cardTarefa(t, coord)).join('')}</div>`; }).join('')}</div>`
+      : lista.map((t) => cardTarefa(t, coord)).join('')}
   </div>`;
 }
 function cardTarefa(t, coord) {
   const [stl, stc] = TAREFA_ST[t.status] || [t.status, ''];
   const atrasada = t.prazo && String(t.prazo).slice(0, 10) < new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10) && !['concluida', 'cancelada'].includes(t.status);
-  const itens = (t.detalhe?.itens || []).map((i) => `<div class="small">• ${esc(i.descricao)}${i.quantidade ? ` × ${i.quantidade}` : ''}${i.config?.texto ? ` · texto: <b>“${esc(i.config.texto)}”</b>` : ''}${i.config?.fonte ? ` · fonte ${esc(i.config.fonte)}` : ''}${i.config?.cor ? ` · ${esc(i.config.cor)}` : ''}</div>`).join('');
+  const itens = (t.detalhe?.itens || []).map((i) => `<div class="small">• ${esc(i.descricao)}${i.quantidade ? ` × ${i.quantidade}` : ''}${i.config?.texto ? ` · texto: <b>“${esc(i.config.texto)}”</b>` : ''}${i.config?.fonte ? ` · fonte ${esc(i.config.fonte)}` : ''}${i.config?.cor ? ` · ${esc(i.config.cor)}` : ''}${i.config?.obs ? ` · <b>${esc(i.config.obs)}</b>` : ''}</div>${(i.ficha?.itens || []).length ? `<div class="row" style="gap:8px;align-items:flex-start;margin:4px 0 4px 10px">${i.ficha.foto ? `<img src="${esc(i.ficha.foto)}" loading="lazy" alt="" style="width:64px;height:64px;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:#fff">` : ''}<div class="small">${i.ficha.itens.map((x) => `<div><b>${x.qtd * (i.quantidade || 1)}×</b> ${esc(x.item)}${x.tamanho ? ` ${esc(x.tamanho)}` : ''} · ${x.modo === 'gas' ? 'gás' : 'ar'}</div>`).join('')}</div></div>` : ''}`).join('');
   const b = [];
   if (t.pode_agir) {
     if (t.setor !== 'contrato' && ['pendente', 'pausada'].includes(t.status)) b.push(`<button class="btn xs" onclick="acaoTarefa(${t.id},'iniciar')">Iniciar</button>`);
@@ -1723,7 +1785,7 @@ function cardTarefa(t, coord) {
     <div class="small">${esc(t.cliente_nome || '')}${t.prazo ? ` · prazo <b style="${atrasada ? 'color:var(--err)' : ''}">${dataBR(t.prazo)}${String(t.prazo).length > 10 ? ' ' + esc(String(t.prazo).slice(11, 16)) : ''}</b>` : ''}${t.responsavel_nome ? ` · ${esc(t.responsavel_nome)}` : ''}</div>
     ${t.aguardando_motivo ? `<div class="small" style="color:var(--err)">${esc(t.aguardando_motivo)}</div>` : ''}
     ${t.setor === 'expedicao' && t.detalhe?.paradas?.length ? `<div class="small">Na rota: ${t.detalhe.paradas.map((p) => esc(p.os_numero)).join(', ')} — o motorista confirma pela tela da rota.</div>` : ''}
-    ${itens}<div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">${b.join('')}</div></div>`;
+    ${t.venda_obs ? `<div class="small"><b>Observação do pedido:</b> ${esc(t.venda_obs)}</div>` : ''}${itens}<div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">${b.join('')}</div></div>`;
 }
 async function acaoTarefa(id, acao, extra = {}) {
   try { await api(`/api/tarefas/${id}/acao`, { method: 'POST', body: { acao, ...extra } }); fecharModal(); await carregar('fila'); } catch (e) { toast(e.message, 'err'); }
@@ -1826,7 +1888,7 @@ function telaEstoque() {
       <button class="btn xs" onclick="modalItemEstoque()">+ Material</button>
       ${S.eu?.gestao && !d.total ? `<button class="btn xs pri" onclick="importarEstoqueGestor()">Trazer materiais e saldos do Gestor</button><button class="btn xs" onclick="importarEstoqueCatalogo()">Criar do catálogo com saldo zero</button>` : ''}
     </div>
-    ${d.itens.length ? `<table class="price-tbl" style="width:100%"><thead><tr><th>Material</th><th>Local</th><th style="text-align:right">Saldo</th><th style="text-align:right">Reservado</th><th style="text-align:right">Disponível</th><th></th></tr></thead><tbody>
+    ${d.itens.length ? `<table class="price-tbl cel" style="width:100%"><thead><tr><th>Material</th><th>Local</th><th style="text-align:right">Saldo</th><th style="text-align:right">Reservado</th><th style="text-align:right">Disponível</th><th></th></tr></thead><tbody>
       ${d.itens.map((i) => `<tr><td><b class="mono">${esc(i.sku)}</b> ${esc(i.descricao)}${i.abaixo_minimo ? ' <span class="badge err">abaixo do mínimo</span>' : ''}</td><td>${esc(i.localizacao || '—')}</td>
         <td style="text-align:right">${i.saldo_unidades} ${esc(i.unidade_consumo)}${i.pacotes_fechados != null ? `<div class="small">${i.pacotes_fechados} pct + ${i.unidades_avulsas} un</div>` : ''}</td>
         <td style="text-align:right">${i.reservado_unidades || 0}</td><td style="text-align:right"><b>${i.disponivel_unidades}</b></td>
@@ -1839,7 +1901,7 @@ async function importarEstoqueGestor() {
 }
 function telaAnaliseEstoque() {
   const d = S.estAnalise; if (!d) return '<div class="card small">Carregando…</div>';
-  const tab = (itens, extra, lbl) => itens.length ? `<div style="overflow-x:auto"><table class="price-tbl" style="width:100%"><thead><tr><th>Material</th><th style="text-align:right">Saldo</th><th style="text-align:right">Valor</th><th style="text-align:right">${lbl}</th></tr></thead><tbody>${itens.map((i) => `<tr><td>${esc(i.descricao)}<div class="small mono">${esc(i.sku)}</div></td><td style="text-align:right">${i.disponivel}</td><td style="text-align:right">${brl(i.valor)}</td><td style="text-align:right">${extra(i)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="small">Nada aqui.</div>';
+  const tab = (itens, extra, lbl) => itens.length ? `<div style="overflow-x:auto"><table class="price-tbl cel" style="width:100%"><thead><tr><th>Material</th><th style="text-align:right">Saldo</th><th style="text-align:right">Valor</th><th style="text-align:right">${lbl}</th></tr></thead><tbody>${itens.map((i) => `<tr><td>${esc(i.descricao)}<div class="small mono">${esc(i.sku)}</div></td><td style="text-align:right">${i.disponivel}</td><td style="text-align:right">${brl(i.valor)}</td><td style="text-align:right">${extra(i)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="small">Nada aqui.</div>';
   const cob = (i) => i.cobertura_dias == null ? 'sem saída' : `${i.cobertura_dias} dias`;
   return `<div class="kpi-strip" style="margin-bottom:10px"><div class="kpi-cell"><div class="kpi-l">Dinheiro em estoque</div><div class="kpi-v" style="font-size:19px">${brl(d.valor_total)}</div><div class="kpi-s">a preço de custo · ${d.itens_com_saldo} itens</div></div><div class="kpi-cell"><div class="kpi-l">Parado há 90 dias ou mais</div><div class="kpi-v" style="font-size:19px">${brl(d.parados.valor)}</div><div class="kpi-s">${d.parados.quantidade} itens</div></div><div class="kpi-cell"><div class="kpi-l">Histórico</div><div class="kpi-v" style="font-size:19px">${d.dias_de_historico} dias</div><div class="kpi-s">${d.dias_de_historico < 30 ? 'giro confiável a partir de 30 dias' : 'base do cálculo de giro'}</div></div></div>
     <div class="card" style="margin-bottom:10px"><b>Comprar</b> <span class="small">abaixo do mínimo ou com até 15 dias de venda</span>${tab(d.comprar, cob, 'Cobertura')}</div>
@@ -1870,7 +1932,7 @@ async function verExtratoEstoque(id) {
     const r = await api(`/api/estoque/itens/${id}/extrato`);
     const i = estItem(id);
     abrirModal(`<div class="dh"><h3>Extrato · ${esc(i.descricao || '')}</h3><button class="btn xs ghost" onclick="fecharModal()">Fechar</button></div><div class="db">
-      ${(r.movimentos || []).map((m) => `<div class="between small" style="padding:4px 0;border-bottom:1px solid var(--line)"><span>${esc(String(m.em).slice(0, 16))} · ${esc(m.tipo)}${m.venda_numero ? ` · ${esc(m.venda_numero)}` : ''}${m.motivo ? ` · ${esc(m.motivo)}` : ''} · ${esc(m.usuario_nome || '')}</span><b>${m.unidades > 0 ? '+' : ''}${m.unidades}</b>${S.eu?.gestao && m.tipo !== 'estorno' ? `<button class="btn xs ghost" onclick="estornarMovEstoque(${m.id},${id})">Estornar</button>` : ''}</div>`).join('') || '<div class="small">Sem movimentos.</div>'}</div>`, { wide: true });
+      ${(r.movimentos || []).map((m) => `<div class="between small" style="padding:4px 0;border-bottom:1px solid var(--line)"><span>${esc(dataHoraBR(m.em))} · ${esc(m.tipo)}${m.venda_numero ? ` · ${esc(m.venda_numero)}` : ''}${m.motivo ? ` · ${esc(m.motivo)}` : ''} · ${esc(m.usuario_nome || '')}</span><b>${m.unidades > 0 ? '+' : ''}${m.unidades}</b>${S.eu?.gestao && m.tipo !== 'estorno' ? `<button class="btn xs ghost" onclick="estornarMovEstoque(${m.id},${id})">Estornar</button>` : ''}</div>`).join('') || '<div class="small">Sem movimentos.</div>'}</div>`, { wide: true });
   } catch (e) { toast(e.message, 'err'); }
 }
 async function estornarMovEstoque(mid, iid) {
@@ -1903,7 +1965,7 @@ function telaInventarioMateriais() {
         <div class="row" style="gap:4px">${Number(i.qtd_por_embalagem) > 1 ? `<input class="input" style="width:70px;padding:5px" type="number" min="0" placeholder="pct" id="ic-p-${i.item_id}">` : ''}<input class="input" style="width:80px;padding:5px" type="number" min="0" step="0.01" placeholder="un" id="ic-u-${i.item_id}"><button class="btn xs" onclick="contarInvMateriais(${inv.id},${i.item_id},${Number(i.qtd_por_embalagem) || 1})">OK</button></div></div>`).join('')}</div>`;
   }
   return `<div class="card"><div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px"><input class="input" style="max-width:180px;padding:6px 9px" id="inv-loc" placeholder="Local (ex.: H)"><button class="btn sm pri" onclick="abrirInvMateriais()">Começar contagem</button></div>
-    ${lista.map((x) => `<div class="between small" style="padding:4px 0;border-bottom:1px solid var(--line)"><span>#${x.id} · ${esc(String(x.criado_em).slice(0, 10))} · ${x.itens} materiais · ${esc(x.responsavel_nome || '')}</span><span class="badge ${x.status === 'aprovado' ? 'ok' : x.status === 'contado' ? 'acc' : ''}">${x.status === 'contado' ? 'aguardando gestão' : esc(x.status)}</span></div>`).join('') || '<div class="small">Nenhuma contagem ainda.</div>'}</div>`;
+    ${lista.map((x) => `<div class="between small" style="padding:4px 0;border-bottom:1px solid var(--line)"><span>#${x.id} · ${esc(dataBR(x.criado_em))} · ${x.itens} materiais · ${esc(x.responsavel_nome || '')}</span><span class="badge ${x.status === 'aprovado' ? 'ok' : x.status === 'contado' ? 'acc' : ''}">${x.status === 'contado' ? 'aguardando gestão' : esc(x.status)}</span></div>`).join('') || '<div class="small">Nenhuma contagem ainda.</div>'}</div>`;
 }
 async function abrirInvMateriais() {
   try { S.estInv = await api('/api/estoque/inventarios', { method: 'POST', body: { localizacao: document.getElementById('inv-loc')?.value || undefined } }); render(); } catch (e) { toast(e.message, 'err'); }
@@ -1975,9 +2037,9 @@ function telaIndicadoresCarteira() {
   const n = (l, v, sub = '') => `<div class="kpi-cell"><div class="kpi-l">${l}</div><div class="kpi-v" style="font-size:19px">${v}</div><div class="kpi-s">${sub}</div></div>`;
   const pct = (v) => v == null ? '—' : `${String(v).replace('.', ',')}%`;
   return `<div class="kpi-strip" style="margin-bottom:10px">${n('Base ativa', d.base_ativa, 'compraram em 90 dias')}${n('Compraram no mês', d.positivados_mes, 'clientes diferentes')}${n('Compra média', brl(d.compra_media_mensal), 'por cliente ativo, por mês')}${n('Ticket médio', brl(d.ticket_medio), 'por pedido')}${n('Perda de clientes', pct(d.perda_pct), 'compravam e pararam há 90 dias')}${n('Novos recorrentes', d.novos_recorrentes, '2 ou mais compras em 90 dias')}</div>
-    <div class="card" style="margin-bottom:10px"><b>Vendas do mês por frente</b>${d.frentes.length ? d.frentes.map((f) => `<div class="between" style="padding:5px 0;border-bottom:1px solid var(--line)"><span>${esc(f.frente)} · ${f.pedidos} pedido(s)</span><span><b>${brl(f.valor)}</b>${f.margem_pct != null ? ` · margem ${pct(f.margem_pct)}` : ''}</span></div>`).join('') : '<div class="small">Sem vendas no mês.</div>'}</div>
+    <div class="card" style="margin-bottom:10px"><b>Vendas do mês por frente</b>${d.frentes.length ? d.frentes.map((f) => `<div class="between" style="padding:5px 0;border-bottom:1px solid var(--line)"><span>${esc(f.frente)} · ${f.pedidos} pedido(s)</span><span><b>${brl(f.valor)}</b>${f.margem_pct != null ? ` · margem ${pct(f.margem_pct)}` : f.sem_custo ? ' · margem: falta custo' : ''}</span></div>`).join('') : '<div class="small">Sem vendas no mês.</div>'}</div>
     <div class="card" style="margin-bottom:10px"><b>Mix de produtos (90 dias)</b>${d.mix.length ? d.mix.map((m) => `<div style="margin-top:7px"><div class="between small"><span>${esc(m.nome)}</span><span>${brl(m.valor)} · <b>${pct(m.pct)}</b></span></div><div style="height:6px;background:var(--subtle);border-radius:4px"><div style="height:6px;width:${Math.min(100, m.pct)}%;background:var(--brand);border-radius:4px"></div></div></div>`).join('') : '<div class="small">Sem vendas no período.</div>'}</div>
-    <div class="card" style="margin-bottom:10px;overflow-x:auto"><b>Curva de clientes</b> <span class="small">A = 80% do faturamento · ${d.em_queda} em queda de 30% ou mais</span>${d.clientes.length ? `<table class="price-tbl" style="width:100%;margin-top:6px"><thead><tr><th>Cliente</th><th>Curva</th><th style="text-align:right">Por mês</th><th style="text-align:right">Variação</th>${d.clientes[0].margem_pct !== undefined ? '<th style="text-align:right">Margem</th>' : ''}</tr></thead><tbody>${d.clientes.map((c) => `<tr><td><b>${esc(c.nome)}</b>${c.so_gas ? '<div class="small">compra só gás: oferecer balões</div>' : ''}</td><td>${c.classe}</td><td style="text-align:right">${brl(c.compra_mensal)}</td><td style="text-align:right;${c.variacao_pct <= -30 && c.variacao_pct != null ? 'color:var(--err);font-weight:700' : ''}">${pct(c.variacao_pct)}</td>${c.margem_pct !== undefined ? `<td style="text-align:right">${pct(c.margem_pct)}</td>` : ''}</tr>`).join('')}</tbody></table>` : '<div class="small">Sem vendas no período.</div>'}</div>
+    <div class="card" style="margin-bottom:10px;overflow-x:auto"><b>Curva de clientes</b> <span class="small">A = 80% do faturamento · ${d.em_queda} em queda de 30% ou mais</span>${d.clientes.length ? `<table class="price-tbl cel" style="width:100%;margin-top:6px"><thead><tr><th>Cliente</th><th>Curva</th><th style="text-align:right">Por mês</th><th style="text-align:right">Variação</th>${d.clientes[0].margem_pct !== undefined ? '<th style="text-align:right">Margem</th>' : ''}</tr></thead><tbody>${d.clientes.map((c) => `<tr><td><b>${esc(c.nome)}</b>${c.so_gas ? '<div class="small">compra só gás: oferecer balões</div>' : ''}</td><td>${c.classe}</td><td style="text-align:right">${brl(c.compra_mensal)}</td><td style="text-align:right;${c.variacao_pct <= -30 && c.variacao_pct != null ? 'color:var(--err);font-weight:700' : ''}">${pct(c.variacao_pct)}</td>${c.margem_pct !== undefined ? `<td style="text-align:right">${pct(c.margem_pct)}</td>` : ''}</tr>`).join('')}</tbody></table>` : '<div class="small">Sem vendas no período.</div>'}</div>
     ${d.perdidos.length ? `<div class="card"><b>Para recuperar</b>${d.perdidos.map((c) => `<div class="between" style="padding:5px 0;border-bottom:1px solid var(--line)"><span>${esc(c.nome)} · comprava ${brl(c.comprava_mes)}/mês · última ${dataBR(c.ultima)}</span><button class="btn xs" onclick="modalAtividade(${c.id})">Contato</button></div>`).join('')}</div>` : ''}`;
 }
 function msgRecompra(id) {
@@ -1993,7 +2055,7 @@ function telaCarteira() {
   return `<div class="card"><div class="row" style="gap:5px;flex-wrap:wrap;margin-bottom:8px">
       <button class="btn xs ${!f ? 'pri' : 'ghost'}" onclick="S.crmSit='';carregar('comercial')">Todos (${d.total || 0})</button>
       ${Object.entries(CRM_SIT).map(([k, [l]]) => d.contagem[k] ? `<button class="btn xs ${f === k ? 'pri' : 'ghost'}" onclick="S.crmSit='${k}';carregar('comercial')">${l} (${d.contagem[k]})</button>` : '').join('')}</div>
-    ${d.clientes.length ? `<table class="price-tbl" style="width:100%"><thead><tr><th>Cliente</th><th>Situação</th><th>Última</th><th>Próxima prevista</th><th style="text-align:right">12 meses</th><th></th></tr></thead><tbody>
+    ${d.clientes.length ? `<table class="price-tbl cel" style="width:100%"><thead><tr><th>Cliente</th><th>Situação</th><th>Última</th><th>Próxima prevista</th><th style="text-align:right">12 meses</th><th></th></tr></thead><tbody>
       ${d.clientes.map((c) => `<tr><td><b>${esc(c.nome)}</b><div class="small">${esc(c.vendedor_nome || 'sem vendedora')}${c.bairro ? ' · ' + esc(c.bairro) : ''}</div></td><td><span class="badge ${CRM_SIT[c.situacao]?.[1] || ''}">${CRM_SIT[c.situacao]?.[0] || c.situacao}</span></td><td>${dataBR(c.ultima_compra)}</td><td>${dataBR(c.previsao)}</td><td style="text-align:right">${brl(c.valor_12m)}</td>
         <td><div class="row" style="gap:4px;justify-content:flex-end">${!c.vendedor_id ? `<button class="btn xs" onclick="assumirCliente(${c.id})">Assumir</button>` : ''}<button class="btn xs ghost" onclick="modalAtividade(${c.id})">Contato</button></div></td></tr>`).join('')}
     </tbody></table>` : '<div class="small">Nenhum cliente.</div>'}</div>`;
@@ -2017,11 +2079,11 @@ async function modalOportunidade(id = null) {
         <div class="field"><label>Nome do contato</label><input class="input" name="lead_nome"></div><div class="field"><label>Telefone</label><input class="input" name="lead_telefone"></div><div class="field"><label>Origem</label><input class="input" name="lead_origem" placeholder="Instagram, indicação…"></div></div>`}
       <div class="grid g2" style="gap:8px"><div class="field"><label>Etapa</label><select class="input" name="etapa" onchange="document.getElementById('op-perda').style.display=this.value==='perdida'?'':'none'">${Object.entries(CRM_ETAPA).filter(([k]) => o || !['ganha', 'perdida'].includes(k)).map(([k, l]) => `<option value="${k}" ${o?.etapa === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="field"><label>Valor estimado</label><input class="input" name="valor_estimado" type="number" step="0.01" value="${o?.valor_estimado ?? ''}"></div>
-        <div class="field"><label>Próxima ação *</label><input class="input" name="proxima_acao" value="${esc(o?.proxima_acao || '')}"></div><div class="field"><label>Quando *</label><input class="input" name="proxima_acao_em" type="date" value="${esc(String(o?.proxima_acao_em || '').slice(0, 10))}"></div>
+        <div class="field"><label>Próxima ação *</label><input class="input" name="proxima_acao" value="${esc(o?.proxima_acao || '')}"></div><div class="field"><label>Quando *</label><input class="input" name="proxima_acao_em" type="date" value="${esc(dataBR(o?.proxima_acao_em))}"></div>
         <div class="field" id="op-perda" style="display:none"><label>Motivo da perda</label><select class="input" name="motivo_perda"><option value="">—</option>${Object.entries(CRM_PERDA).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div></div>
       <button class="btn sm pri">Salvar</button>
       ${o && !o.cliente_id ? `<button type="button" class="btn sm" style="margin-left:6px" onclick="modalConverterLead(${o.id})">Cadastrar como cliente</button>` : ''}
-      ${o ? `<div style="margin-top:10px"><b>Contatos</b> <button type="button" class="btn xs" onclick="modalAtividade(${o.cliente_id || 'null'},${o.id})">+ Registrar</button>${(o.atividades || []).map((a) => `<div class="small" style="padding:3px 0">${esc(String(a.em).slice(0, 16))} · ${CRM_CANAL[a.canal] || a.canal} · ${esc(a.resultado || '')} · ${esc(a.usuario_nome || '')}</div>`).join('')}</div>` : ''}
+      ${o ? `<div style="margin-top:10px"><b>Contatos</b> <button type="button" class="btn xs" onclick="modalAtividade(${o.cliente_id || 'null'},${o.id})">+ Registrar</button>${(o.atividades || []).map((a) => `<div class="small" style="padding:3px 0">${esc(dataHoraBR(a.em))} · ${CRM_CANAL[a.canal] || a.canal} · ${esc(a.resultado || '')} · ${esc(a.usuario_nome || '')}</div>`).join('')}</div>` : ''}
     </form>`);
 }
 async function modalConverterLead(opId) {
@@ -2224,6 +2286,7 @@ async function carregar(aba) {
       }
     } else if (aba === 'fila') {
       S.filaData = await api('/api/tarefas' + (S.filaVer && S.filaVer !== 'abertas' ? '?status=' + S.filaVer : ''));
+      if (!S.prodData && podePerm('producao')) api('/api/producao?setor=todos').then((r) => { S.prodData = r; if (S.aba === 'fila') render(); }, () => {});
     } else if (aba === 'catalogo') {
       await carregarCatalogo(S.catSub || 'produtos');
       return;
@@ -2286,6 +2349,13 @@ async function carregar(aba) {
 }
 
 // ======================== SHELL (5 ÁREAS DIRETAS E SEM DUPLICAÇÃO) ========================
+// No celular cada linha da lista vira um cartão; o nome da coluna acompanha o valor.
+function rotularListas(raiz) {
+  for (const t of raiz.querySelectorAll?.('table.cel') || []) {
+    const h = [...t.querySelectorAll('thead th')].map((x) => x.textContent.trim());
+    for (const tr of t.querySelectorAll('tbody tr')) [...tr.children].forEach((td, n) => { if (h[n]) td.dataset.l = h[n]; });
+  }
+}
 function render() {
   const root = document.getElementById('root');
   if (!S.eu) { root.innerHTML = telaLogin(); return; }
@@ -2355,7 +2425,7 @@ function render() {
       on: S.aba === 'fila' || S.aba === 'producao',
       subs: [
         ...(filaVisivel ? [{ id: 'fila', label: 'Minha fila', badge: (S.filaData?.contadores?.pendente || 0) + (S.filaData?.contadores?.em_andamento || 0) || '', on: S.aba === 'fila', go: () => "ir('fila')" }] : []),
-        ...(podeProducao ? [{ id: 'esteira', label: isSetorProd ? 'Esteira de OS' : 'Esteira de OS (fluxo antigo)', badge: prodPend || '', on: S.aba === 'producao', go: () => "ir('producao')" }] : []),
+        ...(podeProducao && ((S.prodData?.contadores?.separacao || 0) + (S.prodData?.contadores?.personalizacao || 0) + (S.prodData?.contadores?.montagem || 0) + (S.prodData?.contadores?.prontos || 0) > 0 || S.aba === 'producao') ? [{ id: 'esteira', label: 'OS antigas em aberto', badge: prodPend || '', on: S.aba === 'producao', go: () => "ir('producao')" }] : []),
       ],
     },
     {
@@ -2384,8 +2454,7 @@ function render() {
       on: S.aba === 'gestao' && !(S.eu.gestao && cfgGestao.includes(S.cfgSub)),
       subs: S.eu.gestao ? [
         { id: 'central', label: 'Central executiva', on: S.aba === 'gestao' && S.cfgSub === 'central', go: () => "ir('gestao','central')" },
-        { id: 'aprovacoes', label: 'Aprovações', badge: S.aprovPend || '', on: false, go: () => "ir('vendas','aprovacoes')" },
-        { id: 'indicadores', label: 'Saúde & Balanço', on: S.aba === 'gestao' && S.cfgSub === 'indicadores', go: () => "ir('gestao','indicadores')" },
+        { id: 'indicadores', label: 'Balanço e giro do gás', on: S.aba === 'gestao' && S.cfgSub === 'indicadores', go: () => "ir('gestao','indicadores')" },
         { id: 'tma', label: 'Operação & Prazos', on: S.aba === 'gestao' && S.cfgSub === 'tma', go: () => "ir('gestao','tma')" },
       ] : (S.eu.funcao === 'coordenacao' ? [
         { id: 'tma', label: 'Operação & Prazos', on: S.aba === 'gestao' && S.cfgSub === 'tma', go: () => "ir('gestao','tma')" },
@@ -2430,7 +2499,7 @@ function render() {
   const mobPrior = (!S.eu.gestao && ['vendas', 'comercial'].includes(S.eu.funcao))
     ? ['inicio', 'vendas', 'catalogo', 'comercial', 'producao']
     : S.eu.gestao ? ['inicio', 'vendas', 'producao', 'rotas', 'gestao']
-    : ['inicio', 'producao', 'rotas', 'cilindros', 'catalogo'];
+    : ['inicio', 'vendas', 'producao', 'rotas', 'cilindros'];
   const mobTabs = mobPrior.map((id) => menu.find((m) => m.id === id)).filter(Boolean).slice(0, 5);
   if (!mobTabs.length) mobTabs.push(...menu.slice(0, 5));
 
@@ -2513,6 +2582,7 @@ function render() {
       ${mobTabs.map((a) => `<button class="${a.on ? 'on' : ''}" onclick="${a.goDirect || `ir('${a.id}')`}">${a.ic}<span>${a.label}</span>${a.badge ? `<span class="mdot">${a.badge}</span>` : ''}</button>`).join('')}
     </nav>
   </div>`;
+  rotularListas(root);
 }
 
 let _gBuscaTimer = null;
@@ -3762,11 +3832,11 @@ async function filtrarCentralDono(papel) {
 // Atalhos do trabalho de cada função: no máximo três, o resto está na fila abaixo.
 function atalhosDoDia() {
   const f = S.eu?.funcao;
-  const nova = [`iniciarFluxo('entrega',{tem_gas:true,canal:'rota'})`, IC.out, 'Novo pedido', 'pri'];
+  const nova = [`abrirPedidoNovo()`, IC.out, 'Novo pedido', 'pri'], volta = [`iniciarFluxo('retirada')`, IC.in, 'Cilindro que voltou', ''];
   const lista = ['vendas', 'comercial'].includes(f)
-    ? [nova, [`S.prodSub='orcamento';ir('producao','orcamento')`, IC.cat, 'Montar orçamento de balão', 'pri'], [`abrirAndamento()`, IC.gv, 'Pedidos em andamento', '']]
+    ? [nova, [`ir('catalogo','modelos')`, IC.cat, 'Ver decorações', ''], [`abrirAndamento()`, IC.gv, 'Pedidos em andamento', '']]
     : ['estoque', 'operacao'].includes(f)
-      ? [nova, [`abrirModalEncherPequenos()`, IC.cil, 'Encher cilindro', ''], [`abrirModalCargaFornecedor()`, IC.in, 'Chegou carga do fornecedor', '']]
+      ? [nova, volta, [`abrirModalEncherPequenos()`, IC.cil, 'Encher cilindro', ''], [`abrirModalCargaFornecedor()`, IC.in, 'Chegou carga do fornecedor', '']]
       : f === 'coordenacao'
         ? [nova, [`S.notasFiltro='todas';S.modoMotorista=false;ir('rotas','notas')`, IC.cil, 'Cilindros com clientes', ''], [`irDiarias()`, IC.cli, 'Diárias a cobrar', '']]
         : [];
@@ -6169,7 +6239,7 @@ function renderRowsOS(itens) {
           ${o.decoracao_codigo ? `<span class="badge mono">${esc(o.decoracao_codigo)}</span>` : ''}
         </div>
         <div style="margin-top:4px;font-weight:600">${esc(o.cliente_nome || 'Cliente não informado')}${o.decoracao_resumo ? ` · <span style="color:var(--brand)">${esc(o.decoracao_resumo)}</span>` : ''}</div>
-        <div class="small">${(o.cilindros || []).length ? `Cilindros: <b class="mono">${esc(o.cilindros.join(', '))}</b> · ` : ''}${o.producao_id ? `Separação: <b>${esc(lbl(o.status_separacao))}</b> · Montagem: <b>${esc(lbl(o.status_montagem))}</b> · ` : ''}Aberta ${esc(String(o.aberta_em || '').slice(0, 16))}${o.concluida_em ? ` · Atendida ${esc(String(o.concluida_em).slice(0, 16))}` : ''}</div>
+        <div class="small">${(o.cilindros || []).length ? `Cilindros: <b class="mono">${esc(o.cilindros.join(', '))}</b> · ` : ''}${o.producao_id ? `Separação: <b>${esc(lbl(o.status_separacao))}</b> · Montagem: <b>${esc(lbl(o.status_montagem))}</b> · ` : ''}Aberta ${esc(dataHoraBR(o.aberta_em))}${o.concluida_em ? ` · Atendida ${esc(dataHoraBR(o.concluida_em))}` : ''}</div>
       </div>
       <div class="row" style="gap:6px">
         ${o.parada_id && o.tem_foto_comprovante ? `<button class="btn xs" onclick="verFotoParada(${o.parada_id})">Ver foto</button>` : ''}
@@ -6490,7 +6560,7 @@ async function abrirCilindro(codigo, opts = {}) {
         </div>
         <div class="small" style="font-weight:700;text-transform:uppercase;margin-bottom:6px">Histórico (${d.movimentos.length})</div>
         ${d.movimentos.slice(0, 20).map((m) => `<div style="padding:6px 0;border-bottom:1px solid #f1f5f9;font-size:12.5px">
-          <div class="between"><b>${esc(lbl(m.tipo))}</b><span class="small">${esc(String(m.em || '').slice(0, 16))}</span></div>
+          <div class="between"><b>${esc(lbl(m.tipo))}</b><span class="small">${esc(dataHoraBR(m.em))}</span></div>
           <div class="small">${m.cliente_nome ? esc(m.cliente_nome) + ' · ' : ''}${esc(m.obs || `${lbl(m.local_antes)} → ${lbl(m.local_depois)}`)}</div>
         </div>`).join('') || `<div class="sub">Sem movimentações.</div>`}
       </div>`, { side: true, sub: Boolean(opts?.sub) });
@@ -7697,7 +7767,7 @@ function telaInventario() {
               ${s.excluido ? `<span class="badge err">EXCLUÍDO</span>` : ''}
               ${s.editado ? `<span class="badge warn">EDITADO${s.edicoes_qtd > 1 ? ` (${s.edicoes_qtd}x)` : ''}</span>` : ''}
             </div>
-            <div class="small">${esc(String(s.criado_em || '').slice(0, 16))} · Por ${esc(s.criado_nome || 'Equipe')} · Status: <b>${esc(lbl(s.status))}</b>${s.obs ? ` · ${esc(s.obs)}` : ''}</div>
+            <div class="small">${esc(dataHoraBR(s.criado_em))} · Por ${esc(s.criado_nome || 'Equipe')} · Status: <b>${esc(lbl(s.status))}</b>${s.obs ? ` · ${esc(s.obs)}` : ''}</div>
           </div>
         </div>
         <div class="row" style="gap:6px">
@@ -7707,10 +7777,10 @@ function telaInventario() {
       </div>
 
       ${(s.excluido || s.editado) ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:4px solid ${s.excluido ? 'var(--err)' : 'var(--warn)'}">
-        ${s.excluido ? `<div style="color:var(--err);font-weight:700;font-size:13px">EXCLUÍDO / ANULADO por ${esc(s.excluido_nome || 'Gestão')} em ${esc(String(s.excluido_em || '').slice(0, 16))} — Motivo: ${esc(s.excluido_motivo || '—')}</div>` : ''}
-        ${s.editado ? `<div style="color:var(--warn);font-weight:600;font-size:13px">ALTERADO (${s.edicoes_qtd || 1}x) · Última edição por ${esc(s.editado_nome || 'Gestão')} em ${esc(String(s.editado_em || '').slice(0, 16))} — Motivo: ${esc(s.editado_motivo || '—')}</div>` : ''}
+        ${s.excluido ? `<div style="color:var(--err);font-weight:700;font-size:13px">EXCLUÍDO / ANULADO por ${esc(s.excluido_nome || 'Gestão')} em ${esc(dataHoraBR(s.excluido_em))} — Motivo: ${esc(s.excluido_motivo || '—')}</div>` : ''}
+        ${s.editado ? `<div style="color:var(--warn);font-weight:600;font-size:13px">ALTERADO (${s.edicoes_qtd || 1}x) · Última edição por ${esc(s.editado_nome || 'Gestão')} em ${esc(dataHoraBR(s.editado_em))} — Motivo: ${esc(s.editado_motivo || '—')}</div>` : ''}
         ${(S.invSessao.historico_alteracoes || []).length ? `<details style="margin-top:6px"><summary class="small" style="cursor:pointer;font-weight:600">Ver trilha completa de alterações deste inventário (${S.invSessao.historico_alteracoes.length})</summary>
-          ${S.invSessao.historico_alteracoes.map((h) => `<div class="small" style="padding:4px 0;border-top:1px solid #f1f5f9"><b>${esc(lbl(h.acao))}</b> · ${esc(h.usuario_nome || 'Sistema')} · ${esc(String(h.em || '').slice(0, 16))}${h.motivo ? ` — <i>"${esc(h.motivo)}"</i>` : ''}</div>`).join('')}
+          ${S.invSessao.historico_alteracoes.map((h) => `<div class="small" style="padding:4px 0;border-top:1px solid #f1f5f9"><b>${esc(lbl(h.acao))}</b> · ${esc(h.usuario_nome || 'Sistema')} · ${esc(dataHoraBR(h.em))}${h.motivo ? ` — <i>"${esc(h.motivo)}"</i>` : ''}</div>`).join('')}
         </details>` : ''}
       </div>` : ''}
 
@@ -7774,9 +7844,9 @@ function telaInventario() {
               <span class="badge ${s.excluido ? 'err' : s.status === 'aberta' ? 'brand' : 'ok'}">${s.excluido ? 'EXCLUÍDO' : esc(lbl(s.status))}</span>
               ${s.editado ? `<span class="badge warn">EDITADO${s.edicoes_qtd > 1 ? ` (${s.edicoes_qtd}x)` : ''}</span>` : ''}
             </div>
-            <div class="small" style="margin-top:3px">${esc(String(s.criado_em || '').slice(0, 16))} · ${esc(s.criado_nome || 'Equipe')} · <b>${s.escaneados_qtd}/${s.esperados_qtd}</b> bipados (${pct}%)</div>
-            ${s.excluido ? `<div class="small" style="color:var(--err)">Anulado por ${esc(s.excluido_nome || 'Gestão')} (${esc(String(s.excluido_em || '').slice(0, 16))}): ${esc(s.excluido_motivo || '')}</div>`
-              : (s.editado ? `<div class="small" style="color:var(--warn)">Editado por ${esc(s.editado_nome || 'Gestão')} (${esc(String(s.editado_em || '').slice(0, 16))}): ${esc(s.editado_motivo || '')}</div>` : '')}
+            <div class="small" style="margin-top:3px">${esc(dataHoraBR(s.criado_em))} · ${esc(s.criado_nome || 'Equipe')} · <b>${s.escaneados_qtd}/${s.esperados_qtd}</b> bipados (${pct}%)</div>
+            ${s.excluido ? `<div class="small" style="color:var(--err)">Anulado por ${esc(s.excluido_nome || 'Gestão')} (${esc(dataHoraBR(s.excluido_em))}): ${esc(s.excluido_motivo || '')}</div>`
+              : (s.editado ? `<div class="small" style="color:var(--warn)">Editado por ${esc(s.editado_nome || 'Gestão')} (${esc(dataHoraBR(s.editado_em))}): ${esc(s.editado_motivo || '')}</div>` : '')}
             <div class="pbar" style="margin-top:6px;max-width:280px"><div style="width:${pct}%;background:${s.excluido ? 'var(--err)' : s.divergencias_qtd ? 'var(--acc)' : 'var(--ok)'}"></div></div>
           </div>
           <div class="row">
@@ -7982,7 +8052,7 @@ function renderHistLista(lista, { cntEnt, cntTr, cntDev, cntUI }) {
           ? `${numBR(o.volume_antes)} → <b>${numBR(o.volume_depois)} m³</b>`
           : (o.volume_depois != null ? `<b>${numBR(o.volume_depois)} m³</b>` : (o.volume_antes != null ? `${numBR(o.volume_antes)} m³` : '<span class="small">—</span>')));
       return `<div class="mrow">
-        <div class="small num">${esc(String(o.em || '').slice(0, 16))}<div style="color:var(--ink-2)">${esc(o.usuario_nome || '')}</div></div>
+        <div class="small num">${esc(dataHoraBR(o.em))}<div style="color:var(--ink-2)">${esc(o.usuario_nome || '')}</div></div>
         <div class="row" style="gap:5px">
           <span class="badge ${o.status === 'cancelado' || o.tipo === 'extravio' ? 'err' : o.tipo.includes('uso_interno') ? 'acc' : cat === 'fisica' ? 'brand' : ''}">${esc(lbl(o.tipo))}</span>
           <span class="small">${cat === 'fisica' ? 'Física' : 'Status'}</span>
@@ -8010,98 +8080,6 @@ async function estornarOp(id) {
   try { await api(`/api/operacoes/${id}/estornar`, { method: 'POST', body: { motivo: m } }); await carregar('cilindros'); toast('Estornado!', 'ok'); } catch (e) { toast(e.message, 'err'); }
 }
 
-function telaResumoNegocio() {
-  const neg = S.negocioResumo || {};
-  const orc = neg.orcamentos_30d || { total: 0, efetivados: 0, abertos: 0, taxa_conversao_pct: 0, valor_orcado: 0, valor_efetivado: 0 };
-  const prod = neg.producao || { em_andamento: 0, etapas: {}, atrasados: [] };
-  const exp = neg.expedicao_30d || { entrega_play: 0, retirada_loja: 0, uber_app: 0 };
-  const prc = neg.pricing || {};
-  const bal = S.balancoData?.resumo || {};
-  const pat = S.visao?.patrimonial || {};
-  const risco = S.utilData?.riscos_patrimoniais || {};
-  const diasTot = Number(S.diariasDados?.total_pendente_reais ?? S.diariasDados?.resumo?.total_pendente ?? 0);
-  const diasQtd = Number(S.diariasDados?.qtd_pendentes ?? (S.diariasDados?.itens || []).length ?? 0);
-  const totExp = Math.max(1, exp.entrega_play + exp.retirada_loja + exp.uber_app);
-
-  return `
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:14px">
-      <div class="card" style="margin:0;border-top:3px solid #f58220">
-        <div class="between" style="margin-bottom:8px">
-          <b style="color:#b45309">🎈 Balão Cheio & Vendas (30d)</b>
-          <button class="btn xs" onclick="ir('producao','esteira')">Abrir Produção →</button>
-        </div>
-        <div class="grid g2" style="gap:8px;margin-bottom:8px">
-          <div><div class="small">Orçamentos</div><b class="num" style="font-size:20px">${orc.total}</b><div class="small">${orc.efetivados} efetivado(s) · <b>${numBR(orc.taxa_conversao_pct, 0)}%</b></div></div>
-          <div><div class="small">Efetivado (R$)</div><b class="num" style="font-size:18px;color:var(--ok)">${brl(orc.valor_efetivado)}</b><div class="small">de ${brl(orc.valor_orcado)} orçados</div></div>
-        </div>
-        <div class="small" style="padding-top:6px;border-top:1px solid var(--line)">
-          Em produção agora: <b>${prod.em_andamento}</b> (Sep. ${prod.etapas?.separacao || 0} · Pers. ${prod.etapas?.personalizacao || 0} · Mont. ${prod.etapas?.montagem || 0}) · Prontos: <b>${prod.etapas?.prontos || 0}</b>
-        </div>
-      </div>
-
-      <div class="card" style="margin:0;border-top:3px solid #0284c7">
-        <div class="between" style="margin-bottom:8px">
-          <b style="color:#0369a1">🔵 Gás Hélio & Patrimônio</b>
-          <button class="btn xs" onclick="S.indTab='balanco';render()">Ver Balanço m³ →</button>
-        </div>
-        <div class="grid g2" style="gap:8px;margin-bottom:8px">
-          <div><div class="small">Frota ativa</div><b class="num" style="font-size:20px">${pat.total_ativos || 0}</b><div class="small">${pat.disponiveis || 0} prontos · ${pat.em_clientes || 0} em clientes</div></div>
-          <div><div class="small">Volume disponível</div><b class="num" style="font-size:18px;color:var(--brand)">${numBR(pat.m3_disponivel || pat.m3_total_frota || 0, 1)} m³</b><div class="small">Perda (${S.balDias || 7}d): ${numBR(bal.perda_m3 || 0, 2)} m³</div></div>
-        </div>
-        <div class="small" style="padding-top:6px;border-top:1px solid var(--line)">
-          Residual recuperado: <b>${numBR(bal.residual_m3 || 0, 2)} m³</b> · Uso interno loja: <b>${numBR(bal.uso_interno_m3 || 0, 2)} m³</b>
-        </div>
-      </div>
-
-      <div class="card" style="margin:0;border-top:3px solid ${(diasTot > 0 || prc.alertas_margem > 0 || risco.sem_assinatura_na_rua > 0) ? 'var(--err)' : 'var(--ok)'}">
-        <div class="between" style="margin-bottom:8px">
-          <b>💰 Riscos, Diárias & Margem</b>
-          <button class="btn xs" onclick="ir('gestao','pricing')">Abrir Pricing →</button>
-        </div>
-        <div style="display:flex;flex-direction:column;gap:6px;font-size:13px">
-          <div class="between"><span>Diárias de atraso a cobrar</span><b class="mono" style="color:${diasTot > 0 ? 'var(--err)' : 'var(--ok)'}">${brl(diasTot)} (${diasQtd})</b></div>
-          <div class="between"><span>Na rua sem assinatura</span><b style="color:${risco.sem_assinatura_na_rua ? 'var(--err)' : 'var(--ok)'}">${risco.sem_assinatura_na_rua || 0} cilindro(s)</b></div>
-          <div class="between"><span>Pricing com margem &lt; 35%</span><button type="button" class="btn xs ${prc.alertas_margem ? 'warn' : 'ok'}" onclick="S.catPricingAlerta=true;ir('gestao','pricing')">${prc.alertas_margem || 0} alerta(s)</button></div>
-          <div class="between"><span>Catálogo esgotados</span><button type="button" class="btn xs" onclick="S.catProdFiltros.disponibilidade='esgotados';ir('catalogo','produtos')">${neg.catalogo?.esgotados || 0} de ${neg.catalogo?.total || 0}</button></div>
-        </div>
-      </div>
-    </div>
-
-    <div class="grid g2" style="gap:12px">
-      <div class="card" style="margin:0">
-        <div class="between" style="margin-bottom:8px">
-          <b>🚚 Mix de Expedição (últimos 30 dias)</b>
-          <button class="btn xs" onclick="ir('rotas','dia')">Abrir Expedição →</button>
-        </div>
-        <div class="sbar" style="margin-bottom:8px">
-          ${exp.entrega_play ? `<div style="width:${Math.max(5, (exp.entrega_play / totExp) * 100)}%;background:#0B3D52" title="Entrega Play: ${exp.entrega_play}"></div>` : ''}
-          ${exp.retirada_loja ? `<div style="width:${Math.max(5, (exp.retirada_loja / totExp) * 100)}%;background:#047857" title="Retirada Loja: ${exp.retirada_loja}"></div>` : ''}
-          ${exp.uber_app ? `<div style="width:${Math.max(5, (exp.uber_app / totExp) * 100)}%;background:#f58220" title="Uber/App: ${exp.uber_app}"></div>` : ''}
-          ${!(exp.entrega_play + exp.retirada_loja + exp.uber_app) ? `<div style="width:100%;background:var(--line)"></div>` : ''}
-        </div>
-        <div class="row" style="gap:14px;flex-wrap:wrap;font-size:13px">
-          <span>🚚 Entrega Play: <b>${exp.entrega_play}</b></span>
-          <span>Cliente busca: <b>${exp.retirada_loja}</b></span>
-          <span>🚗 Uber / App: <b>${exp.uber_app}</b></span>
-        </div>
-      </div>
-
-      <div class="card" style="margin:0">
-        <div class="between" style="margin-bottom:8px">
-          <b>⚡ Atalhos de Decisão Rápida</b>
-          <span class="small">Ações da Gestão</span>
-        </div>
-        <div class="row" style="gap:6px;flex-wrap:wrap">
-          <button class="btn sm pri" onclick="S.indTab='giro';render()">Ver Cilindros Parados</button>
-          <button class="btn sm" onclick="ir('clientes','contratos')">Cobrar Diárias / Contratos</button>
-          <button class="btn sm" onclick="ir('gestao','tma')">Ver Prazos & SLA</button>
-          <button class="btn sm" onclick="ir('gestao','auditoria')">Relatório Antifraude</button>
-        </div>
-      </div>
-    </div>`;
-}
-
-// ======================== 5. GESTÃO (SAÚDE & BALANÇO · OPERAÇÃO & PRAZOS · EQUIPE & REGRAS) ========================
 function telaTmaPrazos() {
   const d = S.osIndData;
   if (!d) return `<div class="card"><div class="sub">Carregando indicadores de Operação e Prazos...</div></div>`;
@@ -8644,11 +8622,10 @@ function telaConfiguracoes() {
   }
   if (!S.eu?.gestao || S.cfgSub === 'indicadores') {
     const podeGiro = !!S.eu?.gestao;
-    const tab = podeGiro ? (['resumo', 'balanco', 'giro'].includes(S.indTab) ? S.indTab : 'resumo') : 'balanco';
+    const tab = podeGiro ? (S.indTab === 'giro' ? 'giro' : 'balanco') : 'balanco';
     const switcher = podeGiro ? `
       <div class="between" style="margin-bottom:14px;gap:8px;flex-wrap:wrap">
         <div class="pills">
-          <button class="${tab === 'resumo' ? 'on' : ''}" onclick="S.indTab='resumo';render()">📊 Resumo do Negócio</button>
           <button class="${tab === 'balanco' ? 'on' : ''}" onclick="S.indTab='balanco';render()">🔵 Balanço de Gás (m³)</button>
           <button class="${tab === 'giro' ? 'on' : ''}" onclick="S.indTab='giro';render()">🔄 Giro & Custódia</button>
         </div>
@@ -8657,7 +8634,7 @@ function telaConfiguracoes() {
           <a class="btn xs" href="/api/exportar/utilizacao">${IC.dl} CSV</a>
         </div>` : ''}
       </div>` : '';
-    return switcher + (tab === 'resumo' && podeGiro ? telaResumoNegocio() : tab === 'giro' && podeGiro ? telaIndicadores() : telaBalancoGas());
+    return switcher + (tab === 'giro' && podeGiro ? telaIndicadores() : telaBalancoGas());
   }
 
   const mods = (Array.isArray(S.ctrModelos) ? S.ctrModelos : []).filter((m) => ['cilindro', 'locacao_cilindro', 'custodia'].includes(m.tipo));
@@ -8760,7 +8737,7 @@ function telaConfiguracoes() {
           ${(ex.acessos_negados || []).length ? `<div class="small" style="font-weight:700;margin:10px 0 4px;color:var(--err)">Tentativas de acesso bloqueadas:</div>
             ${ex.acessos_negados.slice(0, 10).map((a) => `<div class="item-row" style="padding:6px 0">
               <div><span class="badge err">BLOQUEADO</span> <b>${esc(a.usuario_nome || 'Usuário')}</b> <span class="small">(${esc(a.funcao || '')}) → ${esc(a.alvo || '')}</span><div class="small">${esc(a.detalhe || '')}</div></div>
-              <span class="small mono">${esc(String(a.em || '').slice(0, 16))}${a.ip ? ' · ' + esc(a.ip) : ''}</span>
+              <span class="small mono">${esc(dataHoraBR(a.em))}${a.ip ? ' · ' + esc(a.ip) : ''}</span>
             </div>`).join('')}` : ''}
         </div>`;
       })()}
@@ -8773,7 +8750,7 @@ function telaConfiguracoes() {
       <div class="card flush">
         <div class="item-row"><b>Trilha de Auditoria Imutável</b><span class="small">Últimos ${auditLista.length} registros</span></div>
         ${auditLista.slice(0, 50).map((a) => `<div class="item-row">
-          <div><span class="badge ${a.acao === 'acesso_negado' || a.acao.includes('excluido') || a.acao.includes('desativado') ? 'err' : a.acao.includes('editado') || a.acao.includes('permissoes') ? 'warn' : 'brand'}">${esc(lbl(a.acao))}</span> <b>${esc(a.alvo || 'sistema')}</b><div class="small">${esc(a.usuario_nome || 'Sistema')} · ${esc(String(a.em || '').slice(0, 16))}${a.detalhe ? ` · ${esc(a.detalhe)}` : ''}${a.motivo ? ` — Motivo: <i>"${esc(a.motivo)}"</i>` : ''}</div></div>
+          <div><span class="badge ${a.acao === 'acesso_negado' || a.acao.includes('excluido') || a.acao.includes('desativado') ? 'err' : a.acao.includes('editado') || a.acao.includes('permissoes') ? 'warn' : 'brand'}">${esc(lbl(a.acao))}</span> <b>${esc(a.alvo || 'sistema')}</b><div class="small">${esc(a.usuario_nome || 'Sistema')} · ${esc(dataHoraBR(a.em))}${a.detalhe ? ` · ${esc(a.detalhe)}` : ''}${a.motivo ? ` — Motivo: <i>"${esc(a.motivo)}"</i>` : ''}</div></div>
           <span class="small mono">${esc(a.ip || '')}</span>
         </div>`).join('') || `<div class="empty"><b>Sem registros de auditoria</b></div>`}
       </div>` : ''}`;
@@ -8962,8 +8939,8 @@ function renderInvItensBox(s, filtrados) {
           ${it.excluido ? `<span class="badge err">EXCLUÍDO</span>` : (it.editado ? `<span class="badge warn">EDITADO</span>` : '')}
         </div>
         <div class="small">${it.encontrado ? `Bipado ✓ (${esc(lbl(it.condicao_encontrada || it.cond_atual))}${it.bar_lido != null ? ` · ${it.bar_lido} bar = ${numBR(it.gas_m3_medido)} m³` : ''})` : `Esperado em ${esc(lbl(it.localizacao_registrada))} · ainda não bipado`}</div>
-        ${it.excluido ? `<div class="small" style="color:var(--err)">Excluído por ${esc(it.excluido_nome || 'Gestão')} (${esc(String(it.excluido_em || '').slice(0, 16))}): ${esc(it.excluido_motivo || '')}</div>`
-          : (it.editado ? `<div class="small" style="color:var(--warn)">Editado por ${esc(it.editado_nome || 'Gestão')} (${esc(String(it.editado_em || '').slice(0, 16))}): ${esc(it.editado_motivo || '')}</div>` : '')}
+        ${it.excluido ? `<div class="small" style="color:var(--err)">Excluído por ${esc(it.excluido_nome || 'Gestão')} (${esc(dataHoraBR(it.excluido_em))}): ${esc(it.excluido_motivo || '')}</div>`
+          : (it.editado ? `<div class="small" style="color:var(--warn)">Editado por ${esc(it.editado_nome || 'Gestão')} (${esc(dataHoraBR(it.editado_em))}): ${esc(it.editado_motivo || '')}</div>` : '')}
       </div>
       <div class="row" style="gap:5px">
         <span class="badge ${it.excluido ? 'err' : it.divergencia ? (it.aprovado_em ? 'ok' : 'err') : (it.encontrado ? 'ok' : '')}">${it.excluido ? 'Excluído' : it.aprovado_em ? 'Conciliado ✓' : it.divergencia ? esc(lbl(it.divergencia)) : it.encontrado ? 'OK ✓' : 'Pendente'}</span>
@@ -9218,66 +9195,28 @@ function limparSelCatalogo() {
   S.catExportSel = [];
   render();
 }
-function levarSelCatalogoParaOrcamento() {
-  for (const it of (S.catExportSel || [])) {
-    if (it.tipo === 'modelo') {
-      if (it.foto_url && !S.cfgStudio.imagem_ia) S.cfgStudio.imagem_ia = it.foto_url;
-      if (it.nome) S.cfgStudio.formato = it.nome;
-      if (it.preco_venda != null) {
-        const ex = S.cfgStudio.itens.find((x) => x.codigo === it.codigo);
-        if (!ex) S.cfgStudio.itens.push({ tipo: 'modelo', codigo: it.codigo, nome: it.nome, foto_url: it.foto_url || '', modo: 'ar', preco_unit: Number(it.preco_venda) || 0, qtd: 1 });
-      }
-    } else {
-      const modoDef = it.preco_gas != null ? 'gas' : (it.preco_ar != null ? 'ar' : 'vazio');
-      const precoDef = modoDef === 'gas' ? it.preco_gas : (modoDef === 'ar' ? it.preco_ar : it.preco_vazio);
-      const ex = S.cfgStudio.itens.find((x) => x.codigo === it.codigo);
-      if (!ex) {
-        S.cfgStudio.itens.push({
-          tipo: 'produto', codigo: it.codigo, nome: it.nome, foto_url: it.foto_url || '',
-          modo: modoDef, preco_unit: Number(precoDef) || 0,
-          preco_gas: it.preco_gas, preco_ar: it.preco_ar, preco_vazio: it.preco_vazio,
-          marca: it.marca, linha_tipo: it.linha_tipo, tamanho: it.tamanho, cor: it.cor, qtd: 1,
-        });
-      }
-    }
-  }
-  S.catExportSel = [];
-  ir('producao', 'orcamento');
+function levarSelCatalogoParaPedido(arranjo) {
+  const sel = S.catExportSel || [], mod = sel.filter((x) => x.tipo === 'modelo'), prod = sel.filter((x) => x.tipo !== 'modelo');
+  const itens = mod.map((m) => ({ tipo: 'decoracao', referencia: m.codigo, quantidade: 1, _det: true, _desc: `${m.codigo} · ${m.nome}` }));
+  const comp = prod.filter((p) => p.preco_ar != null || p.preco_gas != null);
+  if (arranjo && comp.length) itens.push({ tipo: 'decoracao', referencia: 'LIVRE', quantidade: 1, _det: true, _desc: 'Arranjo personalizado', config: { itens: comp.map((p) => ({ codigo_sku: p.codigo, item: p.nome, qtd: 1, modo: p.preco_ar != null ? 'ar' : 'gas' })) } });
+  for (const p of arranjo ? prod.filter((x) => !comp.includes(x)) : prod) itens.push({ tipo: 'produto', referencia: p.codigo, quantidade: 1, _desc: p.nome });
+  S.catExportSel = []; levarParaPedido(itens);
 }
 
 function renderBarraCarrinhoCat() {
   // Só aparece dentro do Catálogo (nunca vaza para outras telas)
   if (S.aba !== 'catalogo') return '';
   const sel = S.catExportSel || [];
-  const orc = S.cfgStudio.itens || [];
-  if (!sel.length && !orc.length) return '';
-  if (sel.length) {
-    const resumo = sel.slice(0, 2).map((x) => x.nome).join(', ') + (sel.length > 2 ? ` +${sel.length - 2}` : '');
-    return `<div class="cat-cart-bar">
-      <div style="min-width:0">
-        <div><b>${sel.length} item(ns) selecionado(s)</b></div>
-        <div style="font-size:11.5px;opacity:.82;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(resumo)}</div>
-      </div>
-      <div class="row" style="gap:6px;flex-wrap:wrap">
-        <button class="btn xs pri" style="background:#16a34a;border:0;font-weight:700" onclick="abrirExportarCatalogoCliente(true)">📤 Exportar Selecionados (${sel.length})</button>
-        <button class="btn xs" style="background:#f58220;color:#fff;border:0;font-weight:700" onclick="levarSelCatalogoParaOrcamento()">🧮 Montar Orçamento na Produção (${sel.length}) →</button>
-        <button class="btn xs ghost" style="color:#fff" onclick="limparSelCatalogo()">Limpar</button>
-      </div>
-    </div>`;
-  }
-  const qtdTot = orc.reduce((s, x) => s + (Number(x.qtd) || 1), 0);
-  const tot = calcularTotalCfgStudio().total;
-  const resumoNomes = orc.slice(0, 2).map((x) => `${x.qtd}× ${x.nome}`).join(', ') + (orc.length > 2 ? ` +${orc.length - 2}` : '');
+  if (!sel.length) return '';
+  const resumo = sel.slice(0, 2).map((x) => x.nome).join(', ') + (sel.length > 2 ? ` +${sel.length - 2}` : '');
+  const vende = podePerm('vendas_criar'), baloes = sel.filter((x) => x.tipo !== 'modelo' && (x.preco_ar != null || x.preco_gas != null)).length;
   return `<div class="cat-cart-bar">
-    <div style="min-width:0;cursor:pointer" onclick="abrirMinhaMontagem()" title="Ir para Produção → Montar Orçamento">
-      <div><b>${qtdTot} item(ns) no orçamento</b> <span style="opacity:.88;font-size:12.5px">· Est. ${brl(tot)}</span></div>
-      <div style="font-size:11.5px;opacity:.82;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(resumoNomes)}</div>
-    </div>
+    <div style="min-width:0"><div><b>${sel.length} item(ns) selecionado(s)</b></div><div style="font-size:11.5px;opacity:.82;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(resumo)}</div></div>
     <div class="row" style="gap:6px;flex-wrap:wrap">
-      <button class="btn xs" style="background:#f58220;color:#fff;border:0;font-weight:700" onclick="abrirMinhaMontagem()">Montar Orçamento na Produção (${qtdTot}) →</button>
-      <button class="btn xs ghost" style="color:#fff" onclick="limparMontagemCat()">Limpar</button>
-    </div>
-  </div>`;
+      ${vende ? `<button class="btn xs" style="font-weight:700" onclick="levarSelCatalogoParaPedido(false)">Levar para o pedido</button>${baloes ? `<button class="btn xs" style="font-weight:700" onclick="levarSelCatalogoParaPedido(true)">Montar arranjo com eles</button>` : ''}` : ''}
+      <button class="btn xs" onclick="abrirExportarCatalogoCliente(true)">Exportar para o cliente</button>
+      <button class="btn xs ghost" style="color:#fff" onclick="limparSelCatalogo()">Limpar</button></div></div>`;
 }
 
 function levarSelecaoParaConfigurador() {
@@ -9313,7 +9252,7 @@ function telaCatalogo() {
     ? 'Digite a frase do cliente para testar ao vivo em qualquer uma das 88 fontes'
     : isMont
       ? 'Referências reais das 260 decorações oficiais da Play Balão'
-      : 'Vitrine limpa para atendimento: consulte preços (Vazio / Ar / Gás), fotos reais e fontes — ao montar, abre direto na Produção';
+      : 'Vitrine limpa para atendimento: consulte preços (Vazio / Ar / Gás), fotos reais e fontes. Selecione e leve para o pedido';
 
   return `
     <div class="between" style="margin-bottom:12px;gap:10px;flex-wrap:wrap">
@@ -9818,7 +9757,7 @@ function renderCatModelos() {
             <div class="row" style="gap:5px;margin-top:auto;padding-top:6px;flex-wrap:wrap">
               ${!m.esgotado ? `<button class="btn xs ${marcado ? 'ok' : ''}" style="flex:1;font-weight:700" onclick='toggleSelCatalogo(${escJsonAttr({ tipo: 'modelo', codigo: m.codigo, nome: m.nome, foto_url: m.foto_real || '', preco_venda: m.preco_venda, tema: m.tema, categoria_nome: m.categoria_nome })})'>${marcado ? '✓ Selecionado' : '☐ Selecionar'}</button>` : ''}
               <button class="btn xs" onclick="abrirDetalheModelo('${escJs(m.codigo)}')">Ver</button>
-              ${!m.esgotado ? `<button class="btn xs pri" onclick="carregarModeloNoConfigurador('${escJs(m.codigo)}')">Montar →</button>` : ''}
+              ${!m.esgotado && podePerm('vendas_criar') ? `<button class="btn xs pri" onclick="carregarModeloNoConfigurador('${escJs(m.codigo)}')">Levar para o pedido</button>` : ''}
               ${podeEsg ? `<button class="btn xs ghost" onclick="alternarEsgotadoMod(${m.id},${m.esgotado ? 'false' : 'true'})">${m.esgotado ? 'Ativar' : 'Esg.'}</button>` : ''}
             </div>
           </div>
@@ -9830,6 +9769,7 @@ function renderCatModelos() {
 async function carregarModeloNoConfigurador(codigo) {
   try {
     const m = await api('/api/catalogo/modelos/' + encodeURIComponent(codigo));
+    return levarParaPedido([{ tipo: 'decoracao', referencia: m.codigo, quantidade: 1, _det: true, _desc: `${m.codigo} · ${m.nome}` }]);
     S.cfgStudio.formato = m.nome;
     if (m.foto_real) { S.cfgStudio.foto_ref = m.foto_real; S.cfgStudio.imagem_ia = m.foto_real; }
     S.cfgStudio.itens.length = 0;
@@ -9936,7 +9876,7 @@ async function abrirDetalheModelo(codigo) {
             <b>📸 Referência Oficial Play Balão · Orçamento sob medida</b>
             ${m.preco_venda != null ? `<span class="badge ok">Preço tabela: ${brl(m.preco_venda)}</span>` : `<span class="badge">Personalizável em cores, número e frase</span>`}
           </div>
-          <div class="small" style="color:#0c4a6e">Clique em <b>Personalizar e Montar Orçamento →</b> para selecionar os balões reais do estoque e calcular o valor exato na Central de Pricing.</div>
+          <div class="small" style="color:#0c4a6e">Clique em <b>Levar para o pedido</b> para incluir os balões do estoque e calcular o valor.</div>
         </div>`}
       </div>
       <div class="df">
@@ -9946,7 +9886,7 @@ async function abrirDetalheModelo(codigo) {
           <button class="btn sm" onclick="copiar('${escJs(m.codigo)}','Código ${escJs(m.codigo)} copiado p/ o Gestor!')">Copiar ${esc(m.codigo)}</button>
         </div>
         <div class="row" style="gap:6px;flex-wrap:wrap">
-          ${!m.esgotado ? `<button class="btn sm pri" onclick="carregarModeloNoConfigurador('${escJs(m.codigo)}')">🎨 Personalizar e Montar Orçamento →</button>` : ''}
+          ${!m.esgotado && podePerm('vendas_criar') ? `<button class="btn sm pri" onclick="carregarModeloNoConfigurador('${escJs(m.codigo)}')">Levar para o pedido</button>` : ''}
         </div>
       </div>`, { wide: true });
   } catch (e) { toast(e.message, 'err'); }
@@ -10123,7 +10063,7 @@ function renderCatPricing() {
     <div class="between" style="margin-bottom:12px;gap:10px;flex-wrap:wrap">
       <div>
         <h1 class="h1" style="margin:0">Central de Pricing · Motor de Preços (R$)</h1>
-        <div class="sub">Tudo conectado ao vivo: alterou aqui, atualiza automaticamente o Catálogo (${res.total_produtos || 1435} produtos), as ${res.total_decoracoes || 260} Decorações e o Montar Orçamento</div>
+        <div class="sub">Tudo conectado ao vivo: alterou aqui, atualiza automaticamente o Catálogo (${res.total_produtos || 1435} produtos), as ${res.total_decoracoes || 260} Decorações e o pedido</div>
       </div>
       ${podeEd ? `<div class="row" style="gap:6px;flex-wrap:wrap">
         ${S.eu?.gestao ? `<button class="btn sm" onclick="modalRegrasComerciais()">Regras comerciais</button><button class="btn sm" onclick="modalReajusteProdutos()">Reajustar produtos</button>` : ''}
@@ -12243,7 +12183,7 @@ function telaProducao() {
       </div>`;
   }
 
-  const pSub = ['esteira', 'cilindros', 'orcamento', 'orcamentos'].includes(S.prodSub) ? S.prodSub : (isVendas ? 'orcamento' : 'esteira');
+  const pSub = S.prodSub === 'cilindros' ? 'cilindros' : 'esteira';
 
   // Contagem rápida da Esteira Paralela de Cilindros
   const cilsAll = S.gvData?.cilindros || S.cilData?.cilindros || [];
@@ -12254,14 +12194,12 @@ function telaProducao() {
   const acoesTopo = isVendas ? `
     <div class="hero-actions" style="margin-bottom:14px">
       <button class="act-big pri" onclick="abrirPedidoNovo()"><span class="act-ic">${IC.out}</span><div><b>Novo pedido</b><span>Gás, balão, decoração e serviço juntos</span></div></button>
-      <button class="act-big pri" onclick="ir('producao','orcamento')"><span class="act-ic">${IC.cat}</span><div><b>Montar Orçamento (Balão Cheio)</b><span>Escolher balões, personalização e salvar orçamento</span></div></button>
       <button class="act-big ok" onclick="abrirNovoContrato()"><span class="act-ic">${IC.tag}</span><div><b>Novo Contrato Comodato (Gás)</b><span>Gerar e enviar link p/ assinatura do cliente</span></div></button>
     </div>` : (podeAbrirOS ? `
     <div class="hero-actions" style="margin-bottom:14px">
       ${podePerm('vendas_criar') ? `<button class="act-big pri" onclick="abrirPedidoNovo()"><span class="act-ic">${IC.out}</span><div><b>Novo pedido</b><span>Gás (${cheiosProntos} cheios prontos), balão, decoração e serviço juntos</span></div></button>` : `<button class="act-big pri" onclick="iniciarFluxo('entrega',{tem_gas:true,canal:'rota'})"><span class="act-ic">${IC.out}</span><div><b>Nova OS · Cilindro / Gás</b><span>Entrega ou troca (${cheiosProntos} cheios prontos)</span></div></button>
       <button class="act-big pri" onclick="iniciarFluxo('entrega',{tem_gas:false,tem_decoracao:true})"><span class="act-ic">${IC.cat}</span><div><b>Nova OS · Balão / Decoração</b><span>Balão cheio, com ou sem cilindro junto</span></div></button>`}
       <button class="act-big ok" onclick="iniciarFluxo('retirada')"><span class="act-ic">${IC.in}</span><div><b>Nova OS · Retirada de Cilindro</b><span>Recolher casco em cliente ou registrar devolução</span></div></button>
-      <button class="act-big acc" onclick="S.prodSub='orcamento';render()"><span class="act-ic">${IC.cat}</span><div><b>Montar Orçamento (Balão Cheio)</b><span>Simular arranjo, calcular preço vivo e efetivar</span></div></button>
     </div>` : '');
 
   const tabsProd = `
@@ -12269,8 +12207,6 @@ function telaProducao() {
       <div class="rota-seg">
         <button class="${pSub === 'esteira' ? 'on' : ''}" onclick="S.prodSub='esteira';render()">🎈 Esteira Balão Cheio (${todos.length})</button>
         <button class="${pSub === 'cilindros' ? 'on' : ''}" onclick="S.prodSub='cilindros';render()">🔵 Esteira Cilindros (${cilTotalAtivo})</button>
-        <button class="${pSub === 'orcamento' ? 'on' : ''}" onclick="S.prodSub='orcamento';render()">🧮 Montar Orçamento${qtdMont ? ` (${qtdMont})` : ''}</button>
-        <button class="${pSub === 'orcamentos' ? 'on' : ''}" onclick="S.prodSub='orcamentos';render()">📄 Orçamentos (${orcs.length})</button>
       </div>
       <div class="row" style="gap:6px;flex-wrap:wrap">
         ${(pSub === 'esteira' || pSub === 'cilindros') ? `<input class="input" style="max-width:200px" placeholder="Buscar OS, pedido, cliente..." value="${esc(S.prodBusca)}" oninput="S.prodBusca=this.value;clearTimeout(_catBuscaTimer);_catBuscaTimer=setTimeout(()=>carregarProducao(),220)">` : ''}
@@ -12295,32 +12231,8 @@ function telaProducao() {
           </div>
         </div>
       </div>` : ''}
-      <div class="small" style="margin-bottom:8px;color:var(--muted)">
-        ${isVendas
-          ? '🚀 <b>Fluxo Vendedor → Álvaro:</b> monte o orçamento e clique em <b>Enviar p/ Álvaro</b> com o checklist completo (data/hora, modalidade e briefing; nº Gestor só se houver).'
-          : '💡 <b>Fluxo Oficial da Equipe:</b> <b>Vendedores</b> (0) → <b>Álvaro</b> (1. Separação & Cilindro) → <b>Matheus</b> (2. Personalização) → <b>Josué</b> (3. Montagem) → <b>Wagner</b> (4. Expedição com trava de cilindro + contrato).'}
-      </div>
+      <div class="small" style="margin-bottom:8px;color:var(--muted)">OS abertas antes do pedido único. Quando esta lista esvaziar, a tela some do menu.</div>
       <div class="prod-kanban cols5">
-        <div class="pk-col ${isVendas ? 'focus' : ''}">
-          <div class="pk-hd" style="border-color:#f58220"><b>0. Vendedores · Orçamentos</b><span class="badge acc">${orcsAbertos.length}</span></div>
-          <div class="row" style="gap:5px;margin-bottom:8px">
-            <button class="btn xs pri" style="flex:1" onclick="S.prodSub='orcamento';render()">+ Montar Orçamento</button>
-          </div>
-          ${orcsAbertos.slice(0, 15).map((s) => `<div class="pk-card" style="border-left:3px solid #f58220">
-            <div class="between" style="gap:4px">
-              <b class="mono" style="font-size:12px;color:var(--brand)">${esc(s.codigo)}</b>
-              <span class="badge ok" style="font-size:10.5px">${brl(s.valor_total)}</span>
-            </div>
-            ${s.imagem_preview ? `<img class="pk-thumb" draggable="false" src="${esc(s.imagem_preview)}" alt="${esc(s.titulo)}" onclick="verImagemAmpliada('${escJs(s.imagem_preview)}','${escJs(s.codigo + ' · ' + s.titulo)}')">` : ''}
-            <div style="font-weight:700;font-size:13px;line-height:1.25">${esc(s.titulo)}</div>
-            <div class="small">${s.cliente_nome ? `<b>${esc(s.cliente_nome)}</b> · ` : ''}${(s.itens || []).length} item(ns)</div>
-            <div class="row" style="gap:4px;flex-wrap:wrap;margin-top:4px">
-              <button class="btn xs" onclick="editarOrcamentoCfg(${s.id})">✏️ Editar</button>
-              <button class="btn xs" onclick="window.open('/vitrine/${escJs(s.token)}','_blank')">Vitrine</button>
-              ${podeAbrirOS ? `<button class="btn xs pri" style="flex:1" onclick='abrirModalEfetivarProducao(${escJsonAttr({ codigo: s.codigo, titulo: s.titulo, valor_total: s.valor_total, cliente_nome: s.cliente_nome || '', fonte_numero: s.fonte_numero || null, texto_personalizacao: s.texto_personalizacao || '', cor_personalizacao: s.cor_personalizacao || '' })})'>🚀 Enviar p/ Álvaro</button>` : ''}
-            </div>
-          </div>`).join('') || `<div class="small" style="text-align:center;padding:18px">Nenhum orçamento aberto.<br>Clique em <b>+ Montar Orçamento</b> acima.</div>`}
-        </div>
         <div class="pk-col ${isEst ? 'focus' : ''}" ${!isVendas ? `ondragover="pkDragOver(event,this)" ondragleave="pkDragLeave(event,this)" ondrop="pkDrop(event,'separacao')"` : ''}>
           <div class="pk-hd" style="border-color:#0284c7"><b>1. Separação · Álvaro</b><span class="badge brand">${colSep.length}</span></div>
           ${colSep.map((p) => cardKanbanProd(p, 'separacao', isVendas, isVendas)).join('') || `<div class="small" style="text-align:center;padding:24px">Sem pendências ✓</div>`}

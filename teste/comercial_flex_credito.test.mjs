@@ -200,7 +200,7 @@ test('indicadores: base ativa, compra média, curva e mix', async () => {
   await vender(jow, [p({ quantidade: 3 }), { tipo: 'gas', capacidade: 'G', quantidade: 1 }]);
   const i = await Com.indicadores(env, jow);
   assert.equal(i.base_ativa, 1); assert.equal(i.positivados_mes, 1); assert.equal(i.clientes[0].classe, 'A');
-  assert.equal(i.mix.length, 2); assert.equal(i.compra_media_mensal, Math.round(700 / 3 * 100) / 100);
+  assert.equal(i.mix.length, 2); assert.equal(i.compra_media_mensal, 700, 'quem começou neste mês não tem a média dividida por três');
 });
 
 test('quem já compra na tabela especial não soma desconto extra no látex e no bubble', async () => {

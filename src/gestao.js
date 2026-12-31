@@ -86,11 +86,11 @@ export async function centralExecutiva(env, u, q = new URLSearchParams()) {
   const cil = await um(`SELECT
       SUM(CASE WHEN localizacao IN ('no_cliente') THEN 1 ELSE 0 END) com_clientes,
       SUM(CASE WHEN localizacao = 'em_transporte' THEN 1 ELSE 0 END) em_transporte,
-      SUM(CASE WHEN localizacao = 'na_play' AND condicao_op = 'cheio' THEN 1 ELSE 0 END) cheios_na_play,
+      SUM(CASE WHEN localizacao = 'na_play' AND condicao_op = 'cheio' AND COALESCE(propriedade,'play') = 'play' AND COALESCE(situacao_com,'disponivel') = 'disponivel' AND (validade_teste IS NULL OR validade_teste = '' OR validade_teste >= ?) THEN 1 ELSE 0 END) cheios_na_play,
       SUM(CASE WHEN localizacao = 'na_play' AND condicao_op IN ('vazio','parcial') THEN 1 ELSE 0 END) para_encher,
       SUM(CASE WHEN validade_teste IS NOT NULL AND validade_teste < ? THEN 1 ELSE 0 END) teste_vencido,
       COUNT(*) total
-    FROM cilindros WHERE COALESCE(local,'') <> 'baixado' AND COALESCE(condicao_op,'') <> 'baixado'`, hoje);
+    FROM cilindros WHERE COALESCE(local,'') <> 'baixado' AND COALESCE(condicao_op,'') <> 'baixado'`, hoje, hoje);
   const q6 = { ...cil, com_diaria_vencida: diariasAbertas.n, origem: 'Cadastro de cilindros (localização e condição atuais).' };
 
   // 7. Quanto gás temos?

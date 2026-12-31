@@ -355,19 +355,17 @@ test('Frontend: renderização completa de Catálogo, Pricing, 88 Fontes, Estúd
   // Valida seleção unificada (1 único carrinho) + barra nunca vaza para Produção + botão claro "Ver itens e montar"
   vm.runInContext(`
     S.eu = __d.uGestao;
-    S.cfgStudio.itens = [];
-    addCarrinhoCat({ tipo: 'produto', codigo: 'P1', nome: 'Balão Teste 1', modo: 'gas', preco_unit: 12.5 });
-    addCarrinhoCat({ tipo: 'produto', codigo: 'P2', nome: 'Balão Teste 2', modo: 'ar', preco_unit: 10.74 });
+    S.catExportSel = [{ tipo: 'produto', codigo: 'P1', nome: 'Balão Teste 1', preco_gas: 12.5 }, { tipo: 'produto', codigo: 'P2', nome: 'Balão Teste 2', preco_ar: 10.74 }];
     S.aba = 'catalogo'; S.catSub = 'produtos'; render();
   `, ctx);
   const htmlCatSel = els.get('root').innerHTML;
-  assert.ok(htmlCatSel.includes('Montar Orçamento na Produção (2)'), 'Barra no Catálogo deve levar direto ao Orçamento na Produção com os 2 itens');
+  assert.ok(htmlCatSel.includes('Levar para o pedido') && htmlCatSel.includes('Montar arranjo com eles'), 'Barra no Catálogo leva os itens direto para o pedido');
   assert.ok(htmlCatSel.includes('1. Vitrine') && htmlCatSel.includes('2. Decorações') && htmlCatSel.includes('3. Fontes (88)'), 'Catálogo limpo deve exibir apenas Vitrine, Decorações e Fontes');
 
   vm.runInContext(`S.aba = 'producao'; render();`, ctx);
   const htmlProdSel = els.get('root').innerHTML;
   assert.ok(!htmlProdSel.includes('cat-cart-bar'), 'Barra de seleção do Catálogo NUNCA pode vazar para a tela de Produção');
-  assert.ok(htmlProdSel.includes('Montar Orçamento (2)'), 'Aba de orçamento dentro da Produção deve mostrar a contagem dos 2 itens');
+  assert.ok(!htmlProdSel.includes('Montar Orçamento'), 'orçamento só existe dentro do pedido');
 
   // Trilhos únicos por função (Vendas, Montagem, Personalização, Motorista)
   vm.runInContext(`S.eu = __d.uVendas; S.aba = 'catalogo'; S.catSub = 'produtos'; render();`, ctx);
@@ -400,7 +398,7 @@ test('Frontend: renderização completa de Catálogo, Pricing, 88 Fontes, Estúd
 
   // Valida drag-and-drop do Kanban da Produção e os 3 botões focados em pedidos/orçamentos (Carga WM, Encher e Identificar ficam em Cilindros)
   assert.ok(htmlProdK.includes('ondrop="pkDrop(event,\'separacao\')"') && htmlProdK.includes('ondrop="pkDrop(event,\'prontos\')"'), 'Kanban de Produção deve suportar drag-and-drop nas 4 colunas');
-  assert.ok(htmlProdK.includes('Novo pedido') && !htmlProdK.includes('Nova OS · Balão / Decoração') && htmlProdK.includes('Nova OS · Retirada de Cilindro') && htmlProdK.includes('Montar Orçamento (Balão Cheio)'), 'Produção deve concentrar o pedido e Montar Orçamento');
+  assert.ok(htmlProdK.includes('Novo pedido') && !htmlProdK.includes('Nova OS · Balão / Decoração') && htmlProdK.includes('Nova OS · Retirada de Cilindro') && !htmlProdK.includes('Montar Orçamento'), 'Produção abre o pedido único');
   assert.ok(!htmlProdK.includes('Carga White Martins'), 'Carga White Martins deve ficar em Cilindros, não em Produção');
 
   vm.runInContext(`S.eu=__d.uGestao;S.aba='inicio';render();`, ctx);
