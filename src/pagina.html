@@ -1479,8 +1479,9 @@ function nvEntrega() {
   return `<select class="input" id="nv-e-modo" aria-label="Como o cliente recebe" onchange="S.nv.entrega.modo=this.value;nvPintar('ent','rod')">${Object.entries(NV_MODOS).map(([k, l]) => `<option value="${k}" ${e.modo === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
     ${data ? `<div class="grid g2" style="gap:8px;margin-top:8px">${campo('data', 'Data', 'date')}${campo('hora', 'Hora', 'time')}${end ? campo('janela', 'Janela', 'text', 'Ex.: 14h às 16h') + campo('recebedor', 'Quem recebe') : ''}</div>${end ? `<div style="margin-top:8px">${campo('endereco', 'Endereço (em branco usa o do cadastro)')}</div>` : ''}` : ''}
     ${end && taxas.length && !nv.itens.some((i) => i.tipo === 'entrega') ? `<div class="small" style="margin-top:8px">Taxa de entrega</div><div class="cap-pills" style="margin:4px 0 0">${taxas.slice(0, 8).map((x) => `<button onclick="nvAddServico('${escJs(x.codigo)}')">${esc(x.nome)}${x.preco_ar ? ' · ' + brl(x.preco_ar) : ''}</button>`).join('')}</div>` : ''}
-    ${e.modo === 'entrega_play' && cils.length ? `<div class="small" style="margin-top:10px"><b>Cilindros para recolher nesta entrega</b></div>${cils.map((c) => `<label class="row small" style="gap:8px;padding:5px 0"><input type="checkbox" ${(e.recolher || []).includes(c.codigo) ? 'checked' : ''} onchange="nvRecolher('${escJs(c.codigo)}',this.checked)"> <span><b class="mono">${esc(c.codigo)}</b> ${esc(c.tipo || '')} · desde ${dataBR(c.entregue_em)}</span></label>`).join('')}` : ''}`;
+    ${e.modo === 'entrega_play' ? `<div class="small" style="margin-top:10px"><b>Cilindros para recolher nesta entrega</b></div>${[...cils, ...(e.recolher || []).filter((x) => !cils.some((c) => c.codigo === x)).map((x) => ({ codigo: x }))].map((c) => `<label class="row small" style="gap:8px;padding:5px 0"><input type="checkbox" ${(e.recolher || []).includes(c.codigo) ? 'checked' : ''} onchange="nvRecolher('${escJs(c.codigo)}',this.checked)"> <span><b class="mono">${esc(c.codigo)}</b> ${c.entregue_em ? `${esc(c.tipo || '')} · desde ${dataBR(c.entregue_em)}` : ''}</span></label>`).join('')}<div class="row" style="gap:6px;margin-top:4px"><input class="input mono" id="nv-rec" maxlength="30" style="max-width:190px;padding:6px 8px" placeholder="Outro código" onkeydown="if(event.key==='Enter')nvRecolherOutro()"><button class="btn xs" onclick="nvRecolherOutro()">Incluir</button></div>` : ''}`;
 }
+function nvRecolherOutro() { const el = document.getElementById('nv-rec'), v = el.value.trim().toUpperCase(); if (!v) return; nvRecolher(v, true); el.value = ''; nvPintar('ent'); }
 function nvRecolher(cod, sim) { const e = S.nv.entrega; e.recolher = (e.recolher || []).filter((x) => x !== cod); if (sim) e.recolher.push(cod); }
 
 const nvR = (v) => Math.round((Number(v) || 0) * 100) / 100;
@@ -2698,7 +2699,7 @@ function elegivelFluxo(c, op) {
     const condOk = (c.propriedade && c.propriedade !== 'play') ? ['cheio', 'parcial'].includes(c.condicao_op) : c.condicao_op === 'cheio';
     return c.localizacao === 'na_play' && condOk && !c.bloqueado && c.situacao_com !== 'uso_interno';
   }
-  if (op === 'entrada') return ['no_cliente', 'em_transporte'].includes(c.localizacao);
+  if (op === 'entrada') return ['no_cliente', 'em_transporte'].includes(c.localizacao) || (c.localizacao === 'desconhecida' && c.condicao_op !== 'extraviado' && !!_W?.cliente_id);
   return true;
 }
 

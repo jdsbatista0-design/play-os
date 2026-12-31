@@ -173,7 +173,9 @@ test('entrega que já recolhe: o cheio que sai vira troca com o vazio e o que so
   const v1 = await fechar('t1', [a, b]);
   await concluir(env, alvaro, (await Vnd.detalheVenda(env, jow, v1.id)).tarefas.find((t) => t.setor === 'expedicao').id);
   assert.deepEqual((await Vnd.resumoClienteVenda(env, karen, cli.id)).cilindros.map((x) => x.codigo).sort(), [a, b].sort());
-  const v2 = await fechar('t2', [c], { modo: 'entrega_play', data: hojeBR(), recolher: [a, b, 'NAO-EXISTE'] });
+  await assert.rejects(fechar('t0', [c], { modo: 'entrega_play', data: hojeBR(), recolher: ['NAO-EXISTE'] }), /não encontrado/);
+  await assert.rejects(fechar('t9', [c], { modo: 'entrega_play', data: hojeBR(), recolher: [c] }), /não está com/);
+  const v2 = await fechar('t2', [c], { modo: 'entrega_play', data: hojeBR(), recolher: [a, b] });
   const p = (await env.DB.prepare(`SELECT r.tipo, ce.codigo ent, cr.codigo rec, r.status FROM rotas_paradas r LEFT JOIN cilindros ce ON ce.id = r.cilindro_entrega_id LEFT JOIN cilindros cr ON cr.id = r.cilindro_recolha_id WHERE r.venda_id = ? ORDER BY r.id`).bind(v2.id).all()).results;
   assert.deepEqual(p.map((x) => [x.tipo, x.ent, x.rec]), [['troca', c, a], ['retirada', null, b]]);
 });
@@ -204,4 +206,19 @@ test('preço recusado não vira pedido; vendedora não lança venda em nome de o
   await Vnd.decidirAprovacao(env, jow, v.aprovacoes[0].id, { decisao: 'recusar', obs: 'Abaixo do custo' });
   await assert.rejects(Vnd.confirmarVenda(env, karen, v.id), /recusou o preço combinado: Abaixo do custo/);
   await assert.rejects(Vnd.criarVenda(env, karen, { cliente_id: cli.id, chave_idempotencia: 'r2', itens: [{ tipo: 'produto', referencia: '990001', quantidade: 1 }], entrega: { modo: 'entrega_play', data: '2020-01-01' } }), /já passou/);
+});
+
+test('cilindro sem localização: volta no balcão ou na entrega sem travar, e fica registrado com quem estava', async () => {
+  const { env, jow, alvaro, cli } = await base();
+  const Cil = await import('../src/cilindros.js'), Op = await import('../src/operacoes.js'), { hojeBR } = await import('../src/regras.js');
+  const cods = []; for (let i = 0; i < 3; i++) cods.push((await Cil.criar(env, jow, { tipo: 'G', condicao_op: 'cheio', motivo: 'Inicial' })).criados[0]);
+  await env.DB.prepare(`UPDATE cilindros SET localizacao = 'desconhecida', condicao_op = 'vazio', local = 'conferir', situacao_com = 'sem_vinculo'`).run();
+  await assert.rejects(Op.registrarOperacao(env, alvaro, { tipo: 'retirada', cilindro_retorno: cods[0], manometro_bar: 0 }), /não está em cliente/, 'sem dizer o cliente continua barrado');
+  await Op.registrarOperacao(env, alvaro, { tipo: 'retirada', cilindro_retorno: cods[0], cliente_id: cli.id, pressao_bar: 0, bar: 0, gas_m3: 0, motivo: 'Vazio' });
+  const c = await env.DB.prepare(`SELECT localizacao, cliente_id FROM cilindros WHERE codigo = ?`).bind(cods[0]).first();
+  assert.equal(c.localizacao, 'na_play');
+  assert.equal(await env.DB.prepare(`SELECT cliente_id FROM cilindro_operacoes ORDER BY id DESC LIMIT 1`).first('cliente_id'), cli.id);
+  const p = await Op.criarParada(env, alvaro, { tipo: 'retirada', escopo: 'gas', cliente_id: cli.id, cilindro_recolha: cods[1], data: hojeBR() });
+  assert.ok(p); assert.equal((await env.DB.prepare(`SELECT cliente_id FROM cilindros WHERE codigo = ?`).bind(cods[1]).first('cliente_id')), cli.id);
+  assert.equal(await env.DB.prepare(`SELECT COUNT(*) n FROM auditoria WHERE acao = 'cilindro_identificado'`).first('n'), 2);
 });

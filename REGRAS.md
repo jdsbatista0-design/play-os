@@ -211,3 +211,11 @@ Pedido do Jow: "pensa no negócio e como melhorar os fluxos, fluido, seguro e f�
 - Publicação da versão comercial (seções 21 e 22) aprovada.
 - Cliente da tabela especial não recebe desconto extra no látex e no bubble sem aprovação da gestão. Vale mesmo com o FLEX em simulação. O teto é editável em Pricing > Regras comerciais.
 - Tabela especial PROVISÓRIA, a confirmar: 15% abaixo da final para balões e acessórios vendidos vazios; 25% no metalizado 17" CTI. Deduzida das vendas de 01 a 16/11/2026. Fica em `gestor_itens.preco_especial`. Gás já tem a sua tabela. Balão cheio, decoração, serviço e frete seguem só com o preço final.
+
+## 24. Melhorias da madrugada de 31/12/2026 (testadas, aguardando aprovação do Jow para publicar)
+
+- Cilindro sem localização pode voltar pelo balcão, pela rota ou junto com uma entrega: basta informar o cliente. O sistema registra que ele estava com esse cliente. Cilindro marcado como extraviado ou baixado continua no fluxo próprio.
+- Orçamento que vira pedido pede a forma de pagamento, como o pedido novo.
+- Preço combinado recusado pela gestão não vira pedido.
+- Vendedora não lança venda em nome de outra. Data de entrega passada é recusada.
+- Alzira (coordenação) pode registrar o número da nota no pedido.

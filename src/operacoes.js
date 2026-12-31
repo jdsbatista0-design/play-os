@@ -25,6 +25,17 @@ const TIPOS_FISICOS = new Set(['entrega', 'troca', 'retirada', 'devolucao', 'uso
 
 const limpo = (v) => { const s = String(v ?? '').trim(); return s || null; };
 
+// Cilindro sem localização que aparece na devolução de um cliente: estava com ele. Fica registrado e a devolução segue normal.
+export async function identificarComCliente(env, u, cil, clienteId) {
+  const est = derivarEstado3D(cil);
+  if (est.localizacao !== 'desconhecida' || ['baixado', 'extraviado'].includes(est.condicao_op) || !Number(clienteId)) return cil;
+  const cli = await env.DB.prepare(`SELECT id, nome FROM clientes WHERE id = ?`).bind(Number(clienteId)).first();
+  if (!cli) return cil;
+  const leg = paraCamposLegados('no_cliente', est.condicao_op);
+  const r = await env.DB.prepare(`UPDATE cilindros SET local = ?, localizacao = 'no_cliente', situacao_com = 'em_comodato', cliente_id = ?, ultima_mov_em = datetime('now') WHERE id = ? AND localizacao = 'desconhecida'`).bind(leg.local, cli.id, cil.id).run();
+  if (r.meta.changes) await registrar(env, u?.id, 'cilindro_identificado', cil.codigo, `Estava sem localização; identificado com ${cli.nome} na devolução`);
+  return buscarCilindro(env, cil.id);
+}
 export async function buscarCilindro(env, codigoOuId) {
   const s = String(codigoOuId ?? '').trim();
   if (!s) throw new Erro(400, 'Informe o código ou ID do cilindro.');
@@ -283,7 +294,7 @@ export async function registrarOperacao(env, u, b, opc = {}) {
     const pedVal = validarPedidoGestor(b.pedido_gestor, true);
     if (!pedVal.ok) throw new Erro(400, pedVal.erro);
     const pedidoGestor = pedVal.valor;
-    const ret = await buscarCilindro(env, b.cilindro_retorno || b.volta);
+    const ret = await identificarComCliente(env, u, await buscarCilindro(env, b.cilindro_retorno || b.volta), b.cliente_id);
     const sai = await buscarCilindro(env, b.cilindro_saida || b.sai);
     if (ret.id === sai.id) throw new Erro(400, 'O cilindro que retorna e o cilindro que sai não podem ser o mesmo.');
     const estRet = derivarEstado3D(ret);
@@ -433,7 +444,7 @@ export async function registrarOperacao(env, u, b, opc = {}) {
 
   // 3) RETIRADA / DEVOLUÇÃO DO CLIENTE
   if (tipo === 'retirada' || tipo === 'devolucao') {
-    const cil = await buscarCilindro(env, b.cilindro_retorno || b.cilindro_id || b.codigo);
+    const cil = await identificarComCliente(env, u, await buscarCilindro(env, b.cilindro_retorno || b.cilindro_id || b.codigo), b.cliente_id);
     const est = derivarEstado3D(cil);
     if (!['no_cliente', 'em_transporte'].includes(est.localizacao)) {
       throw new Erro(400, `O cilindro ${cil.codigo} não está em cliente ou transporte (está em: ${LABELS_LOCALIZACAO[est.localizacao]}).`);
@@ -1424,7 +1435,8 @@ export async function criarParada(env, u, b, opc = {}) {
       throw new Erro(400, `O cilindro ${cilEnt.codigo} está "${LABELS_CONDICAO[estEnt.condicao_op]}" e não pode sair para entrega na rota. Apenas cilindros cheios podem sair.`);
     }
   }
-  const cilRec = b.cilindro_recolha ? await buscarCilindro(env, b.cilindro_recolha) : null;
+  let cilRec = b.cilindro_recolha ? await buscarCilindro(env, b.cilindro_recolha) : null;
+  if (cilRec && ['retirada', 'devolucao', 'troca'].includes(tipo)) cilRec = await identificarComCliente(env, u, cilRec, cl.id);
   if (cilRec && ['retirada', 'devolucao', 'troca'].includes(tipo)) {
     const locRec = derivarEstado3D(cilRec).localizacao;
     if (!['no_cliente', 'em_transporte'].includes(locRec)) {
@@ -2389,7 +2401,7 @@ export async function registrarOperacaoLote(env, u, b, opc = {}) {
     if (!cod || vistosEnt.has(cod)) throw new Erro(400, `Cilindro de retorno inválido ou duplicado (${cod}).`);
     if (codsSaida.has(cod.toUpperCase())) throw new Erro(400, `O cilindro ${cod} não pode estar simultaneamente na Entrada e na Saída.`);
     vistosEnt.add(cod);
-    const cEnt = await buscarCilindro(env, cod);
+    const cEnt = await identificarComCliente(env, u, await buscarCilindro(env, cod), clienteId);
     const estE = derivarEstado3D(cEnt);
     if (!['no_cliente', 'em_transporte'].includes(estE.localizacao)) {
       throw new Erro(400, `O cilindro ${cEnt.codigo} não está em cliente ou transporte (está em: ${LABELS_LOCALIZACAO[estE.localizacao]}).`);

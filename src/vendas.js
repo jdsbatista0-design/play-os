@@ -398,6 +398,13 @@ export async function criarVenda(env, u, b = {}) {
     throw new Erro(400, `${cliente.nome} está sem CPF ou CNPJ válido. Complete o cadastro para levar cilindro.`);
   }
   const entrega = validarEntrega(b.entrega || {}, cliente);
+  for (const [i, cod] of entrega.recolher.entries()) {
+    const c = await env.DB.prepare(`SELECT codigo, localizacao, condicao_op, cliente_id FROM cilindros WHERE upper(codigo) = upper(?1) OR upper(trim(COALESCE(numero_gravado,''))) = upper(?1)`).bind(cod).first();
+    if (!c) throw new Erro(400, `Cilindro ${cod} não encontrado.`);
+    const dele = c.localizacao === 'no_cliente' && Number(c.cliente_id) === Number(cliente.id);
+    if (!dele && !(c.localizacao === 'desconhecida' && !['baixado', 'extraviado'].includes(c.condicao_op))) throw new Erro(400, `O cilindro ${c.codigo} não está com ${cliente.nome}.`);
+    entrega.recolher[i] = c.codigo;
+  }
   const pag = validarPagamentos(b.pagamentos, preco.total);
   const comoOrcamento = b.como_orcamento === true || b.como_orcamento === 1 || b.como_orcamento === '1';
   const temPendencia = preco.pendencias_desconto.length > 0;
