@@ -13,7 +13,7 @@ export const REGRAS_PADRAO = {
   flex: {
     ligado: true, simulacao: true, validade_dias: 90, margem_minima_pct: 20, acrescimo_max_pct: 10, credito_apos_pagamento: true,
     categorias: {
-      gas: { gera: 2, max: 5 }, latex: { gera: 5, max: 10 }, metalizado: { gera: 5, max: 10 }, bubble: { gera: 5, max: 10 }, acessorio: { gera: 5, max: 10 },
+      gas: { gera: 2, max: 5 }, latex: { gera: 5, max: 10, max_especial: 0 }, metalizado: { gera: 5, max: 10 }, bubble: { gera: 5, max: 10, max_especial: 0 }, acessorio: { gera: 5, max: 10 },
       arranjo: { gera: 5, max: 10 }, decoracao: { gera: 5, max: 10 }, servico: { gera: 0, max: 0 }, frete: { gera: 0, max: 0 },
     },
   },
@@ -27,7 +27,7 @@ export async function regrasComerciais(env) {
   const p = await params(env);
   const f = lerJson(p.regras_flex) || {}, c = lerJson(p.regras_comissao) || {}, k = lerJson(p.regras_credito) || {};
   return {
-    flex: { ...REGRAS_PADRAO.flex, ...f, categorias: { ...REGRAS_PADRAO.flex.categorias, ...(f.categorias || {}) } },
+    flex: { ...REGRAS_PADRAO.flex, ...f, categorias: Object.fromEntries(Object.entries({ ...REGRAS_PADRAO.flex.categorias, ...(f.categorias || {}) }).map(([k, x]) => [k, { ...REGRAS_PADRAO.flex.categorias[k], ...x }])) },
     comissao: { ...REGRAS_PADRAO.comissao, ...c },
     credito: { ...REGRAS_PADRAO.credito, ...k },
     reposicao_cilindro: num(p.reposicao_cilindro ?? 2500),
@@ -46,7 +46,7 @@ export async function salvarRegras(env, u, b = {}) {
     const f = { ...antes.flex, ...b.flex }, cats = {};
     for (const [k, nome] of Object.entries(CATEGORIAS_FLEX)) {
       const x = { ...antes.flex.categorias[k], ...(b.flex.categorias?.[k] || {}) };
-      cats[k] = { gera: numero(x.gera, 0, 50, `${nome}: FLEX gerado`), max: numero(x.max, 0, 60, `${nome}: desconto máximo`), especial: numero(x.especial ?? 0, 0, 60, `${nome}: desconto da tabela especial`) };
+      cats[k] = { gera: numero(x.gera, 0, 50, `${nome}: FLEX gerado`), max: numero(x.max, 0, 60, `${nome}: desconto máximo`), especial: numero(x.especial ?? 0, 0, 60, `${nome}: desconto da tabela especial`), max_especial: numero(x.max_especial ?? x.max, 0, 60, `${nome}: desconto máximo na tabela especial`) };
       if (cats[k].max < cats[k].gera) throw new Erro(400, `${nome}: o desconto máximo não pode ser menor que o FLEX gerado.`);
     }
     novo.regras_flex = { ligado: Boolean(f.ligado), simulacao: Boolean(f.simulacao), validade_dias: numero(f.validade_dias, 1, 730, 'Validade do saldo'), margem_minima_pct: numero(f.margem_minima_pct, 0, 90, 'Margem mínima'),
@@ -81,8 +81,10 @@ export function categoriaFlex(tipo, categoria = '') {
   return 'servico';
 }
 // Tabela, referência (desconto que a empresa já aceita) e mínimo. O mínimo também respeita a margem sobre o custo.
-export function precosFlex(tabela, custo, cat, regras) {
-  const r = regras.categorias[cat] || { gera: 0, max: 0 };
+// Quem já compra na tabela especial tem um teto próprio (max_especial), para os dois descontos não se somarem.
+export function precosFlex(tabela, custo, cat, regras, especial = false) {
+  const r = { ...(regras.categorias[cat] || { gera: 0, max: 0 }) };
+  if (especial && r.max_especial != null) r.max = Math.min(r.max, r.max_especial);
   const pisoMargem = custo > 0 ? custo / (1 - regras.margem_minima_pct / 100) : 0;
   const minimo = round2(Math.min(tabela, Math.max(tabela * (1 - r.max / 100), pisoMargem)));
   const referencia = round2(Math.max(tabela * (1 - r.gera / 100), minimo));

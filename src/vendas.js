@@ -244,14 +244,17 @@ export async function precificar(env, u, cliente, itensEntrada) {
     const precoUnit = acrescimoPct ? round2(it.preco_tabela_unit * (1 + acrescimoPct / 100)) : it.preco_tabela_unit;
     const cat = Com.categoriaFlex(it.tipo, it.categoria_produto);
     if (it.sem_tabela && it.preco_tabela_unit > 0 && !livre) pendencias.push({ ordem, descricao: it.descricao, bruto, desconto: 0, pct: 0, sem_tabela: true, justificativa: limpo(raw.justificativa_desconto), motivo: `sem preço de tabela, combinado por ${Com.reais(it.preco_tabela_unit)}` });
-    const tres = flex.ligado && !it.sem_tabela ? Com.precosFlex(it.preco_tabela_unit, it.custo_unit_previsto, cat, flex) : null;
+    const tres = flex.ligado && !it.sem_tabela ? Com.precosFlex(it.preco_tabela_unit, it.custo_unit_previsto, cat, flex, cliente.tabela === 'especial') : null;
     if (desconto > bruto) throw new Erro(400, `Desconto maior que o valor do item ${it.descricao}.`);
     const pct = bruto > 0 ? (desconto / bruto) * 100 : 0;
     let descontoAplicado = desconto;
     const cobra = tres && !flex.simulacao; // em simulação o FLEX só registra; vale a alçada de sempre
     const abaixoDoMinimo = cobra && bruto - desconto < round2(tres.minimo * it.quantidade) - 0.01;
-    if (desconto > 0 && !livre && (cobra ? abaixoDoMinimo : pct > limitePct + 1e-9)) {
-      pendencias.push({ ordem, descricao: it.descricao, bruto, desconto, pct: round2(pct), justificativa: limpo(raw.justificativa_desconto), motivo: cobra ? `abaixo do preço mínimo (${Com.reais(tres.minimo)})` : null });
+    // O teto de quem já tem preço especial vale sempre, mesmo com o FLEX em simulação.
+    const tetoEsp = tres && cliente.tabela === 'especial' ? flex.categorias[cat]?.max_especial : null;
+    const acimaDoTeto = tetoEsp != null && tetoEsp < Number(flex.categorias[cat].max) && pct > tetoEsp + 0.01;
+    if (desconto > 0 && !livre && (acimaDoTeto || (cobra ? abaixoDoMinimo : pct > limitePct + 1e-9))) {
+      pendencias.push({ ordem, descricao: it.descricao, bruto, desconto, pct: round2(pct), justificativa: limpo(raw.justificativa_desconto), motivo: acimaDoTeto ? `cliente já tem preço especial (desconto extra até ${tetoEsp}%)` : cobra ? `abaixo do preço mínimo (${Com.reais(tres.minimo)})` : null });
       descontoAplicado = 0; // só vale depois de aprovado
     }
     const total = round2(precoUnit * it.quantidade - descontoAplicado);

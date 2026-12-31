@@ -195,7 +195,7 @@ Pedido do Jow: "pensa no negócio e como melhorar os fluxos, fluido, seguro e f�
 - **Contrato no pedido**: nasce quando o estoque escolhe o cilindro, um por prazo. A saída só libera com todos assinados.
 - **Reajuste em massa**: sempre com antes e depois, motivo registrado e opção de desfazer.
 
-## 22. Pedido em tela única (pedido do Jow, 30/12/2026, ainda não publicado)
+## 22. Pedido em tela única (pedido do Jow, 30/12/2026)
 
 - Não se escolhe mais o tipo do pedido. Gás, balão vazio ou cheio, decoração, serviço e entrega entram no mesmo pedido, por uma busca só.
 - Cada item de gás diz como o cliente leva: comodato (5 ou 30 dias), troca livre, casco do cliente ou uso no local. O comodato não é cobrado.
@@ -205,3 +205,9 @@ Pedido do Jow: "pensa no negócio e como melhorar os fluxos, fluido, seguro e f�
 - Na entrega Play, os cilindros vazios marcados voltam na mesma viagem (troca) ou entram como retirada.
 - A nota sai no Gestor; o número fica no pedido. O filtro "Sem nota fiscal" mostra o que falta.
 - Quem vende abre sempre esta tela. A OS avulsa continua para retirada, troca, enchimento e para o estoque.
+
+## 23. Aprovação do Jow em 30/12/2026, 23h32 ("Sim limita e pode publicar. Tabelas a confirmar mas segue nessa")
+
+- Publicação da versão comercial (seções 21 e 22) aprovada.
+- Cliente da tabela especial não recebe desconto extra no látex e no bubble sem aprovação da gestão. Vale mesmo com o FLEX em simulação. O teto é editável em Pricing > Regras comerciais.
+- Tabela especial PROVISÓRIA, a confirmar: 15% abaixo da final para balões e acessórios vendidos vazios; 25% no metalizado 17" CTI. Deduzida das vendas de 01 a 16/11/2026. Fica em `gestor_itens.preco_especial`. Gás já tem a sua tabela. Balão cheio, decoração, serviço e frete seguem só com o preço final.

@@ -10306,7 +10306,7 @@ async function modalRegrasComerciais() {
       <h4 style="margin:0 0 6px">FLEX: conta corrente da vendedora</h4>
       ${chk('f_ligado', f.ligado, 'FLEX em uso')}${chk('f_sim', f.simulacao, 'Simulação: registra o extrato, mas não limita o desconto nem pede aprovação por saldo')}${chk('f_pago', f.credito_apos_pagamento, 'O crédito só libera quando o cliente paga')}
       <div class="grid g2" style="gap:8px">${num('f_validade', f.validade_dias, 'Validade do saldo (dias)')}${num('f_margem', f.margem_minima_pct, 'Margem mínima sobre o custo (%)')}${num('f_acresc', f.acrescimo_max_pct, 'Acréscimo máximo sobre a tabela (%)')}</div>
-      <div style="overflow-x:auto"><table class="price-tbl" style="width:100%"><thead><tr><th>Categoria</th><th>FLEX gerado %</th><th>Desconto máx. %</th><th>Tabela especial %</th></tr></thead><tbody>${Object.entries(g.categorias).map(([k, l]) => `<tr><td>${esc(l)}</td>${['gera', 'max', 'especial'].map((x) => `<td>${k === 'gas' && x === 'especial' ? '<span class="small">preço próprio</span>' : `<input class="input" style="width:72px;padding:4px" type="number" step="0.5" min="0" max="60" aria-label="${esc(l)} ${x}" name="c_${k}_${x}" value="${f.categorias[k]?.[x] ?? 0}">`}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <div style="overflow-x:auto"><table class="price-tbl" style="width:100%"><thead><tr><th>Categoria</th><th>FLEX gerado %</th><th>Desconto máx. %</th><th>Tabela especial %</th><th>Desconto máx. para quem já tem especial %</th></tr></thead><tbody>${Object.entries(g.categorias).map(([k, l]) => `<tr><td>${esc(l)}</td>${['gera', 'max', 'especial', 'max_especial'].map((x) => `<td>${k === 'gas' && x === 'especial' ? '<span class="small">preço próprio</span>' : `<input class="input" style="width:72px;padding:4px" type="number" step="0.5" min="0" max="60" aria-label="${esc(l)} ${x}" name="c_${k}_${x}" value="${f.categorias[k]?.[x] ?? (x === 'max_especial' ? f.categorias[k]?.max ?? 0 : 0)}">`}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
       <h4 style="margin:16px 0 6px">Comissão por faturamento do mês</h4>
       ${chk('cm_prog', g.comissao.progressiva, 'Progressiva: cada taxa vale só sobre a parte dentro da faixa (evita salto no fim do mês)')}
       <div id="rg-fx">${g.comissao.faixas.map(linhaFaixa).join('')}</div><button type="button" class="btn xs" onclick="document.getElementById('rg-fx').insertAdjacentHTML('beforeend',linhaFaixa({de:'',pct:''}))">+ Faixa</button>
@@ -10320,7 +10320,7 @@ function linhaFaixa(x) {
 }
 async function salvarRegrasComerciais(f) {
   const d = new FormData(f), v = (k) => d.get(k), categorias = {};
-  for (const [k, x] of d) { const m = k.match(/^c_(.+)_(gera|max|especial)$/); if (m) (categorias[m[1]] ||= {})[m[2]] = x; }
+  for (const [k, x] of d) { const m = k.match(/^c_(.+?)_(max_especial|gera|max|especial)$/); if (m) (categorias[m[1]] ||= {})[m[2]] = x; }
   const body = { flex: { ligado: d.has('f_ligado'), simulacao: d.has('f_sim'), credito_apos_pagamento: d.has('f_pago'), validade_dias: v('f_validade'), margem_minima_pct: v('f_margem'), acrescimo_max_pct: v('f_acresc'), categorias },
     comissao: { progressiva: d.has('cm_prog'), faixas: [...f.querySelectorAll('.fx')].map((l) => ({ de: l.querySelector('.fx-de').value, pct: l.querySelector('.fx-pct').value })) },
     credito: { min_compras: v('k_min'), janela_meses: v('k_janela'), fator_limite: v('k_fator'), dias_recorrente: v('k_rec'), dias_empresa: v('k_emp'), bloqueia_atraso: d.has('k_atraso'), bloqueia_diaria: d.has('k_diaria') } };

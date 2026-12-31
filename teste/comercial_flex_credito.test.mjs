@@ -202,3 +202,9 @@ test('indicadores: base ativa, compra média, curva e mix', async () => {
   assert.equal(i.base_ativa, 1); assert.equal(i.positivados_mes, 1); assert.equal(i.clientes[0].classe, 'A');
   assert.equal(i.mix.length, 2); assert.equal(i.compra_media_mensal, Math.round(700 / 3 * 100) / 100);
 });
+
+test('quem já compra na tabela especial não soma desconto extra no látex e no bubble', async () => {
+  const f = Com.REGRAS_PADRAO.flex;
+  for (const c of ['latex', 'bubble']) { assert.equal(Com.precosFlex(85, 40, c, f, true).minimo, 85); assert.equal(Com.precosFlex(100, 40, c, f).minimo, 90); }
+  assert.equal(Com.precosFlex(85, 40, 'metalizado', f, true).minimo, 76.5);
+});
