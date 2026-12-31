@@ -293,7 +293,7 @@ async function rotear(req, env) {
     ['POST', /^\/api\/produtos\/reajuste\/previa$/, () => Prd.previaReajuste(env, u, b)],
     ['POST', /^\/api\/produtos\/reajuste$/, () => Prd.aplicarReajuste(env, u, b)],
     ['POST', /^\/api\/produtos\/reajuste\/(\d+)\/desfazer$/, (id) => Prd.desfazerReajuste(env, u, id)],
-    ['GET', /^\/api\/comercial\/regras$/, async () => ({ ...(await Com.regrasComerciais(env)), categorias: Com.CATEGORIAS_FLEX, provas: Com.PROVAS_TABELA, pode_editar: Boolean(u.gestao) })],
+    ['GET', /^\/api\/comercial\/regras$/, async () => { if (!u.gestao && !pode(u, 'crm') && !pode(u, 'vendas_criar')) throw new Erro(403, 'Sem acesso às regras comerciais.'); return { ...(await Com.regrasComerciais(env)), categorias: Com.CATEGORIAS_FLEX, provas: Com.PROVAS_TABELA, pode_editar: Boolean(u.gestao) }; }],
     ['POST', /^\/api\/comercial\/regras$/, () => Com.salvarRegras(env, u, b)],
     ['GET', /^\/api\/comercial\/carteira$/, () => Com.carteiraComercial(env, u, q)],
     ['GET', /^\/api\/comercial\/extrato$/, () => Com.extratoFlex(env, u, q.get('vendedor_id'))],

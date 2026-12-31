@@ -219,3 +219,16 @@ Pedido do Jow: "pensa no negócio e como melhorar os fluxos, fluido, seguro e f�
 - Preço combinado recusado pela gestão não vira pedido.
 - Vendedora não lança venda em nome de outra. Data de entrega passada é recusada.
 - Alzira (coordenação) pode registrar o número da nota no pedido.
+
+## 25. Um caminho só (auditoria de 31/12/2026, aguardando aprovação do Jow para publicar)
+
+- Orçamento, montagem de balão e pedido acontecem na mesma tela. O "Montar Orçamento" separado saiu do menu; o catálogo leva os itens direto para o pedido.
+- Decoração pode ser montada no pedido: os balões do catálogo, com ar ou gás, formam o preço do Pricing e viram a lista de separação e montagem. Sem balões, vale o preço combinado com aprovação da gestão. "Arranjo personalizado" dispensa modelo.
+- As OS antigas de balão só aparecem no menu enquanto houver alguma aberta. Nada foi apagado.
+- Estoque e coordenação também abrem pedido (o balcão é atendido por vendas e estoque). Antes abriam uma OS solta.
+- O Hoje mostra também o que está liberado na fila de cada um.
+- "Cheio pronto" tem uma definição só: cheio, da Play, livre e com teste em dia.
+- Margem só aparece quando todos os itens têm custo. Compra média de quem começou há menos de 90 dias usa os meses que já comprou.
+- Datas e horas aparecem no horário de Brasília.
+- Cliente sem vendedora aparece na rotina de todas as vendedoras e da gestão.
+- Regras comerciais só são lidas por quem vende e pela gestão.
